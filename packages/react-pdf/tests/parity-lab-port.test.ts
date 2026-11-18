@@ -8,6 +8,7 @@
  * of a port something else answers on, and never start Vite.
  */
 
+import { tmpdir } from "node:os";
 import { createServer as createHttpServer, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,8 @@ const spawn = vi.hoisted(() => vi.fn());
 vi.mock("node:child_process", () => ({ spawn }));
 
 import { freePort, startLab } from "./parity/lab";
+
+const workspace = tmpdir();
 
 /** The `--port` value a stubbed spawn was called with. */
 function spawnedPort(call: unknown[]): number {
@@ -54,7 +57,7 @@ describe("freePort", () => {
 
 describe("startLab", () => {
   it("starts two labs at once on two different free ports", async () => {
-    const [first, second] = await Promise.allSettled([startLab(), startLab()]);
+    const [first, second] = await Promise.allSettled([startLab({ workspace }), startLab({ workspace })]);
     expect(first.status).toBe("rejected");
     expect(second.status).toBe("rejected");
     expect(String((first as PromiseRejectedResult).reason)).toMatch(/exited before it answered/);
@@ -64,11 +67,12 @@ describe("startLab", () => {
     expect(ports[0]).toBeGreaterThan(0);
     expect(ports[1]).toBeGreaterThan(0);
     expect(ports[0]).not.toBe(ports[1]);
+    expect(spawn.mock.calls.map((call) => (call[2] as { cwd: string }).cwd)).toEqual([workspace, workspace]);
   });
 
   it("starts on the port it is given", async () => {
     const port = await freePort();
-    await expect(startLab(port)).rejects.toThrow(/exited before it answered/);
+    await expect(startLab({ port, workspace })).rejects.toThrow(/exited before it answered/);
     expect(spawnedPort(spawn.mock.calls[0]!)).toBe(port);
   });
 
@@ -77,7 +81,7 @@ describe("startLab", () => {
     const port = await freePort();
     await listen(server, port);
     try {
-      await expect(startLab(port)).rejects.toThrow(/already listening/);
+      await expect(startLab({ port, workspace })).rejects.toThrow(/already listening/);
       expect(spawn).not.toHaveBeenCalled();
     } finally {
       await new Promise((resolve) => server.close(resolve));

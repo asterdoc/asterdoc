@@ -14,12 +14,9 @@ import { Document } from "../../components/src/components/document";
 import { Field } from "../../components/src/components/field";
 import { Signature } from "../../components/src/components/signature";
 import { Table } from "../../components/src/components/table";
-import {
-  ProposalDocument,
-  proposalForm,
-  overflowProposalData,
-  shortProposalData,
-} from "../../components/src/examples";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { proposalForm } from "../../components/src/examples/proposal";
+import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
 import { UnknownFieldPathError } from "../src/lib/fields";
 import { ArtifactFieldFormatError, type FormatOptions } from "../src/lib/format";
 

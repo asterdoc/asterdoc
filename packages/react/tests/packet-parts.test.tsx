@@ -12,8 +12,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Attachment } from "../../components/src/components/pdf-pages";
 import { Part } from "../../components/src/components/part";
-import { PurchaseOrderDocument } from "../../components/src/examples";
-import { purchaseOrderData } from "../../components/src/examples";
+import { PurchaseOrderDocument } from "../../components/src/examples/purchase-order-document";
+import { purchaseOrderData } from "../../components/src/examples/purchase-order-data";
 
 function parse(markup: string): HTMLElement {
   const host = document.createElement("div");

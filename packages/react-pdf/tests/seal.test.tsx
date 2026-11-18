@@ -12,14 +12,13 @@
 import { containsEncoding } from "@asterdoc/render/pdf";
 import type { SigningField } from "@asterdoc/types";
 import { beforeAll, describe, expect, it } from "vitest";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
 import {
-  ProposalDocument,
-  overflowProposalData,
   proposalForm,
-  shortProposalData,
   PROPOSAL_REACT_LAYER,
   PROPOSAL_SIGNATURE_SLOTS,
-} from "../../components/src/examples";
+} from "../../components/src/examples/proposal";
 import { renderPdf, type PdfImage } from "../src";
 import {
   fillProposalForSeal,

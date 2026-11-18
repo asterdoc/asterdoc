@@ -46,7 +46,6 @@
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit",
     "check": "pnpm lint && pnpm check-types",
-    "pretest": "pnpm --dir ../../.. exec turbo run build --filter=@asterdoc/cli",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

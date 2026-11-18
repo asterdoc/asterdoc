@@ -13,7 +13,8 @@
 import type { SigningField } from "@asterdoc/types";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { engagementLetterData, ENGAGEMENT_LETTER_SIGNATURE_SLOTS } from "../../components/src/examples";
+import { engagementLetterData } from "../../components/src/examples/engagement-letter-data";
+import { ENGAGEMENT_LETTER_SIGNATURE_SLOTS } from "../../components/src/examples/engagement-letter";
 import { sealEngagementLetter } from "../../components/src/examples/pdf";
 import { readPdf, type ReadPage } from "./pdf-reader";
 

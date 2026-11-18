@@ -6,8 +6,8 @@
  * digit must land inside its box, a right-aligned amount must end at the
  * field's right edge, and a declared size must be the size drawn.
  *
- * `irs-w-9.pdf` and `irs-1099-nec-copy-a.pdf` are byte copies of the official
- * IRS forms `@asterdoc/essentials` bundles for the W-9 and 1099-NEC.
+ * `irs-w-9.pdf` and `irs-1099-nec-copy-a.pdf` in `tests/fixtures` are the
+ * official IRS PDFs, kept here as real AcroForm data.
  */
 
 import { readFile } from 'node:fs/promises'

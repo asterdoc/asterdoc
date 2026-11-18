@@ -16,7 +16,8 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { overflowProposalData, ProposalDocument } from "../../components/src/examples";
+import { overflowProposalData } from "../../components/src/examples/proposal-data";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
 import { proposalLogoImage } from "../../components/src/examples/pdf";
 import { type PageFurniture, PAGE_SIZES } from "@asterdoc/react";
 import {

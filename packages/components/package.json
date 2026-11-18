@@ -22,6 +22,8 @@
     "react": "catalog:"
   },
   "devDependencies": {
+    "@asterdoc/render": "workspace:^",
+    "@asterdoc/sessions": "workspace:^",
     "@asterdoc/typescript-config": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

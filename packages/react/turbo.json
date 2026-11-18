@@ -6,8 +6,8 @@
 			"dependsOn": ["^build", "build"],
 			"inputs": [
 				"$TURBO_DEFAULT$",
-				"$TURBO_ROOT$/framework/packages/components/package.json",
-				"$TURBO_ROOT$/framework/packages/components/src/**"
+				"../../packages/components/package.json",
+				"../../packages/components/src/**"
 			]
 		}
 	}

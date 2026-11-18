@@ -9,7 +9,8 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ProposalDocument, overflowProposalData, shortProposalData } from "../../components/src/examples";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
 
 function parse(markup: string): HTMLElement {
   const host = document.createElement("div");

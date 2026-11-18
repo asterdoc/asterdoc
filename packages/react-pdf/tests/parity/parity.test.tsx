@@ -70,18 +70,15 @@ import type { Browser } from "puppeteer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fromJsx } from "@takumi-rs/helpers/jsx";
 import type { ReactElement } from "react";
-import {
-  arabicLetterData,
-  ArabicLetterDocument,
-  arabicLetterTokens,
-  brandedProposalTokens,
-  InvoiceDocument,
-  overflowProposalData,
-  ProposalDocument,
-  shortInvoiceData,
-  shortProposalData,
-  invoiceTokens,
-} from "../../../components/src/examples";
+import { arabicLetterData } from "../../../components/src/examples/arabic-letter-data";
+import { ArabicLetterDocument } from "../../../components/src/examples/arabic-letter-document";
+import { arabicLetterTokens } from "../../../components/src/examples/arabic-letter";
+import { brandedProposalTokens } from "../../../components/src/examples/tokens";
+import { InvoiceDocument } from "../../../components/src/examples/invoice-document";
+import { overflowProposalData, shortProposalData } from "../../../components/src/examples/proposal-data";
+import { ProposalDocument } from "../../../components/src/examples/proposal-document";
+import { shortInvoiceData } from "../../../components/src/examples/invoice-data";
+import { invoiceTokens } from "../../../components/src/examples/invoice";
 import { proposalLogoImage } from "../../../components/src/examples/pdf";
 import {
   pageGeometry,

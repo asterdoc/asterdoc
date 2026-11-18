@@ -22,16 +22,6 @@
     "verify:public": "pnpm check:public && pnpm test:public && pnpm build:public"
   },
   "devDependencies": {
-    "docx": "^9.5.1",
-    "turbo": "^2.5.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"],
-    "overrides": {
-      "react": "19.2.3",
-      "react-dom": "19.2.3",
-      "@types/react": "19.2.7",
-      "@types/react-dom": "19.2.3"
-    }
+    "turbo": "catalog:"
   }
 }

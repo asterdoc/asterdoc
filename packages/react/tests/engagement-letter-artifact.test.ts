@@ -11,12 +11,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   engagementLetter,
-  engagementLetterData,
   engagementLetterForm,
   ENGAGEMENT_LETTER_REACT_LAYER,
   ENGAGEMENT_LETTER_REACT_LAYER_PATH,
   ENGAGEMENT_LETTER_SIGNATURE_SLOTS,
-} from "../../components/src/examples";
+} from "../../components/src/examples/engagement-letter";
+import { engagementLetterData } from "../../components/src/examples/engagement-letter-data";
 
 describe("the engagement letter artifact", () => {
   it("parses and declares both signing parties", () => {

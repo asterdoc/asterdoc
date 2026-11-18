@@ -10,12 +10,9 @@
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  ProposalDocument,
-  overflowProposalData,
-  shortProposalData,
-  PROPOSAL_LOGO_SRC,
-} from "../../components/src/examples";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
+import { PROPOSAL_LOGO_SRC } from "../../components/src/examples/logo";
 import { PAPER_HEIGHT_PX, PAPER_WIDTH_PX } from "@asterdoc/react";
 import { proposalLogoImage } from "../../components/src/examples/pdf";
 import { FontResourceIdentityMismatchError, renderPdf, resolveFontResource, UnsupportedApplicationTypographyError, UnsupportedPdfContentError } from "../src";

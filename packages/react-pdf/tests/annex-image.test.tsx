@@ -18,10 +18,9 @@ import {
   PROPOSAL_REACT_LAYER,
   PROPOSAL_REACT_LAYER_PATH,
   proposal,
-  shortProposalData,
-  sitePhotoAttachment,
-  sitePhotoBytes,
-} from "../../components/src/examples";
+} from "../../components/src/examples/proposal";
+import { shortProposalData } from "../../components/src/examples/proposal-data";
+import { sitePhotoAttachment, sitePhotoBytes } from "../../components/src/examples/sample-image";
 import { fillProposalForSeal } from "../../components/src/examples/pdf";
 import { reactLayerRenderers, type ReactLayerComponentProps } from "../src/layer";
 import { readPdf } from "./pdf-reader";

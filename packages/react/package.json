@@ -82,7 +82,6 @@
   },
   "devDependencies": {
     "@asterdoc/eslint-config": "workspace:*",
-    "@asterdoc/essentials": "workspace:^",
     "@asterdoc/sessions": "workspace:^",
     "@asterdoc/typescript-config": "workspace:*",
     "@types/node": "catalog:",

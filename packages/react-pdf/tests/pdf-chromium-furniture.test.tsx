@@ -17,11 +17,9 @@
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PageNumber } from "../../components/src/components/page-number";
-import {
-  overflowProposalData,
-  PROPOSAL_LOGO_SRC,
-  ProposalDocument,
-} from "../../components/src/examples";
+import { overflowProposalData } from "../../components/src/examples/proposal-data";
+import { PROPOSAL_LOGO_SRC } from "../../components/src/examples/logo";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
 import { proposalLogoImage } from "../../components/src/examples/pdf";
 import { FURNITURE_EDGE_INSET_PX, type PageFurniture, DEFAULT_PAGE_MARGIN_PX, PAGE_SIZES } from "@asterdoc/react";
 import {

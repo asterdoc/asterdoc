@@ -4,7 +4,12 @@
   "tasks": {
     "test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/framework/apps/docs/public/r/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../apps/docs/public/r/**",
+        "../../packages/react/tests/session-driver.ts",
+        "../../packages/react-pdf/tests/pdf-reader.ts"
+      ]
     },
     "test:registry": {
       "dependsOn": ["^build"],

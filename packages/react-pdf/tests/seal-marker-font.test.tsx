@@ -17,7 +17,8 @@
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { overflowProposalData, PROPOSAL_SIGNATURE_SLOTS } from "../../components/src/examples";
+import { overflowProposalData } from "../../components/src/examples/proposal-data";
+import { PROPOSAL_SIGNATURE_SLOTS } from "../../components/src/examples/proposal";
 import { fillProposalForSeal, proposalLogoImage, proposalRenderers } from "../../components/src/examples/pdf";
 import { MissingSigningMarkerError, renderPdf, type PdfImage } from "../src";
 import { SIGNATURE_RULE } from "@asterdoc/react";

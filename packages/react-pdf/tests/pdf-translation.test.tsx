@@ -11,7 +11,8 @@ import type { Node } from "@takumi-rs/helpers";
 import { fromJsx } from "@takumi-rs/helpers/jsx";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { ProposalDocument, overflowProposalData, shortProposalData } from "../../components/src/examples";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
 import {
   INITIAL_VALUE_CLASSES,
   isSupportedClass,

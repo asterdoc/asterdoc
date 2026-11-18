@@ -35,12 +35,12 @@
 import type { Browser } from "puppeteer";
 import { fromJsx } from "@takumi-rs/helpers/jsx";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { overflowProposalData } from "../../../components/src/examples/proposal-data";
+import { ProposalDocument } from "../../../components/src/examples/proposal-document";
 import {
-  overflowProposalData,
-  ProposalDocument,
   proposalFurniture,
   PROPOSAL_FURNITURE_STAMP,
-} from "../../../components/src/examples";
+} from "../../../components/src/examples/proposal-furniture";
 import { proposalLogoImage } from "../../../components/src/examples/pdf";
 import { type PageFurniture, pageGeometry, resolveDocumentTokens, DEFAULT_TYPOGRAPHY } from "@asterdoc/react";
 import { renderPdf, type PdfAdapterName, type PdfImage } from "../../src";

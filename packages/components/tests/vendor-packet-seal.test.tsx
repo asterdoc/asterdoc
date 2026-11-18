@@ -9,9 +9,9 @@
  * the part it came from, one signer holds one index however many slots they
  * fill, and the W-9's filled values survived into the merged document.
  *
- * The W-9 comes from `@asterdoc/essentials`, a development dependency here. The
- * package does not depend on the registry, and neither does the packet: the
- * bundle names the part by slug and the caller hands in the filled draft.
+ * The W-9 comes from `@asterdoc/essentials`, which this package's block preview
+ * ships with. The packet does not depend on the registry: the bundle names the
+ * part by slug and the caller hands in the filled draft.
  */
 
 import { w9 } from "@asterdoc/essentials";
@@ -22,14 +22,14 @@ import {
   purchaseOrderData,
   VENDOR_PACKET_KEYS,
   vendorPacketBundle,
-} from "../../components/src/examples";
+} from "../src/examples";
 import {
   fillPurchaseOrderForSeal,
   insuranceCertificateFixture,
   insuranceCertificatePdf,
   sealVendorPacket,
   vendorPacketRenderers,
-} from "../../components/src/examples/pdf";
+} from "../src/examples/pdf";
 import { inspectPdf } from "@asterdoc/render/pdf";
 import { sealBundle } from "@asterdoc/core";
 

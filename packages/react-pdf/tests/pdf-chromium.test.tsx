@@ -22,12 +22,9 @@ import { fromJsx } from "@takumi-rs/helpers/jsx";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Document } from "../../components/src/components/document";
 import { Field } from "../../components/src/components/field";
-import {
-  overflowProposalData,
-  proposalForm,
-  ProposalDocument,
-  shortProposalData,
-} from "../../components/src/examples";
+import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
+import { proposalForm } from "../../components/src/examples/proposal";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
 import { Table } from "../../components/src/components/table";
 import { PAPER_HEIGHT_PX, PAPER_WIDTH_PX, planPages, type MeasuredKeep } from "@asterdoc/react";
 import { proposalLogoImage } from "../../components/src/examples/pdf";

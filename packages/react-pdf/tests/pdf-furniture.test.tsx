@@ -15,11 +15,9 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { PageNumber } from "../../components/src/components/page-number";
-import {
-  ProposalDocument,
-  overflowProposalData,
-  PROPOSAL_LOGO_SRC,
-} from "../../components/src/examples";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { overflowProposalData } from "../../components/src/examples/proposal-data";
+import { PROPOSAL_LOGO_SRC } from "../../components/src/examples/logo";
 import { proposalLogoImage } from "../../components/src/examples/pdf";
 import {
   PageFurnitureOverflowError,

@@ -30,8 +30,10 @@ We are committed to providing a welcoming and inclusive environment for all cont
 
 3. **Install dependencies**:
    ```bash
-   pnpm install
+   pnpm install --frozen-lockfile
    ```
+
+   `pnpm-workspace.yaml` and `pnpm-lock.yaml` are generated in the Asterdoc monorepo, which this repository is published from, by `pnpm framework:workspace`. They change only there. Leave them out of your pull request. If your change needs a new or different dependency, say so in the pull request, and a maintainer will make the change in the monorepo.
 
 4. **Build all packages**:
    ```bash

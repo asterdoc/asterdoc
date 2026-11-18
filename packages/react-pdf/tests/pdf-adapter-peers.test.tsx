@@ -15,7 +15,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import { overflowProposalData, ProposalDocument } from "../../components/src/examples";
+import { overflowProposalData } from "../../components/src/examples/proposal-data";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
 
 vi.mock("../src/adapters/chromium", () => {
   const failure = new Error(

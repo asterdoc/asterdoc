@@ -6,9 +6,8 @@ import {
   PROPOSAL_REACT_LAYER,
   PROPOSAL_REACT_LAYER_PATH,
   PROPOSAL_SIGNATURE_SLOTS,
-  overflowProposalData,
-  shortProposalData,
-} from "../../components/src/examples";
+} from "../../components/src/examples/proposal";
+import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
 import { computeLineAmounts } from "../../components/src/examples/line-items";
 
 describe("the proposal artifact", () => {

@@ -46,10 +46,10 @@ import {
   purchaseOrderAnswers,
   purchaseOrderData,
   purchaseOrderDocumentData,
-  PurchaseOrderDocument,
-  purchaseOrderSpec,
   type PurchaseOrderPayload,
-} from "../../components/src/examples";
+} from "../../components/src/examples/purchase-order-data";
+import { PurchaseOrderDocument } from "../../components/src/examples/purchase-order-document";
+import { purchaseOrderSpec } from "../../components/src/examples/purchase-order";
 import {
   emptySession,
   fillBySession,

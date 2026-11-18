@@ -24,7 +24,8 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pages } from "../../components/src/components/pages";
-import { ProposalDocument, overflowProposalData, shortProposalData } from "../../components/src/examples";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
 import type { PagePlan } from "../src/lib/plan";
 
 /** Generous for work that settles in milliseconds. */

@@ -20,9 +20,9 @@ import {
   proposal,
   PROPOSAL_REACT_LAYER,
   PROPOSAL_REACT_LAYER_PATH,
-  ProposalDocument,
-  shortProposalData,
-} from "../../components/src/examples";
+} from "../../components/src/examples/proposal";
+import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { shortProposalData } from "../../components/src/examples/proposal-data";
 import { proposalLogoImage } from "../../components/src/examples/pdf";
 import { renderPdf } from "../src";
 import {

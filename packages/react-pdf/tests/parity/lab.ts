@@ -161,8 +161,8 @@ async function answering(url: string): Promise<boolean> {
  * call started, and a suite that quietly measured against another server would
  * report whatever that server happened to be serving.
  */
-export async function startLab(port?: number): Promise<Lab> {
-  port ??= await freePort();
+export async function startLab(options: { port?: number; workspace?: string } = {}): Promise<Lab> {
+  const port = options.port ?? (await freePort());
   const url = `http://127.0.0.1:${port}`;
   if (await answering(url)) {
     throw new Error(`Something is already listening on ${url}. Stop it and run the suite again.`);
@@ -183,7 +183,7 @@ export async function startLab(port?: number): Promise<Lab> {
     ],
     // Inherited output, so a dev server that will not start says why in the
     // test run rather than in a buffer nobody reads.
-    { cwd: workspaceRoot(), detached: true, stdio: ["ignore", "inherit", "inherit"] }
+    { cwd: options.workspace ?? workspaceRoot(), detached: true, stdio: ["ignore", "inherit", "inherit"] }
   );
 
   /** True once the process is gone, without needing an event listener. */

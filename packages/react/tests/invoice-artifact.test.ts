@@ -15,12 +15,11 @@ import {
   invoice,
   invoiceForm,
   invoiceTokens,
-  overflowInvoiceData,
-  shortInvoiceData,
   INVOICE_ACCENT_COLOR,
   INVOICE_REACT_LAYER,
   INVOICE_REACT_LAYER_PATH,
-} from "../../components/src/examples";
+} from "../../components/src/examples/invoice";
+import { overflowInvoiceData, shortInvoiceData } from "../../components/src/examples/invoice-data";
 
 describe("the invoice artifact", () => {
   it("parses and declares both parties, neither of which signs", () => {
