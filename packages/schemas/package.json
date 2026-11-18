@@ -74,6 +74,7 @@
   "devDependencies": {
     "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
+    "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "@types/safe-regex": "^1.1.6",
     "@vitest/coverage-v8": "catalog:",

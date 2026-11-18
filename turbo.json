@@ -14,6 +14,7 @@
 		"PUPPETEER_EXECUTABLE_PATH",
 		"TEST_REGISTRY_URL"
 	],
+	"globalPassThroughEnv": ["ASTERDOC_TEST_SLOTS"],
 	"tasks": {
 		"build": {
 			"dependsOn": ["^build"],

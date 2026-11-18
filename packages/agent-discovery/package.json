@@ -19,6 +19,7 @@
   "devDependencies": {
     "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
+    "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",

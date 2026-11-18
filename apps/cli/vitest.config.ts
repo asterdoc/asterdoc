@@ -1,3 +1,4 @@
+import { workerBudget } from '@asterdoc/vitest-config'
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
@@ -8,6 +9,7 @@ const coreEntry = fs.existsSync(coreSourceEntry) ? coreSourceEntry : coreDistEnt
 
 export default defineConfig({
   test: {
+    ...workerBudget(),
     silent: true,
     globals: true,
     environment: 'node',

@@ -25,6 +25,7 @@
     "@asterdoc/render": "workspace:^",
     "@asterdoc/sessions": "workspace:^",
     "@asterdoc/typescript-config": "workspace:*",
+    "@asterdoc/vitest-config": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@takumi-rs/helpers": "catalog:",

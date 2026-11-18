@@ -120,6 +120,7 @@
   "devDependencies": {
     "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
+    "@asterdoc/vitest-config": "workspace:*",
     "@tanstack/ai": "0.53.0",
     "@types/node": "catalog:",
     "eslint": "catalog:",

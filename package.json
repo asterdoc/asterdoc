@@ -14,14 +14,15 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "check-types": "turbo run check-types",
-    "test": "turbo run test",
+    "test": "turbo-budget run test",
     "clean": "turbo run clean",
     "build:public": "turbo run build --filter='./packages/*' --filter='@asterdoc/cli'",
-    "test:public": "turbo run test --filter='./packages/*' --filter='@asterdoc/cli'",
+    "test:public": "turbo-budget run test --filter='./packages/*' --filter='@asterdoc/cli'",
     "check:public": "turbo run lint check-types --filter='./packages/*' --filter='@asterdoc/cli'",
     "verify:public": "pnpm check:public && pnpm test:public && pnpm build:public"
   },
   "devDependencies": {
+    "@asterdoc/vitest-config": "workspace:*",
     "turbo": "catalog:"
   }
 }

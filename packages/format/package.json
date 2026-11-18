@@ -78,6 +78,7 @@
   "devDependencies": {
     "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
+    "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "cldr-core": "catalog:",
     "cldr-subdivisions-full": "catalog:",

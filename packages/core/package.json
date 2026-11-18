@@ -83,6 +83,7 @@
     "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/resolvers": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
+    "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",

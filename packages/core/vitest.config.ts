@@ -1,3 +1,4 @@
+import { workerBudget } from '@asterdoc/vitest-config';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
@@ -9,6 +10,7 @@ export default defineConfig({
 		__ASTERDOC_CORE_VERSION__: JSON.stringify(packageJson.version),
 	},
 	test: {
+		...workerBudget(),
 		silent: true,
 		globals: true,
 		environment: 'node',
