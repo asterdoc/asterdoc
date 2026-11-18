@@ -11,7 +11,7 @@ export default defineConfig({
     silent: true,
     globals: true,
     environment: 'node',
-    globalSetup: ['./tests/setup/test-home.ts', './tests/setup/test-registry-server.ts'],
+    globalSetup: ['./tests/setup/built-cli.ts', './tests/setup/test-home.ts', './tests/setup/test-registry-server.ts'],
     setupFiles: ['./tests/setup/isolate-home.ts'],
     include: ['tests/**/*.test.ts', 'tests/integration/**/*.test.ts'],
     passWithNoTests: true,

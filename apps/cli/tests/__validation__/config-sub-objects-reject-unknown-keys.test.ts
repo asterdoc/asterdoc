@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -13,21 +12,17 @@ import {
   SCHEMA_BASE,
 } from '@asterdoc/schemas'
 import { describe, expect, it } from 'vitest'
+import { runCli } from '../setup/spawn-cli'
 
 const repo = path.resolve(import.meta.dirname, '../../../..')
 
-function run(args: string[], cwd: string, home: string) {
-  const cliRoot = path.join(repo, 'apps/cli')
-  const result = spawnSync(path.join(cliRoot, 'node_modules/.bin/tsx'), [path.join(cliRoot, 'src/index.ts'), ...args], {
-    cwd,
-    encoding: 'utf8',
-    env: { ...process.env, HOME: home, NO_COLOR: '1' },
-  })
-  return { exitCode: result.status, output: `${result.stdout}${result.stderr}` }
+async function run(args: string[], cwd: string, home: string) {
+  const result = await runCli(args, { cwd, env: { HOME: home, NO_COLOR: '1' } })
+  return { exitCode: result.exitCode, output: `${result.stdout}${result.stderr}` }
 }
 
 describe('config sub-objects reject unknown keys', () => {
-  it('rejects a misspelled global cache key through the CLI', () => {
+  it('rejects a misspelled global cache key through the CLI', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'seam006-'))
     const home = path.join(root, 'home')
     const work = path.join(root, 'work')
@@ -36,7 +31,7 @@ describe('config sub-objects reject unknown keys', () => {
     writeFileSync(path.join(home, '.asterdoc', 'config.json'), JSON.stringify({ cache: { tll: 0 } }))
 
     try {
-      const result = run(['cache', 'stats'], work, home)
+      const result = await run(['cache', 'stats'], work, home)
       expect(result.exitCode).toBe(1)
       expect(result.output).toContain('cache.tll')
     } finally {

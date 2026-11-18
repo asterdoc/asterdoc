@@ -116,7 +116,7 @@ describe('CLI New Command', () => {
     })
 
     it('ends with exit code 0 and no error text when the prompts are cancelled', async () => {
-      const result = await executeCliCommand(['new', 'form', 'cancelled'], { cwd: tempDir, input: ['\x03'] })
+      const result = await executeCliCommand(['new', 'form', 'cancelled'], { cwd: tempDir, input: [{ prompt: 'Title:', reply: '\x03' }] })
       expect(result.stdout).toContain('Cancelled.')
       expect(result.stderr).toBe('')
       expect(result.exitCode).toBe(0)

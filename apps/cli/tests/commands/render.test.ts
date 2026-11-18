@@ -321,15 +321,6 @@ describe('CLI render command', () => {
       },
     )
 
-    it('resolves artifact-relative layers through the built package executable', async () => {
-      const artifactPath = await writeArtifact('templates/layer.md')
-      const result = await executeCliCommand(['render', artifactPath], {
-        built: true,
-        cwd: outsideDir,
-      })
-      expect(result).toMatchObject({ exitCode: 0, stdout: 'inside layer' })
-    })
-
     it('uses cwd as the resolver root for stdin artifacts', async () => {
       await fs.writeFile(path.join(outsideDir, 'stdin.md'), 'stdin layer')
       const artifactPath = await writeArtifact('/stdin.md')

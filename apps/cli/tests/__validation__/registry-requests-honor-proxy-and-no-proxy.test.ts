@@ -34,7 +34,7 @@ async function search(noProxy: string) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'asterdoc-019-'))
   await fs.mkdir(path.join(home, '.asterdoc'))
   await fs.writeFile(path.join(home, '.asterdoc/config.json'), JSON.stringify({ registries: { '@test': registryUrl } }))
-  return runCli(['search', '--registry', '@test', '--json'], { target: 'dist', env: { HOME: home, HTTPS_PROXY: proxyUrl, HTTP_PROXY: proxyUrl, NO_PROXY: noProxy, no_proxy: '' } })
+  return runCli(['search', '--registry', '@test', '--json'], { env: { HOME: home, HTTPS_PROXY: proxyUrl, HTTP_PROXY: proxyUrl, NO_PROXY: noProxy, no_proxy: '' } })
 }
 
 describe('registry requests honor configured proxies and NO_PROXY', () => {

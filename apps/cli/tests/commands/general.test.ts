@@ -1,6 +1,7 @@
 import { runCli as executeCliCommand } from '../setup/spawn-cli'
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +9,7 @@ import { ASTERDOC_SCHEMA_URL } from '@asterdoc/schemas'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const packageVersion = (JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { version: string }).version
 
 /**
  * Execute a CLI command and return the result
@@ -79,7 +81,6 @@ describe('CLI General Commands', () => {
 
         return await executeCliCommand(['validate', 'form.json', '--json'], {
           cwd: root,
-          target: 'dist',
           nodeArgs: ['--import', preload],
           env: { HOME: home, CI: undefined, ASTERDOC_NO_UPDATE_CHECK: undefined, NO_COLOR: '1' },
         })
@@ -185,15 +186,14 @@ describe('CLI General Commands', () => {
       const result = await executeCliCommand(['--version'])
 
       expect(result.exitCode).toBe(0)
-      // Via tsx __VERSION__ is not injected, so falls back to 'dev'
-      expect(result.stdout).toMatch(/(\d+\.\d+\.\d+|dev)/)
+      expect(result.stdout).toBe(`${packageVersion}\n`)
     })
 
     it('should display version with -v flag', async () => {
       const result = await executeCliCommand(['-v'])
 
       expect(result.exitCode).toBe(0)
-      expect(result.stdout).toMatch(/(\d+\.\d+\.\d+|dev)/)
+      expect(result.stdout).toBe(`${packageVersion}\n`)
     })
   })
 

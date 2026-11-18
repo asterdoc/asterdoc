@@ -13,7 +13,7 @@ import { readTextInput, resolveArtifactTarget } from '../utils/io.js'
 import { LocalFileSystem } from '../utils/local-fs.js'
 import { parseDataInput, toFormPayload } from '../utils/data-input.js'
 import { findRepoRoot } from '../utils/project.js'
-import { ensureTsLoader } from '../utils/ts-loader.js'
+import { ensureTsLoader, jsxRuntimeProblem } from '../utils/ts-loader.js'
 import { loadValidatedArtifact } from '../utils/artifact-file.js'
 import { formatPayloadErrors, validateFormPayload } from '../utils/validate-data.js'
 import { loadFormFile } from '../utils/load-form.js'
@@ -97,11 +97,12 @@ export function createCheckCommand(): Command {
     .option('--data <pathOrJson>', 'Sample data: file path or inline JSON (overrides a discovered sample)')
     .option('--adapter <name>', 'Adapter whose class vocabulary to check against: takumi|chromium', 'takumi')
     .action(async (target: string, options: CheckOptions) => {
+      let compositionPath: string | undefined
       try {
         const adapter = normalizeAdapter(options.adapter)
         const resolvedTarget = await resolveArtifactTarget(target)
         const resolved = await resolveCompositionLayer(resolvedTarget, options.layer)
-        const compositionPath = resolve(resolved.artifactDir, resolved.layer.path)
+        compositionPath = resolve(resolved.artifactDir, resolved.layer.path)
         const projectRoot = (await findRepoRoot(dirname(compositionPath))) ?? dirname(compositionPath)
 
         await ensureTsLoader(projectRoot, dirname(compositionPath))
@@ -133,7 +134,8 @@ export function createCheckCommand(): Command {
           process.exitCode = 1
           return
         }
-        console.error(kleur.red(`Error: ${error instanceof Error ? error.message : String(error)}`))
+        const reported = (compositionPath && jsxRuntimeProblem(error, compositionPath)) || error
+        console.error(kleur.red(`Error: ${reported instanceof Error ? reported.message : String(reported)}`))
         process.exitCode = 1
       }
     })

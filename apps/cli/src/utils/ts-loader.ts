@@ -35,27 +35,43 @@
  * no-op, and a command that never binds a React layer never pays for it.
  */
 
-import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 
 import { importCheckLoader } from '../commands/dev/peers.js'
+import { findNearestTsconfig, readTsconfigChain } from './tsconfig.js'
 
 /** The slice of `tsx/esm/api` this needs. */
 type Register = (options: { tsconfig: string | false }) => unknown
 
-/** Walks up from `fromDir` for the nearest `tsconfig.json`, or `undefined` past the filesystem root. */
-function findNearestTsconfig(fromDir: string): string | undefined {
-  let dir = fromDir
-  for (;;) {
-    const candidate = join(dir, 'tsconfig.json')
-    if (existsSync(candidate)) return candidate
-    const parent = dirname(dir)
-    if (parent === dir) return undefined
-    dir = parent
-  }
+let registered: { tsconfig: string | undefined } | undefined
+
+const AUTOMATIC_JSX = new Set(['react-jsx', 'react-jsxdev'])
+
+function jsxSetting(tsconfig: string): string | undefined {
+  const jsx = readTsconfigChain(tsconfig).compilerOptions.jsx
+  return typeof jsx === 'string' ? jsx.toLowerCase() : undefined
 }
 
-let registered = false
+export function jsxRuntimeProblem(error: unknown, compositionPath: string): Error | undefined {
+  const message = error instanceof Error ? error.message : String(error)
+  if (!/\bReact is not defined\b/.test(message)) return undefined
+  const dir = dirname(compositionPath)
+  const tsconfig = registered ? registered.tsconfig : findNearestTsconfig(dir)
+  if (!tsconfig) {
+    return new Error(`Could not transform the JSX in ${compositionPath}: the file does not import React, and no tsconfig.json is in ${dir} or a folder above it. Add one with { "compilerOptions": { "jsx": "react-jsx" } }, or import React in the composition.`)
+  }
+  let jsx: string | undefined
+  try {
+    jsx = jsxSetting(tsconfig)
+  } catch (readError) {
+    return new Error(`Could not transform the JSX in ${compositionPath}: the file does not import React, and ${tsconfig} could not be read (${readError instanceof Error ? readError.message : String(readError)}).`)
+  }
+  if (jsx && AUTOMATIC_JSX.has(jsx)) {
+    return new Error(`Could not run ${compositionPath}: it, or a module it imports, uses React without importing it. ${tsconfig} sets compilerOptions.jsx to "${jsx}", so JSX needs no import, but every other use of React (such as React.useMemo) does. Import React where it is used.`)
+  }
+  const setting = jsx ? `sets compilerOptions.jsx to "${jsx}"` : 'does not set compilerOptions.jsx'
+  return new Error(`Could not transform the JSX in ${compositionPath}: the file does not import React, and ${tsconfig} ${setting}. Set it to "react-jsx" there, or import React in the composition.`)
+}
 
 /**
  * `root` is the project the loader is resolved from; `fromDir` is where tsconfig
@@ -70,5 +86,5 @@ export async function ensureTsLoader(root: string, fromDir: string): Promise<voi
   const register = (api.register ?? (api.default as { register?: unknown } | undefined)?.register) as Register
   const tsconfig = findNearestTsconfig(fromDir)
   register({ tsconfig: tsconfig ?? false })
-  registered = true
+  registered = { tsconfig }
 }

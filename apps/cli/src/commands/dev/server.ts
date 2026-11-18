@@ -27,6 +27,7 @@ import { resolve } from 'node:path'
 import type { PageBreakPlan } from '@asterdoc/react-pdf'
 import type { Plugin, ViteDevServer } from 'vite'
 
+import { jsoncToJson } from '../../utils/tsconfig.js'
 import { loadDiscovery, type DiscoveredComposition } from './discovery.js'
 import {
 	clientModule,
@@ -188,45 +189,6 @@ export async function projectAliases(root: string): Promise<{ find: string | Reg
 		}
 	}
 	return []
-}
-
-function jsoncToJson(input: string): string {
-	let output = ''
-	let quoted = false
-	let escaped = false
-	for (let index = 0; index < input.length; index += 1) {
-		const character = input[index]!
-		const next = input[index + 1]
-		if (quoted) {
-			output += character
-			if (escaped) escaped = false
-			else if (character === '\\') escaped = true
-			else if (character === '"') quoted = false
-			continue
-		}
-		if (character === '"') {
-			quoted = true
-			output += character
-			continue
-		}
-		if (character === '/' && next === '/') {
-			while (index + 1 < input.length && input[index + 1] !== '\n') index += 1
-			continue
-		}
-		if (character === '/' && next === '*') {
-			index += 1
-			while (index + 1 < input.length && !(input[index] === '*' && input[index + 1] === '/')) index += 1
-			index += 1
-			continue
-		}
-		if (character === ',') {
-			let lookahead = index + 1
-			while (/\s/.test(input[lookahead] ?? '')) lookahead += 1
-			if (input[lookahead] === '}' || input[lookahead] === ']') continue
-		}
-		output += character
-	}
-	return output
 }
 
 /**

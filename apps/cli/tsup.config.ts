@@ -1,29 +1,47 @@
-import { defineConfig } from 'tsup'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { defineConfig, type Options } from 'tsup'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { BUILD_INPUTS_FILE, buildInputsFromMetafile, toolchainInputs } from './build-inputs'
 
-const packageJson = JSON.parse(readFileSync('./package.json', 'utf-8'))
-
-// Read the unified renderer package version for build-time injection
-const rendererVersions = {
-  '@asterdoc/react': JSON.parse(readFileSync(resolve('../../packages/react/package.json'), 'utf-8')).version,
-  '@asterdoc/react-pdf': JSON.parse(readFileSync(resolve('../../packages/react-pdf/package.json'), 'utf-8')).version,
+const configInputs: string[] = ['package.json', 'tsup.config.ts', 'build-inputs.ts', 'src/utils/tsconfig.ts', ...toolchainInputs(process.cwd())]
+const readJson = (file: string) => {
+  configInputs.push(file)
+  return JSON.parse(readFileSync(resolve(file), 'utf-8'))
 }
-// Peer versions per renderer, read from what the workspace actually resolves
-// (`react`/`react-dom` are ranges in the React packages' own peerDependencies,
-// so the exact version installed alongside each is read from its node_modules).
+
+const packageJson = readJson('./package.json')
+
+const rendererVersions = {
+  '@asterdoc/react': readJson('../../packages/react/package.json').version,
+  '@asterdoc/react-pdf': readJson('../../packages/react-pdf/package.json').version,
+}
 const rendererPeerVersions = {
   '@asterdoc/react': {
-    react: JSON.parse(readFileSync(resolve('../../packages/react/node_modules/react/package.json'), 'utf-8')).version,
-    'react-dom': JSON.parse(readFileSync(resolve('../../packages/react/node_modules/react-dom/package.json'), 'utf-8')).version,
+    react: readJson('../../packages/react/node_modules/react/package.json').version,
+    'react-dom': readJson('../../packages/react/node_modules/react-dom/package.json').version,
   },
   '@asterdoc/react-pdf': {
-    react: JSON.parse(readFileSync(resolve('../../packages/react-pdf/node_modules/react/package.json'), 'utf-8')).version,
-    'react-dom': JSON.parse(readFileSync(resolve('../../packages/react-pdf/node_modules/react-dom/package.json'), 'utf-8')).version,
+    react: readJson('../../packages/react-pdf/node_modules/react/package.json').version,
+    'react-dom': readJson('../../packages/react-pdf/node_modules/react-dom/package.json').version,
+  },
+}
+
+const recordBuildInputs: NonNullable<Options['esbuildPlugins']>[number] = {
+  name: 'record-build-inputs',
+  setup(build) {
+    build.initialOptions.metafile = true
+    build.onEnd((result) => {
+      if (!result.metafile) return
+      const root = process.cwd()
+      const file = resolve(root, BUILD_INPUTS_FILE)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, `${JSON.stringify(buildInputsFromMetafile(root, Object.keys(result.metafile.inputs), configInputs), null, 2)}\n`)
+    })
   },
 }
 
 export default defineConfig({
+  esbuildPlugins: [recordBuildInputs],
   entry: ['src/index.ts'],
   format: ['esm'],
   splitting: true,

@@ -1,8 +1,9 @@
 import { runCli as executeCliCommand } from '../setup/spawn-cli'
-import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest'
+import { createReactProject, linkPackage, writeReactProject } from '../setup/temp-project'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
@@ -17,30 +18,8 @@ interface CliResult {
   exitCode: number
 }
 
-/**
- * Spawns `asterdoc` under `tsx` (the same way the CLI's own dev script and its
- * other command tests do) and waits for the process to fully close before
- * resolving, so `stdout`/`stderr` are read to completion rather than
- * snapshotted mid-flight. Encoding is set explicitly on both streams so a
- * multi-chunk write cannot be read back split across a UTF-8 boundary.
- */
-
-/**
- * Copies one fixture composition + artifact pair into an isolated directory
- * of their own, so a project-wide search scoped to it cannot collide with
- * another test's fixtures running concurrently.
- *
- * Created under `fixturesDir` rather than the system temp directory: `tsx`
- * resolves each file's JSX settings from the nearest `tsconfig.json` above
- * it, which is this package's own (declaring `jsx: "react-jsx"`) only for a
- * path still inside this tree. The prefix is not dot-led: a dot-directory
- * broke that resolution outright (`tsx` reported `React is not defined`,
- * meaning it fell back to a JSX transform with no automatic runtime),
- * so a plain name is what actually keeps the fixture inside the project
- * `tsx` can see.
- */
 async function isolatedFixture(...names: string[]): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(fixturesDir, 'check-tmp-'))
+  const dir = await createReactProject('check')
   for (const name of names) {
     await fs.copyFile(path.join(fixturesDir, name), path.join(dir, name))
   }
@@ -293,66 +272,11 @@ describe('CLI check command applies the schema version rule', () => {
   }, 30000)
 })
 
-describe('CLI check command (built binary)', () => {
-  const builtCliPath = path.resolve(__dirname, '../../dist/index.js')
-
-  // Fail loudly rather than skip silently: the package's own turbo.json
-  // makes `test` depend on `build`, so the built binary is expected to exist
-  // whenever this suite runs through the task graph. A missing dist here
-  // means that dependency broke, or the suite ran outside it (a bare
-  // `vitest run` with no prior build) — either way, a skipped test would
-  // hide exactly the regression this describe block exists to catch.
-  beforeAll(() => {
-    if (!existsSync(builtCliPath)) {
-      throw new Error(
-        `Built binary not found at ${builtCliPath}. Run 'pnpm build' first, or run this suite through ` +
-          "'pnpm turbo run test --filter=@asterdoc/cli', which builds before testing."
-      )
-    }
-  })
-
-  async function executeBuiltCommand(args: string[], options?: { cwd?: string }): Promise<CliResult> {
-    return executeCliCommand(args, { ...options, target: 'dist' })
-  }
-
-  it(
-    'checks a .tsx composition from the built binary with no loader flags',
-    async () => {
-      const result = await executeBuiltCommand(['check', path.join(fixturesDir, 'clean-artifact.json')])
-
-      expect(result.exitCode).toBe(0)
-      expect(result.stdout).toContain('No unsupported classes, unresolved paths, or missing images')
-    },
-    30000
-  )
-
-  it(
-    'checks a Totals def with no sample data cleanly from the built binary',
-    async () => {
-      const result = await executeBuiltCommand(['check', path.join(fixturesDir, 'totals-no-data-artifact.json')])
-
-      expect(result.exitCode).toBe(0)
-      expect(result.stdout).toContain('No unsupported classes, unresolved paths, or missing images')
-    },
-    30000
-  )
-
+describe('CLI check command outside a project tsconfig', () => {
   it(
     'ignores an unrelated tsconfig at cwd when the composition has none of its own',
     async () => {
-      // The composition and its artifact are copied into an isolated
-      // directory with no tsconfig.json anywhere above it (unlike every
-      // fixture above, which lives under this package's own tsconfig
-      // declaring `jsx: "react-jsx"`). `cwd` for the process, though, is a
-      // *different* directory that does declare one with the same setting —
-      // the exact shape of the leak this guards against: a tsconfig that
-      // happens to govern wherever the shell is sitting, not the
-      // composition's own project. If `ensureTsLoader` ever fell back to
-      // `register()`'s own cwd-based discovery again, this misleading
-      // config would make the transform depend on the caller's cwd instead
-      // of the composition's location, and the two runs below would answer
-      // differently depending only on where the process happened to start.
-      const isolatedDir = await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-check-no-tsconfig-'))
+      const isolatedDir = await createReactProject('check-no-tsconfig', { tsconfig: false })
       const misleadingCwd = await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-check-misleading-cwd-'))
       try {
         await fs.copyFile(
@@ -368,21 +292,19 @@ describe('CLI check command (built binary)', () => {
           JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }, null, 2)
         )
 
-        const fromIsolatedCwd = await executeBuiltCommand(
+        const fromIsolatedCwd = await executeCliCommand(
           ['check', path.join(isolatedDir, 'clean-artifact.json')],
           { cwd: isolatedDir }
         )
-        const fromMisleadingCwd = await executeBuiltCommand(
+        const fromMisleadingCwd = await executeCliCommand(
           ['check', path.join(isolatedDir, 'clean-artifact.json')],
           { cwd: misleadingCwd }
         )
 
-        // Neither directory near the composition declares a tsconfig, so
-        // both runs must resolve `tsconfig: false` and answer identically
-        // regardless of which directory the process was started from — the
-        // misleading cwd's `react-jsx` setting must have no effect at all.
+        expect(fromIsolatedCwd.stderr).toContain(`Could not transform the JSX in ${path.join(isolatedDir, 'clean-composition.tsx')}`)
         expect(fromMisleadingCwd.exitCode).toBe(fromIsolatedCwd.exitCode)
         expect(fromMisleadingCwd.stdout).toBe(fromIsolatedCwd.stdout)
+        expect(fromMisleadingCwd.stderr).toBe(fromIsolatedCwd.stderr)
       } finally {
         await fs.rm(isolatedDir, { recursive: true, force: true })
         await fs.rm(misleadingCwd, { recursive: true, force: true })
@@ -392,6 +314,77 @@ describe('CLI check command (built binary)', () => {
   )
 })
 
+describe('CLI check command reports a composition whose JSX it cannot transform', () => {
+  it('names the composition and the missing tsconfig when none is above it', async () => {
+    const dir = await createReactProject('check-no-jsx-config', { tsconfig: false })
+    try {
+      for (const name of ['clean-artifact.json', 'clean-composition.tsx']) {
+        await fs.copyFile(path.join(fixturesDir, name), path.join(dir, name))
+      }
+      const result = await executeCliCommand(['check', 'clean-artifact.json'], { cwd: dir, env: { NO_COLOR: '1' } })
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toBe(
+        `Error: Could not transform the JSX in ${path.join(dir, 'clean-composition.tsx')}: the file does not import React, ` +
+          `and no tsconfig.json is in ${dir} or a folder above it. Add one with { "compilerOptions": { "jsx": "react-jsx" } }, or import React in the composition.\n`
+      )
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true })
+    }
+  }, 30000)
+
+  it('names the tsconfig that sets no automatic JSX runtime', async () => {
+    const dir = await createReactProject('check-classic-jsx')
+    try {
+      await fs.writeFile(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true } }))
+      for (const name of ['clean-artifact.json', 'clean-composition.tsx']) {
+        await fs.copyFile(path.join(fixturesDir, name), path.join(dir, name))
+      }
+      const result = await executeCliCommand(['check', 'clean-artifact.json'], { cwd: dir, env: { NO_COLOR: '1' } })
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain(`${path.join(dir, 'tsconfig.json')} does not set compilerOptions.jsx. Set it to "react-jsx" there, or import React in the composition.`)
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true })
+    }
+  }, 30000)
+
+  it.each([
+    ['sets', { compilerOptions: { jsx: 'react-jsx' } }],
+    ['extends', { extends: './base.json' }],
+  ])('says a composition must import the React it uses when its tsconfig %s the automatic runtime', async (_label, config) => {
+    const dir = await createReactProject('check-react-unimported')
+    try {
+      await fs.writeFile(path.join(dir, 'base.json'), JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }))
+      await fs.writeFile(path.join(dir, 'tsconfig.json'), JSON.stringify(config))
+      await fs.copyFile(path.join(fixturesDir, 'clean-artifact.json'), path.join(dir, 'clean-artifact.json'))
+      await fs.writeFile(path.join(dir, 'clean-composition.tsx'), [
+        "import { Document } from '@asterdoc/components'",
+        'export default function Composition({ artifact, data }: any) {',
+        "  const title = React.useMemo(() => 'Title', [])",
+        '  return <Document artifact={artifact} data={data}>{title}</Document>',
+        '}',
+        '',
+      ].join('\n'))
+      const result = await executeCliCommand(['check', 'clean-artifact.json'], { cwd: dir, env: { NO_COLOR: '1' } })
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain(`Could not run ${path.join(dir, 'clean-composition.tsx')}: it, or a module it imports, uses React without importing it.`)
+      expect(result.stderr).not.toContain('Set it to')
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true })
+    }
+  }, 30000)
+
+  it('checks the same composition once its tsconfig sets the automatic JSX runtime', async () => {
+    const dir = await isolatedFixture('clean-artifact.json', 'clean-composition.tsx')
+    try {
+      const result = await executeCliCommand(['check', 'clean-artifact.json'], { cwd: dir })
+      expect(result.exitCode).toBe(0)
+      expect(result.stderr).toBe('')
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true })
+    }
+  }, 30000)
+})
+
 describe('CLI check command resolves its loader from the project', () => {
   const packageRoot = path.resolve(__dirname, '../..')
   const builtDist = path.join(packageRoot, 'dist')
@@ -399,16 +392,7 @@ describe('CLI check command resolves its loader from the project', () => {
     dependencies: Record<string, string>
   }
 
-  /** What a project that composes in React installs, minus the loader. */
-  const PROJECT_PACKAGES = ['@asterdoc/components', '@asterdoc/react', '@asterdoc/react-pdf', 'react', 'react-dom']
-
   let scratch: string
-
-  async function link(name: string, intoNodeModules: string): Promise<void> {
-    const target = path.join(intoNodeModules, name)
-    await fs.mkdir(path.dirname(target), { recursive: true })
-    await fs.symlink(await fs.realpath(path.join(packageRoot, 'node_modules', name)), target, 'dir')
-  }
 
   /**
    * An installation shaped like `npm i -g asterdoc`, outside this repository:
@@ -422,7 +406,7 @@ describe('CLI check command resolves its loader from the project', () => {
     await fs.mkdir(cli, { recursive: true })
     await fs.cp(builtDist, path.join(cli, 'dist'), { recursive: true })
     await fs.writeFile(path.join(cli, 'package.json'), JSON.stringify({ type: 'module' }))
-    for (const name of Object.keys(packageJson.dependencies)) await link(name, nodeModules)
+    for (const name of Object.keys(packageJson.dependencies)) await linkPackage(name, nodeModules)
     return path.join(cli, 'dist', 'index.js')
   }
 
@@ -432,13 +416,7 @@ describe('CLI check command resolves its loader from the project', () => {
     for (const name of ['clean-artifact.json', 'clean-composition.tsx']) {
       await fs.copyFile(path.join(fixturesDir, name), path.join(dir, name))
     }
-    await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'check-project', type: 'module' }))
-    await fs.writeFile(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }))
-    const nodeModules = path.join(dir, 'node_modules')
-    for (const name of PROJECT_PACKAGES) {
-      if (name !== options.without) await link(name, nodeModules)
-    }
-    if (options.loader) await link('tsx', nodeModules)
+    await writeReactProject(dir, options)
     return dir
   }
 
@@ -458,12 +436,6 @@ describe('CLI check command resolves its loader from the project', () => {
       child.on('close', (code) => resolve({ stdout, stderr, exitCode: code ?? 0 }))
     })
   }
-
-  beforeAll(() => {
-    if (!existsSync(builtDist)) {
-      throw new Error(`Built binary not found at ${builtDist}. Run 'pnpm build' first.`)
-    }
-  })
 
   beforeEach(async () => {
     scratch = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-check-loader-')))

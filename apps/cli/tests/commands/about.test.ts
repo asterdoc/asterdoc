@@ -1,10 +1,12 @@
 import { runCli as executeCliCommand } from '../setup/spawn-cli'
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const packageVersion = (JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { version: string }).version
 
 describe('CLI about command', () => {
   it('should display full system information', async () => {
@@ -18,12 +20,11 @@ describe('CLI about command', () => {
     expect(result.stdout).toMatch(/Working Dir:/)
   })
 
-  it('should show a valid version number', async () => {
+  it('shows the package version', async () => {
     const result = await executeCliCommand(['about'])
 
     expect(result.exitCode).toBe(0)
-    // Version is either a semver or "dev"
-    expect(result.stdout).toMatch(/Version:\s+(dev|\d+\.\d+\.\d+)/)
+    expect(result.stdout).toMatch(new RegExp(`Version:\\s+${packageVersion.replaceAll('.', '\\.')}\\b`))
   })
 
   it('should show the current platform', async () => {

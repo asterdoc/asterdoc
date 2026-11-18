@@ -1,14 +1,13 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { ASTERDOC_SCHEMA_URL } from '@asterdoc/schemas'
 import { runCli } from '../setup/spawn-cli.js'
+import { createReactProject } from '../setup/temp-project.js'
 
 describe('check data keeps annexes', () => {
   it('passes annexes from --data to the composition', async () => {
-    const here = path.dirname(fileURLToPath(import.meta.url))
-    const root = await mkdtemp(path.join(here, 'tmp-124-'))
+    const root = await createReactProject('check-annexes')
     const annexes = { photo: { name: 'p.png', mimeType: 'image/png' } }
     try {
       await writeFile(path.join(root, 'form.json'), JSON.stringify({

@@ -19,7 +19,7 @@ describe('interactive fill preserves value types', () => {
       },
     }))
     const result = await runCli(['data', 'fill', 'form.json', '--out', 'out.json'], {
-      cwd: root, input: ['\r', '\r', '\r', '\r'],
+      cwd: root, input: [{ prompt: 'Who', reply: '\r' }, { prompt: 'Count', reply: '\r' }, { prompt: 'Pct', reply: '\r' }],
     })
     expect(result, result.stdout + result.stderr).toMatchObject({ exitCode: 0 })
     const output = JSON.parse(await readFile(path.join(root, 'out.json'), 'utf8'))

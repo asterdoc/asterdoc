@@ -9,6 +9,10 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 - A form, document, checklist or bundle instance checks its definition once. Later instances from update, `clone()` or other transitions reuse the frozen definition and its compiled data schema, so `validateLayers` on a large form runs two to four times as fast.
 - `compile(form)` returns a schema that shares no object with the definition or with another result: a field `default` is copied where its schema is built, so editing the schema or the definition does not change the other.
 
+### CLI
+
+- `asterdoc check` explains `React is not defined` instead of printing it. When there is no tsconfig.json above the composition, or the nearest one does not set `compilerOptions.jsx` to `"react-jsx"` or `"react-jsxdev"` (read through `extends`), the error names the composition, the tsconfig and its `jsx` value (or that none was found), and the setting to add. When the tsconfig does set the automatic runtime, the error says that the composition, or a module it imports, uses `React` without importing it.
+
 ### Expr
 
 - Comparing or type-checking strings no longer throws and catches an error for each value that is not a date, datetime or duration. Results are the same; datetime comparisons on non-datetime strings are faster.
