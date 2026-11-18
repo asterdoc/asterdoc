@@ -1,7 +1,9 @@
 import { isSensitiveField } from '@/logic/shared/sensitive-values'
 import type { Attachment, Checklist, ChecklistItem, Form, FormField, FormParty, RuntimeParty } from '@asterdoc/types'
 import type { ValidationError } from '@/types'
+import type { z } from 'zod'
 import { compile } from '@/inference'
+import { cachedForDefinition, frozenForDefinition } from '@/utils/definition-cache'
 import { canonicalizationError, canonicalizeAddressMember, canonicalizeFieldValue, canonicalizeFieldValues, progressiveForm, type CanonicalizeResult } from './canonicalize'
 import type { MaskInputForm } from '@asterdoc/format'
 import { jsonSchemaToZod, mapZodIssueToValidationError } from './data'
@@ -104,8 +106,21 @@ function toFieldPathSegments(fieldPath: string | string[]): string[] {
 		.filter((segment) => segment.length > 0)
 }
 
+function compiledSchema(form: Form): JsonSchemaObject {
+	return frozenForDefinition(form, 'compiled-schema', () => compile(form) as JsonSchemaObject)
+}
+
+function zodSchemaFor(form: Form, schema: JsonSchemaObject): z.ZodType {
+	const schemas = cachedForDefinition(form, 'zod-schemas', () => new WeakMap<JsonSchemaObject, z.ZodType>())
+	const known = schemas.get(schema)
+	if (known !== undefined) return known
+	const built = jsonSchemaToZod(schema)
+	schemas.set(schema, built)
+	return built
+}
+
 function getFormFieldsSchema(form: Form): JsonSchemaObject | null {
-	const schema = compile(form) as JsonSchemaObject
+	const schema = compiledSchema(form)
 	const properties = isRecord(schema.properties)
 		? (schema.properties as Record<string, unknown>)
 		: null
@@ -392,7 +407,7 @@ export function validateFieldInput(
 	const canonical = canonicalTarget(getFieldAtPath(form.fields, fieldPathSegments), input, ['fields', ...fieldPathSegments].join('.'))
 	if (!canonical.success) return failure(canonical.issues.map(canonicalizationError))
 
-	const parsed = jsonSchemaToZod(targetSchema).safeParse(canonical.value)
+	const parsed = zodSchemaFor(form, targetSchema).safeParse(canonical.value)
 	if (parsed.success) {
 		return success(parsed.data)
 	}
@@ -425,8 +440,8 @@ export function validateFieldsPatch(
 	const canonical = canonicalizeFieldValues(form.fields, fields, { locale: options.locale, mode: 'progressive', path: 'fields', current: options.current })
 	if (!canonical.success) return failure(canonical.issues.map(canonicalizationError))
 
-	const partialSchema = makeSchemaOptionalRecursively(fieldsSchema)
-	const parsed = jsonSchemaToZod(partialSchema).safeParse(canonical.value)
+	const partialSchema = frozenForDefinition(form, 'fields-patch-schema', () => makeSchemaOptionalRecursively(fieldsSchema))
+	const parsed = zodSchemaFor(form, partialSchema).safeParse(canonical.value)
 	if (parsed.success) {
 		return success(parsed.data as Record<string, unknown>)
 	}
@@ -586,7 +601,7 @@ export function validateAnnexInput(
 		return failure([createValidationError(`annexes.${annexId}`, `Unknown annex "${annexId}".`)])
 	}
 
-	return validateAttachment(annexId, annexSchema, input.value)
+	return validateAttachment(form, annexId, annexSchema, input.value)
 }
 
 /**
@@ -613,7 +628,7 @@ export function validateAnnexesPatch(
 		}
 		// An undefined entry leaves the slot as it is, the same as an absent key.
 		if (value === undefined) continue
-		const attachment = validateAttachment(annexId, annexSchema, value)
+		const attachment = validateAttachment(form, annexId, annexSchema, value)
 		if (!attachment.success) {
 			errors.push(...attachment.errors)
 			continue
@@ -634,7 +649,7 @@ export function validateAnnexesPatch(
  * additional annexes) and of the Attachment shape each value must have.
  */
 function getFormAnnexesSchema(form: Form): JsonSchemaObject {
-	const annexesSchema = (compile(form) as JsonSchemaObject).properties
+	const annexesSchema = compiledSchema(form).properties
 	if (!isRecord(annexesSchema) || !isRecord(annexesSchema.annexes)) {
 		throw new Error('Compiled form schema has no annexes schema.')
 	}
@@ -655,11 +670,12 @@ function getAnnexSchema(annexesSchema: JsonSchemaObject, annexId: string): JsonS
  * under `annexes.<annexId>`.
  */
 function validateAttachment(
+	form: Form,
 	annexId: string,
 	schema: JsonSchemaObject,
 	value: unknown,
 ): ProgressiveValidationResult<Attachment> {
-	const parsed = jsonSchemaToZod(schema).safeParse(value)
+	const parsed = zodSchemaFor(form, schema).safeParse(value)
 	if (parsed.success) {
 		return success(parsed.data as Attachment)
 	}

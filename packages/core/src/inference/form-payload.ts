@@ -430,9 +430,17 @@ function compileFields(fields: Record<string, FormField>): JsonSchema {
   }
 }
 
+function copyOfDefault(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(copyOfDefault)
+  if (value !== null && typeof value === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copyOfDefault(entry)]))
+  }
+  return value
+}
+
 /** Adds a field's declared default to its compiled value schema. */
 function withDefault(schema: JsonSchema, field: FormField): JsonSchema {
-  if ('default' in field && field.default !== undefined) schema.default = field.default
+  if ('default' in field && field.default !== undefined) schema.default = copyOfDefault(field.default)
   return schema
 }
 
@@ -461,7 +469,7 @@ function compileField(field: FormField): JsonSchema {
         stringSchema.pattern = field.pattern
       }
       if ('default' in field && field.default !== undefined) {
-        stringSchema.default = field.default
+        stringSchema.default = copyOfDefault(field.default)
       }
       return stringSchema
     }
@@ -469,7 +477,7 @@ function compileField(field: FormField): JsonSchema {
     case 'boolean':
       return {
         type: 'boolean',
-        ...('default' in field && field.default !== undefined && { default: field.default }),
+        ...('default' in field && field.default !== undefined && { default: copyOfDefault(field.default) }),
       }
 
     case 'number': {
@@ -486,7 +494,7 @@ function compileField(field: FormField): JsonSchema {
         numberSchema.multipleOf = field.step
       }
       if ('default' in field && field.default !== undefined) {
-        numberSchema.default = field.default
+        numberSchema.default = copyOfDefault(field.default)
       }
       return numberSchema
     }
@@ -527,7 +535,7 @@ function compileField(field: FormField): JsonSchema {
       return {
         type: 'string',
         pattern: ISO_8601_DURATION_PATTERN,
-        ...('default' in field && field.default !== undefined && { default: field.default }),
+        ...('default' in field && field.default !== undefined && { default: copyOfDefault(field.default) }),
       }
 
     case 'enum':
@@ -535,7 +543,7 @@ function compileField(field: FormField): JsonSchema {
         const anyOf = (field.enum as RuntimeEnumOption[]).map((option) => ({ const: option.value }))
         return {
           anyOf,
-          ...('default' in field && field.default !== undefined && { default: field.default }),
+          ...('default' in field && field.default !== undefined && { default: copyOfDefault(field.default) }),
         }
       }
       return { type: 'string' }
@@ -547,7 +555,7 @@ function compileField(field: FormField): JsonSchema {
         format: 'date',
         ...('min' in field && field.min !== undefined && { formatMinimum: field.min }),
         ...('max' in field && field.max !== undefined && { formatMaximum: field.max }),
-        ...('default' in field && field.default !== undefined && { default: field.default }),
+        ...('default' in field && field.default !== undefined && { default: copyOfDefault(field.default) }),
       }
 
     case 'datetime':
@@ -556,7 +564,7 @@ function compileField(field: FormField): JsonSchema {
         format: 'date-time',
         ...('min' in field && field.min !== undefined && { formatMinimum: field.min }),
         ...('max' in field && field.max !== undefined && { formatMaximum: field.max }),
-        ...('default' in field && field.default !== undefined && { default: field.default }),
+        ...('default' in field && field.default !== undefined && { default: copyOfDefault(field.default) }),
       }
 
     case 'time':
@@ -567,7 +575,7 @@ function compileField(field: FormField): JsonSchema {
         pattern: TIME_PATTERN,
         ...('min' in field && field.min !== undefined && { formatMinimum: field.min }),
         ...('max' in field && field.max !== undefined && { formatMaximum: field.max }),
-        ...('default' in field && field.default !== undefined && { default: field.default }),
+        ...('default' in field && field.default !== undefined && { default: copyOfDefault(field.default) }),
       }
 
     // New field types: Selection
@@ -588,7 +596,7 @@ function compileField(field: FormField): JsonSchema {
           schema.maxItems = field.max
         }
         if ('default' in field && field.default !== undefined) {
-          schema.default = field.default
+          schema.default = copyOfDefault(field.default)
         }
         return schema
       }
@@ -606,7 +614,7 @@ function compileField(field: FormField): JsonSchema {
         percentageSchema.maximum = field.max
       }
       if ('default' in field && field.default !== undefined) {
-        percentageSchema.default = field.default
+        percentageSchema.default = copyOfDefault(field.default)
       }
       return percentageSchema
     }
@@ -625,7 +633,7 @@ function compileField(field: FormField): JsonSchema {
         ratingSchema.multipleOf = field.step
       }
       if ('default' in field && field.default !== undefined) {
-        ratingSchema.default = field.default
+        ratingSchema.default = copyOfDefault(field.default)
       }
       return ratingSchema
     }
@@ -654,15 +662,17 @@ function compileField(field: FormField): JsonSchema {
  * JSON Schema for an annex value: the Attachment primitive (`AttachmentSchema`
  * in @asterdoc/schemas). Every annex slot holds exactly one Attachment.
  */
-const ATTACHMENT_SCHEMA: JsonSchema = {
-  type: 'object',
-  properties: {
-    name: { type: 'string', minLength: 1, maxLength: 255 },
-    mimeType: { type: 'string', minLength: 1, maxLength: 100 },
-    checksum: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' },
-  },
-  required: ['name', 'mimeType'],
-  additionalProperties: false,
+function attachmentSchema(): JsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 255 },
+      mimeType: { type: 'string', minLength: 1, maxLength: 100 },
+      checksum: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' },
+    },
+    required: ['name', 'mimeType'],
+    additionalProperties: false,
+  }
 }
 
 /**
@@ -671,7 +681,7 @@ const ATTACHMENT_SCHEMA: JsonSchema = {
  * checked against the Attachment shape; without it, an undeclared id fails.
  */
 function compileAnnexes(annexes: Record<string, FormAnnex>, allowAdditional: boolean): JsonSchema {
-  const additionalProperties = allowAdditional ? ATTACHMENT_SCHEMA : false
+  const additionalProperties = allowAdditional ? attachmentSchema() : false
   const annexEntries = Object.entries(annexes)
   if (annexEntries.length === 0) {
     return { type: 'object', additionalProperties }
@@ -683,7 +693,7 @@ function compileAnnexes(annexes: Record<string, FormAnnex>, allowAdditional: boo
   for (const [annexId, annex] of annexEntries) {
     const description = annex.description || annex.title
     properties[annexId] = {
-      ...ATTACHMENT_SCHEMA,
+      ...attachmentSchema(),
       ...(description !== undefined && { description }),
     }
 
@@ -717,14 +727,11 @@ function partySchema(type: 'person' | 'organization'): JsonSchema {
   }
 }
 
-const PERSON_SCHEMA = partySchema('person')
-const ORGANIZATION_SCHEMA = partySchema('organization')
-
 /**
  * JSON Schema for a party that can be either Person or Organization.
  */
-const ANY_PARTY_SCHEMA: JsonSchema = {
-  anyOf: [PERSON_SCHEMA, ORGANIZATION_SCHEMA],
+function anyPartySchema(): JsonSchema {
+  return { anyOf: [partySchema('person'), partySchema('organization')] }
 }
 
 /**
@@ -736,12 +743,12 @@ const ANY_PARTY_SCHEMA: JsonSchema = {
 function getPartyTypeSchema(partyType: FormParty['partyType']): JsonSchema {
   switch (partyType) {
     case 'person':
-      return PERSON_SCHEMA
+      return partySchema('person')
     case 'organization':
-      return ORGANIZATION_SCHEMA
+      return partySchema('organization')
     case 'any':
     default:
-      return ANY_PARTY_SCHEMA
+      return anyPartySchema()
   }
 }
 
@@ -753,7 +760,6 @@ function getPartyTypeSchema(partyType: FormParty['partyType']): JsonSchema {
  * @returns JSON Schema for validating this party's data
  */
 function compileParty(party: FormParty): JsonSchema {
-  const baseSchema = getPartyTypeSchema(party.partyType)
   const max = party.max ?? 1
 
   // If max > 1, party data can be an array. An empty list counts as an absent
@@ -762,10 +768,10 @@ function compileParty(party: FormParty): JsonSchema {
   if (max > 1) {
     return {
       anyOf: [
-        baseSchema,
+        getPartyTypeSchema(party.partyType),
         {
           type: 'array',
-          items: baseSchema,
+          items: getPartyTypeSchema(party.partyType),
           ...(party.required === true && { minItems: Math.max(party.min ?? 1, 1) }),
           maxItems: max,
         },
@@ -774,7 +780,7 @@ function compileParty(party: FormParty): JsonSchema {
   }
 
   // Single party (max === 1)
-  return baseSchema
+  return getPartyTypeSchema(party.partyType)
 }
 
 /**

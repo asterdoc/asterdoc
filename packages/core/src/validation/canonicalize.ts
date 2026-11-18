@@ -20,6 +20,7 @@ import { regionsProvider as regions } from '@asterdoc/format/regions'
 import type { Form, FormField } from '@asterdoc/types'
 import type { ValidationError } from '@/types'
 import { isSensitiveField } from '@/logic/shared/sensitive-values'
+import { derivedDefinition } from '@/utils/definition-cache'
 
 /** Whether input is a complete value or a value still being filled in. */
 export type CanonicalizationMode = 'progressive' | 'complete'
@@ -354,5 +355,5 @@ function relaxed(field: FormField): FormField {
 export function progressiveForm<F extends Form>(form: F): F {
 	const fields = form.fields ?? {}
 	if (!Object.values(fields).some(hasMask)) return form
-	return { ...form, fields: Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, relaxed(field)])) }
+	return derivedDefinition(form, 'progressive-form', () => ({ ...form, fields: Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, relaxed(field)])) }))
 }

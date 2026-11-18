@@ -3,6 +3,7 @@ import type { Form } from '@asterdoc/types'
 import { compile, type InferFormPayload } from '@/inference'
 import { PHONE_NUMBER_PATTERN } from '@/inference/composite-shapes'
 import { deepClone } from '@/utils/clone'
+import { cachedForDefinition } from '@/utils/definition-cache'
 import { createSafeRegex } from '@/utils/safe-pattern'
 import { compareFormattedTemporal } from '@/utils/temporal-compare'
 import { datetime, time } from '@/primitives'
@@ -310,8 +311,7 @@ export function validateFormData<F extends Form>(
 	data: Record<string, unknown>,
 	options: { locale?: string; mode?: CanonicalizationMode } = {},
 ): ValidationResult<InferFormPayload<F>> {
-	// Compile the form to a JSON Schema
-	const jsonSchema = compile(options.mode === 'progressive' ? progressiveForm(form) : form)
+	const schemaForm = options.mode === 'progressive' ? progressiveForm(form) : form
 
 	// Deep clone data to avoid mutating the original
 	// Handle null/undefined gracefully by defaulting to empty object
@@ -329,8 +329,7 @@ export function validateFormData<F extends Form>(
 		dataCopy = { ...dataCopy, fields: canonical.value }
 	}
 
-	// Build Zod schema from JSON Schema
-	const zodSchema = jsonSchemaToZod(jsonSchema)
+	const zodSchema = cachedForDefinition(schemaForm, 'data-schema', () => jsonSchemaToZod(compile(schemaForm)))
 
 	// Validate the data
 	const result = zodSchema.safeParse(dataCopy)

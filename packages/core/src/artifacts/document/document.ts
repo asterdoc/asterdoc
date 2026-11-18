@@ -24,7 +24,7 @@ import { deepClone } from '@/utils/clone'
 import { toYAML } from '@/serialization/serialization'
 import {
 	assertValidArtifactDefinition,
-	freezeRuntimeDefinition,
+	adoptRuntimeDefinition,
 	snapshotArtifactDefinition,
 	withArtifactMethods,
 	type ArtifactMethods,
@@ -224,8 +224,7 @@ function createRuntimeDocument<D extends Document>(config: RuntimeDocumentConfig
 function createRuntimeDocument<D extends Document>(config: RuntimeDocumentConfig<D>): RuntimeDocument<D>
 function createRuntimeDocument<D extends Document>(config: RuntimeDocumentConfig<D>): RuntimeDocument<D> {
 	const { document: doc, targetLayer, resolver, origin, finalizedAt } = config
-	assertValidArtifactDefinition(doc)
-	freezeRuntimeDefinition(doc)
+	adoptRuntimeDefinition(doc)
 	const migratedFrom = origin?.migratedFrom
 	const storedDocument = (): D => storedDefinition(origin, doc)
 	const contentHash = (): Promise<string> => contentHashOf(storedDocument())
@@ -300,7 +299,7 @@ function createRuntimeDocument<D extends Document>(config: RuntimeDocumentConfig
 
 			clone(): DraftDocument<D> {
 				return createRuntimeDocument({
-					document: structuredClone(doc),
+					document: doc,
 					targetLayer,
 					resolver,
 					origin: structuredClone(origin),
@@ -349,7 +348,7 @@ function createRuntimeDocument<D extends Document>(config: RuntimeDocumentConfig
 
 		clone(): FinalDocument<D> {
 			return createRuntimeDocument({
-				document: structuredClone(doc),
+				document: doc,
 				targetLayer,
 				resolver,
 				origin: structuredClone(origin),

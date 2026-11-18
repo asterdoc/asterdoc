@@ -4,6 +4,15 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+### Core
+
+- A form, document, checklist or bundle instance checks its definition once. Later instances from update, `clone()` or other transitions reuse the frozen definition and its compiled data schema, so `validateLayers` on a large form runs two to four times as fast.
+- `compile(form)` returns a schema that shares no object with the definition or with another result: a field `default` is copied where its schema is built, so editing the schema or the definition does not change the other.
+
+### Expr
+
+- Comparing or type-checking strings no longer throws and catches an error for each value that is not a date, datetime or duration. Results are the same; datetime comparisons on non-datetime strings are faster.
+
 ## [0.14.0] - 2026-11-18
 
 Asterdoc 0.14 makes printing predictable: a form loads with `await form.load(...)`, a render check reports up front any valid value a PDF layer cannot draw, and artifact validation refuses prints that would fail for some accepted value. PDF text draws in the standard PDF fonts, phone fields take a `countryCode`, and schema version 2026-11-17 is added.

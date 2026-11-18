@@ -88,9 +88,10 @@ import { TemplateError } from '@asterdoc/render/text'
 import { canonicalizationError, canonicalizeFieldValues } from '@/validation/canonicalize'
 import { toYAML } from '@/serialization/serialization'
 import { deepClone, deepReadonlyClone } from '@/utils/clone'
+import { derivedDefinition } from '@/utils/definition-cache'
 import {
 	assertValidArtifactDefinition,
-	freezeRuntimeDefinition,
+	adoptRuntimeDefinition,
 	snapshotArtifactDefinition,
 	withArtifactMethods,
 	type ArtifactMethods,
@@ -572,6 +573,10 @@ function makeRuntimeOptionalFields(
 }
 
 function makeRuntimeOptionalForm(formDef: Form): Form {
+	return derivedDefinition(formDef, 'runtime-optional-form', () => buildRuntimeOptionalForm(formDef))
+}
+
+function buildRuntimeOptionalForm(formDef: Form): Form {
 	return {
 		...formDef,
 		fields: makeRuntimeOptionalFields(formDef.fields),
@@ -1449,8 +1454,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 		context,
 		origin,
 	} = config
-	assertValidArtifactDefinition(formDef)
-	freezeRuntimeDefinition(formDef)
+	adoptRuntimeDefinition(formDef)
 	const storedForm = (): F => storedDefinition(origin, formDef)
 
 	// Runtime state is owned by the instance. Guarded mutation methods create a
@@ -2970,12 +2974,10 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 		},
 
 		clone(): RuntimeForm<F> {
-			// The resolver is behavior, not data: it is carried across rather
-			// than cloned, because `structuredClone` cannot copy a function. The
-			// sealed PDF bytes are owned and immutable, so the clone shares them.
-			const { resolver: _bound, print: _loaded, canonicalPdfBytes: sealedBytes, ...cloneable } = config
+			const { form: _frozen, resolver: _bound, print: _loaded, canonicalPdfBytes: sealedBytes, ...cloneable } = config
 			return createRuntimeForm({
 				...structuredClone(cloneable),
+				form: formDef,
 				resolver,
 				print,
 				canonicalPdfBytes: sealedBytes,
@@ -3152,11 +3154,11 @@ function createFormInstance<F extends Form>(
 			const fields = (seed as Record<string, unknown> | undefined)?.fields ?? {}
 			const parties = (seed as Record<string, unknown> | undefined)?.parties ?? {}
 			const annexes = (seed as Record<string, unknown> | undefined)?.annexes ?? {}
-			const fieldsOnlyForm = {
+			const fieldsOnlyForm = derivedDefinition(formDef, 'runtime-optional-fields-form', () => ({
 				...makeRuntimeOptionalForm(formDef),
 				parties: undefined,
 				annexes: undefined,
-			} as Form
+			}) as Form)
 			let validatedParties: Record<string, RuntimeParty | RuntimeParty[]> = {}
 			let validatedAnnexes: Record<string, Attachment> = {}
 			if (Object.keys(parties as Record<string, unknown>).length > 0) {

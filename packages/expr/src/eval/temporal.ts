@@ -10,12 +10,22 @@ const MS_PER_DAY = 86_400_000
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 
-function parse(s: string): Date {
+function parsed(s: string): Date | string {
 	const match = DATE_RE.exec(s)
-	if (!match) throw new EvaluationError('type-error', `Expected a canonical date (YYYY-MM-DD), got ${JSON.stringify(s)}`)
+	if (!match) return `Expected a canonical date (YYYY-MM-DD), got ${JSON.stringify(s)}`
 	const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
-	if (formatDate(d) !== s) throw new EvaluationError('type-error', `Invalid date: ${JSON.stringify(s)}`)
+	if (formatDate(d) !== s) return `Invalid date: ${JSON.stringify(s)}`
 	return d
+}
+
+function parse(s: string): Date {
+	const result = parsed(s)
+	if (typeof result === 'string') throw new EvaluationError('type-error', result)
+	return result
+}
+
+export function isCanonicalDate(s: string): boolean {
+	return typeof parsed(s) !== 'string'
 }
 
 export function validateDate(s: string): string {
@@ -23,29 +33,41 @@ export function validateDate(s: string): string {
 	return s
 }
 
+export function isDateDuration(s: string): boolean {
+	return DURATION_RE.test(s) && s !== 'P'
+}
+
 export function validateDateDuration(s: string): string {
-	if (!DURATION_RE.test(s) || s === 'P') throw new EvaluationError('type-error', `Invalid duration: ${JSON.stringify(s)}`)
+	if (!isDateDuration(s)) throw new EvaluationError('type-error', `Invalid duration: ${JSON.stringify(s)}`)
 	return s
 }
 
+export function isCanonicalDatetime(s: string): boolean {
+	return datetimeIssue(s) === undefined
+}
+
 export function validateDatetime(s: string): string {
+	const issue = datetimeIssue(s)
+	if (issue !== undefined) throw new EvaluationError('type-error', issue)
+	return s
+}
+
+function datetimeIssue(s: string): string | undefined {
 	const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|([+-])(\d{2}):(\d{2}))$/.exec(s)
-	if (!match) {
-		throw new EvaluationError('type-error', `Expected a canonical datetime with an explicit offset, got ${JSON.stringify(s)}`)
-	}
+	if (!match) return `Expected a canonical datetime with an explicit offset, got ${JSON.stringify(s)}`
 	const [, year, month, day, hour, minute, second = '0', fraction = '0', , sign, offsetHour = '0', offsetMinute = '0'] = match
 	const values = [year, month, day, hour, minute, second].map(Number)
 	const [y, mo, d, h, mi, sec] = values
 	if (h! > 23 || mi! > 59 || sec! > 59 || Number(offsetHour) > 23 || Number(offsetMinute) > 59) {
-		throw new EvaluationError('type-error', `Invalid datetime: ${JSON.stringify(s)}`)
+		return `Invalid datetime: ${JSON.stringify(s)}`
 	}
 	const offset = (Number(offsetHour) * 60 + Number(offsetMinute)) * (sign === '-' ? -1 : 1)
 	const expected = Date.UTC(y!, mo! - 1, d!, h!, mi!, sec!, Number(fraction.padEnd(3, '0'))) - offset * 60_000
 	const calendar = new Date(Date.UTC(y!, mo! - 1, d!))
 	if (calendar.getUTCFullYear() !== y || calendar.getUTCMonth() !== mo! - 1 || calendar.getUTCDate() !== d || Date.parse(s) !== expected) {
-		throw new EvaluationError('type-error', `Invalid datetime: ${JSON.stringify(s)}`)
+		return `Invalid datetime: ${JSON.stringify(s)}`
 	}
-	return s
+	return undefined
 }
 
 /** Format a Date as an ISO `YYYY-MM-DD` (UTC). */
@@ -61,12 +83,7 @@ export function formatDate(d: Date): string {
  * or order correctly.
  */
 export function datetimeEpoch(s: string): number | undefined {
-	try {
-		validateDatetime(s)
-	} catch {
-		return undefined
-	}
-	return Date.parse(s)
+	return datetimeIssue(s) === undefined ? Date.parse(s) : undefined
 }
 
 /** Whole days from `a` to `b` (b - a), truncated toward zero. */

@@ -26,7 +26,7 @@ import { toYAML } from '@/serialization/serialization'
 import { deepReadonlyClone } from '@/utils/clone'
 import {
 	assertValidArtifactDefinition,
-	freezeRuntimeDefinition,
+	adoptRuntimeDefinition,
 	snapshotArtifactDefinition,
 	withArtifactMethods,
 	type ArtifactMethods,
@@ -449,8 +449,7 @@ function createRuntimeChecklist<C extends Checklist>(config: RuntimeChecklistCon
 		validateItems = true,
 		completedAt,
 	} = config
-	assertValidArtifactDefinition(checklistDef)
-	freezeRuntimeDefinition(checklistDef)
+	adoptRuntimeDefinition(checklistDef)
 	const migratedFrom = origin?.migratedFrom
 	const storedChecklist = (): C => storedDefinition(origin, checklistDef)
 	const contentHash = (): Promise<string> => contentHashOf(storedChecklist())
@@ -736,7 +735,7 @@ function createRuntimeChecklist<C extends Checklist>(config: RuntimeChecklistCon
 
 			clone(): DraftChecklist<C> {
 				return createRuntimeChecklist({
-					checklist: structuredClone(checklistDef),
+					checklist: checklistDef,
 					origin: structuredClone(origin),
 					items: structuredClone(getAllItems()),
 					targetLayer,
@@ -798,7 +797,7 @@ function createRuntimeChecklist<C extends Checklist>(config: RuntimeChecklistCon
 
 		clone(): CompletedChecklist<C> {
 			return createRuntimeChecklist({
-				checklist: structuredClone(checklistDef),
+				checklist: checklistDef,
 				origin: structuredClone(origin),
 				items: structuredClone(getAllItems()),
 				targetLayer,

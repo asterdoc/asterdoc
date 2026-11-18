@@ -16,7 +16,7 @@ import type { EvaluationContext } from './context'
 import { arityMismatch, DEFAULT_REGISTRY, type FnSignature } from '../registry/registry'
 import { staticPath } from '../ast/paths'
 import { formatChoices, type ExprType } from '../types'
-import { datetimeEpoch, validateDate, validateDateDuration, validateDatetime } from './temporal'
+import { datetimeEpoch, isCanonicalDate, isCanonicalDatetime, isDateDuration } from './temporal'
 import { missingReferences } from '../analyze/missing'
 
 function isValue(value: unknown): value is Value {
@@ -33,9 +33,9 @@ function isValue(value: unknown): value is Value {
 
 function valueMatchesType(value: Value, type: ExprType): boolean {
 	if (type.kind === 'unknown') return true
-	if (value.kind === 'string' && type.kind === 'date') { try { validateDate(value.value); return true } catch { return false } }
-	if (value.kind === 'string' && type.kind === 'datetime') { try { validateDatetime(value.value); return true } catch { return false } }
-	if (value.kind === 'string' && type.kind === 'duration') { try { validateDateDuration(value.value); return true } catch { return false } }
+	if (value.kind === 'string' && type.kind === 'date') return isCanonicalDate(value.value)
+	if (value.kind === 'string' && type.kind === 'datetime') return isCanonicalDatetime(value.value)
+	if (value.kind === 'string' && type.kind === 'duration') return isDateDuration(value.value)
 	if (value.kind === 'string' && type.kind === 'time') return /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?$/.test(value.value)
 	if (type.kind === 'money' || type.kind === 'object') return value.kind === 'object'
 	if (type.kind === 'array') return value.kind === 'array' && value.value.every((item) => valueMatchesType(item, type.element))

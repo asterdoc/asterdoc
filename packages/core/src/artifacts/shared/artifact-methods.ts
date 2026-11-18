@@ -14,7 +14,8 @@ import type { SchemaVersion } from '@asterdoc/schemas'
 import { originFor, serializableArtifact, storedDefinition, type DefinitionOrigin } from '@/artifacts/shared/definition-origin'
 import { contentHashOf } from '@/integrity/seal-integrity'
 import type { ValidateOptions, SerializationOptions } from '@/types'
-import { deepClone, deepFreeze } from '@/utils/clone'
+import { deepClone } from '@/utils/clone'
+import { sealDefinition } from '@/utils/definition-cache'
 
 /**
  * Common artifact methods interface
@@ -117,6 +118,7 @@ export interface ArtifactMethods<T extends Artifact> {
  * validated at their creation time.
  */
 export function assertValidArtifactDefinition<T extends Artifact>(data: T): void {
+	if (adoptedDefinitions.has(data)) return
 	assertCurrentSchemaVersion(data, { required: false })
 	const result = validateDefinition<T>(data)
 	if ('issues' in result && result.issues) {
@@ -140,13 +142,20 @@ export function snapshotArtifactDefinition<T extends Artifact>(data: T): T {
 	return deepClone(data)
 }
 
+const adoptedDefinitions = new WeakSet<Artifact>()
+
 /**
- * Freeze the definition a runtime instance runs on, in place. A runtime is
- * immutable: its definition is a snapshot taken at fill or prepare, and an
- * edit goes through the authoring definition and a new runtime.
+ * Validate the definition a runtime instance runs on, then freeze it deeply in
+ * place. A runtime is immutable: its definition is a snapshot taken at fill or
+ * prepare, and an edit goes through the authoring definition and a new runtime.
+ * A definition adopted once cannot change, so later instances skip the check.
  */
-export function freezeRuntimeDefinition<T extends Artifact>(data: T): T {
-	return Object.isFrozen(data) ? data : deepFreeze(data)
+export function adoptRuntimeDefinition<T extends Artifact>(data: T): T {
+	if (adoptedDefinitions.has(data)) return data
+	assertValidArtifactDefinition(data)
+	sealDefinition(data)
+	adoptedDefinitions.add(data)
+	return data
 }
 
 /**

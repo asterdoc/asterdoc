@@ -41,7 +41,7 @@ import {
 import { toYAML } from '@/serialization/serialization'
 import {
 	assertValidArtifactDefinition,
-	freezeRuntimeDefinition,
+	adoptRuntimeDefinition,
 	snapshotArtifactDefinition,
 	withArtifactMethods,
 	type ArtifactMethods,
@@ -404,8 +404,7 @@ interface RuntimeBundleConfig<B extends Bundle> {
  */
 function createRuntimeBundle<B extends Bundle>(config: RuntimeBundleConfig<B>): RuntimeBundle<B> {
 	const { bundle: bundleDef, contents: contentValues, phase, context, origin, executedAt } = config
-	assertValidArtifactDefinition(bundleDef)
-	freezeRuntimeDefinition(bundleDef)
+	adoptRuntimeDefinition(bundleDef)
 	const storedBundle = (): B => storedDefinition(origin, bundleDef)
 
 	// Build content keys set from bundle definition
@@ -711,7 +710,7 @@ function createRuntimeBundle<B extends Bundle>(config: RuntimeBundleConfig<B>): 
 
 		clone() {
 			return createRuntimeBundle({
-				bundle: structuredClone(bundleDef),
+				bundle: bundleDef,
 				origin: structuredClone(origin),
 				contents: cloneContents(contentValues),
 				phase,
