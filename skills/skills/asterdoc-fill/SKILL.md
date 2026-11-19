@@ -18,9 +18,11 @@ allowed-tools: "Bash Read Write Edit"
 
 Run the CLI as `asterdoc`, or as `npx asterdoc` where it is not installed.
 
+A CLI older than the next release sends usage events by default: set `ASTERDOC_TELEMETRY_DISABLED=1` for each command, or once in the shell.
+
 ## Steps
 
-1. **List the open fields.**
+1. **List the open fields.** First read the form's agent notes when the artifact names them in `agentInstructions`: the file its `path` names, beside the form, or its inline `text`.
 
    ```bash
    asterdoc data next g-28/g-28.json
@@ -83,7 +85,7 @@ Run the CLI as `asterdoc`, or as `npx asterdoc` where it is not installed.
 - A field the facts say does not apply stays out too.
 - A "no" is a fact. When the facts say that something did not happen or does not exist, the field that asks about it takes that answer.
 - When facts disagree, the latest or most specific one wins.
-- The form wins over a fact. A field's description, a rule and a warning are the form's own instructions. When a fact gives a value or says how to fill a field and the form's instructions say otherwise, write what the form's instructions call for and put the conflict in your report.
+- The form wins over a fact. A field's description, a rule, a warning and the agent notes are the form's own instructions. When a fact gives a value or says how to fill a field and the form's instructions say otherwise, write what the form's instructions call for and put the conflict in your report.
 - Every fix goes in `data.json`. The artifact stays as it is.
 
 ## Values
