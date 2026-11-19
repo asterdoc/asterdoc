@@ -64,7 +64,7 @@ An installed reference such as `@acme/w9` works in place of a file path for `val
 
 A bare name to `add` (`asterdoc add invoice`) installs a document component or block and needs a `components.json`; load the `asterdoc-react` skill for it.
 
-Global: `-h` or `asterdoc help <command>` prints help. `-v` prints the version. `--no-telemetry` disables telemetry for one call. `ASTERDOC_NO_UPDATE_CHECK=1` turns off the update check.
+Global: `-h` or `asterdoc help <command>` prints help. `-v` prints the version. `--no-telemetry` keeps telemetry off for one call. `ASTERDOC_NO_UPDATE_CHECK=1` turns off the update check.
 
 ## Author
 
@@ -351,7 +351,7 @@ An unknown key or invalid JSON in the global config stops every command with an 
 | `cache stats` (`info`), `clear`, `invalidate @ns`, `config`, `reset [--clear]` | Registry cache |
 | `reset [-y] [--keep-registries] [--keep-cache]` | Factory reset of global config and cache |
 
-Telemetry is also off with `ASTERDOC_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1`.
+Telemetry is off by default; `ASTERDOC_TELEMETRY=1` or `"telemetry": { "enabled": true }` opts in. `ASTERDOC_TELEMETRY_DISABLED=1`, `DO_NOT_TRACK=1` and `--no-telemetry` keep it off.
 
 ## Errors and fixes
 

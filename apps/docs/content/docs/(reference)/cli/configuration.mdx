@@ -44,8 +44,8 @@ The global config lives at `~/.asterdoc/config.json`. It applies to all projects
 | `cache.ttl` | number | `3600` | Cache time-to-live in seconds |
 | `cache.directory` | string | `"~/.asterdoc/cache"` | Cache storage directory. `~` uses your home directory; relative paths use the directory containing the config file. |
 | `security.allowedContentTypes` | array | — | Content types added to the built-in download defaults. This cannot narrow the defaults |
-| `telemetry.enabled` | boolean | `true` | Set to `false` to turn off [telemetry](#telemetry) |
-| `anonymousId` | string | — | Anonymous telemetry ID. The CLI creates it once and keeps it across resets |
+| `telemetry.enabled` | boolean | — | Set to `true` to opt in to [telemetry](#telemetry). `false` keeps it off, also when `ASTERDOC_TELEMETRY=1` is set |
+| `anonymousId` | string | — | Anonymous telemetry ID. The CLI creates it at the first event it sends, after an opt-in, and keeps it across resets |
 
 The CLI validates this file each time it reads or writes it. A missing file means no settings. If the file is not valid JSON, or has a key or value the schema does not accept, the command stops with an error that names the file and each bad key. The CLI does not change the file; fix it by hand.
 
@@ -103,9 +103,10 @@ The CLI reads these environment variables:
 | Variable | Purpose |
 |----------|---------|
 | `ASTERDOC_NO_UPDATE_CHECK=1` | Turn off the [update check](#update-check) |
-| `ASTERDOC_TELEMETRY_DISABLED=1` | Turn off [telemetry](#telemetry) |
+| `ASTERDOC_TELEMETRY=1` | Opt in to [telemetry](#telemetry) |
+| `ASTERDOC_TELEMETRY_DISABLED=1` | Keep [telemetry](#telemetry) off, also after an opt-in |
 | `ASTERDOC_TELEMETRY_DEBUG=1` | Log telemetry events to the console |
-| `DO_NOT_TRACK=1` | Turn off telemetry (cross-tool standard) |
+| `DO_NOT_TRACK=1` | Keep telemetry off (cross-tool standard) |
 | `ASTERDOC_TELEMETRY_URL` | Send [telemetry](#telemetry) to another origin, such as `https://telemetry-dev.asterdoc.com` |
 | `CI` | Turn off the update check when set |
 | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | Send requests through a [proxy](#proxy-support) |
@@ -189,35 +190,44 @@ export ASTERDOC_NO_UPDATE_CHECK=1
 
 ## Telemetry
 
-The CLI sends anonymous events to one endpoint, `https://telemetry.asterdoc.com/v1/events/anonymous`. The events are `project.initialized`, `artifact.installed`, `registry.added`, and `directory.installed`. Events include the operating system, CPU architecture, Node.js version, and whether the CLI is running in CI. Public-registry installs also include the registry origin, artifact name, artifact version, and artifact kind. For a public-registry install the CLI sends `directory.installed` with those same fields, so directories can count installs. No personal information or artifact content is collected.
+Telemetry is off by default. The CLI sends no usage events until you opt in.
 
-Telemetry can be disabled in three ways:
+When you opt in, the CLI sends anonymous events to one endpoint, `https://telemetry.asterdoc.com/v1/events/anonymous`. The events are `project.initialized`, `artifact.installed`, `registry.added`, and `directory.installed`. Events include the operating system, CPU architecture, Node.js version, and whether the CLI is running in CI. Public-registry installs also include the registry origin, artifact name, artifact version, and artifact kind. For a public-registry install the CLI sends `directory.installed` with those same fields, so directories can count installs. No personal information or artifact content is collected.
 
-**CLI flag** (per invocation):
+Opt in in one of two ways:
+
+**Environment variable:**
 
 ```bash
-asterdoc --no-telemetry add @asterdoc/w9
+export ASTERDOC_TELEMETRY=1
 ```
 
-**Global config** (persistent):
+**Global config** (persistent; `asterdoc configure` sets it):
 
 ```json
 {
   "telemetry": {
-    "enabled": false
+    "enabled": true
   }
 }
 ```
 
-**Environment variables:**
+Each of these keeps telemetry off, also after an opt-in:
+
+| Setting | Scope |
+|---------|-------|
+| `--no-telemetry` | One invocation, as in `asterdoc --no-telemetry add @asterdoc/w9` |
+| `ASTERDOC_TELEMETRY_DISABLED=1` | Environment |
+| `DO_NOT_TRACK=1` | Environment (cross-tool standard) |
+| `"telemetry": { "enabled": false }` | Global config |
+
+An off switch always wins over an opt-in. If the CLI cannot read the global config, it sends nothing.
+
+Two more variables help with development:
 
 | Variable | Purpose |
 |----------|---------|
-| `ASTERDOC_TELEMETRY_DISABLED=1` | Disable telemetry |
-| `DO_NOT_TRACK=1` | Disable telemetry (cross-tool standard) |
 | `ASTERDOC_TELEMETRY_DEBUG=1` | Log telemetry events to console |
 | `ASTERDOC_TELEMETRY_URL` | Send events to another origin, such as `https://telemetry-dev.asterdoc.com` for development |
 
-When multiple settings conflict, the CLI checks in this order: CLI flag, environment variables, global config. Any opt-out at any level disables telemetry entirely.
-
-A registry can disable its own install telemetry with `enableTelemetry: false`, or only the `directory.installed` event with `enableDirectory: false`. The publisher sets both in `registry.config.json`, and [`registry compile`](/cli/commands/registry/compile) writes them to `registry.json`.
+After an opt-in, a registry can still turn off its own install telemetry with `enableTelemetry: false`, or only the `directory.installed` event with `enableDirectory: false`. The publisher sets both in `registry.config.json`, and [`registry compile`](/cli/commands/registry/compile) writes them to `registry.json`.

@@ -35,6 +35,7 @@ describe('CLI telemetry transport', () => {
     config.value = { anonymousId: 'anon-1' }
     fetchMock.mockReset().mockResolvedValue(new Response(null, { status: 202 }))
     vi.stubGlobal('fetch', fetchMock)
+    vi.stubEnv('ASTERDOC_TELEMETRY', '1')
     vi.stubEnv('ASTERDOC_TELEMETRY_DISABLED', '')
     vi.stubEnv('DO_NOT_TRACK', '')
     vi.stubEnv('ASTERDOC_TELEMETRY_URL', '')
@@ -135,31 +136,61 @@ describe('CLI telemetry transport', () => {
     })
   })
 
-  describe('opt-outs stop every event, directory events included', () => {
+  describe('telemetry is opt-in', () => {
     const sendAll = async () => {
       await trackEvent('project.initialized')
       await trackInstall(PUBLIC_REGISTRY, 'w9', '1.2.0', 'form')
       await trackRegistryAdd(PUBLIC_REGISTRY)
     }
 
-    it('sends the baseline when no opt-out is set', async () => {
+    it('sends nothing and writes no anonymous ID when the user did not opt in', async () => {
+      vi.stubEnv('ASTERDOC_TELEMETRY', '')
+      config.value = {}
+      await sendAll()
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(config.value).toEqual({})
+    })
+
+    it.each(['0', 'true', 'yes'])('does not take ASTERDOC_TELEMETRY=%s as an opt-in', async (value) => {
+      vi.stubEnv('ASTERDOC_TELEMETRY', value)
+      await sendAll()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('sends every event when ASTERDOC_TELEMETRY=1 opts in', async () => {
       await sendAll()
       expect(fetchMock).toHaveBeenCalledTimes(3)
     })
 
-    it('honors ASTERDOC_TELEMETRY_DISABLED=1', async () => {
-      vi.stubEnv('ASTERDOC_TELEMETRY_DISABLED', '1')
+    it('sends every event when telemetry.enabled: true in the global config opts in', async () => {
+      vi.stubEnv('ASTERDOC_TELEMETRY', '')
+      config.value = { anonymousId: 'anon-1', telemetry: { enabled: true } }
+      await sendAll()
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    })
+  })
+
+  describe('each off switch wins over an opt-in, directory events included', () => {
+    const sendAll = async () => {
+      await trackEvent('project.initialized')
+      await trackInstall(PUBLIC_REGISTRY, 'w9', '1.2.0', 'form')
+      await trackRegistryAdd(PUBLIC_REGISTRY)
+    }
+    const optedInByConfig = { anonymousId: 'anon-1', telemetry: { enabled: true } }
+
+    it.each([
+      ['ASTERDOC_TELEMETRY_DISABLED', 'ASTERDOC_TELEMETRY=1'],
+      ['DO_NOT_TRACK', 'ASTERDOC_TELEMETRY=1'],
+      ['ASTERDOC_TELEMETRY_DISABLED', 'telemetry.enabled: true'],
+      ['DO_NOT_TRACK', 'telemetry.enabled: true'],
+    ])('%s=1 wins over %s', async (offSwitch, optIn) => {
+      if (optIn.startsWith('telemetry')) config.value = optedInByConfig
+      vi.stubEnv(offSwitch, '1')
       await sendAll()
       expect(fetchMock).not.toHaveBeenCalled()
     })
 
-    it('honors DO_NOT_TRACK=1', async () => {
-      vi.stubEnv('DO_NOT_TRACK', '1')
-      await sendAll()
-      expect(fetchMock).not.toHaveBeenCalled()
-    })
-
-    it('honors telemetry.enabled: false in the global config', async () => {
+    it('telemetry.enabled: false in the global config wins over ASTERDOC_TELEMETRY=1', async () => {
       config.value = { anonymousId: 'anon-1', telemetry: { enabled: false } }
       await sendAll()
       expect(fetchMock).not.toHaveBeenCalled()

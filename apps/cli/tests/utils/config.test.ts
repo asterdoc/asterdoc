@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { ConfigManager, AsterdocRegistryUnavailableError } from '../../src/utils/config.js'
-import { configAllowsTelemetry } from '../../src/utils/telemetry.js'
+import { telemetryOptedIn } from '../../src/utils/telemetry.js'
 
 describe('ConfigManager', () => {
   let tempDir: string
@@ -312,15 +312,24 @@ describe('ConfigManager', () => {
       expect(onDisk.$schema).toBe('https://schema.asterdoc.com/config.json')
     })
 
-    it('honors the documented telemetry opt-out', async () => {
-      await writeRaw(JSON.stringify({ telemetry: { enabled: false } }))
-      expect(configAllowsTelemetry(await configManager.loadGlobalConfig())).toBe(false)
+    it('keeps telemetry off when the saved config does not opt in', async () => {
+      await writeRaw(JSON.stringify({ cache: { ttl: 5 } }))
+      expect(telemetryOptedIn({}, await configManager.loadGlobalConfig())).toBe(false)
+      expect(telemetryOptedIn({}, {})).toBe(false)
     })
 
-    it('allows telemetry when the config does not opt out', async () => {
+    it('turns telemetry on when the saved config opts in', async () => {
       await writeRaw(JSON.stringify({ telemetry: { enabled: true } }))
-      expect(configAllowsTelemetry(await configManager.loadGlobalConfig())).toBe(true)
-      expect(configAllowsTelemetry({})).toBe(true)
+      expect(telemetryOptedIn({}, await configManager.loadGlobalConfig())).toBe(true)
+    })
+
+    it('keeps telemetry off when the saved config opts out, also with ASTERDOC_TELEMETRY=1', async () => {
+      await writeRaw(JSON.stringify({ telemetry: { enabled: false } }))
+      expect(telemetryOptedIn({ ASTERDOC_TELEMETRY: '1' }, await configManager.loadGlobalConfig())).toBe(false)
+    })
+
+    it('keeps telemetry off when the config cannot be read, also with ASTERDOC_TELEMETRY=1', () => {
+      expect(telemetryOptedIn({ ASTERDOC_TELEMETRY: '1' }, undefined)).toBe(false)
     })
 
     it('fails on malformed JSON, naming the file, and leaves the file as it is', async () => {

@@ -32,6 +32,7 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 - `asterdoc validate` ends its text output with a count of warnings per kind, and `--json` gives each warning its `kind` and adds `warningSummary`. `--quiet-warning <kind>`, repeatable, counts a kind but does not list its warnings. The CLI kinds are `checksum-missing` and `sensitive-test-input`, and the `validateLayers` codes.
 - `asterdoc data next` prints the page of each list row: a row field shows the page of each row (`familyName (text, workers[0] page 2, workers[1] page 11)`), a row whose fields all print on the same pages gets one note, and `--json` adds `rowPages` to the list.
 - `asterdoc validate` prints the warnings `validateLayers` gives on fields, under Fields. Before, they were not shown.
+- Telemetry is now opt-in: set `ASTERDOC_TELEMETRY=1` to send usage events.
 - `asterdoc check` explains `React is not defined` instead of printing it. When there is no tsconfig.json above the composition, or the nearest one does not set `compilerOptions.jsx` to `"react-jsx"` or `"react-jsxdev"` (read through `extends`), the error names the composition, the tsconfig and its `jsx` value (or that none was found), and the setting to add. When the tsconfig does set the automatic runtime, the error says that the composition, or a module it imports, uses `React` without importing it.
 
 ### Skills

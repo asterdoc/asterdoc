@@ -17,6 +17,35 @@ describe('CLI configure command', () => {
     expect(output).toMatch(/wizard|configuration|configure/)
   })
 
+  it.each([
+    ['a fresh config', {}, 'disabled'],
+    ['a config that opts in', { telemetry: { enabled: true } }, 'enabled'],
+  ])('shows the telemetry state of %s and keeps it on Enter', async (_name, config, state) => {
+    const home = await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-home-'))
+    try {
+      const configPath = path.join(home, '.asterdoc', 'config.json')
+      await fs.mkdir(path.dirname(configPath), { recursive: true })
+      await fs.writeFile(configPath, JSON.stringify(config))
+
+      const result = await executeCliCommand(['configure'], {
+        env: { HOME: home, NO_COLOR: '1' },
+        input: [
+          { prompt: 'Output format', reply: '\r' },
+          { prompt: 'Directory name', reply: '\r' },
+          { prompt: 'Cache TTL', reply: '\r' },
+          { prompt: `Telemetry (current: ${state})`, reply: '\r' },
+        ],
+      })
+
+      expect(result.exitCode, result.stdout + result.stderr).toBe(0)
+      expect(result.stdout).toMatch(new RegExp(`Telemetry:\\s+${state}`))
+      expect(result.stdout).toContain('No changes made.')
+      expect(JSON.parse(await fs.readFile(configPath, 'utf-8'))).toEqual(config)
+    } finally {
+      await fs.rm(home, { recursive: true, force: true })
+    }
+  })
+
   it('stops on a malformed global config, naming the file and key, and leaves it as it is', async () => {
     const home = await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-home-'))
     try {

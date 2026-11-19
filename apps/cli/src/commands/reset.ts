@@ -158,9 +158,7 @@ export function createResetCommand(): Command {
           cache: {
             ttl: 3600, // 1 hour default
           },
-          telemetry: {
-            enabled: existingTelemetryEnabled ?? true,
-          },
+          ...(existingTelemetryEnabled !== undefined && { telemetry: { enabled: existingTelemetryEnabled } }),
           // Preserve anonymous ID across resets
           ...(existingAnonymousId && { anonymousId: existingAnonymousId }),
         }
@@ -176,7 +174,7 @@ export function createResetCommand(): Command {
         console.log(kleur.gray('  Artifacts directory: artifacts'))
         console.log(kleur.gray('  Cache TTL: 3600s (1 hour)'))
         console.log(kleur.gray('  Cache directory: ~/.asterdoc/cache'))
-        console.log(kleur.gray(`  Telemetry: ${defaultConfig.telemetry?.enabled !== false ? 'enabled' : 'disabled'}`))
+        console.log(kleur.gray(`  Telemetry: ${defaultConfig.telemetry?.enabled === true ? 'enabled' : 'disabled'}`))
         if (existingRegistries && Object.keys(existingRegistries).length > 0) {
           console.log(kleur.gray(`  Registries: ${Object.keys(existingRegistries).length} preserved`))
         } else {

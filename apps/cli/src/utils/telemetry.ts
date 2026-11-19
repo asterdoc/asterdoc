@@ -3,10 +3,14 @@
  *
  * Tracks anonymous CLI usage events. Fire-and-forget — never blocks commands.
  *
- * Opt-out:
- *   - Set `telemetry.enabled: false` in ~/.asterdoc/config.json
- *   - Set `ASTERDOC_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1` env vars
- *   - Pass `--no-telemetry` flag to any command
+ * Telemetry is off by default. To opt in:
+ *   - Set `ASTERDOC_TELEMETRY=1`
+ *   - Or set `telemetry.enabled: true` in ~/.asterdoc/config.json
+ *
+ * Each of these keeps it off, also after an opt-in:
+ *   - `ASTERDOC_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1`
+ *   - `--no-telemetry` on any command
+ *   - `telemetry.enabled: false` in ~/.asterdoc/config.json
  *
  * Destination:
  *   - Every event goes to one host, `https://telemetry.asterdoc.com`. Set
@@ -90,31 +94,27 @@ function isCI(): boolean {
   )
 }
 
-/**
- * Check if telemetry is enabled based on config and env vars
- */
 async function isTelemetryEnabled(): Promise<boolean> {
-  // Never send telemetry in dev mode (running from source)
   if (VERSION === 'dev') return false
-
-  // Env var opt-outs (highest priority)
-  if (process.env.ASTERDOC_TELEMETRY_DISABLED === '1') return false
-  if (process.env.DO_NOT_TRACK === '1') return false
-
-  // Config-based opt-out. A config that cannot be read may hold an opt-out,
-  // so it disables telemetry.
+  let config: GlobalConfig | undefined
   try {
-    return configAllowsTelemetry(await configManager.loadGlobalConfig())
+    config = await configManager.loadGlobalConfig()
   } catch {
-    return false
+    config = undefined
   }
+  return telemetryOptedIn(process.env, config)
 }
 
 /**
- * Whether the global config allows telemetry: only `telemetry.enabled: false` opts out.
+ * Whether the user opted in to telemetry. `ASTERDOC_TELEMETRY=1` or
+ * `telemetry.enabled: true` opts in. `ASTERDOC_TELEMETRY_DISABLED=1`,
+ * `DO_NOT_TRACK=1` and `telemetry.enabled: false` keep it off and win over an
+ * opt-in. A config that cannot be read (`undefined`) keeps it off.
  */
-export function configAllowsTelemetry(config: GlobalConfig): boolean {
-  return config.telemetry?.enabled !== false
+export function telemetryOptedIn(env: NodeJS.ProcessEnv, config: GlobalConfig | undefined): boolean {
+  if (env.ASTERDOC_TELEMETRY_DISABLED === '1' || env.DO_NOT_TRACK === '1') return false
+  if (config === undefined || config.telemetry?.enabled === false) return false
+  return env.ASTERDOC_TELEMETRY === '1' || config.telemetry?.enabled === true
 }
 
 /**

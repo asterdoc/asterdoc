@@ -28,6 +28,8 @@ Performs a factory reset of the CLI by:
 1. Clearing the registry cache (`~/.asterdoc/cache`)
 2. Creating a fresh default configuration (`~/.asterdoc/config.json`)
 
+It keeps your telemetry choice and the anonymous telemetry ID. If you made no telemetry choice, telemetry stays off.
+
 You will be prompted for confirmation unless `--yes` is passed.
 
 ## Examples
@@ -69,11 +71,10 @@ Default settings:
   Artifacts directory: artifacts
   Cache TTL: 3600s (1 hour)
   Cache directory: ~/.asterdoc/cache
-  Telemetry: enabled
+  Telemetry: disabled
 ```
 
 ## See also
 
 - [configure](/cli/commands/configure) - Interactive configuration wizard
 - [cache](/cli/commands/cache) - Manage registry cache
- It rebuilds configuration while preserving the telemetry choice and anonymous telemetry ID.

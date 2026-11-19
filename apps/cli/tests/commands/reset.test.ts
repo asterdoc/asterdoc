@@ -101,6 +101,26 @@ describe('CLI reset command', () => {
       expect(config.cache).toEqual({ ttl: 3600 })
     })
 
+    it('writes no telemetry opt-in and reports telemetry as disabled on a fresh reset', async () => {
+      const result = await executeCliCommand(['reset', '--yes', '--keep-cache'])
+
+      expect(result.exitCode).toBe(0)
+      expect(result.stdout).toContain('Telemetry: disabled')
+      const config = JSON.parse(await fs.readFile(configPath(), 'utf-8'))
+      expect(config).not.toHaveProperty('telemetry')
+      expect(config).not.toHaveProperty('anonymousId')
+    })
+
+    it('keeps a telemetry opt-in through a reset', async () => {
+      await writeConfig(JSON.stringify({ telemetry: { enabled: true } }))
+
+      const result = await executeCliCommand(['reset', '--yes', '--keep-cache'])
+
+      expect(result.exitCode).toBe(0)
+      expect(result.stdout).toContain('Telemetry: enabled')
+      expect(JSON.parse(await fs.readFile(configPath(), 'utf-8')).telemetry).toEqual({ enabled: true })
+    })
+
     it('stops on a malformed config, naming the file, and leaves it as it is', async () => {
       const malformed = '{ "registries": { "@acme": "https://registry.acme.com" }, "enableTelemetry": false }'
       await writeConfig(malformed)

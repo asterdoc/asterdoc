@@ -196,21 +196,21 @@ export function createConfigureCommand(): Command {
       console.log(kleur.gray('─'.repeat(50)))
       console.log()
       console.log(kleur.bold().white('4. Telemetry'))
-      console.log(kleur.gray('   Anonymous usage data helps improve the CLI.'))
+      console.log(kleur.gray('   Off by default. Anonymous usage data helps improve the CLI.'))
       console.log(kleur.gray('   No personal or project data is collected.'))
       console.log()
 
-      const currentTelemetryEnabled = currentConfig.telemetry?.enabled !== false
+      const currentTelemetryEnabled = currentConfig.telemetry?.enabled === true
 
       const { telemetryEnabled } = await prompts({
         type: 'select',
         name: 'telemetryEnabled',
         message: `Telemetry ${kleur.green(`(current: ${currentTelemetryEnabled ? 'enabled' : 'disabled'})`)}`,
         choices: [
+          { title: 'Disabled' + kleur.gray(' — no data sent (default)'), value: false },
           { title: 'Enabled' + kleur.gray(' — help improve the CLI'), value: true },
-          { title: 'Disabled' + kleur.gray(' — no data sent'), value: false },
         ],
-        initial: currentTelemetryEnabled ? 0 : 1,
+        initial: currentTelemetryEnabled ? 1 : 0,
       })
 
       if (telemetryEnabled === undefined) {

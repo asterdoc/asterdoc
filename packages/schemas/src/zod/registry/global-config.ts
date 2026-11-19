@@ -49,7 +49,7 @@ export const GlobalDefaultsSchema = z.strictObject({
  */
 export const TelemetryConfigSchema = z.strictObject({
 	enabled: z.boolean()
-		.describe('Send anonymous CLI usage telemetry. Set to false to opt out. Default: true')
+		.describe('Send anonymous CLI usage telemetry. Telemetry is off by default: set to true to opt in. false keeps it off, also when ASTERDOC_TELEMETRY=1 is set.')
 		.optional(),
 }).meta({
 	title: 'TelemetryConfig',
