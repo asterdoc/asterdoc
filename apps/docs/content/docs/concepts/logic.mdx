@@ -123,6 +123,8 @@ visible: "fields.tier == 'gold' ? fields.optedIn : false"
 
 `==` is equality; `=` is not an operator. `&&` and `||` are not part of the language; write `and` / `or`.
 
+A string is written in single or double quotes. Inside it, the escapes are `\n`, `\t`, `\r`, `\\`, `\'` and `\"`. Any other escape, such as `\d`, is a syntax error, and `asterdoc validate` reports it at the expression. To pass a backslash to `matches()`, write two: `matches(x, '^\\d\\d$')`. In JSON the expression text is itself a JSON string, so each backslash is written twice again (`"^\\\\d"`). A class such as `[0-9]` needs no backslash.
+
 ---
 
 ## Functions
@@ -134,7 +136,7 @@ Strings:
 | `contains(haystack, needle)` | boolean | substring / membership test |
 | `startsWith(value, prefix)` | boolean | |
 | `endsWith(value, suffix)` | boolean | |
-| `matches(value, pattern)` | boolean | bounded regular-expression subset: literals, classes, anchors, and wildcards; no repetition, alternation, assertions, or backreferences |
+| `matches(value, pattern)` | boolean | bounded regular-expression subset: literals, classes, escapes such as `\\d`, anchors, and wildcards; no repetition, alternation, assertions, or backreferences |
 | `trim(value)` | string | |
 | `lower(value)` / `upper(value)` | string | |
 | `length(value)` | number | counts UTF-16 code units |

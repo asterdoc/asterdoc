@@ -118,7 +118,10 @@ export function tokenize(source: string): Token[] {
 				const c = source[offset]!
 				if (c === '\\') {
 					const next = source[offset + 1]
-					value += next === undefined ? '\\' : unescape(next)
+					if (next === undefined) break
+					const decoded = ESCAPES.get(next)
+					if (decoded === undefined) throw new LexError(unknownEscapeMessage(next), pos())
+					value += decoded
 					advance(2)
 					continue
 				}
@@ -185,15 +188,18 @@ export function tokenize(source: string): Token[] {
 	return tokens
 }
 
-function unescape(ch: string): string {
-	switch (ch) {
-		case 'n':
-			return '\n'
-		case 't':
-			return '\t'
-		case 'r':
-			return '\r'
-		default:
-			return ch
-	}
+const ESCAPES: ReadonlyMap<string, string> = new Map([
+	['n', '\n'],
+	['t', '\t'],
+	['r', '\r'],
+	['\\', '\\'],
+	["'", "'"],
+	['"', '"'],
+])
+
+function unknownEscapeMessage(ch: string): string {
+	const shown = ch === '\n' ? '\\ at the end of a line' : `\\${ch}`
+	const keep = ch === '\n' ? '' : ` To keep the backslash, as in a matches() pattern, write \\\\${ch}.`
+	const digits = ch === 'd' ? ' For a digit, the class [0-9] also works.' : ''
+	return `Unknown escape ${shown} in a string. The known escapes are \\n, \\t, \\r, \\\\, \\' and \\".${keep}${digits}`
 }

@@ -44,6 +44,22 @@ describe('a country field', () => {
 		expect((await form()).fill({ fields: { birthCountry: 'United Kingdom' } }).fields.birthCountry).toBe('GB')
 	})
 
+	test('stores XK for Kosovo and MO for Macau, and prints their names', async () => {
+		for (const input of ['Kosovo', 'XK', 'xk', 'XKK', 'XKX', 'RKS']) {
+			expect((await draft()).update({ fields: { birthCountry: input } }).fields.birthCountry).toBe('XK')
+		}
+		for (const input of ['Macau', 'Macao', 'MO']) {
+			expect((await draft()).update({ fields: { birthCountry: input } }).fields.birthCountry).toBe('MO')
+		}
+		const filled = (await draft()).update({ fields: { birthCountry: 'Kosovo', home: { ...address, country: 'Macau' } } })
+		expect(filled.fields.home).toMatchObject({ country: 'MO' })
+		expect(placeDisplayNames(definition.fields, filled.fields)).toEqual({
+			'fields.birthCountry': 'Kosovo',
+			'fields.home.country': 'Macao SAR China',
+		})
+		expect((await errorsOf(async () => (await draft()).update({ fields: { birthCountry: 'Kosova Land' } })))[0]).toMatchObject({ code: 'unknown_country' })
+	})
+
 	test('accepts a name in the input locale through validateFieldInput', async () => {
 		expect((await form()).validateFieldInput({ fieldPath: 'birthCountry', value: 'Allemagne', locale: 'fr-FR' })).toMatchObject({ success: true, value: 'DE' })
 		expect((await form()).validateFieldInput({ fieldPath: 'birthCountry', value: 'Allemagne' })).toMatchObject({ success: false })

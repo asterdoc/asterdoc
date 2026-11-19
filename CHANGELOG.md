@@ -4,6 +4,10 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Expr: a string literal refuses an unknown escape, so an expression that was accepted before is now an artifact error. Before, the backslash was dropped, so `matches(x, '^\d\d$')` matched the letters `dd` and not digits. Now the parse fails with a syntax error that names the escape, and `asterdoc validate` reports it at the rule. The known escapes are `\n`, `\t`, `\r`, `\\`, `\'` and `\"`. To fix a rule, write `\\d` in the expression, or use the class `[0-9]`.
+
 ### Core
 
 - A form, document, checklist or bundle instance checks its definition once. Later instances from update, `clone()` or other transitions reuse the frozen definition and its compiled data schema, so `validateLayers` on a large form runs two to four times as fast.
@@ -23,6 +27,11 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 ### Expr
 
 - Comparing or type-checking strings no longer throws and catches an error for each value that is not a date, datetime or duration. Results are the same; datetime comparisons on non-datetime strings are faster.
+
+### Format
+
+- A country accepts Kosovo: the name `Kosovo`, the code `XK` (user-assigned, in common use, also by U.S. agencies) and the alpha-3 codes `XKK`, `XKX` (EU, IMF) and `RKS` (ICAO passports). It stores as `XK` and prints as `Kosovo`. `COUNTRY_CODES` now holds 250 codes.
+- A country accepts the name `Macau` for `MO`, beside `Macao`.
 
 ## [0.14.0] - 2026-11-18
 

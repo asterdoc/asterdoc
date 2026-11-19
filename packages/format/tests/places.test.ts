@@ -21,9 +21,10 @@ function cldrAlpha3(): Record<string, string> {
 	return Object.fromEntries(Object.entries(mappings).flatMap(([code, entry]) => (entry._alpha3 ? [[code, entry._alpha3]] : [])))
 }
 
-describe('the ISO 3166-1 code list', () => {
-	it('holds the 249 officially assigned alpha-2 codes', () => {
-		expect(Object.keys(COUNTRY_CODES)).toHaveLength(249)
+describe('the country code list', () => {
+	it('holds the 249 officially assigned alpha-2 codes and Kosovo', () => {
+		expect(Object.keys(COUNTRY_CODES)).toHaveLength(250)
+		expect(isCountryCode('XK')).toBe(true)
 	})
 
 	it('pairs every alpha-2 code with the alpha-3 code CLDR records for it', () => {
@@ -31,8 +32,8 @@ describe('the ISO 3166-1 code list', () => {
 		for (const [alpha2, code] of Object.entries(COUNTRY_CODES)) expect([alpha2, code]).toEqual([alpha2, alpha3[alpha2]])
 	})
 
-	it('leaves out former, reserved and user-assigned codes', () => {
-		for (const code of ['YU', 'AN', 'CS', 'SU', 'ZR', 'TP', 'BU', 'DD', 'EU', 'UK', 'XK', 'ZZ', 'AA']) {
+	it('leaves out former, reserved and other user-assigned codes', () => {
+		for (const code of ['YU', 'AN', 'CS', 'SU', 'ZR', 'TP', 'BU', 'DD', 'EU', 'UK', 'XA', 'XZ', 'ZZ', 'AA']) {
 			expect(isCountryCode(code)).toBe(false)
 		}
 	})
@@ -72,6 +73,29 @@ describe('resolveCountry', () => {
 		expect(outcome.candidates[0]).toEqual({ code: 'CA', name: 'Canada' })
 	})
 
+	it('accepts Kosovo by name, alpha-2 code and the alpha-3 codes XKK, XKX and RKS, and prints its name', () => {
+		expect(resolveCountry('Kosovo', { regions })).toEqual({ ok: true, value: 'XK' })
+		expect(resolveCountry('Republic of Kosovo', { regions })).toEqual({ ok: true, value: 'XK' })
+		expect(resolveCountry('xk')).toEqual({ ok: true, value: 'XK' })
+		expect(resolveCountry('XKK')).toEqual({ ok: true, value: 'XK' })
+		expect(resolveCountry('XKX')).toEqual({ ok: true, value: 'XK' })
+		expect(resolveCountry('rks')).toEqual({ ok: true, value: 'XK' })
+		expect(COUNTRY_CODES.XK).toBe('XKK')
+		expect(countryName('XK')).toBe('Kosovo')
+	})
+
+	it('accepts Macau and Macao as names of MO', () => {
+		expect(resolveCountry('Macau', { regions })).toEqual({ ok: true, value: 'MO' })
+		expect(resolveCountry('Macao', { regions })).toEqual({ ok: true, value: 'MO' })
+		expect(resolveCountry('MO')).toEqual({ ok: true, value: 'MO' })
+		expect(resolveCountry('MAC')).toEqual({ ok: true, value: 'MO' })
+	})
+
+	it('still refuses an unknown country name', () => {
+		expect(resolveCountry('Kosova Republic of Nowhere', { regions })).toMatchObject({ ok: false, code: 'unknown_country' })
+		expect(resolveCountry('Macaw', { regions })).toMatchObject({ ok: false, code: 'unknown_country' })
+	})
+
 	it('refuses former ISO 3166-3 codes', () => {
 		expect(resolveCountry('YU', { regions })).toMatchObject({ ok: false, code: 'unknown_country' })
 		expect(resolveCountry('ZAR', { regions })).toMatchObject({ ok: false, code: 'unknown_country' })
@@ -97,6 +121,7 @@ describe('resolveCountry', () => {
 	it('resolves a name shared with a subdivision of the same country or the same territory', () => {
 		expect(resolveCountry('Mexico', { regions })).toEqual({ ok: true, value: 'MX' })
 		expect(resolveCountry('Puerto Rico', { regions })).toEqual({ ok: true, value: 'PR' })
+		expect(resolveCountry('Kosovo', { regions })).toEqual({ ok: true, value: 'XK' })
 	})
 
 	it('refuses a name without the regions provider and still accepts codes', () => {

@@ -36,10 +36,15 @@ array        = "[" [ expression { "," expression } ] "]" ;
 
 identifier   = ( letter | "_" ) { letter | digit | "_" } ;
 number       = digit { digit } [ "." digit { digit } ] ;
-string       = '"' { character } '"' | "'" { character } "'" ;
+string       = '"' { character | escape } '"' | "'" { character | escape } "'" ;
+escape       = "\\" ( "n" | "t" | "r" | "\\" | "'" | '"' ) ;
 ```
 
 Notes:
+
+- A string literal knows six escapes: `\n`, `\t`, `\r`, `\\`, `\'` and `\"`.
+  Any other backslash pair is a syntax error. Write `\\d` to pass `\d` to
+  `matches()`.
 
 - `+` is polymorphic: numeric addition or string concatenation, resolved by
   operand type during checking and evaluation.

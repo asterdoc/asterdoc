@@ -145,7 +145,7 @@ The complete builtin set (`DEFAULT_SIGNATURES` in `@asterdoc/expr`). Any other n
 | `trim(value)` | string | |
 | `lower(value)` | string | |
 | `upper(value)` | string | |
-| `matches(value, pattern)` | boolean | Regex test over a bounded subset: literals, classes `[A-Z]`, anchors `^ $`, `.`, escapes `\d`. Repetition `+ * ? {n}`, alternation `\|`, groups starting `(?`, and backreferences fail with `limit-exceeded`. `validate` does not catch them; the fill does. Pattern at most 512 chars, input at most 10,000. |
+| `matches(value, pattern)` | boolean | Regex test over a bounded subset: literals, classes `[A-Z]`, anchors `^ $`, `.`, escapes such as `\d`, written `\\d` in the expression (`'^\\d\\d$'`); one backslash is a syntax error. `[0-9]` needs no backslash. Repetition `+ * ? {n}`, alternation `\|`, groups starting `(?`, and backreferences fail with `limit-exceeded`. `validate` does not catch them; the fill does. Pattern at most 512 chars, input at most 10,000. |
 | `isEmpty(value)` | boolean | `true` for `null`, `''`, or `[]`. |
 | `isNotEmpty(value)` | boolean | The negation of `isEmpty`. |
 | `length(value)` | number | UTF-16 code units of a string, or elements of an array (list rows, multiselect choices). `0` for `null`. |

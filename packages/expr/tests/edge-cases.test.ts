@@ -91,7 +91,6 @@ describe('lexer — escapes and bad input', () => {
 	it('decodes escape sequences', () => {
 		expect(tokenize('"a\\nb"')[0]!.value).toBe('a\nb')
 		expect(tokenize("'it\\'s'")[0]!.value).toBe("it's")
-		expect(tokenize('"a\\xb"')[0]!.value).toBe('axb') // unknown escape passes through
 	})
 
 	it('reports an unexpected character as a syntax error', () => {

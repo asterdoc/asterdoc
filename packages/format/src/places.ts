@@ -6,17 +6,24 @@ export type { RegionsProvider, Subdivision } from '@asterdoc/types'
 const ISO_3166_1 =
 	'ADAND,AEARE,AFAFG,AGATG,AIAIA,ALALB,AMARM,AOAGO,AQATA,ARARG,ASASM,ATAUT,AUAUS,AWABW,AXALA,AZAZE,BABIH,BBBRB,BDBGD,BEBEL,BFBFA,BGBGR,BHBHR,BIBDI,BJBEN,BLBLM,BMBMU,BNBRN,BOBOL,BQBES,BRBRA,BSBHS,BTBTN,BVBVT,BWBWA,BYBLR,BZBLZ,CACAN,CCCCK,CDCOD,CFCAF,CGCOG,CHCHE,CICIV,CKCOK,CLCHL,CMCMR,CNCHN,COCOL,CRCRI,CUCUB,CVCPV,CWCUW,CXCXR,CYCYP,CZCZE,DEDEU,DJDJI,DKDNK,DMDMA,DODOM,DZDZA,ECECU,EEEST,EGEGY,EHESH,ERERI,ESESP,ETETH,FIFIN,FJFJI,FKFLK,FMFSM,FOFRO,FRFRA,GAGAB,GBGBR,GDGRD,GEGEO,GFGUF,GGGGY,GHGHA,GIGIB,GLGRL,GMGMB,GNGIN,GPGLP,GQGNQ,GRGRC,GSSGS,GTGTM,GUGUM,GWGNB,GYGUY,HKHKG,HMHMD,HNHND,HRHRV,HTHTI,HUHUN,IDIDN,IEIRL,ILISR,IMIMN,ININD,IOIOT,IQIRQ,IRIRN,ISISL,ITITA,JEJEY,JMJAM,JOJOR,JPJPN,KEKEN,KGKGZ,KHKHM,KIKIR,KMCOM,KNKNA,KPPRK,KRKOR,KWKWT,KYCYM,KZKAZ,LALAO,LBLBN,LCLCA,LILIE,LKLKA,LRLBR,LSLSO,LTLTU,LULUX,LVLVA,LYLBY,MAMAR,MCMCO,MDMDA,MEMNE,MFMAF,MGMDG,MHMHL,MKMKD,MLMLI,MMMMR,MNMNG,MOMAC,MPMNP,MQMTQ,MRMRT,MSMSR,MTMLT,MUMUS,MVMDV,MWMWI,MXMEX,MYMYS,MZMOZ,NANAM,NCNCL,NENER,NFNFK,NGNGA,NINIC,NLNLD,NONOR,NPNPL,NRNRU,NUNIU,NZNZL,OMOMN,PAPAN,PEPER,PFPYF,PGPNG,PHPHL,PKPAK,PLPOL,PMSPM,PNPCN,PRPRI,PSPSE,PTPRT,PWPLW,PYPRY,QAQAT,REREU,ROROU,RSSRB,RURUS,RWRWA,SASAU,SBSLB,SCSYC,SDSDN,SESWE,SGSGP,SHSHN,SISVN,SJSJM,SKSVK,SLSLE,SMSMR,SNSEN,SOSOM,SRSUR,SSSSD,STSTP,SVSLV,SXSXM,SYSYR,SZSWZ,TCTCA,TDTCD,TFATF,TGTGO,THTHA,TJTJK,TKTKL,TLTLS,TMTKM,TNTUN,TOTON,TRTUR,TTTTO,TVTUV,TWTWN,TZTZA,UAUKR,UGUGA,UMUMI,USUSA,UYURY,UZUZB,VAVAT,VCVCT,VEVEN,VGVGB,VIVIR,VNVNM,VUVUT,WFWLF,WSWSM,YEYEM,YTMYT,ZAZAF,ZMZMB,ZWZWE'
 
+const USER_ASSIGNED = 'XKXKK'
+
 /**
- * The ISO 3166-1 code list: every officially assigned alpha-2 code with its
- * alpha-3 code. Former codes (ISO 3166-3) and reserved codes are not in it.
+ * The country code list: every officially assigned ISO 3166-1 alpha-2 code
+ * with its alpha-3 code, plus `XK` (`XKK`) for Kosovo, a user-assigned code in
+ * common use, also by U.S. agencies. Input also takes `XKX` (EU, IMF) and
+ * `RKS` (ICAO passports) for Kosovo. Former codes (ISO 3166-3) and reserved
+ * codes are not in it.
  */
 export const COUNTRY_CODES: Readonly<Record<string, string>> = Object.freeze(
-	Object.fromEntries(ISO_3166_1.split(',').map((entry) => [entry.slice(0, 2), entry.slice(2)])),
+	Object.fromEntries(`${ISO_3166_1},${USER_ASSIGNED}`.split(',').map((entry) => [entry.slice(0, 2), entry.slice(2)])),
 )
 
-const ALPHA3_TO_ALPHA2: ReadonlyMap<string, string> = new Map(
-	Object.entries(COUNTRY_CODES).map(([alpha2, alpha3]) => [alpha3, alpha2]),
-)
+const ALPHA3_TO_ALPHA2: ReadonlyMap<string, string> = new Map([
+	...Object.entries(COUNTRY_CODES).map(([alpha2, alpha3]) => [alpha3, alpha2] as const),
+	['XKX', 'XK'],
+	['RKS', 'XK'],
+])
 
 const COUNTRY_ALIASES: Readonly<Record<string, readonly string[]>> = {
 	'USA': ['US'],
@@ -66,6 +73,8 @@ const COUNTRY_ALIASES: Readonly<Record<string, readonly string[]>> = {
 	'United Republic of Tanzania': ['TZ'],
 	'Federated States of Micronesia': ['FM'],
 	'Keeling Islands': ['CC'],
+	'Macau': ['MO'],
+	'Republic of Kosovo': ['XK'],
 }
 
 const DUAL_CODED_SUBDIVISIONS: Readonly<Record<string, string>> = {
@@ -93,6 +102,7 @@ const DUAL_CODED_SUBDIVISIONS: Readonly<Record<string, string>> = {
 	'NL-SX': 'SX',
 	'NO-21': 'SJ',
 	'NO-22': 'SJ',
+	'RS-25': 'XK',
 	'US-AS': 'AS',
 	'US-GU': 'GU',
 	'US-MP': 'MP',
