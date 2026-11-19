@@ -330,6 +330,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
   // What the SDK's validateLayers() finds in the files: an unreadable file,
   // template expressions, and PDF binding keys and fit. A file already
   // reported as not found is not reported again.
+  const fieldIssues: ValidationIssue[] = []
   if (!options.schemaOnly && !options.checksumOnly && hasValue && !fromStdin) {
     const checked = await validateLayers(parsed, { resolver: createFsResolver({ root: baseDir }) })
     const found = [
@@ -338,6 +339,10 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     ]
     for (const { issue, severity } of found) {
       const [root, key] = (issue.path ?? []).map((segment) => String(segment))
+      if (root === 'fields') {
+        fieldIssues.push({ message: issue.message, path: issue.path?.map((segment) => String(segment)), severity })
+        continue
+      }
       const check = root === 'layers'
         ? layerChecks.find((candidate) => candidate.key === key)
         : contentRefChecks.find((candidate) => candidate.field === root)
@@ -355,6 +360,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     ...schemaIssues,
     ...layerChecks.flatMap((c) => c.issues),
     ...contentRefChecks.flatMap((c) => c.issues),
+    ...fieldIssues,
     ...testChecks.flatMap((c) => c.issues),
   ]
   const hasErrors = allIssues.some((i) => i.severity === 'error')
@@ -366,6 +372,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     schemaIssues,
     layerChecks,
     contentRefChecks,
+    fieldIssues,
     testChecks,
     layersSkipped,
     layersSkipReason,
@@ -424,6 +431,7 @@ interface ResultContext {
   schemaIssues: ValidationIssue[]
   layerChecks: LayerCheckResult[]
   contentRefChecks: ContentRefCheckResult[]
+  fieldIssues: ValidationIssue[]
   testChecks: TestCheckResult[]
   layersSkipped: boolean
   layersSkipReason?: string
@@ -443,7 +451,7 @@ function buildJsonPayload(context: ResultContext): Record<string, unknown> {
   const layerIssues = context.layerChecks.flatMap((c) => c.issues)
   const contentRefIssues = context.contentRefChecks.flatMap((c) => c.issues)
   const testIssues = context.testChecks.flatMap((c) => c.issues)
-  const allIssues = [...context.schemaIssues, ...layerIssues, ...contentRefIssues, ...testIssues]
+  const allIssues = [...context.schemaIssues, ...layerIssues, ...contentRefIssues, ...context.fieldIssues, ...testIssues]
 
   const payload = {
     ok: context.ok,
@@ -612,6 +620,15 @@ function printHumanResult(context: ResultContext): void {
     }
   }
 
+  if (context.fieldIssues.length > 0) {
+    console.log('')
+    console.log(kleur.bold('Fields:'))
+    for (const issue of context.fieldIssues) {
+      const line = `  ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
+      console.log(issue.severity === 'error' ? kleur.red(line) : kleur.yellow(line))
+    }
+  }
+
   if (context.testChecks.length > 0) {
     console.log('')
     console.log(kleur.bold('Tests:'))
@@ -634,6 +651,7 @@ function printHumanResult(context: ResultContext): void {
       ...context.schemaIssues,
       ...context.layerChecks.flatMap((c) => c.issues),
       ...context.contentRefChecks.flatMap((c) => c.issues),
+      ...context.fieldIssues,
       ...context.testChecks.flatMap((c) => c.issues),
     ].filter((i) => i.severity === 'warning').length
 

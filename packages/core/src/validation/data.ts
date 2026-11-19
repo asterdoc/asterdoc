@@ -223,6 +223,10 @@ const PATTERN_MESSAGES = new Map([
 	[`/${PHONE_NUMBER_PATTERN}/`, 'Must be the full international number with no spaces or marks: +, the country code, the national number, such as +14155552671'],
 ])
 
+function quotedOption(value: unknown): string {
+	return typeof value === 'string' ? JSON.stringify(value) : String(value)
+}
+
 /**
  * Map a single Zod issue to ValidationError format.
  */
@@ -262,7 +266,7 @@ export function mapZodIssueToValidationError(
 	} else if (issue.code === 'invalid_value') {
 		const valueIssue = issue as { values?: unknown[] }
 		if (valueIssue.values) {
-			message = `Must be one of: ${valueIssue.values.join(', ')}`
+			message = `Must be one of: ${valueIssue.values.map(quotedOption).join(', ')}`
 		}
 	} else if (issue.code === 'invalid_union') {
 		const unionIssue = issue as { errors?: Array<Array<{ values?: unknown[] }>> }
@@ -273,7 +277,7 @@ export function mapZodIssueToValidationError(
 			)
 		const uniqueValues = Array.from(new Set(unionValues))
 		if (uniqueValues.length > 0) {
-			message = `Must be one of: ${uniqueValues.join(', ')}`
+			message = `Must be one of: ${uniqueValues.map(quotedOption).join(', ')}`
 		}
 	} else if (issue.code === 'unrecognized_keys') {
 		const keysIssue = issue as { keys?: string[] }

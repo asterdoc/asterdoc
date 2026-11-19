@@ -16,6 +16,7 @@ import {
   type ValidationError,
 } from '@asterdoc/core'
 import type { FormData } from '@asterdoc/types'
+import kleur from 'kleur'
 
 type RuleValidationResult = FormValidationResult['rules']['errors'][number]
 
@@ -27,11 +28,14 @@ export interface FilledDraft {
   values: FilledPayload
 }
 
-export type PayloadValidationResult =
-  | ({ success: true } & FilledDraft)
-  | { success: false; errors: ValidationError[]; ruleErrors: RuleValidationResult[] }
+export interface RuleWarning {
+  ruleId: string
+  message: string
+}
 
-type PayloadFailure = Extract<PayloadValidationResult, { success: false }>
+type PayloadFailure = { success: false; errors: ValidationError[]; ruleErrors: RuleValidationResult[] }
+
+export type PayloadValidationResult = ({ success: true } & FilledDraft | PayloadFailure) & { warnings: RuleWarning[] }
 
 /** The payload of a draft: complete or not, each value in it was accepted. */
 export type DraftValidationResult =
@@ -63,15 +67,22 @@ export function batchProblems(batch: FillBatch): FillBatchProblem[] {
 /** Fill the loaded form with the payload and validate it, as the SDK does: whether the data matches the artifact. */
 export function validateFormPayload(instance: FormInstance<Form>, payload: Record<string, unknown>): PayloadValidationResult {
   const filled = instance.safeFill(payload as never)
-  if (!filled.success) return fillFailure(filled.error)
+  if (!filled.success) return { ...fillFailure(filled.error), warnings: [] }
 
   const draft = filled.data
   const result = draft.validate()
+  const warnings = result.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' }))
   if (!result.valid) {
-    return { success: false, errors: result.errors, ruleErrors: result.rules.errors }
+    return { success: false, errors: result.errors, ruleErrors: result.rules.errors, warnings }
   }
 
-  return { success: true, ...filledDraft(draft) }
+  return { success: true, ...filledDraft(draft), warnings }
+}
+
+export function printRuleWarnings(warnings: readonly RuleWarning[], print: (line: string) => void): void {
+  if (warnings.length === 0) return
+  print(kleur.yellow('Warnings (the form accepts these values, but each is probably wrong: check it against the facts):'))
+  for (const warning of warnings) print(`  - rules.${warning.ruleId}: ${warning.message}`)
 }
 
 const TARGET_ROOTS = { field: 'fields', party: 'parties', annex: 'annexes' } as const

@@ -202,7 +202,7 @@ The value is `P[n]Y[n]M[n]W[n]DT[n]H[n]M[n]S` with at least one component: `P1Y`
 | `enum` | `{ value: string \| number, label?: string }[]` | Required. At least one option, each with a distinct `value`. `label` is 1-200 characters. |
 | `default` | string or number | Must equal one option's `value` |
 
-Fill with the option's `value`, not its label. The JSON type must match: with `{ "value": 2 }`, `"2"` fails.
+Fill with the option's `value`, not its label. The JSON type must match: with `{ "value": 2 }`, `"2"` fails. A string that equals one option's `value` after the spaces at its ends are removed is stored as that option's `value`: with the option `" TX"`, `"TX"` is stored as `" TX"`. A string that matches two options so is refused. A refusal quotes each option: `Must be one of: " TX", " NY"`.
 
 ```json schema=fields
 "employmentStatus": {
@@ -222,11 +222,11 @@ Fill with the option's `value`, not its label. The JSON type must match: with `{
 | Property | Type | Description |
 |----------|------|-------------|
 | `enum` | `{ value, label? }[]` | Required. At least one option, each with a distinct `value`. |
-| `min` | integer >= 0 | Minimum number of selections |
+| `min` | integer >= 0 | Minimum number of selections in a given value. An absent value passes: add `required` to refuse it. |
 | `max` | integer >= 0 | Maximum number of selections |
 | `default` | `(string \| number)[]` | Each value must equal one option's `value` |
 
-Fill with an array of option values. Duplicates fail with `Array items must be unique`.
+Fill with an array of option values. Duplicates fail with `Array items must be unique`. Each value matches an option as an enum value does.
 
 ```json schema=fields
 "services": {
@@ -294,7 +294,7 @@ A `country` value is stored as the alpha-2 code; a `region` value as the full IS
 | `allowedTypes` | string[] | The values the fill value's `type` may take |
 | `default` | identification object | Default value |
 
-`type` and `number` are required. `issueDate` and `expiryDate` are `YYYY-MM-DD`. With `allowedTypes: ["passport"]`, `{ "type": "ssn", ... }` fails with `Must be one of: passport`. An identification field is sensitive unless it sets `sensitive: false`.
+`type` and `number` are required. `issueDate` and `expiryDate` are `YYYY-MM-DD`. With `allowedTypes: ["passport"]`, `{ "type": "ssn", ... }` fails with `Must be one of: "passport"`. An identification field is sensitive unless it sets `sensitive: false`.
 
 ```json schema=fields
 "governmentId": { "type": "identification", "label": "Government ID", "allowedTypes": ["passport", "drivers_license"] }
@@ -335,7 +335,7 @@ Fill value: `{ "emergencyContact": { "name": "Ann Lee", "phone": { "number": "+1
 | Property | Type | Description |
 |----------|------|-------------|
 | `item` | field | Required. The definition of each entry, any type. |
-| `minItems` | integer ≥ 0 | Minimum entries |
+| `minItems` | integer ≥ 0 | Minimum entries in a given list. An absent list passes: add `required` to refuse it. `asterdoc validate` warns on a list with `minItems` of 1 or more and no `required`, and on such a multiselect `min`. |
 | `maxItems` | integer ≥ 0 | Maximum entries |
 
 The fill value is an array of `item` values. To total or test rows in an expression, load [logic.md § List aggregates](./logic.md#list-aggregates).

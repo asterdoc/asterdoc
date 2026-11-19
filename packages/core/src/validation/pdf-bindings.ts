@@ -57,8 +57,18 @@ function bindingProblems(form: Form, bindingKey: string, value: BindingValue, ch
     }
   }
   const problem = bindingFormatProblem(form, parsed) ?? bindingPartProblem(form, parsed)
-  const found = problem ? `Binding ${JSON.stringify(parsed.path)} ${problem}` : maskGroupProblem(form, parsed)
+  const found = problem ? `Binding ${JSON.stringify(parsed.path)} ${problem}` : maskGroupProblem(form, parsed) ?? defOptionProblem(form, parsed)
   return found ? [found] : []
+}
+
+function defOptionProblem(form: Form, parsed: ParsedPdfBinding): string | undefined {
+  for (const part of parsed.parts) {
+    if (part.qualifier === undefined || splitPartIndex(part.qualifier) !== undefined || !part.path.startsWith('defs.')) continue
+    const name = part.path.slice('defs.'.length)
+    if (form.defs?.[name]?.type === 'boolean') continue
+    return `Binding ${JSON.stringify(parsed.path)} tests the option ${JSON.stringify(part.qualifier)} of the computed value ${part.path}, and a box bound so never prints: only an enum or multiselect field has options. Bind the box to a boolean def instead, such as { "type": "boolean", "value": "<the expression of ${name}> == '${part.qualifier}'" }`
+  }
+  return undefined
 }
 
 function maskGroupProblem(form: Form, parsed: ParsedPdfBinding): string | undefined {

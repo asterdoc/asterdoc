@@ -9,7 +9,7 @@ import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
 import { loadFormFile } from '../../utils/load-form.js'
 import { parseDataInput, toFormPayload } from '../../utils/data-input.js'
 import { loadValidatedArtifact } from '../../utils/artifact-file.js'
-import { batchProblems } from '../../utils/validate-data.js'
+import { batchProblems, printRuleWarnings } from '../../utils/validate-data.js'
 
 interface NextOptions {
   data?: string
@@ -55,16 +55,56 @@ async function pageSource(form: Form, baseDir: string, requested: string | undef
 function targetPages(target: FillBatchTarget, source: PageSource | undefined): number[] | undefined {
   if (!source) return undefined
   const root = target.kind === 'party' ? `parties.${target.key}` : target.kind === 'annex' ? `annexes.${target.key}` : target.key
-  const pages = new Set<number>()
-  for (const [path, found] of source.byPath) {
-    if (path === root || path.startsWith(`${root}.`) || path.startsWith(`${root}[`)) for (const page of found) pages.add(page)
-  }
-  return pages.size === 0 ? undefined : [...pages].sort((a, b) => a - b)
+  const pages = pagesUnder(source.byPath, root)
+  return pages.length === 0 ? undefined : pages
+}
+
+function pageList(pages: number[]): string {
+  return pages.length === 1 ? `page ${pages[0]}` : `pages ${pages.join(', ')}`
 }
 
 function pageText(pages: number[] | undefined): string {
-  if (!pages) return ''
-  return pages.length === 1 ? `, page ${pages[0]}` : `, pages ${pages.join(', ')}`
+  return pages ? `, ${pageList(pages)}` : ''
+}
+
+interface RowPages {
+  path: string
+  pages: number[]
+  fields?: Record<string, number[]>
+}
+
+function samePages(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((page, index) => page === b[index])
+}
+
+function pagesUnder(byPath: Map<string, number[]>, root: string): number[] {
+  const pages = new Set<number>()
+  for (const [path, found] of byPath) {
+    if (path === root || path.startsWith(`${root}.`) || path.startsWith(`${root}[`)) for (const page of found) pages.add(page)
+  }
+  return [...pages].sort((a, b) => a - b)
+}
+
+function listRowPages(target: FillBatchTarget, source: PageSource | undefined): RowPages[] | undefined {
+  if (!source || target.kind !== 'field' || target.item === undefined) return undefined
+  const prefix = `${target.key}[`
+  const indexes = new Set<number>()
+  for (const path of source.byPath.keys()) {
+    if (!path.startsWith(prefix)) continue
+    const index = Number.parseInt(path.slice(prefix.length), 10)
+    if (Number.isInteger(index) && path.startsWith(`${prefix}${index}]`)) indexes.add(index)
+  }
+  if (indexes.size === 0) return undefined
+  return [...indexes].sort((a, b) => a - b).map((index) => {
+    const path = `${target.key}[${index}]`
+    const pages = pagesUnder(source.byPath, path)
+    const fields = Object.fromEntries(
+      (target.rows ?? []).map((field) => [field.key, pagesUnder(source.byPath, `${path}.${field.key}`)] as const).filter(([, found]) => found.length > 0)
+    )
+    const bound = Object.values(fields)
+    const shared = bound.every((found) => samePages(found, pages))
+    return shared ? { path, pages } : { path, pages, fields }
+  })
 }
 
 interface Problem {
@@ -118,25 +158,54 @@ function constraintText(target: FillBatchTarget): string | undefined {
     .join(', ')
 }
 
-function headLine(target: FillBatchTarget, pages: number[] | undefined, about: string[]): string {
+function headLine(target: FillBatchTarget, pages: number[] | undefined, about: string[], pageNote = pageText(pages)): string {
   const kind = target.kind === 'field' ? target.type ?? 'field' : `${target.kind}${target.type ? `, ${target.type}` : ''}`
-  const head = `  ${target.required ? '[required] ' : ''}${target.key} (${kind}${pageText(pages)})`
+  const head = `  ${target.required ? '[required] ' : ''}${target.key} (${kind}${pageNote})`
   const text = about.filter((part) => part !== '').join(' — ')
   return text === '' ? head : `${head}: ${text}`
 }
 
 const ROW_INDENT = '      '
 
-function rowLines(target: FillBatchTarget, printed: OptionSets): string[] {
+function rowFieldPageNote(field: FillBatchTarget, rowPages: RowPages[] | undefined): string {
+  const notes = (rowPages ?? []).flatMap((row) => {
+    const found = row.fields?.[field.key]
+    return found === undefined ? [] : [`${row.path} ${pageList(found)}`]
+  })
+  return notes.length === 0 ? '' : `, ${notes.join(', ')}`
+}
+
+function rowIndex(path: string): number {
+  return Number(/\[(\d+)\]$/.exec(path)![1])
+}
+
+function sharedRowText(rowPages: RowPages[] | undefined): string | undefined {
+  const rows = rowPages ?? []
+  const pages = [...new Set(rows.flatMap((row) => row.pages))].sort((a, b) => a - b)
+  if (rows.every((row) => row.fields === undefined && samePages(row.pages, pages))) return undefined
+  const runs: RowPages[][] = []
+  for (const row of rows.filter((candidate) => candidate.fields === undefined)) {
+    const run = runs.at(-1)
+    const last = run?.at(-1)
+    if (run && last && rowIndex(row.path) === rowIndex(last.path) + 1 && samePages(row.pages, last.pages)) run.push(row)
+    else runs.push([row])
+  }
+  if (runs.length === 0) return undefined
+  return runs.map((run) => `${run.length === 1 ? run[0]!.path : `${run[0]!.path} to [${rowIndex(run.at(-1)!.path)}]`} ${pageList(run[0]!.pages)}`).join(', ')
+}
+
+function rowLines(target: FillBatchTarget, printed: OptionSets, rowPages: RowPages[] | undefined): string[] {
   if (target.kind === 'party' || target.item === undefined) return []
-  if (target.rows === undefined) return [`      rows: ${target.item}`]
+  const shared = sharedRowText(rowPages)
+  if (target.rows === undefined) return [`      rows: ${target.item}${shared === undefined ? '' : ` (${shared})`}`]
   return [
     '      rows: one object for each row, with these fields:',
-    ...target.rows.flatMap((field) => targetLines(field, undefined, printed).map((line) => `${ROW_INDENT}${line}`)),
+    ...(shared === undefined ? [] : [`      every field of the row prints on: ${shared}`]),
+    ...target.rows.flatMap((field) => targetLines(field, undefined, printed, rowFieldPageNote(field, rowPages)).map((line) => `${ROW_INDENT}${line}`)),
   ]
 }
 
-function targetLines(target: FillBatchTarget, pages: number[] | undefined, printed: OptionSets): string[] {
+function targetLines(target: FillBatchTarget, pages: number[] | undefined, printed: OptionSets, pageNote?: string, rowPages?: RowPages[]): string[] {
   const details: Array<[string, string | undefined]> = [
     ['shape', target.shape],
     ['prints', target.prints === undefined ? undefined : `${target.prints.join(', ')} (the form prints these: give each one${target.type === 'any' ? ' that the kind of the party has' : ''})`],
@@ -146,10 +215,10 @@ function targetLines(target: FillBatchTarget, pages: number[] | undefined, print
     ['input', target.input],
   ]
   return [
-    headLine(target, pages, [target.label ?? '', target.description ?? '']),
+    headLine(target, pages, [target.label ?? '', target.description ?? ''], pageNote),
     ...optionLines(target, printed),
     ...details.flatMap(([label, text]) => (text === undefined ? [] : [`      ${label}: ${text}`])),
-    ...rowLines(target, printed),
+    ...rowLines(target, printed, rowPages),
   ]
 }
 
@@ -202,7 +271,7 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
     console.log('A target marked [required] must have a value. Every other target is optional.')
     if (source) console.log(`A page is where the value prints in ${source.path}.`)
     const printed: OptionSets = new Map()
-    for (const target of detailed) for (const line of targetLines(target, targetPages(target, source), printed)) console.log(line)
+    for (const target of detailed) for (const line of targetLines(target, targetPages(target, source), printed, undefined, listRowPages(target, source))) console.log(line)
     if (seen.length > 0) {
       console.log(`In short form (${seen.length}): the optional targets that no answer opened. The listing without --data has each one in full, and so does --full.`)
       for (const target of seen) console.log(headLine(target, targetPages(target, source), [target.label ?? '']))
@@ -215,8 +284,7 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
   }
   if (batch.rules.warnings.length > 0) {
     console.log('')
-    console.log(kleur.yellow('Warnings (the form accepts these values, but each is probably wrong: check it against the facts):'))
-    for (const rule of batch.rules.warnings) console.log(`  - rules.${rule.ruleId}: ${rule.message}`)
+    printRuleWarnings(batch.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' })), (line) => console.log(line))
   }
   if (batch.waiting.on.length > 0) {
     console.log('')
@@ -271,7 +339,8 @@ export function createNextCommand(): Command {
               summary: result.batch.summary,
               open: result.batch.open.map((target) => {
                 const pages = targetPages(target, source)
-                return pages ? { ...target, pages } : target
+                const rowPages = listRowPages(target, source)
+                return { ...target, ...(pages && { pages }), ...(rowPages && { rowPages }) }
               }),
               waiting: result.batch.waiting,
               warnings: result.batch.rules.warnings,

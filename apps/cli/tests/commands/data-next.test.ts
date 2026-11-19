@@ -543,6 +543,151 @@ describe('asterdoc data next', () => {
     })
   })
 
+  describe('with a PDF layer that prints the rows of a list on different pages', () => {
+    const pagedPdf = (pages: string[][]) => {
+      const names = pages.flat()
+      const pageRef = (page: number) => 3 + page
+      const fieldRef = (index: number) => 3 + pages.length + index
+      let index = 0
+      const pageObjects = pages.map((boxes, page) => {
+        const refs = boxes.map(() => `${fieldRef(index++)} 0 R`).join(' ')
+        return `${pageRef(page)} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [${refs}] >> endobj`
+      })
+      let at = 0
+      const fieldObjects = pages.flatMap((boxes, page) => boxes.map((name, row) => {
+        const ref = fieldRef(at++)
+        return `${ref} 0 obj << /FT /Tx /T (${name}) /Subtype /Widget /Rect [20 ${700 - row * 20} 300 ${714 - row * 20}] /P ${pageRef(page)} 0 R /DA (/Helv 10 Tf 0 g) >> endobj`
+      }))
+      return [
+        '%PDF-1.4',
+        `1 0 obj << /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${names.map((_, i) => `${fieldRef(i)} 0 R`).join(' ')}] >> >> endobj`,
+        `2 0 obj << /Type /Pages /Kids [${pages.map((_, page) => `${pageRef(page)} 0 R`).join(' ')}] /Count ${pages.length} >> endobj`,
+        ...pageObjects,
+        ...fieldObjects,
+        'trailer << /Root 1 0 R >>',
+        '%%EOF',
+      ].join('\n')
+    }
+    const workers = {
+      type: 'list',
+      label: 'Workers',
+      maxItems: 2,
+      item: {
+        type: 'fieldset',
+        fields: {
+          familyName: { type: 'text', label: 'Family name', required: true, maxLength: 40 },
+          dateOfBirth: { type: 'date', label: 'Date of birth' },
+        },
+      },
+    }
+    const nicknames = { type: 'list', label: 'Nicknames', maxItems: 2, item: { type: 'text', maxLength: 20 } }
+    const extras = { type: 'list', label: 'Extras', maxItems: 3, item: { type: 'text', maxLength: 20 } }
+    const remarks = { type: 'list', label: 'Remarks', maxItems: 2, item: { type: 'text', maxLength: 20 } }
+    const roster = { $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'roster', version: '1.0.0', title: 'Roster', fields: { workers, nicknames, extras, remarks } }
+    const bindings = {
+      w0_family: 'workers[0].familyName',
+      w0_dob: 'workers[0].dateOfBirth',
+      w1_family: 'workers[1].familyName',
+      w1_dob: 'workers[1].dateOfBirth',
+      nick0: 'nicknames[0]',
+      nick1: 'nicknames[1]',
+      extra0: 'extras[0]',
+      extra1: 'extras[1]',
+      extra2: 'extras[2]',
+      remark0: 'remarks[0]',
+      remark1: 'remarks[1]',
+    }
+    const rosterPdf = pagedPdf([['w0_family', 'nick0', 'extra0', 'extra1'], ['w0_dob', 'remark0', 'remark1'], ['w1_family', 'w1_dob', 'nick1', 'extra2']])
+
+    beforeEach(async () => {
+      await fs.writeFile(path.join(dir, 'roster.pdf'), rosterPdf)
+      formFile = await write('roster.json', { ...roster, layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'roster.pdf', bindings } } })
+    })
+
+    it('prints the page of each row field beside it, and one page note for a row whose fields share a page', async () => {
+      const result = await runCli(['data', 'next', formFile])
+      expect(result.exitCode, result.stderr).toBe(0)
+      expect(result.stdout).toContain([
+        '  workers (list, pages 1, 2, 3): Workers',
+        '      limits: maxItems 2',
+        '      rows: one object for each row, with these fields:',
+        '      every field of the row prints on: workers[1] page 3',
+        '        [required] familyName (text, workers[0] page 1): Family name',
+        '            limits: maxLength 40',
+        '        dateOfBirth (date, workers[0] page 2): Date of birth',
+      ].join('\n'))
+      expect(result.stdout).toContain('  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n')
+    })
+
+    it('writes one note for a run of rows on the same pages, and none when every row prints on the pages of the list', async () => {
+      const result = await runCli(['data', 'next', formFile])
+      expect(result.stdout).toContain('      rows: text (extras[0] to [1] page 1, extras[2] page 3)\n')
+      expect(result.stdout).toContain('  remarks (list, page 2): Remarks\n      limits: maxItems 2\n      rows: text\n')
+    })
+
+    it('gives the pages of each row in the JSON output', async () => {
+      const output = await next()
+      const rowPages = (key: string) => (output.open!.find((target) => target.key === key) as { rowPages?: unknown }).rowPages
+      expect(rowPages('workers')).toEqual([
+        { path: 'workers[0]', pages: [1, 2], fields: { familyName: [1], dateOfBirth: [2] } },
+        { path: 'workers[1]', pages: [3] },
+      ])
+      expect(rowPages('nicknames')).toEqual([
+        { path: 'nicknames[0]', pages: [1] },
+        { path: 'nicknames[1]', pages: [3] },
+      ])
+    })
+
+    it('prints no row pages for a form with no PDF layer', async () => {
+      formFile = await write('roster.json', roster)
+      const result = await runCli(['data', 'next', formFile])
+      expect(result.stdout).toContain('        [required] familyName (text): Family name')
+      expect(result.stdout).toContain('      rows: text\n')
+      expect(result.stdout).not.toContain('every field of the row')
+      expect((await next()).open!.every((target) => !('rowPages' in target))).toBe(true)
+    })
+  })
+
+  describe('with a PDF layer that prints the name of a person field in parts', () => {
+    const household = {
+      $schema: ASTERDOC_SCHEMA_URL,
+      kind: 'form',
+      name: 'household',
+      version: '1.0.0',
+      title: 'Household',
+      fields: { spouse: { type: 'person', label: 'Spouse' } },
+      layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'household.pdf', bindings: { family: 'spouse.lastName', given: 'spouse.firstName' } } },
+    }
+    const problem = {
+      path: 'fields.spouse',
+      message: 'The "pdf" layer prints this name from lastName and firstName, and the value gives none of them. The name would not print. Give them next to name.',
+    }
+
+    beforeEach(async () => {
+      await fs.writeFile(path.join(dir, 'household.pdf'), NAME_BOXES)
+      formFile = await write('household.json', household)
+    })
+
+    it('names a person field that gives only a full name as a problem, and is complete once the parts are given', async () => {
+      const nameOnly = await next({ fields: { spouse: { name: 'Elena Quintero' } } })
+      expect(nameOnly.complete).toBe(false)
+      expect(nameOnly.problems).toEqual([problem])
+      const withParts = await next({ fields: { spouse: { name: 'Elena Quintero', firstName: 'Elena', lastName: 'Quintero' } } })
+      expect(withParts.problems).toEqual([])
+      expect(withParts.complete).toBe(true)
+    })
+
+    it('refuses to render and to validate a person field that gives only a full name', async () => {
+      const data = await write('data.json', { fields: { spouse: { name: 'Elena Quintero' } } })
+      const render = await runCli(['render', formFile, '--data', data, '--out', path.join(dir, 'out.pdf')])
+      expect(render.exitCode).not.toBe(0)
+      expect(render.stderr).toContain(`${problem.path}: ${problem.message}`)
+      const validate = await runCli(['data', 'validate', formFile, data])
+      expect(validate.exitCode).toBe(1)
+      expect(validate.stderr).toContain(`${problem.path}: ${problem.message}`)
+    })
+  })
+
   it('refuses an artifact that is not a form', async () => {
     const file = await write('checklist.json', { $schema: ASTERDOC_SCHEMA_URL, kind: 'checklist', name: 'list', version: '1.0.0', title: 'List', items: [] })
     const result = await runCli(['data', 'next', file])

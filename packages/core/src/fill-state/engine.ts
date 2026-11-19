@@ -21,7 +21,7 @@ import { evaluatePartyRequiredness } from '@/validation/party'
 import { buildFieldDependencyGraph, referencedIds, transitiveBlockers } from './dependency-graph'
 import { fillNodeOf } from '@/logic/shared/list-paths'
 import { fieldAtSegments } from '@/logic/shared/sensitive-values'
-import { unprintedPartyNames } from './printed-names'
+import { unprintedFieldNames, unprintedPartyNames } from './printed-names'
 
 /** A list row enclosing fields: its runtime id and item definition. */
 interface RowScope {
@@ -249,6 +249,7 @@ export function computeFillState(
 			done: [],
 			notApplicable: [],
 			unprintedNames: [],
+			unprintedFieldNames: [],
 			candidates: [],
 			next: null,
 		}
@@ -524,6 +525,7 @@ export function computeFillState(
 		done,
 		notApplicable: inapplicableItems(form, runtimeState, done, fieldValues, annexValues),
 		unprintedNames: unprintedPartyNames(form, partyValues),
+		unprintedFieldNames: unprintedFieldNames(form, fieldValues),
 		candidates,
 		next: candidates[0] ?? null,
 	}

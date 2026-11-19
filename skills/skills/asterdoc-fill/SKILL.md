@@ -26,7 +26,7 @@ Run the CLI as `asterdoc`, or as `npx asterdoc` where it is not installed.
    asterdoc data next g-28/g-28.json
    ```
 
-   A description often names the Part and Item on the paper form. `page 2` is the page a value prints on: a field that asks for the page of another item takes that number. `[required]` marks a field that must have a value; every other field is optional. `Waiting` counts the fields that open after your answers.
+   A description often names the Part and Item on the paper form. `page 2` is the page a value prints on: a field that asks for the page of another item takes that number. In a list, a row field shows the page of each row: `workers[1] page 11` is where that field of the second row prints. `[required]` marks a field that must have a value; every other field is optional. `Waiting` counts the fields that open after your answers.
 
    The listing of a long form is large. When your shell shows only a part of it, write it to a file and read the whole file.
 

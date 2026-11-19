@@ -4,7 +4,7 @@ import { isForm, type Form } from '@asterdoc/core'
 
 import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
 import { parseDataInput, toFormPayload } from '../../utils/data-input.js'
-import { formatRenderProblems, printPayloadErrors, validateFormPayload } from '../../utils/validate-data.js'
+import { formatRenderProblems, printPayloadErrors, printRuleWarnings, validateFormPayload } from '../../utils/validate-data.js'
 import { loadFormFile } from '../../utils/load-form.js'
 import { loadValidatedArtifact } from '../../utils/artifact-file.js'
 
@@ -74,6 +74,7 @@ export function createValidateCommand(): Command {
             ...(result.success
               ? { data: result.data, values: result.values, ...(options.renderCheck !== undefined && { layer: options.renderCheck, renderProblems }) }
               : { errors: result.errors, ...(result.ruleErrors.length > 0 && { ruleErrors: result.ruleErrors }) }),
+            ...(result.warnings.length > 0 && { warnings: result.warnings }),
           }
           console.log(JSON.stringify(output, null, 2))
         } else if (!options.silent) {
@@ -81,12 +82,15 @@ export function createValidateCommand(): Command {
             console.log(kleur.green(options.renderCheck === undefined ? '✓ Instance data is valid' : `✓ Instance data is valid and renders on layer "${options.renderCheck}"`))
             console.log(`  Form: ${formTarget}`)
             console.log(`  Data: ${dataSourceDesc}`)
+            printRuleWarnings(result.warnings, (line) => console.log(line))
           } else if (result.success) {
             console.error(kleur.red(`The data is valid, but layer "${options.renderCheck}" cannot render it:`))
             for (const line of formatRenderProblems(renderProblems)) console.error(`  - ${line}`)
+            printRuleWarnings(result.warnings, (line) => console.error(line))
           } else {
             console.error(kleur.red('Validation failed:'))
             printPayloadErrors(result.errors, result.ruleErrors)
+            printRuleWarnings(result.warnings, (line) => console.error(line))
           }
         }
 

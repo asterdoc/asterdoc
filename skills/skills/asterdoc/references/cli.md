@@ -207,7 +207,7 @@ asterdoc data validate lease-agreement.yaml '{"fields":{"rent":{"amount":1800,"c
 ```
 
 <!-- dep:L4 -->
-`data validate` runs the SDK validators: fields, parties, annexes, expression-based `required`, and unknown top-level keys. Parties go under `parties.<role>` ([parties.md § Party fill values](./parties.md#party-fill-values)).
+`data validate` runs the SDK validators: fields, parties, annexes, expression-based `required`, and unknown top-level keys. Parties go under `parties.<role>` ([parties.md § Party fill values](./parties.md#party-fill-values)). A failed warning rule does not fail the data: `--json` lists it in `warnings` (`ruleId`, `message`), and the text output prints it under Warnings.
 
 ### data fill
 

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.asterdoc.com/2026-11-17.json",
+  "kind": "form",
+  "name": "repro",
+  "version": "1.0.0",
+  "title": "Repro",
+  "description": "Minimal repro.",
+  "code": "R-1",
+  "issuer": "Repro",
+  "edition": {
+    "key": "2026-01-01",
+    "label": "2026",
+    "date": "2026-01-01"
+  },
+  "fields": {
+    "rows": {
+      "type": "list",
+      "label": "Rows",
+      "minItems": 1,
+      "item": {
+        "type": "text",
+        "label": "Row",
+        "maxLength": 10
+      }
+    },
+    "pick": {
+      "type": "enum",
+      "label": "Pick",
+      "enum": [
+        {
+          "value": "a",
+          "label": "short"
+        },
+        {
+          "value": "b"
+        }
+      ]
+    },
+    "note": {
+      "type": "text",
+      "label": "Note",
+      "maxLength": 20
+    }
+  },
+  "rules": {
+    "noteWarn": {
+      "expr": "isEmpty(fields.note)",
+      "message": "Note is set.",
+      "severity": "warning"
+    }
+  }
+}

@@ -6,6 +6,7 @@ export type {
 	FillItemState,
 	FillState,
 	InapplicableFillItem,
+	UnprintedFieldName,
 	UnprintedPartyName,
 	FillBatch,
 	FillBatchOption,

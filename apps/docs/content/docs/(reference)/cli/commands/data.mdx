@@ -176,7 +176,7 @@ Fill Form: Residential Lease Agreement
 
 Validate instance data against a form artifact. Exits with code 0 when the data is valid and 1 when it is not.
 
-The data is a `{ fields, parties, annexes }` payload, or bare field values that are read as `fields`. The command reports the same errors as the SDK's `form.fill(data).validate()`: expression-based `required`, party role rules, annex values, rule failures, and unknown top-level keys. It answers whether the data matches the form, and reads no layer. With `--json`, a valid result carries the filled payload as `data`; an invalid one carries `errors`, and `ruleErrors` when a form rule fails.
+The data is a `{ fields, parties, annexes }` payload, or bare field values that are read as `fields`. The command reports the same errors as the SDK's `form.fill(data).validate()`: expression-based `required`, party role rules, annex values, rule failures, and unknown top-level keys. It answers whether the data matches the form, and reads no layer. With `--json`, a valid result carries the filled payload as `data`; an invalid one carries `errors`, and `ruleErrors` when a form rule fails. A failed warning rule does not change `success`: it is in `warnings`, each with its `ruleId` and `message`, and the text output prints it under Warnings.
 
 Add `--render-check <layer>` to also check that valid data renders on that layer: a PDF layer refuses a value too wide for its field, longer than a comb, or with a character the field's font cannot draw. The report is the one [`render`](/cli/commands/render) gives when it refuses. With `--json`, it is in `renderProblems`, each with the `field`, the `layer`, the `pdfField` and the `message`.
 
@@ -223,7 +223,7 @@ asterdoc data validate w-9.json data.json --render-check pdf
 
 ## data next
 
-List the fields, parties and annexes that are open now, with how to write each value: the type, the options, the limits, the value shape and the page of the PDF it prints on. An agent fills a form in passes with it: list, write a batch of values, list again. The [asterdoc-fill skill](/ai/skills) gives an agent the full procedure.
+List the fields, parties and annexes that are open now, with how to write each value: the type, the options, the limits, the value shape and the page of the PDF it prints on. For a list whose rows print on different pages, each row field shows the page of each row (`familyName (text, workers[0] page 2, workers[1] page 11)`), and a row whose fields all print on the same pages gets one note; with `--json`, the list has `rowPages`. An agent fills a form in passes with it: list, write a batch of values, list again. The [asterdoc-fill skill](/ai/skills) gives an agent the full procedure.
 
 ```bash
 asterdoc data next <form-file> [options]

@@ -8,9 +8,16 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 - A form, document, checklist or bundle instance checks its definition once. Later instances from update, `clone()` or other transitions reuse the frozen definition and its compiled data schema, so `validateLayers` on a large form runs two to four times as fast.
 - `compile(form)` returns a schema that shares no object with the definition or with another result: a field `default` is copied where its schema is built, so editing the schema or the definition does not change the other.
+- An enum or multiselect value that equals one option's `value` after the spaces at its ends are removed is stored as that option's `value`, at fill, update and data validation: `"TX"` is stored as `" TX"`. An exact match comes first, and a value that matches two options so is refused. "Must be one of" quotes each option, so a space shows.
+- `validateLayers` warns on a `list` with `minItems` of 1 or more, and a `multiselect` with `min` of 1 or more, that is not `required`: such a field accepts no value at all, because the least count applies only to a value given. Add `"required": true` or a condition.
+- Artifact validation refuses a PDF binding that tests an option of a def that is not boolean, such as `"defs.unitType:ste"`: a def has no options, so the box never printed. Bind the box to a boolean def.
+- A `person` or `organization` field value, in the fields or in a list row, that gives none of the name members a PDF layer prints is listed in the fill state's `unprintedFieldNames` and reported by `validate()`, as a party is. Before, it validated and printed empty name boxes.
 
 ### CLI
 
+- `asterdoc data validate` lists each failed warning rule: in `warnings` (`ruleId`, `message`) with `--json`, and under Warnings in the text output. `success` does not change.
+- `asterdoc data next` prints the page of each list row: a row field shows the page of each row (`familyName (text, workers[0] page 2, workers[1] page 11)`), a row whose fields all print on the same pages gets one note, and `--json` adds `rowPages` to the list.
+- `asterdoc validate` prints the warnings `validateLayers` gives on fields, under Fields. Before, they were not shown.
 - `asterdoc check` explains `React is not defined` instead of printing it. When there is no tsconfig.json above the composition, or the nearest one does not set `compilerOptions.jsx` to `"react-jsx"` or `"react-jsxdev"` (read through `extends`), the error names the composition, the tsconfig and its `jsx` value (or that none was found), and the setting to add. When the tsconfig does set the automatic runtime, the error says that the composition, or a module it imports, uses `React` without importing it.
 
 ### Expr

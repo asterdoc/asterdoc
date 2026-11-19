@@ -91,6 +91,16 @@ export interface UnprintedPartyName {
 	members: string[]
 }
 
+/** A person or organization field value whose name a PDF layer of the form does not print. */
+export interface UnprintedFieldName {
+	/** The path of the value in the fields, such as `spouse` or `workers[0].contact` */
+	path: string
+	/** The key of the PDF layer */
+	layer: string
+	/** The name members the layer prints for this value */
+	members: string[]
+}
+
 /**
  * Complete fill state for a draft form.
  */
@@ -141,6 +151,11 @@ export interface FillState {
 	 * `name`.
 	 */
 	unprintedNames: UnprintedPartyName[]
+	/**
+	 * Person and organization field values whose name a PDF layer of the form
+	 * does not print, as {@link unprintedNames} lists parties.
+	 */
+	unprintedFieldNames: UnprintedFieldName[]
 	/** Available fill targets in dependency order, required before optional by default */
 	candidates: FillTarget[]
 	/** First candidate (convenience) */

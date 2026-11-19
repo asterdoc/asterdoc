@@ -17,7 +17,7 @@ import {
 } from '@asterdoc/format'
 import { phoneProvider } from '@asterdoc/format/phone'
 import { regionsProvider as regions } from '@asterdoc/format/regions'
-import type { Form, FormField } from '@asterdoc/types'
+import type { EnumOption, Form, FormField } from '@asterdoc/types'
 import type { ValidationError } from '@/types'
 import { isSensitiveField } from '@/logic/shared/sensitive-values'
 import { derivedDefinition } from '@/utils/definition-cache'
@@ -98,6 +98,9 @@ export function hasCanonicalValues(field: FormField): boolean {
 		case 'country':
 		case 'region':
 			return true
+		case 'enum':
+		case 'multiselect':
+			return field.enum.some((option) => typeof option.value === 'string' && option.value !== option.value.trim())
 		case 'address':
 			return field.codes === true
 		case 'fieldset':
@@ -143,6 +146,13 @@ function checkedPhone(countryCode: string, value: Record<string, unknown>, path:
 	}
 }
 
+function storedOption(options: readonly EnumOption[], value: unknown): unknown {
+	if (typeof value !== 'string' || options.some((option) => option.value === value)) return value
+	const trimmed = value.trim()
+	const matches = options.filter((option) => typeof option.value === 'string' && option.value.trim() === trimmed)
+	return matches.length === 1 ? matches[0]!.value : value
+}
+
 function mergedOver(current: unknown, value: Record<string, unknown>): Record<string, unknown> {
 	if (!isRecord(current)) return value
 	const merged: Record<string, unknown> = { ...current }
@@ -176,6 +186,10 @@ function canonicalize(field: FormField, value: unknown, options: CanonicalizeOpt
 			issues.push(placeIssue(path, outcome, sensitive))
 			return value
 		}
+		case 'enum':
+			return storedOption(field.enum, value)
+		case 'multiselect':
+			return Array.isArray(value) ? value.map((item) => storedOption(field.enum, item)) : value
 		case 'phone':
 			if (isRecord(value) && field.countryCode !== undefined) checkedPhone(field.countryCode, value, path, issues, sensitive)
 			return value
@@ -202,8 +216,10 @@ function canonicalize(field: FormField, value: unknown, options: CanonicalizeOpt
 /**
  * The canonical form of a field value: a `country` field's ISO 3166-1
  * alpha-2 code, a `region` field's full ISO 3166-2 code, a `codes: true`
- * address's country and region codes, and a masked `text` field's token
- * characters without the mask's literals, through `list` items and
+ * address's country and region codes, a masked `text` field's token
+ * characters without the mask's literals, and the stored option of an `enum`
+ * or `multiselect` value that equals exactly one option after trimming the
+ * spaces at its ends (`"TX"` for the option `" TX"`), through `list` items and
  * `fieldset` members. Every other value passes through untouched. An input
  * that does not name exactly one place fails with the outcome and its
  * candidates; a masked value that does not fit fails with `mask_mismatch`

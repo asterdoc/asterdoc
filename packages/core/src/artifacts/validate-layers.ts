@@ -13,6 +13,7 @@ import { validateFileReferences } from '@/validation/file-references'
 import { validatePdfLayers, type LayerValidationIssue } from '@/validation/pdf-layers'
 import { validatePlaceFormats } from '@/validation/place-definitions'
 import { validateValueFormats } from '@/validation/value-formats'
+import { validateListPresence } from '@/validation/list-presence'
 import type { ValidateOptions } from '@/types'
 import { loadFormEachLayer } from './form/form'
 import { testDrafts } from './form/form-tests'
@@ -133,6 +134,9 @@ function readOnce(resolver: Resolver): Resolver {
  *   format normalizes; a default that does not is a warning.
  * - for a form, a warning for each layer or PDF binding that prints person
  *   names family-first, since a person given only a name cannot be reordered.
+ * - for a form, a warning for each list with `minItems` of 1 or more, and
+ *   each multiselect with `min` of 1 or more, that is not `required`: an
+ *   absent value passes, because the least count applies to a given value.
  *
  * @example
  * ```typescript
@@ -161,7 +165,8 @@ export async function validateLayers<T = unknown>(
   const errors = [...fileIssues, ...templateIssues, ...pdf.filter((issue) => issue.severity === 'error')]
   const places = hasTemplateLayers(artifact) && artifact.kind === 'form' ? validatePlaceFormats(artifact as unknown as Form) : []
   const formats = hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateValueFormats(artifact as unknown as Form) : []
-  const warnings = [...pdf.filter((issue) => issue.severity === 'warning'), ...places, ...formats]
+  const presence = hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateListPresence(artifact as unknown as Form) : []
+  const warnings = [...pdf.filter((issue) => issue.severity === 'warning'), ...places, ...formats, ...presence]
   const outcome: StandardSchemaV1.Result<T> = errors.length > 0 ? { issues: errors } : result
   return warnings.length > 0 ? { ...outcome, warnings } : outcome
 }
