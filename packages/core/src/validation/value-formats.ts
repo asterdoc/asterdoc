@@ -52,7 +52,7 @@ export function validateValueFormats(form: Form): LayerValidationIssue[] {
   const warnings: LayerValidationIssue[] = []
   for (const [key, layer] of Object.entries(layers)) {
     if (familyFirst(layer.format) && hasPersonValues(form)) {
-      warnings.push({ message: `Layer "${key}" prints person names family-first, but ${FAMILY_FIRST_LIMIT}.`, path: ['layers', key, 'format', 'person', 'order'], severity: 'warning' })
+      warnings.push({ message: `Layer "${key}" prints person names family-first, but ${FAMILY_FIRST_LIMIT}.`, path: ['layers', key, 'format', 'person', 'order'], severity: 'warning', code: 'person-family-first' })
       continue
     }
     let bindings
@@ -70,7 +70,7 @@ export function validateValueFormats(form: Form): LayerValidationIssue[] {
         throw error
       }
       if (!familyFirst(mergeFormats(layer.format, parsed.format)) || !parsed.parts.some((part) => readsPerson(form, part.path))) continue
-      warnings.push({ message: `Layer "${key}", binding "${field}" prints a person family-first, but ${FAMILY_FIRST_LIMIT}.`, path: ['layers', key, 'bindings', field], severity: 'warning' })
+      warnings.push({ message: `Layer "${key}", binding "${field}" prints a person family-first, but ${FAMILY_FIRST_LIMIT}.`, path: ['layers', key, 'bindings', field], severity: 'warning', code: 'person-family-first' })
     }
   }
   return warnings

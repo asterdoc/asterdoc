@@ -33,7 +33,12 @@ export interface RuleWarning {
   message: string
 }
 
-type PayloadFailure = { success: false; errors: ValidationError[]; ruleErrors: RuleValidationResult[] }
+type PayloadFailure = {
+  success: false
+  errors: ValidationError[]
+  ruleErrors: RuleValidationResult[]
+  stopped: boolean
+}
 
 export type PayloadValidationResult = ({ success: true } & FilledDraft | PayloadFailure) & { warnings: RuleWarning[] }
 
@@ -43,9 +48,11 @@ export type DraftValidationResult =
   | PayloadFailure
 
 function fillFailure(error: Error): PayloadFailure {
-  if (error instanceof FormValidationError) return { success: false, errors: error.errors, ruleErrors: [] }
-  return { success: false, errors: [{ field: 'root', message: error.message }], ruleErrors: [] }
+  if (error instanceof FormValidationError) return { success: false, errors: error.errors, ruleErrors: [], stopped: true }
+  return { success: false, errors: [{ field: 'root', message: error.message }], ruleErrors: [], stopped: true }
 }
+
+export const MORE_ERRORS_MAY_FOLLOW = 'More errors may follow: the check stops at the first step that fails (value types, then masks, then required fields and rules). Fix these and run it again.'
 
 function payloadOf(draft: DraftForm<Form>, fields: Record<string, unknown>): FilledPayload {
   return {
@@ -73,7 +80,7 @@ export function validateFormPayload(instance: FormInstance<Form>, payload: Recor
   const result = draft.validate()
   const warnings = result.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' }))
   if (!result.valid) {
-    return { success: false, errors: result.errors, ruleErrors: result.rules.errors, warnings }
+    return { success: false, errors: result.errors, ruleErrors: result.rules.errors, stopped: false, warnings }
   }
 
   return { success: true, ...filledDraft(draft), warnings }
@@ -102,13 +109,13 @@ export function validateDraftPayload(instance: FormInstance<Form>, payload: Reco
   const batch = draft.getFillBatch()
   const problems = batchProblems(batch)
   if (problems.length > 0) {
-    return { success: false, errors: problems.map((problem) => ({ field: problem.path || 'root', message: problem.message })), ruleErrors: [] }
+    return { success: false, errors: problems.map((problem) => ({ field: problem.path || 'root', message: problem.message })), ruleErrors: [], stopped: true }
   }
 
   const result = draft.validate()
   const openTargets = new Set(batch.open.filter((target) => target.required).map((target) => `${TARGET_ROOTS[target.kind]}.${target.key}`))
   const faults = result.errors.filter((error) => !openTargets.has(error.field))
-  if (faults.length > 0) return { success: false, errors: faults, ruleErrors: [] }
+  if (faults.length > 0) return { success: false, errors: faults, ruleErrors: [], stopped: false }
   return { success: true, ...filledDraft(draft), open: result.valid ? [] : formatPayloadErrors(result.errors, result.rules.errors) }
 }
 

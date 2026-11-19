@@ -34,11 +34,17 @@
  * extension of the longest length the phone value allows. A binding's `part`
  * prints plain digits, checked at the most digits it holds, each the widest
  * digit: a phone's `nationalNumber` and `countryCode` in `phone.region`'s plan,
- * which render enforces, or in any plan; money `units` by the field's `max`.
+ * which render enforces, else in the plan of the field's `countryCode`, else in
+ * any plan; money `units` by the field's `max`. A number, and money of one
+ * `currency`, is checked at the text the formatter prints for the values its
+ * `min` and `max` allow, with grouping separators, sign and fraction digits; a
+ * number or money without `min` or `max` is a warning.
  * A template binding is checked at the text each combination of its blocks
  * prints: its own text around each placeholder's value. A template with a
  * computed placeholder, or with a value nothing is known about, is not
- * checked. More characters than a comb field has boxes is an error.
+ * checked. More characters than a comb field has boxes is an error. More
+ * characters than a field's `MaxLen` that is not a comb is a warning: filling
+ * draws them, but a viewer may cut the value when it is edited.
  *
  * The font is the one filling would choose: the layer's declared font, then
  * the form's own font for the field, then Helvetica. A font supplied only at
@@ -70,7 +76,7 @@ import { effectiveMask } from '../text/field-formatter'
 export const TYPICAL_TEXT = 'The quick brown fox jumps over the lazy dog '
 
 /** Why a binding may not fit its PDF text field. */
-export type PdfBindingFitReason = 'overflow' | 'comb-length' | 'unbounded'
+export type PdfBindingFitReason = 'overflow' | 'comb-length' | 'max-length' | 'unbounded'
 
 /** One binding whose values may not fit the PDF text field it fills. */
 export interface PdfBindingFitIssue {
@@ -82,14 +88,14 @@ export interface PdfBindingFitIssue {
   paths: string[]
   /**
    * `error` when a typical value, an option value, or a value's length cannot
-   * be filled; `warning` when only the widest value overflows, or nothing
-   * bounds the value.
+   * be filled; `warning` when only the widest value overflows, a value has
+   * more characters than the field's `MaxLen`, or nothing bounds the value.
    */
   severity: 'error' | 'warning'
   reason: PdfBindingFitReason
   /** Which value failed: a typical one, or the widest. Absent for `unbounded`. */
   value?: 'typical' | 'widest'
-  /** For `overflow`, the minimum font size in points; for `comb-length`, the number of comb boxes. */
+  /** For `overflow`, the minimum font size in points; for `comb-length`, the number of comb boxes; for `max-length`, the field's `MaxLen`. */
   limit?: number
   /** Characters in the widest value checked. */
   length?: number
@@ -346,6 +352,48 @@ function phoneSource(path: string, format: ValueFormat | undefined, formatter: F
   }
 }
 
+function stepDecimals(step: number): number {
+  const [mantissa = '', exponent] = String(step).split('e-')
+  const fraction = mantissa.split('.')[1]?.length ?? 0
+  return exponent === undefined ? fraction : fraction + Number(exponent)
+}
+
+const FRACTION_PROBE = 9
+
+function amountCandidates(min: number, max: number, fraction: number): number[] {
+  const values = new Set([min, max])
+  for (let digits = 1; digits <= fraction; digits++) {
+    const unit = 10 ** -digits
+    for (const value of [max - unit, min + unit].map((amount) => Number(amount.toFixed(digits)))) {
+      if (value >= min && value <= max) values.add(value)
+    }
+  }
+  return [...values]
+}
+
+function widenDigits(font: MeasuringFont, text: string): string {
+  const wide = widestCharacter(font, [DIGITS])
+  return text.replace(/\d/g, (digit) => measure(font, digit) < measure(font, wide) ? wide : digit)
+}
+
+function amountSource(path: string, field: FormField, format: ValueFormat | undefined, formatter: Formatter, shown: Shown): SourceAnalysis {
+  if (field.type !== 'number' && field.type !== 'money') return { kind: 'other' }
+  if (field.type === 'money' && field.currency === undefined) return { kind: 'other' }
+  const { min, max } = field
+  if (min === undefined || max === undefined) {
+    return { kind: 'unbounded', path, bound: min === undefined && max === undefined ? 'min or max' : min === undefined ? 'min' : 'max' }
+  }
+  if (min > max) return { kind: 'other' }
+  const fraction = field.type === 'number' && field.step !== undefined ? stepDecimals(field.step) : FRACTION_PROBE
+  const results = amountCandidates(min, max, fraction).map((amount) => field.type === 'money'
+    ? formatter.safeFormatMoney({ amount, currency: field.currency! }, format?.money)
+    : formatter.safeFormatNumber(amount))
+  const texts = results.map(printed)
+  if (texts.some((text) => text === undefined)) return { kind: 'other' }
+  const values = [...new Set(texts as string[])]
+  return listedSource(path, values, `min ${min} and max ${max}`, (font) => values.map((text) => widenDigits(font, text)), shown)
+}
+
 function choiceSource(path: string, field: FormField, format: ValueFormat | undefined, formatter: Formatter, shown: Shown): SourceAnalysis {
   if (field.type === 'boolean') return booleanSource(path, format, formatter, shown)
   if (field.type === 'phone') return phoneSource(path, format, formatter, true, shown)
@@ -426,8 +474,8 @@ function unitDigits(field: FormField | undefined): number | undefined {
 /**
  * The most digits a part prints: fixed for a date's parts, money `cents`, and
  * a +1 number's `areaCode` and `subscriberNumber`; the longest number of
- * `phone.region`'s plan, or of any plan, for `nationalNumber`; the field's
- * `max` for money `units`.
+ * `phone.region`'s plan, else of the field's `countryCode` plan, else of any
+ * plan, for `nationalNumber`; the field's `max` for money `units`.
  */
 function partDigits(form: Form, path: string, part: ValuePart, format: ValueFormat | undefined, formatter: Formatter): { digits: number; basis: string } | 'unbounded' | undefined {
   switch (part) {
@@ -440,22 +488,39 @@ function partDigits(form: Form, path: string, part: ValuePart, format: ValueForm
     case 'countryCode': {
       const region = format?.phone?.region
       const code = region === undefined ? undefined : formatter.providers.phone?.callingCode(region)
-      return code === undefined
+      if (code !== undefined) return { digits: code.length, basis: `the country calling code of the ${region} numbering plan` }
+      const fieldCode = phoneCountryCode(form, path)
+      return fieldCode === undefined
         ? { digits: 3, basis: 'a country calling code of up to three digits' }
-        : { digits: code.length, basis: `the country calling code of the ${region} numbering plan` }
+        : { digits: fieldCode.length, basis: `its countryCode ${fieldCode}` }
     }
     case 'extension': return { digits: EXTENSION_MAX_LENGTH, basis: `an extension of ${EXTENSION_MAX_LENGTH} digits` }
     case 'nationalNumber': {
+      const phone = formatter.providers.phone
       const region = format?.phone?.region
-      const longest = formatter.providers.phone?.longest('digits', region)
-      if (!longest) return undefined
-      return { digits: longest.length, basis: `the longest national number of ${region === undefined ? 'any numbering plan' : `the ${region} numbering plan`}` }
+      if (region !== undefined) {
+        const longest = phone?.longest('digits', region)
+        return longest ? { digits: longest.length, basis: `the longest national number of the ${region} numbering plan` } : undefined
+      }
+      const code = phoneCountryCode(form, path)
+      const plan = code === undefined ? [] : Object.keys(COUNTRY_CODES).filter((candidate) => phone?.callingCode(candidate) === code)
+      if (plan.length > 0) {
+        const digits = Math.max(...plan.map((candidate) => phone?.longest('digits', candidate).length ?? 0))
+        if (digits > 0) return { digits, basis: `the longest national number of the +${code} numbering plan` }
+      }
+      const longest = phone?.longest('digits')
+      return longest ? { digits: longest.length, basis: 'the longest national number of any numbering plan' } : undefined
     }
     case 'units': {
       const digits = unitDigits(fieldDefinition(form, path))
       return digits === undefined ? 'unbounded' : { digits, basis: 'the units of its max' }
     }
   }
+}
+
+function phoneCountryCode(form: Form, path: string): string | undefined {
+  const field = fieldDefinition(form, path)
+  return field?.type === 'phone' ? field.countryCode : undefined
 }
 
 /** A part prints plain digits: as many as the part holds at most, each the widest digit. */
@@ -529,6 +594,7 @@ function analyzeSource(form: Form, { path, qualifier }: PdfBindingPart, format: 
   if (mask !== undefined) return maskSource(path, mask, true, shown)
   if (field.type === 'text' && field.mask !== undefined) return maskSource(path, field.mask, false, shown)
   if (TEXT_TYPES.has(field.type)) return textSource(path, field as FormField & { maxLength?: number }, shown)
+  if (field.type === 'number' || field.type === 'money') return amountSource(path, field, format, formatter, shown)
   return choiceSource(path, field, format, formatter, shown)
 }
 
@@ -580,17 +646,22 @@ function describe(layout: FieldLayout): string {
   return `${format(layout.width)} × ${format(layout.height)} pt box`
 }
 
-function fitFailure(field: AcroField, binding: string, print: BindingPrint<BoundSource>, layout: FieldLayout, text: string, kind: ValueKind, error: PdfFieldFillError): PdfBindingFitIssue | undefined {
-  if (error.reason !== 'overflow' && error.reason !== 'comb-length') return undefined
+function printedValue(print: BindingPrint<BoundSource>, text: string, kind: ValueKind, adjective?: string): string {
   const { sources } = print
   const length = [...text].length
   const paths = sources.map((source) => displayPath(source.path))
   const shown = length <= SHOWN_LENGTH ? `: "${text}"` : ''
-  const exact = sources.every((source) => source.exact)
-  const adjective = exact || error.reason === 'comb-length' ? 'longest' : kind
-  const what = print.template
-    ? `the ${adjective} text the template prints${paths.length > 0 ? ` from ${paths.join(', ')}` : ''} (${length} characters${shown})`
-    : `the ${adjective} value ${paths[0]} accepts under ${sources[0]!.basis} (${length} characters${shown})`
+  const chosen = adjective ?? (sources.every((source) => source.exact) ? 'longest' : kind)
+  return print.template
+    ? `the ${chosen} text the template prints${paths.length > 0 ? ` from ${paths.join(', ')}` : ''} (${length} characters${shown})`
+    : `the ${chosen} value ${paths[0]} accepts under ${sources[0]!.basis} (${length} characters${shown})`
+}
+
+function fitFailure(field: AcroField, binding: string, print: BindingPrint<BoundSource>, layout: FieldLayout, text: string, kind: ValueKind, error: PdfFieldFillError): PdfBindingFitIssue | undefined {
+  if (error.reason !== 'overflow' && error.reason !== 'comb-length') return undefined
+  const length = [...text].length
+  const paths = print.sources.map((source) => displayPath(source.path))
+  const what = printedValue(print, text, kind, error.reason === 'comb-length' ? 'longest' : undefined)
   const message = error.reason === 'comb-length'
     ? `${what} has more characters than the field's ${error.limit} comb boxes`
     : `${what} does not fit the ${describe(layout)} at the minimum size of ${format(error.limit ?? MIN_FONT_SIZE)} pt` +
@@ -605,6 +676,21 @@ function fitFailure(field: AcroField, binding: string, print: BindingPrint<Bound
     ...(error.limit !== undefined && { limit: error.limit }),
     length,
     message,
+  }
+}
+
+function maxLengthFailure(field: AcroField, binding: string, print: BindingPrint<BoundSource>, text: string, kind: ValueKind, maxLength: number): PdfBindingFitIssue {
+  const length = [...text].length
+  return {
+    field: field.name,
+    binding,
+    paths: print.sources.map((source) => displayPath(source.path)),
+    severity: 'warning',
+    reason: 'max-length',
+    value: kind,
+    limit: maxLength,
+    length,
+    message: `${printedValue(print, text, kind, 'longest')} has more characters than the field's MaxLen of ${maxLength}; filling draws them all, but a viewer may cut the value when it is edited`,
   }
 }
 
@@ -701,5 +787,8 @@ function checkLayout(fonts: PdfFontSet, field: AcroField, binding: string, print
       return fitFailure(field, binding, print, layout, text, kind, error)
     }
   }
-  return undefined
+  const maxLength = field.maxLength
+  if (layout.comb !== undefined || maxLength === undefined || maxLength <= 0) return undefined
+  const longest = checks.reduce((best, check) => [...check.text].length > [...best.text].length ? check : best, checks[0]!)
+  return [...longest.text].length > maxLength ? maxLengthFailure(field, binding, print, longest.text, longest.kind, maxLength) : undefined
 }

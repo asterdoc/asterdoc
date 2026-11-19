@@ -58,6 +58,7 @@ describe('validateLayers with phone, choice and boolean formats', () => {
       path: ['layers', 'pdf', 'bindings', 'kind'],
       severity: 'warning',
       message: expect.stringContaining('all print the label "Same"'),
+      code: 'pdf-label-collision',
     })])
     const byValue = await validateLayers(artifact(kind, 'kind.pdf', { bindings: { kind: 'kind' } }), { resolver })
     expect(byValue.warnings).toBeUndefined()

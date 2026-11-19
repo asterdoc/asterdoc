@@ -85,6 +85,7 @@ describe('asterdoc validate runs form test cases', () => {
     const result = await runCli(['validate', write('sensitive.json', [sensitive]), '--json'], { cwd: root })
     expect(result.exitCode).toBe(0)
     expect(JSON.parse(result.stdout).warnings).toEqual([{
+      kind: 'sensitive-test-input',
       message: 'Test "with account" sets the sensitive field fields.account. Tests ship inside the artifact: use synthetic values only.',
       path: ['tests', '0', 'input', 'fields.account'],
     }])

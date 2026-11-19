@@ -158,7 +158,7 @@ describe('a family-first person format', () => {
 	it('warns that a person with only a name cannot be reordered, on a layer and on a binding', async () => {
 		const onLayer = await validateLayers({ ...people, layers: { note: { kind: 'file', mimeType: 'text/markdown', path: 'note.md', format: { person: { order: 'family-first' } } } } }, { resolver })
 		expect(onLayer.issues).toBeUndefined()
-		expect(onLayer.warnings).toEqual([expect.objectContaining({ path: ['layers', 'note', 'format', 'person', 'order'], message: expect.stringContaining('cannot be reordered') })])
+		expect(onLayer.warnings).toEqual([expect.objectContaining({ path: ['layers', 'note', 'format', 'person', 'order'], message: expect.stringContaining('cannot be reordered'), code: 'person-family-first' })])
 		const plain = await validateLayers({ ...people, layers: { note: { kind: 'file', mimeType: 'text/markdown', path: 'note.md' } } }, { resolver })
 		expect(plain.warnings).toBeUndefined()
 	})

@@ -558,7 +558,8 @@ export { DefinitionNotJsonError } from "./artifacts/shared/definition-origin";
 // ============================================================================
 
 export { validateArtifact as validate } from "./validation";
-export type { LayerValidationIssue } from "./validation";
+export type { LayerIssueCode, LayerValidationIssue } from "./validation";
+export { LAYER_ISSUE_CODES } from "./validation";
 export { validateLayers } from "./artifacts/validate-layers";
 export type { ValidateLayersOptions, ValidateLayersResult } from "./artifacts/validate-layers";
 export { buildTemplateTypeEnvironment } from "./logic/design-time/validation/validate-templates";

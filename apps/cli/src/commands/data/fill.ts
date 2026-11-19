@@ -8,6 +8,7 @@ import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
 import { loadFormFile } from '../../utils/load-form.js'
 import { parseDataInput, toFormPayload } from '../../utils/data-input.js'
 import {
+  MORE_ERRORS_MAY_FOLLOW,
   printPayloadErrors,
   validateFormPayload,
   type FilledPayload,
@@ -274,6 +275,7 @@ export function createFillCommand(): Command {
           if (!validationResult.success) {
             console.error(kleur.red('Data validation failed:'))
             printPayloadErrors(validationResult.errors, validationResult.ruleErrors)
+            if (validationResult.stopped) console.error(kleur.yellow(MORE_ERRORS_MAY_FOLLOW))
             process.exitCode = 1
             return
           }
@@ -305,6 +307,7 @@ export function createFillCommand(): Command {
           if (!validationResult.success) {
             console.error(kleur.red('Data validation failed:'))
             printPayloadErrors(validationResult.errors, validationResult.ruleErrors)
+            if (validationResult.stopped) console.error(kleur.yellow(MORE_ERRORS_MAY_FOLLOW))
             process.exitCode = 1
             return
           }

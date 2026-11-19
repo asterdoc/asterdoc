@@ -2,6 +2,7 @@ import { Command } from 'commander'
 import kleur from 'kleur'
 import {
   form as formApi,
+  LAYER_ISSUE_CODES,
   validate as validateArtifact,
   validateLayers,
   type Artifact,
@@ -22,13 +23,18 @@ interface ValidateOptions {
   expectKind?: string
   schemaOnly?: boolean
   checksumOnly?: boolean
+  quietWarning?: string[]
 }
 
-/** Validation issue with severity */
+const WARNING_KINDS = ['checksum-missing', 'sensitive-test-input', ...LAYER_ISSUE_CODES, 'other'] as const
+
+type WarningKind = (typeof WARNING_KINDS)[number]
+
 interface ValidationIssue {
   message: string
   path?: string[]
   severity: 'error' | 'warning'
+  kind?: WarningKind
 }
 
 /** Per-layer check result */
@@ -75,6 +81,7 @@ export function createValidateCommand(): Command {
     .option('--expect-kind <kind>', 'Assert artifact kind (form, document, checklist, bundle)')
     .option('--schema-only', 'Only validate artifact schema (skip layer checks)')
     .option('--checksum-only', 'Validate schema and verify checksums for files that exist')
+    .option('--quiet-warning <kind>', `Count the warnings of a kind in the summary but do not list them (repeatable): ${WARNING_KINDS.join(', ')}`, (kind: string, kinds: string[] = []) => [...kinds, kind])
     .action(async (artifactTargets: string[], options: ValidateOptions) => {
       // Validate flag exclusivity — a global option error, unrelated to any one file
       const scopeFlags = [options.schemaOnly, options.checksumOnly].filter(Boolean)
@@ -83,6 +90,13 @@ export function createValidateCommand(): Command {
         process.exitCode = 1
         return
       }
+      const unknownKinds = (options.quietWarning ?? []).filter((kind) => !(WARNING_KINDS as readonly string[]).includes(kind))
+      if (unknownKinds.length > 0) {
+        console.error(kleur.red(`Error: unknown warning kind ${unknownKinds.map((kind) => `"${kind}"`).join(', ')} for --quiet-warning. Warning kinds: ${WARNING_KINDS.join(', ')}.`))
+        process.exitCode = 1
+        return
+      }
+      const folded = new Set(options.quietWarning as WarningKind[] | undefined)
 
       const results: FileResult[] = []
       for (const artifactTarget of artifactTargets) {
@@ -99,7 +113,7 @@ export function createValidateCommand(): Command {
       const multiple = results.length > 1
 
       if (options.json) {
-        const payloads = results.map(toJsonPayload)
+        const payloads = results.map((result) => toJsonPayload(result, folded))
         console.log(JSON.stringify(multiple ? payloads : payloads[0], null, 2))
       } else if (!options.silent) {
         results.forEach((result, index) => {
@@ -110,7 +124,7 @@ export function createValidateCommand(): Command {
           if ('error' in result) {
             console.error(kleur.red(`✗ ${result.error}`))
           } else {
-            printHumanResult(result)
+            printHumanResult(result, folded)
           }
         })
         if (multiple) {
@@ -230,6 +244,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
             message: UNVERIFIED_FILE,
             path: ['layers', layerKey, 'checksum'],
             severity: 'warning',
+            kind: 'checksum-missing',
           })
         }
 
@@ -286,6 +301,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
           message: `No checksum set. Run \`asterdoc fix\` to add one.`,
           path: [field, 'checksum'],
           severity: 'warning',
+          kind: 'checksum-missing',
         })
       }
 
@@ -321,7 +337,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
         if (!matches) check.issues.push({ message: 'Checksum mismatch. Run `asterdoc fix` to update.', path: [...reference.propertyPath, 'checksum'], severity: 'error' })
       } else if (exists && reference.propertyPath[0] !== 'contents') {
         const message = reference.propertyPath.at(-1) === 'font' ? UNVERIFIED_FILE : 'No checksum set. Run `asterdoc fix` to add one.'
-        check.issues.push({ message, path: [...reference.propertyPath, 'checksum'], severity: 'warning' })
+        check.issues.push({ message, path: [...reference.propertyPath, 'checksum'], severity: 'warning', kind: 'checksum-missing' })
       }
       contentRefChecks.push(check)
     }
@@ -339,15 +355,21 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     ]
     for (const { issue, severity } of found) {
       const [root, key] = (issue.path ?? []).map((segment) => String(segment))
+      const reported: ValidationIssue = {
+        message: issue.message,
+        path: issue.path?.map((segment) => String(segment)),
+        severity,
+        ...(severity === 'warning' && { kind: issue.code ?? 'other' }),
+      }
       if (root === 'fields') {
-        fieldIssues.push({ message: issue.message, path: issue.path?.map((segment) => String(segment)), severity })
+        fieldIssues.push(reported)
         continue
       }
       const check = root === 'layers'
         ? layerChecks.find((candidate) => candidate.key === key)
         : contentRefChecks.find((candidate) => candidate.field === root)
       if (!check || check.fileExists === false) continue
-      check.issues.push({ message: issue.message, path: issue.path?.map((segment) => String(segment)), severity })
+      check.issues.push(reported)
     }
   }
 
@@ -421,6 +443,7 @@ async function runFormTests(form: Form, baseDir: string): Promise<TestCheckResul
         message: `Test "${result.name}" sets the sensitive field ${path}. Tests ship inside the artifact: use synthetic values only.`,
         path: ['tests', String(index), 'input', path],
         severity: 'warning' as const,
+        kind: 'sensitive-test-input' as const,
       })),
     ],
   }))
@@ -440,18 +463,50 @@ interface ResultContext {
 }
 
 /** Builds the JSON-serializable payload for one file's result (a full context, or a read/parse error). */
-function toJsonPayload(result: FileResult): Record<string, unknown> {
+function toJsonPayload(result: FileResult, folded: ReadonlySet<WarningKind>): Record<string, unknown> {
   if ('error' in result) {
     return { ok: false, source: result.sourcePath, error: result.error }
   }
-  return buildJsonPayload(result)
+  return buildJsonPayload(result, folded)
 }
 
-function buildJsonPayload(context: ResultContext): Record<string, unknown> {
-  const layerIssues = context.layerChecks.flatMap((c) => c.issues)
-  const contentRefIssues = context.contentRefChecks.flatMap((c) => c.issues)
-  const testIssues = context.testChecks.flatMap((c) => c.issues)
-  const allIssues = [...context.schemaIssues, ...layerIssues, ...contentRefIssues, ...context.fieldIssues, ...testIssues]
+function issuesOf(context: ResultContext): ValidationIssue[] {
+  return [
+    ...context.schemaIssues,
+    ...context.layerChecks.flatMap((c) => c.issues),
+    ...context.contentRefChecks.flatMap((c) => c.issues),
+    ...context.fieldIssues,
+    ...context.testChecks.flatMap((c) => c.issues),
+  ]
+}
+
+function kindOf(issue: ValidationIssue): WarningKind {
+  return issue.kind ?? 'other'
+}
+
+function shown(issues: readonly ValidationIssue[], folded: ReadonlySet<WarningKind>): ValidationIssue[] {
+  return issues.filter((issue) => issue.severity === 'error' || !folded.has(kindOf(issue)))
+}
+
+interface WarningCount {
+  kind: WarningKind
+  count: number
+  folded?: true
+}
+
+function warningSummary(issues: readonly ValidationIssue[], folded: ReadonlySet<WarningKind>): WarningCount[] {
+  const counts = new Map<WarningKind, number>()
+  for (const issue of issues) {
+    if (issue.severity === 'warning') counts.set(kindOf(issue), (counts.get(kindOf(issue)) ?? 0) + 1)
+  }
+  return [...counts]
+    .sort(([leftKind, left], [rightKind, right]) => right - left || leftKind.localeCompare(rightKind))
+    .map(([kind, count]) => ({ kind, count, ...(folded.has(kind) && { folded: true as const }) }))
+}
+
+function buildJsonPayload(context: ResultContext, folded: ReadonlySet<WarningKind>): Record<string, unknown> {
+  const allIssues = issuesOf(context)
+  const summary = warningSummary(allIssues, folded)
 
   const payload = {
     ok: context.ok,
@@ -466,9 +521,10 @@ function buildJsonPayload(context: ResultContext): Record<string, unknown> {
     errors: allIssues
       .filter((i) => i.severity === 'error')
       .map((e) => ({ message: e.message, path: e.path })),
-    warnings: allIssues
+    warnings: shown(allIssues, folded)
       .filter((i) => i.severity === 'warning')
-      .map((w) => ({ message: w.message, path: w.path })),
+      .map((w) => ({ kind: kindOf(w), message: w.message, path: w.path })),
+    ...(summary.length > 0 && { warningSummary: summary }),
     layers: context.layerChecks.length > 0
       ? context.layerChecks.map((c) => ({
           key: c.key,
@@ -502,7 +558,7 @@ function buildJsonPayload(context: ResultContext): Record<string, unknown> {
   return payload
 }
 
-function printHumanResult(context: ResultContext): void {
+function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKind>): void {
   // Schema section
   if (context.schemaIssues.length > 0) {
     const hasSchemaErrors = context.schemaIssues.some((i) => i.severity === 'error')
@@ -540,8 +596,9 @@ function printHumanResult(context: ResultContext): void {
       }
 
       // File layer
-      const hasError = check.issues.some((i) => i.severity === 'error')
-      const hasWarning = check.issues.some((i) => i.severity === 'warning')
+      const issues = shown(check.issues, folded)
+      const hasError = issues.some((i) => i.severity === 'error')
+      const hasWarning = issues.some((i) => i.severity === 'warning')
 
       const icon = hasError ? kleur.red('✗') : hasWarning ? kleur.yellow('⚠') : kleur.green('✓')
       const label = hasError ? kleur.red(check.key) : hasWarning ? kleur.yellow(check.key) : kleur.green(check.key)
@@ -568,7 +625,7 @@ function printHumanResult(context: ResultContext): void {
       }
 
       // Template and PDF binding issues; file and checksum issues have their own lines above
-      for (const issue of check.issues) {
+      for (const issue of issues) {
         const subject = issue.path?.[2]
         if (subject === 'path' || subject === 'checksum') continue
         const line = `      ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
@@ -583,8 +640,9 @@ function printHumanResult(context: ResultContext): void {
     console.log(kleur.bold('Content References:'))
 
     for (const check of context.contentRefChecks) {
-      const hasError = check.issues.some((i) => i.severity === 'error')
-      const hasWarning = check.issues.some((i) => i.severity === 'warning')
+      const issues = shown(check.issues, folded)
+      const hasError = issues.some((i) => i.severity === 'error')
+      const hasWarning = issues.some((i) => i.severity === 'warning')
 
       const icon = hasError ? kleur.red('✗') : hasWarning ? kleur.yellow('⚠') : kleur.green('✓')
       const label = hasError ? kleur.red(check.field) : hasWarning ? kleur.yellow(check.field) : kleur.green(check.field)
@@ -611,7 +669,7 @@ function printHumanResult(context: ResultContext): void {
       }
 
       // Read failures; file and checksum issues have their own lines above
-      for (const issue of check.issues) {
+      for (const issue of issues) {
         const subject = issue.path?.[1]
         if (subject === 'path' || subject === 'checksum') continue
         const line = `      ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
@@ -620,10 +678,11 @@ function printHumanResult(context: ResultContext): void {
     }
   }
 
-  if (context.fieldIssues.length > 0) {
+  const fieldIssues = shown(context.fieldIssues, folded)
+  if (fieldIssues.length > 0) {
     console.log('')
     console.log(kleur.bold('Fields:'))
-    for (const issue of context.fieldIssues) {
+    for (const issue of fieldIssues) {
       const line = `  ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
       console.log(issue.severity === 'error' ? kleur.red(line) : kleur.yellow(line))
     }
@@ -633,27 +692,32 @@ function printHumanResult(context: ResultContext): void {
     console.log('')
     console.log(kleur.bold('Tests:'))
     for (const check of context.testChecks) {
-      const hasWarning = check.issues.some((i) => i.severity === 'warning')
+      const issues = shown(check.issues, folded)
+      const hasWarning = issues.some((i) => i.severity === 'warning')
       const icon = !check.passed ? kleur.red('✗') : hasWarning ? kleur.yellow('⚠') : kleur.green('✓')
       const label = !check.passed ? kleur.red(check.name) : hasWarning ? kleur.yellow(check.name) : kleur.green(check.name)
       console.log(`  ${icon} ${label}`)
-      for (const issue of check.issues) {
+      for (const issue of issues) {
         const line = `      ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
         console.log(issue.severity === 'error' ? kleur.red(line) : kleur.yellow(line))
       }
     }
   }
 
+  const summary = warningSummary(issuesOf(context), folded)
+  if (summary.length > 0) {
+    const width = Math.max(...summary.map((entry) => entry.kind.length))
+    console.log('')
+    console.log(kleur.bold('Warnings by kind:'))
+    for (const entry of summary) {
+      console.log(kleur.yellow(`  ${entry.kind.padEnd(width)}  ${String(entry.count).padStart(5)}`) + (entry.folded ? kleur.dim('  (folded)') : ''))
+    }
+  }
+
   // Final verdict
   console.log('')
   if (context.ok) {
-    const warningCount = [
-      ...context.schemaIssues,
-      ...context.layerChecks.flatMap((c) => c.issues),
-      ...context.contentRefChecks.flatMap((c) => c.issues),
-      ...context.fieldIssues,
-      ...context.testChecks.flatMap((c) => c.issues),
-    ].filter((i) => i.severity === 'warning').length
+    const warningCount = summary.reduce((total, entry) => total + entry.count, 0)
 
     if (warningCount > 0) {
       console.log(kleur.green('✓ Valid') + kleur.yellow(` (${warningCount} warning${warningCount > 1 ? 's' : ''})`))

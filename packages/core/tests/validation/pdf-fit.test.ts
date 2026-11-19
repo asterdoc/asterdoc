@@ -20,6 +20,7 @@ const resolver = createMemoryResolver({
       { name: 'memo', width: 200, height: 14 },
       { name: 'ssnLast', width: 60, height: 14, flags: COMB, maxLen: 3 },
       { name: 'name', width: 200, height: 14 },
+      { name: 'boxed', width: 200, height: 14, maxLen: 10 },
     ]),
   },
 })
@@ -57,10 +58,12 @@ describe('validateLayers PDF binding fit', () => {
         message: expect.stringMatching(/^Layer "pdf", PDF field "amountSource" \(bound to fields\.amountSource\): .*maxLength 200.*48 × 12 pt box at the minimum size of 6 pt/),
         path: ['layers', 'pdf', 'bindings', 'amountSource'],
         severity: 'error',
+        code: 'pdf-fit-overflow',
       }),
       expect.objectContaining({
         message: expect.stringMatching(/^Layer "pdf", PDF field "ssnLast" \(bound to fields\.ssn\): .*\(part 3\).* 3 comb boxes/),
         severity: 'error',
+        code: 'pdf-fit-comb-length',
       }),
     ])
   })
@@ -72,7 +75,21 @@ describe('validateLayers PDF binding fit', () => {
       message: expect.stringContaining('fields.memo has no maxLength or pattern'),
       path: ['layers', 'pdf', 'bindings', 'memo'],
       severity: 'warning',
+      code: 'pdf-fit-unbounded',
     })])
+  })
+
+  it('warns, without failing, about a value longer than the MaxLen of a box that is not a comb', async () => {
+    const short = await validateLayers(artifact({ name: { type: 'text', label: 'Name', maxLength: 12 } }, { boxed: 'name' }), { resolver })
+    expect(short.issues).toBeUndefined()
+    expect(short.warnings).toEqual([expect.objectContaining({
+      message: expect.stringMatching(/^Layer "pdf", PDF field "boxed" \(bound to fields\.name\): .*has more characters than the field's MaxLen of 10/),
+      path: ['layers', 'pdf', 'bindings', 'boxed'],
+      severity: 'warning',
+      code: 'pdf-fit-max-length',
+    })])
+    const fits = await validateLayers(artifact({ name: { type: 'text', label: 'Name', maxLength: 10 } }, { boxed: 'name' }), { resolver })
+    expect(fits.warnings).toBeUndefined()
   })
 
   it('checks a layer that reuses another layer bindings through bindingsFrom', async () => {

@@ -15,8 +15,32 @@ import { parseBinding, PdfBindingSyntaxError, resolveLayerBindings } from '@aste
 import { checkPdfBindingFit, findPdfLabelCollisions, inspectAcroFormFields, type PdfBindingFitIssue, type PdfFieldInfo } from '@asterdoc/render/pdf'
 
 /** A validation issue with the severity the validation model gives it. */
+/**
+ * What a layer issue is about, a stable name to count or fold warnings by:
+ * a PDF binding whose value may not fit (`pdf-fit-overflow`,
+ * `pdf-fit-comb-length`, `pdf-fit-max-length`, `pdf-fit-unbounded`), labels a
+ * PDF read cannot tell apart, a place default that does not normalize, a
+ * person printed family-first, and a list or multiselect with a least count
+ * but no `required`.
+ */
+export const LAYER_ISSUE_CODES = [
+  'pdf-fit-overflow',
+  'pdf-fit-comb-length',
+  'pdf-fit-max-length',
+  'pdf-fit-unbounded',
+  'pdf-label-collision',
+  'place-format-default',
+  'person-family-first',
+  'list-presence',
+] as const
+
+/** One of {@link LAYER_ISSUE_CODES}. */
+export type LayerIssueCode = (typeof LAYER_ISSUE_CODES)[number]
+
 export interface LayerValidationIssue extends StandardSchemaV1.Issue {
   readonly severity: 'error' | 'warning'
+  /** What the issue is about. Every warning has one. */
+  readonly code?: LayerIssueCode
 }
 
 function issueFor(key: string, issue: PdfBindingFitIssue): LayerValidationIssue {
@@ -24,6 +48,7 @@ function issueFor(key: string, issue: PdfBindingFitIssue): LayerValidationIssue 
     message: `Layer "${key}", PDF field "${issue.field}" (bound to ${issue.paths.join(', ')}): ${issue.message}`,
     path: ['layers', key, 'bindings', issue.field],
     severity: issue.severity,
+    code: `pdf-fit-${issue.reason}`,
   }
 }
 
@@ -150,6 +175,7 @@ export async function validatePdfLayers(form: Form, resolver: Resolver): Promise
         message: `Layer "${key}", PDF field "${collision.field}": ${collision.message}`,
         path: bindings ? ['layers', key, 'bindings', collision.field] : ['layers', key, 'format'],
         severity: 'warning' as const,
+        code: 'pdf-label-collision' as const,
       })))
       checked.push(key)
     } catch (error) {

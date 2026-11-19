@@ -14,6 +14,7 @@ function presenceIssues(fields: Readonly<Record<string, FormField>>, path: strin
         message: `Field "${at.join('.')}" has ${least.name}: ${least.count} and no required: an absent ${what} passes, because ${least.name} applies only to a given ${what}. Add "required": true, or the condition under which the ${what} must be given.`,
         path: [...at, 'required'],
         severity: 'warning',
+        code: 'list-presence',
       },
       ...nested,
     ]

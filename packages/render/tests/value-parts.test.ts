@@ -250,10 +250,24 @@ describe('the fit check of parts', () => {
     expect(await check([box('s', 6)], { s: { path: 'home', part: 'subscriberNumber' } })).toEqual([expect.objectContaining({ reason: 'comb-length', length: 7 })])
   })
 
-  it('checks a national number at the longest number of phone.region\'s plan, or of any plan', async () => {
-    const bindings: Bindings = { nn: { path: 'home', part: 'nationalNumber' } }
-    expect(await check([box('nn', 10)], bindings, { phone: { region: 'US' } })).toEqual([])
-    expect(await check([box('nn', 10)], bindings)).toEqual([expect.objectContaining({ reason: 'comb-length', length: 14 })])
+  it('checks a national number at the longest number of phone.region\'s plan, the field\'s countryCode plan, or any plan', async () => {
+    expect(await check([box('nn', 10)], { nn: { path: 'uk', part: 'nationalNumber' } }, { phone: { region: 'US' } })).toEqual([])
+    expect(await check([box('nn', 10)], { nn: { path: 'home', part: 'nationalNumber' } })).toEqual([])
+    const any = await check([box('nn', 10)], { nn: { path: 'uk', part: 'nationalNumber' } })
+    expect(any).toEqual([expect.objectContaining({ reason: 'comb-length', length: 14 })])
+    expect(any[0]!.message).toContain('any numbering plan')
+    expect(await check([box('nn', 9)], { nn: { path: 'home', part: 'nationalNumber' } })).toEqual([expect.objectContaining({ reason: 'comb-length', length: 10 })])
+  })
+
+  it('warns when a national number has more digits than the MaxLen of a box that is not a comb', async () => {
+    const plain = (name: string, maxLen: number): FixtureField => ({ name, rect: [20, 20, 320, 34], maxLen })
+    expect(await check([plain('nn', 10)], { nn: { path: 'home', part: 'nationalNumber' } })).toEqual([])
+    const foreign = await check([plain('nn', 10)], { nn: { path: 'uk', part: 'nationalNumber' } })
+    expect(foreign).toEqual([expect.objectContaining({ field: 'nn', severity: 'warning', reason: 'max-length', limit: 10, length: 14 })])
+    expect(foreign[0]!.message).toContain("more characters than the field's MaxLen of 10")
+    const berlin = { fields: { ...data.fields, uk: { number: '+4930123456789' } } }
+    const printed = await values(await renderPdf({ template: acroFieldsPdf([plain('nn', 10)]), form, data: berlin, bindings: { nn: { path: 'uk', part: 'nationalNumber' } } }))
+    expect(printed).toEqual({ nn: '30123456789' })
   })
 
   it('passes a national number comb that render then fills, since render enforces phone.region', async () => {
@@ -269,10 +283,10 @@ describe('the fit check of parts', () => {
     expect(filled).toEqual({ nn: '2125551234' })
   })
 
-  it('checks a country code at the calling code of phone.region\'s plan, or three digits', async () => {
-    const bindings: Bindings = { cc: { path: 'home', part: 'countryCode' } }
-    expect(await check([box('cc', 1)], bindings, { phone: { region: 'US' } })).toEqual([])
-    expect(await check([box('cc', 1)], bindings)).toEqual([expect.objectContaining({ reason: 'comb-length', length: 3 })])
+  it('checks a country code at the calling code of phone.region\'s plan, the field\'s countryCode, or three digits', async () => {
+    expect(await check([box('cc', 1)], { cc: { path: 'uk', part: 'countryCode' } }, { phone: { region: 'US' } })).toEqual([])
+    expect(await check([box('cc', 1)], { cc: { path: 'home', part: 'countryCode' } })).toEqual([])
+    expect(await check([box('cc', 1)], { cc: { path: 'uk', part: 'countryCode' } })).toEqual([expect.objectContaining({ reason: 'comb-length', length: 3 })])
   })
 
   it('bounds money units by the field\'s max as parts round it, across a carry', async () => {

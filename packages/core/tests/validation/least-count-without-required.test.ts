@@ -20,8 +20,8 @@ describe('a list or multiselect with a least count and no required', () => {
 		const result = await validateLayers(artifact({ rows, picks }), { resolver })
 		expect(result.issues).toBeUndefined()
 		expect(result.warnings).toEqual([
-			{ message: expect.stringContaining('Field "fields.rows" has minItems: 1 and no required: an absent list passes'), path: ['fields', 'rows', 'required'], severity: 'warning' },
-			{ message: expect.stringContaining('Field "fields.picks" has min: 1 and no required: an absent multiselect passes'), path: ['fields', 'picks', 'required'], severity: 'warning' },
+			{ message: expect.stringContaining('Field "fields.rows" has minItems: 1 and no required: an absent list passes'), path: ['fields', 'rows', 'required'], severity: 'warning', code: 'list-presence' },
+			{ message: expect.stringContaining('Field "fields.picks" has min: 1 and no required: an absent multiselect passes'), path: ['fields', 'picks', 'required'], severity: 'warning', code: 'list-presence' },
 		])
 		expect(result.warnings?.[0]?.message).toContain('Add "required": true')
 	})

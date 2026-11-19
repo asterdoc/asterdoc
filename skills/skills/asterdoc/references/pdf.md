@@ -274,7 +274,9 @@ A PDF often has a printed "Sign here" label and no signature field. Use `locate(
 | Result | When |
 |--------|------|
 | Error | A typical value of that length cannot fit at 6 points. An enum option value cannot fit. A value or split part has more characters than a comb field has boxes. |
-| Warning | Only the widest value (all `W`) overflows. Or the bound field has no `maxLength` or `pattern`. |
+| Warning | Only the widest value (all `W`) overflows. A value has more characters than the `maxLen` of a box that is not a comb. Or the bound field has no `maxLength` or `pattern`, or a bound number or money field has no `min` or `max`. |
+
+A number, and money of one `currency`, is measured as it prints, with grouping separators: `max: 99999` prints `99,999`, six characters. Set `step: 1` on a whole number, or the check counts the fraction digits the formatter prints. A phone `nationalNumber` part holds up to 14 digits in any plan; give the phone field a `countryCode` (or the layer a `phone.region`) to bound it to one plan.
 
 Real messages name the layer, PDF field, path, and limit:
 

@@ -170,6 +170,62 @@ describe('checkPdfBindingFit', () => {
     expect(issues).toEqual([expect.objectContaining({ severity: 'warning', reason: 'unbounded', paths: ['fields.memo'] })])
   })
 
+  it('checks a number at the text it prints, with its grouping separator', async () => {
+    const form = formOf({ count: { type: 'number', min: 0, max: 99999, step: 1 } })
+    const fields = [box('count', 100, 14, { flags: COMB, maxLen: 5 })]
+    const issues = await check(fields, form, { count: 'count' })
+    expect(issues).toEqual([expect.objectContaining({ field: 'count', severity: 'error', reason: 'comb-length', limit: 5, length: 6 })])
+    expect(issues[0]!.message).toContain('the longest value fields.count accepts under min 0 and max 99999 (6 characters: "99,999")')
+    expect(await fillFails(fields, form, { count: 'count' }, { count: 99999 })).toBe('comb-length')
+    expect(await check([box('count', 100, 14, { flags: COMB, maxLen: 6 })], form, { count: 'count' })).toEqual([])
+  })
+
+  it('checks a number at its sign and the fraction digits its step allows', async () => {
+    const fields = [box('amount', 100, 14, { flags: COMB, maxLen: 6 })]
+    expect(await check(fields, formOf({ amount: { type: 'number', min: -9999, max: 0, step: 1 } }), { amount: 'amount' })).toEqual([])
+    expect(await check([box('amount', 100, 14, { flags: COMB, maxLen: 5 })], formOf({ amount: { type: 'number', min: -9999, max: 0, step: 1 } }), { amount: 'amount' }))
+      .toEqual([expect.objectContaining({ reason: 'comb-length', length: 6 })])
+    const cents = formOf({ amount: { type: 'number', min: 0, max: 999, step: 0.01 } })
+    expect(await check(fields, cents, { amount: 'amount' })).toEqual([])
+    const narrow = [box('amount', 100, 14, { flags: COMB, maxLen: 5 })]
+    const issues = await check(narrow, cents, { amount: 'amount' })
+    expect(issues).toEqual([expect.objectContaining({ reason: 'comb-length', length: 6 })])
+    expect(issues[0]!.message).toContain('"998.99"')
+    expect(await fillFails(narrow, cents, { amount: 'amount' }, { amount: 998.99 })).toBe('comb-length')
+    const free = await check(fields, formOf({ amount: { type: 'number', min: 0, max: 999 } }), { amount: 'amount' })
+    expect(free).toEqual([expect.objectContaining({ reason: 'comb-length', length: 7 })])
+    expect(free[0]!.message).toContain('"998.999"')
+  })
+
+  it('checks money of one currency at the text it prints, and skips money of any currency', async () => {
+    const fee = { type: 'money', currency: 'USD', min: 0, max: 99999.99 } as const
+    const fields = [box('fee', 100, 14, { flags: COMB, maxLen: 9 })]
+    const issues = await check(fields, formOf({ fee }), { fee: 'fee' })
+    expect(issues).toEqual([expect.objectContaining({ reason: 'comb-length', length: 10 })])
+    expect(issues[0]!.message).toContain('"$99,999.99"')
+    expect(await check([box('fee', 100, 14, { flags: COMB, maxLen: 10 })], formOf({ fee }), { fee: 'fee' })).toEqual([])
+    expect(await check(fields, formOf({ fee: { type: 'money', min: 0, max: 99999.99 } }), { fee: 'fee' })).toEqual([])
+  })
+
+  it('warns about a number with no min or no max, which bounds its length', async () => {
+    const fields = [box('count', 100, 14)]
+    const above = await check(fields, formOf({ count: { type: 'number', min: 0 } }), { count: 'count' })
+    expect(above).toEqual([expect.objectContaining({ severity: 'warning', reason: 'unbounded', paths: ['fields.count'] })])
+    expect(above[0]!.message).toContain('has no max that bounds its length')
+    expect((await check(fields, formOf({ count: { type: 'number', max: 9 } }), { count: 'count' }))[0]!.message).toContain('has no min that bounds')
+    expect((await check(fields, formOf({ count: { type: 'number' } }), { count: 'count' }))[0]!.message).toContain('has no min or max that bounds')
+    expect(await check(fields, formOf({ count: { type: 'number', min: 0, max: 9 } }), { count: 'count' })).toEqual([])
+  })
+
+  it('warns when a value has more characters than the MaxLen of a box that is not a comb', async () => {
+    const form = formOf({ name: { type: 'text', maxLength: 12 } })
+    expect(await check([box('name', 300, 14, { maxLen: 12 })], form, { name: 'name' })).toEqual([])
+    const issues = await check([box('name', 300, 14, { maxLen: 10 })], form, { name: 'name' })
+    expect(issues).toEqual([expect.objectContaining({ field: 'name', severity: 'warning', reason: 'max-length', limit: 10, length: 12 })])
+    expect(issues[0]!.message).toContain("has more characters than the field's MaxLen of 10")
+    expect(await check([box('name', 300, 14)], form, { name: 'name' })).toEqual([])
+  })
+
   it('checks a template binding at the text it prints: each value and the text between them', async () => {
     const form = formOf({ city: { type: 'text', maxLength: 20 }, state: { type: 'text', maxLength: 2 } })
     const place = { template: '{{fields.city}}, {{fields.state}}' }

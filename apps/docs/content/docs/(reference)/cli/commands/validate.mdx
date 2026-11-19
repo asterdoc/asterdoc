@@ -28,6 +28,7 @@ asterdoc validate <artifacts...> [options]
 | `--expect-kind <kind>` | Assert artifact kind: `form`, `document`, `checklist`, `bundle` |
 | `--schema-only` | Only validate artifact schema (skip layer, content reference and test case checks) |
 | `--checksum-only` | Validate the schema and verify checksums for files that exist (skip test cases) |
+| `--quiet-warning <kind>` | Count the warnings of this [kind](#warning-kinds) in the summary, but do not list them. Repeat it to fold more kinds. An unknown kind is an error that lists the kinds |
 
 The scope flags (`--schema-only`, `--checksum-only`) are mutually exclusive. Every scope first requires a schema-valid artifact.
 
@@ -48,9 +49,27 @@ A template error names the layer, the line and column (or, in a DOCX layer, the 
 
 A form's PDF layer `bindings` map AcroForm field names (keys) to Asterdoc paths or [templates](/guides/pdf-layers#several-values-in-one-field) (values). A template is checked like a text layer's: every expression and format modifier, against the form. A template with a line break on a single-line PDF field, or bound to a field that is not a text field, is an error. A value that names no field, party, computed value, or annex of the form is an error naming the layer and the key; when the key is a field of the form, the error says the binding is inverted. A key that is not an AcroForm field in the template is an error that lists the template's fields. A key that names a text or choice field with more than one widget is an error naming the field and its pages: a value would print in every widget. Split the field in the PDF into one field per widget. The render check runs on the form with no values given and on each valid test. A default that applies with no values given, a combination of such defaults, or constant text that a PDF layer cannot print, because it does not fit its box or has a character the field's font cannot draw, is an error naming the layer, the PDF field and the cause. A default that applies only under other input is checked by a test that gives that input.
 
-For a form's PDF layer, each binding to a text field is checked at the bound field's length limit. A typical value of that length that cannot fit the box at 6 points, an option value that cannot fit, or more characters than a comb field has boxes is an error naming the layer, the PDF field, the artifact path, and the limit. When only the widest value (all `W`) overflows, or a bound text field has no `maxLength` or `pattern`, it is a warning. See [Checking bindings before filling](/sdk/renderers/pdf#checking-bindings-before-filling).
+For a form's PDF layer, each binding to a text field is checked at the bound field's length limit. A typical value of that length that cannot fit the box at 6 points, an option value that cannot fit, or more characters than a comb field has boxes is an error naming the layer, the PDF field, the artifact path, and the limit. A number, or money of one `currency`, is checked at the text it prints, with grouping separators: `max: 99999` prints `99,999`. When only the widest value (all `W`) overflows, a value has more characters than the `MaxLen` of a field that is not a comb, a bound text field has no `maxLength` or `pattern`, or a bound number or money field has no `min` or `max`, it is a warning. See [Checking bindings before filling](/sdk/renderers/pdf#checking-bindings-before-filling).
 
 Each PDF layer's render check also runs on the values of each valid test in the form's `tests`, without drawing: a value too wide for its field, longer than a comb, a character the field's font cannot draw, or a script that needs shaping is an error naming the layer, the test, the PDF field, the artifact path, and the reason. A render of that data would refuse with the same message. Declare a TrueType `font` on the PDF layer that has the character, or change the test value. See [Fonts](/sdk/renderers/pdf#fonts).
+
+### Warning kinds
+
+Each warning has a kind. The text output ends with a count of the warnings of each kind, and `--json` gives each warning its `kind` and adds `warningSummary`. Every warning is listed unless its kind is folded with `--quiet-warning`.
+
+| Kind | Warning |
+|------|---------|
+| `checksum-missing` | A file reference has no checksum |
+| `sensitive-test-input` | A test case sets a `sensitive` field |
+| `pdf-fit-overflow` | Only the widest value (all `W`) of a binding overflows its PDF text field |
+| `pdf-fit-comb-length` | A value can have more characters than a comb field has boxes |
+| `pdf-fit-max-length` | A value can have more characters than the `MaxLen` of a PDF field that is not a comb |
+| `pdf-fit-unbounded` | Nothing bounds the length of a bound value |
+| `pdf-label-collision` | Labels a layer prints that reading the PDF back cannot tell apart |
+| `place-format-default` | A country or region default that a layer printing places cannot render |
+| `person-family-first` | A person printed family-first, which a person with only `name` cannot be |
+| `list-presence` | A list with `minItems`, or a multiselect with `min`, of 1 or more that is not `required` |
+| `other` | Any other warning |
 
 ### Layer references
 
@@ -104,6 +123,12 @@ Get JSON output:
 asterdoc validate my-form.yaml --json
 ```
 
+List every warning but those about sensitive test inputs:
+
+```bash
+asterdoc validate my-form.yaml --quiet-warning sensitive-test-input
+```
+
 Silent mode (for scripts):
 
 ```bash
@@ -133,6 +158,9 @@ Content References:
       file:     found
       checksum: not set
 
+Warnings by kind:
+  checksum-missing      1
+
 ✓ Valid (1 warning)
 ```
 
@@ -150,7 +178,7 @@ When invalid:
 
 With a single artifact, `--json` prints one result object. With more than one artifact, it prints a JSON array of result objects, in argument order; a file that fails to read reports `{ "ok": false, "source": "...", "error": "..." }`.
 
-The result object includes `layers`, `contentRefs` and `tests` arrays when present. Each `tests` entry is `{ "name": "...", "ok": true }`:
+The result object includes `layers`, `contentRefs` and `tests` arrays when present. Each `tests` entry is `{ "name": "...", "ok": true }`. Each warning has its `kind`, and `warningSummary` counts the warnings of each kind, most first; a kind folded with `--quiet-warning` has `"folded": true` there, and its warnings are not in `warnings`:
 
 ```json
 {
@@ -164,10 +192,12 @@ The result object includes `layers`, `contentRefs` and `tests` arrays when prese
   "errors": [],
   "warnings": [
     {
+      "kind": "checksum-missing",
       "message": "No checksum set. Run `asterdoc fix` to add one.",
       "path": ["instructions", "checksum"]
     }
   ],
+  "warningSummary": [{ "kind": "checksum-missing", "count": 1 }],
   "layers": [
     {
       "key": "pdf",

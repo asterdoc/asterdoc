@@ -138,6 +138,7 @@ export function validatePlaceFormats(form: Form): LayerValidationIssue[] {
 					message: `Layer "${key}" prints countries or subdivisions by code or name, and ${problem.path.join('.')} does not normalize, so the layer cannot render it: ${problem.message}`,
 					path: problem.path,
 					severity: 'warning',
+					code: 'place-format-default',
 				})
 			}
 		}

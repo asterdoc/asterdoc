@@ -124,7 +124,7 @@ What it checks, unless `--schema-only`:
 <!-- dep:C7 -->
 Exit 0 is a trustworthy gate for these checks. The final check for a form is still the [round trip](#round-trip).
 
-Exit 0 means no errors; warnings keep exit 0. `--checksum-only` checks only checksums. For the error messages, see [schemas.md](./schemas.md#error-messages).
+Exit 0 means no errors; warnings keep exit 0. The output ends with a count of warnings per kind (`warningSummary` with `--json`, where each warning has a `kind`). `--quiet-warning <kind>`, repeatable, keeps a kind in the count but stops listing it, for example `--quiet-warning sensitive-test-input`. `--checksum-only` checks only checksums. For the error messages, see [schemas.md](./schemas.md#error-messages).
 
 ### fix
 
@@ -207,7 +207,7 @@ asterdoc data validate lease-agreement.yaml '{"fields":{"rent":{"amount":1800,"c
 ```
 
 <!-- dep:L4 -->
-`data validate` runs the SDK validators: fields, parties, annexes, expression-based `required`, and unknown top-level keys. Parties go under `parties.<role>` ([parties.md § Party fill values](./parties.md#party-fill-values)). A failed warning rule does not fail the data: `--json` lists it in `warnings` (`ruleId`, `message`), and the text output prints it under Warnings.
+`data validate` runs the SDK validators: fields, parties, annexes, expression-based `required`, and unknown top-level keys. Parties go under `parties.<role>` ([parties.md § Party fill values](./parties.md#party-fill-values)). A failed warning rule does not fail the data: `--json` lists it in `warnings` (`ruleId`, `message`), and the text output prints it under Warnings. The check stops at the first step that fails: value types, then masks, then required fields and rules. When a step stops it, the output says more errors may follow (`moreErrorsMayFollow: true` with `--json`): fix these and run it again.
 
 ### data fill
 

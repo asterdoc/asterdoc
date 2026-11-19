@@ -23,7 +23,8 @@ import {
 
 // Re-export ValidateOptions from centralized types.ts
 export type { ValidateOptions } from '@/types'
-export type { LayerValidationIssue } from './pdf-layers'
+export type { LayerIssueCode, LayerValidationIssue } from './pdf-layers'
+export { LAYER_ISSUE_CODES } from './pdf-layers'
 
 // Import for internal use
 import type { ValidateOptions } from '@/types'

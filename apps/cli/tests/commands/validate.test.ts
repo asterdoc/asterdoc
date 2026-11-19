@@ -305,8 +305,8 @@ describe('CLI Validate Command', () => {
       expect(result.exitCode).toBe(0)
       const unverified = 'No checksum set, so render and seal cannot verify the file and the content hash does not cover it. Run `asterdoc fix` to add one.'
       expect(JSON.parse(result.stdout).warnings).toEqual(expect.arrayContaining([
-        { message: unverified, path: ['layers', 'pdf', 'checksum'] },
-        { message: unverified, path: ['layers', 'pdf', 'font', 'checksum'] },
+        { kind: 'checksum-missing', message: unverified, path: ['layers', 'pdf', 'checksum'] },
+        { kind: 'checksum-missing', message: unverified, path: ['layers', 'pdf', 'font', 'checksum'] },
       ]))
     })
 

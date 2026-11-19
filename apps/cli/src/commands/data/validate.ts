@@ -4,7 +4,7 @@ import { isForm, type Form } from '@asterdoc/core'
 
 import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
 import { parseDataInput, toFormPayload } from '../../utils/data-input.js'
-import { formatRenderProblems, printPayloadErrors, printRuleWarnings, validateFormPayload } from '../../utils/validate-data.js'
+import { formatRenderProblems, MORE_ERRORS_MAY_FOLLOW, printPayloadErrors, printRuleWarnings, validateFormPayload } from '../../utils/validate-data.js'
 import { loadFormFile } from '../../utils/load-form.js'
 import { loadValidatedArtifact } from '../../utils/artifact-file.js'
 
@@ -61,6 +61,8 @@ export function createValidateCommand(): Command {
           ? instance.fill(payload as never).renderProblems(options.renderCheck)
           : []
         const success = result.success && renderProblems.length === 0
+        const unchecked = !result.success && options.renderCheck !== undefined ? `Layer "${options.renderCheck}" was not checked: the render check runs once the data is valid.` : undefined
+        const moreMayFollow = !result.success && (result.stopped || unchecked !== undefined)
 
         // Build data source description for output
         const dataSourceDesc = dataSource === 'stdin' ? 'stdin' : dataSource === 'inline' ? 'inline JSON' : dataTarget
@@ -73,7 +75,7 @@ export function createValidateCommand(): Command {
             dataSource: dataSourceDesc,
             ...(result.success
               ? { data: result.data, values: result.values, ...(options.renderCheck !== undefined && { layer: options.renderCheck, renderProblems }) }
-              : { errors: result.errors, ...(result.ruleErrors.length > 0 && { ruleErrors: result.ruleErrors }) }),
+              : { errors: result.errors, ...(result.ruleErrors.length > 0 && { ruleErrors: result.ruleErrors }), ...(moreMayFollow && { moreErrorsMayFollow: true }) }),
             ...(result.warnings.length > 0 && { warnings: result.warnings }),
           }
           console.log(JSON.stringify(output, null, 2))
@@ -90,6 +92,8 @@ export function createValidateCommand(): Command {
           } else {
             console.error(kleur.red('Validation failed:'))
             printPayloadErrors(result.errors, result.ruleErrors)
+            if (result.stopped) console.error(kleur.yellow(MORE_ERRORS_MAY_FOLLOW))
+            if (unchecked !== undefined) console.error(kleur.yellow(unchecked))
             printRuleWarnings(result.warnings, (line) => console.error(line))
           }
         }
