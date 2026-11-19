@@ -68,7 +68,7 @@ function filledDraft(draft: DraftForm<Form>): FilledDraft {
 
 /** The faults a fill batch finds in the values given: more values do not correct them. */
 export function batchProblems(batch: FillBatch): FillBatchProblem[] {
-  return [...batch.issues, ...batch.notApplicable, ...batch.unprintedNames]
+  return [...batch.issues, ...batch.notApplicable, ...batch.unprintedNames, ...batch.unprintedParts]
 }
 
 /** Fill the loaded form with the payload and validate it, as the SDK does: whether the data matches the artifact. */

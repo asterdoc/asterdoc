@@ -5,6 +5,7 @@ import { ORGANIZATION_MEMBERS } from '@/primitives/party'
 import { fieldInputGuidance } from '@/validation/input-guidance'
 import { notApplicableProblems } from './engine'
 import { printedPartyMembers, unprintedNameProblems } from './printed-names'
+import { unprintedPartProblems } from './printed-parts'
 import type { FillBatch, FillBatchOption, FillBatchTarget, FillItemState, FillState } from './types'
 
 function segmentsOf(key: string): string[] {
@@ -135,9 +136,11 @@ function targetOf(form: Form, item: FillItemState): FillBatchTarget {
  * options. Targets hidden behind an unfilled answer are counted in `waiting`;
  * they open in the batch after that answer. A value given for a target that
  * does not apply is listed in `notApplicable`, and a party whose name a PDF
- * layer does not print in `unprintedNames`. `complete` means no required
- * target is open, every rule passes, every value given applies and every
- * party's name prints; optional targets may still be open.
+ * layer does not print in `unprintedNames`, and a value whose part a PDF
+ * layer binds and cannot print in `unprintedParts`. `complete` means no required
+ * target is open, every rule passes, every value given applies, every
+ * party's name prints and every part a layer binds prints; optional targets
+ * may still be open.
  */
 export function fillBatch(form: Form, state: FillState): FillBatch {
 	const open = [...state.openRequired, ...state.openOptional].map((item) => targetOf(form, item))
@@ -148,8 +151,9 @@ export function fillBatch(form: Form, state: FillState): FillBatch {
 	const issues = state.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message }))
 	const notApplicable = notApplicableProblems(state)
 	const unprintedNames = unprintedNameProblems(state)
+	const unprintedParts = unprintedPartProblems(state)
 	return {
-		complete: state.summary.requiredRemaining === 0 && errors.length === 0 && issues.length === 0 && notApplicable.length === 0 && unprintedNames.length === 0,
+		complete: state.summary.requiredRemaining === 0 && errors.length === 0 && issues.length === 0 && notApplicable.length === 0 && unprintedNames.length === 0 && unprintedParts.length === 0,
 		summary: { ...state.summary },
 		open,
 		waiting: { count: state.blocked.length, on: blockers },
@@ -157,5 +161,6 @@ export function fillBatch(form: Form, state: FillState): FillBatch {
 		issues,
 		notApplicable,
 		unprintedNames,
+		unprintedParts,
 	}
 }

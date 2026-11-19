@@ -129,6 +129,7 @@ import type {
 } from '@/fill-state/types'
 import { computeFillState, getAvailableFillTargets, getNextFillTarget, notApplicableProblems } from '@/fill-state/engine'
 import { unprintedNameProblems } from '@/fill-state/printed-names'
+import { unprintedPartProblems } from '@/fill-state/printed-parts'
 import { fillBatch } from '@/fill-state/batch'
 import { effectiveFieldValues, emptyKeys, givenFieldValues, withEmpties, withoutEmpties } from './effective-values'
 import {
@@ -696,6 +697,7 @@ function validateCompleteFormData(
 		.map((item) => createMissingValueError(item.kind === 'field' ? 'field' : 'annex', item.key))
 	const notApplicable = notApplicableProblems(fillState).map((problem) => ({ field: problem.path, message: problem.message }))
 	const unprintedNames = unprintedNameProblems(fillState).map((problem) => ({ field: problem.path, message: problem.message }))
+	const unprintedParts = unprintedPartProblems(fillState).map((problem) => ({ field: problem.path, message: problem.message }))
 	const partyContext = buildFormContext(formDef, { fields, parties, context: options?.context })
 	const partyErrors = Object.entries(formDef.parties ?? {}).flatMap(([roleId, formParty]) => {
 		const partyResult = validatePartiesForRole(
@@ -705,7 +707,7 @@ function validateCompleteFormData(
 		)
 		return partyResult.success ? [] : partyResult.errors.map((message) => ({ field: `parties.${roleId}`, message }))
 	})
-	const problems = [...missingValues, ...notApplicable, ...unprintedNames, ...partyErrors]
+	const problems = [...missingValues, ...notApplicable, ...unprintedNames, ...unprintedParts, ...partyErrors]
 	if (problems.length > 0) throw new FormValidationError(problems)
 
 	return {

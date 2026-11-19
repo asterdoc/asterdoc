@@ -411,13 +411,14 @@ export type {
   InapplicableFillItem,
   UnprintedFieldName,
   UnprintedPartyName,
+  UnprintedValuePart,
   FillBatch,
   FillBatchOption,
   FillBatchProblem,
   FillBatchRule,
   FillBatchTarget,
 } from "./fill-state";
-export { fillBatch, notApplicableProblems, printedPartyMembers, unprintedNameProblems } from "./fill-state";
+export { fillBatch, notApplicableProblems, printedPartyMembers, unprintedNameProblems, unprintedPartProblems } from "./fill-state";
 
 // ============================================================================
 // LOGIC

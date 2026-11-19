@@ -217,6 +217,25 @@ describe('get_fill_state targets', () => {
 		expect('unprinted_names' in withParts).toBe(false)
 	})
 
+	it('names a phone whose part a PDF layer cannot print, and leaves the key out when the part prints', async () => {
+		const contact = {
+			kind: 'form',
+			name: 'contact',
+			version: '1.0.0',
+			title: 'Contact sheet',
+			fields: { phone: { type: 'phone', label: 'Daytime telephone' } },
+			layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'form.pdf', bindings: { telephone: { path: 'fields.phone', part: 'nationalNumber' } } } },
+			defaultLayer: 'pdf',
+		}
+		const noPlan = await executeGetFillState({ source: 'artifact', artifact: contact, base_url: PDF_FILES_URL, data: { fields: { phone: { number: '+447700900123' } } } }, pdfFilesWith(['telephone']))
+		expect(FillStateOutputSchema.parse(noPlan).unprinted_parts).toEqual([
+			{ path: 'fields.phone', message: 'The "pdf" layer prints the part "nationalNumber" of this value in PDF field "telephone". +447700900123 is not a valid phone number in any numbering plan, so its part "nationalNumber" cannot be printed. Give a number that is valid in the numbering plan of its country, with the country calling code.' },
+		])
+		const valid = await executeGetFillState({ source: 'artifact', artifact: contact, base_url: PDF_FILES_URL, data: { fields: { phone: { number: '+12125551234' } } } }, pdfFilesWith(['telephone']))
+		expect(valid.errors).toBeUndefined()
+		expect('unprinted_parts' in valid).toBe(false)
+	})
+
 	it('returns checklist targets of kind item', async () => {
 		const checklist = {
 			kind: 'checklist' as const,

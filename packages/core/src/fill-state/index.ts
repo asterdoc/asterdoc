@@ -8,6 +8,7 @@ export type {
 	InapplicableFillItem,
 	UnprintedFieldName,
 	UnprintedPartyName,
+	UnprintedValuePart,
 	FillBatch,
 	FillBatchOption,
 	FillBatchProblem,
@@ -17,3 +18,4 @@ export type {
 export { fillBatch } from './batch'
 export { notApplicableProblems } from './engine'
 export { printedPartyMembers, unprintedNameProblems } from './printed-names'
+export { unprintedPartProblems } from './printed-parts'

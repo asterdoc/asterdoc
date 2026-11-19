@@ -23,6 +23,7 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 - The PDF fit check measures a bound number, and money of one `currency`, at the text the formatter prints for the values `min` and `max` allow: with grouping separators, sign and fraction digits. `max: 99999` in a 5-box comb is an error, since 99999 prints as "99,999". Before, a number was not checked. A number or money field without `min` or `max` is an `unbounded` warning.
 - The PDF fit check warns (`max-length`) when a value has more characters than the `MaxLen` of a PDF field that is not a comb. Filling draws every character, but a viewer may cut the value when it is edited. A phone `nationalNumber` of any plan (14 digits) in a box with `MaxLen` 10 is such a warning.
 - A phone `nationalNumber` or `countryCode` part with no `phone.region` is checked in the plan of the field's `countryCode`: 10 digits for `"1"`. Before, any plan's 14 digits were used.
+- A phone that a PDF layer prints by part, such as `part: "nationalNumber"`, and that no numbering plan accepts (`+447700900123`) is refused at input, not first at render. `validate()`, the fill state (`unprintedParts`), the fill batch, `asterdoc data validate`, `asterdoc data next` and `get_fill_state` (`unprinted_parts`) name the field, the value, the layer, the PDF field and what to give. The check uses the part logic of the render (`pdfPartFailures` in `@asterdoc/render/pdf`). A phone bound whole is not affected.
 
 ### CLI
 

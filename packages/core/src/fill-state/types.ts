@@ -7,7 +7,7 @@
 
 import type { EvaluationIssue } from '@/logic/runtime/evaluation/types'
 import type { RuleValidationResult } from '@/logic/runtime/evaluation/rule-evaluator'
-import type { FormPhase } from '@asterdoc/types'
+import type { FormPhase, ValuePart } from '@asterdoc/types'
 
 /** Options for form fill operations. */
 export interface FillOptions {
@@ -102,6 +102,26 @@ export interface UnprintedFieldName {
 }
 
 /**
+ * A value whose part a PDF layer prints, and that part cannot be printed from
+ * the value: for example a phone that no numbering plan accepts, on a box that
+ * prints its national number.
+ */
+export interface UnprintedValuePart {
+	/** The artifact path of the value, such as `fields.phone` */
+	path: string
+	/** The key of the PDF layer */
+	layer: string
+	/** The AcroForm field the part fills */
+	field: string
+	/** The part the layer prints, such as `nationalNumber` */
+	part: ValuePart
+	/** Why the part cannot be printed, such as `invalid_phone` */
+	code: string
+	/** What fails, as the render says it */
+	message: string
+}
+
+/**
  * Complete fill state for a draft form.
  */
 export interface FillState {
@@ -156,6 +176,12 @@ export interface FillState {
 	 * does not print, as {@link unprintedNames} lists parties.
 	 */
 	unprintedFieldNames: UnprintedFieldName[]
+	/**
+	 * Values whose part a PDF layer of the form prints, and that part cannot be
+	 * printed from the value. A layer that prints the national number of a
+	 * phone cannot print it for a number no numbering plan accepts.
+	 */
+	unprintedParts: UnprintedValuePart[]
 	/** Available fill targets in dependency order, required before optional by default */
 	candidates: FillTarget[]
 	/** First candidate (convenience) */
@@ -219,7 +245,7 @@ export interface FillBatchRule {
  * wait behind unfilled answers, and what the data already given breaks.
  */
 export interface FillBatch {
-	/** No required target is open, every rule passes, every value given applies and every party's name prints */
+	/** No required target is open, every rule passes, every value given applies, every party's name prints and every part a layer binds prints */
 	complete: boolean
 	summary: FillState['summary']
 	/** Visible, unfilled targets: required first, in dependency order */
@@ -233,4 +259,6 @@ export interface FillBatch {
 	notApplicable: FillBatchProblem[]
 	/** Parties whose name a PDF layer does not print, each with the members the layer prints */
 	unprintedNames: FillBatchProblem[]
+	/** Values whose part a PDF layer prints and cannot print from the value, each with what to give */
+	unprintedParts: FillBatchProblem[]
 }

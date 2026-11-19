@@ -111,6 +111,7 @@ interface DataValues {
 interface BoundValue {
   field: string
   paths: string[]
+  part?: ValuePart
   value(values: DataValues): unknown
 }
 
@@ -163,6 +164,7 @@ export function layerValues({ form, bindings, formatter = defaultFormatter, over
     ? parsed.map((binding) => ({
         field: binding.field,
         paths: [...new Set(binding.parts.map((part) => artifactPath(part.source)))],
+        ...(binding.part !== undefined && { part: binding.part }),
         value: bindingValue(binding),
       }))
     : (Object.entries(form?.fields ?? {}) as [string, FormField][])

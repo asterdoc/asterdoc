@@ -1,4 +1,4 @@
-import type { BinaryContent, Bindings, Form, Formatter, LayerFormat, RendererExpressions, StandardPdfFont } from '@asterdoc/types'
+import type { BinaryContent, Bindings, Form, Formatter, LayerFormat, RendererExpressions, StandardPdfFont, ValuePart } from '@asterdoc/types'
 import { defaultFormatter } from '../default-formatter'
 import { requestExpressions } from '../template/context'
 import { ArtifactFieldFormatError, withoutSensitiveValues } from '../text/field-formatter'
@@ -153,6 +153,61 @@ export function pdfPrintFailures(profile: PdfPrintProfile, { data, expressions, 
       const failure = failureOf(profile.form, error, bound.paths, bound.field)
       if (!failure) throw error
       failures.push(failure)
+    }
+  }
+  return failures
+}
+
+/** A part of a value that a PDF layer binds and cannot print from the value given. */
+export interface PdfPartFailure {
+  /** The AcroForm field the part fills. */
+  field: string
+  /** The artifact path of the value, as fill data names it: `fields.phone`. */
+  path: string
+  /** The part the binding prints, such as a phone's `nationalNumber`. */
+  part: ValuePart
+  /** The code of the refusal, such as `invalid_phone`. */
+  code: string
+  /** What fails, as a render of the same data says it. */
+  message: string
+}
+
+/** What {@link pdfPartFailures} checks: a layer's bindings and the form's data. */
+export interface PdfPartData {
+  form: Form
+  /** The layer's resolved bindings. */
+  bindings: Bindings
+  format?: LayerFormat
+  data: Record<string, unknown>
+  formatter?: Formatter
+}
+
+/**
+ * Each part of a value that the bindings print and a render would refuse,
+ * such as the national number of a phone that no numbering plan accepts. It
+ * uses the part logic a render uses, and reads no PDF file. Bindings that the
+ * check of the artifact refuses give no failure: a render refuses them before
+ * it reads a value.
+ */
+export function pdfPartFailures({ form, bindings, format, data, formatter = defaultFormatter }: PdfPartData): PdfPartFailure[] {
+  const layer = layerValues({ form, bindings, formatter, format })
+  const parted = layer.bound.filter((bound) => bound.part !== undefined)
+  if (parted.length === 0) return []
+  let values: ReturnType<typeof layer.of>
+  try {
+    values = layer.of(data)
+  } catch {
+    return []
+  }
+  const failures: PdfPartFailure[] = []
+  for (const bound of parted) {
+    try {
+      bound.value(values)
+    } catch (raw) {
+      const error = withoutSensitiveValues(form, raw)
+      if (!(error instanceof ArtifactFieldFormatError)) throw raw
+      const issue = error.issues[0]
+      failures.push({ field: bound.field, path: error.path, part: bound.part!, code: issue?.code ?? error.status, message: issue?.message ?? error.message })
     }
   }
   return failures

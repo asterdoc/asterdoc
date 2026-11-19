@@ -22,6 +22,7 @@ import { buildFieldDependencyGraph, referencedIds, transitiveBlockers } from './
 import { fillNodeOf } from '@/logic/shared/list-paths'
 import { fieldAtSegments } from '@/logic/shared/sensitive-values'
 import { unprintedFieldNames, unprintedPartyNames } from './printed-names'
+import { unprintedValueParts } from './printed-parts'
 
 /** A list row enclosing fields: its runtime id and item definition. */
 interface RowScope {
@@ -250,6 +251,7 @@ export function computeFillState(
 			notApplicable: [],
 			unprintedNames: [],
 			unprintedFieldNames: [],
+			unprintedParts: [],
 			candidates: [],
 			next: null,
 		}
@@ -526,6 +528,7 @@ export function computeFillState(
 		notApplicable: inapplicableItems(form, runtimeState, done, fieldValues, annexValues),
 		unprintedNames: unprintedPartyNames(form, partyValues),
 		unprintedFieldNames: unprintedFieldNames(form, fieldValues),
+		unprintedParts: unprintedValueParts(form, { fields: fieldValues, parties: partyValues }),
 		candidates,
 		next: candidates[0] ?? null,
 	}

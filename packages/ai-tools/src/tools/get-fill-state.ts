@@ -35,7 +35,7 @@ function stateOutput(kind: 'form' | 'checklist', state: {
 	done: FillItemState[]
 	candidates: FillTarget[]
 	next: FillTarget | null
-}, rules: CoreRules, problems: { notApplicable?: FillStateOutput['not_applicable']; unprintedNames?: FillStateOutput['unprinted_names'] }, context: unknown, errors?: ToolError[], redact: (values: Record<string, unknown>) => Record<string, unknown> = (values) => values): FillStateOutput {
+}, rules: CoreRules, problems: { notApplicable?: FillStateOutput['not_applicable']; unprintedNames?: FillStateOutput['unprinted_names']; unprintedParts?: FillStateOutput['unprinted_parts'] }, context: unknown, errors?: ToolError[], redact: (values: Record<string, unknown>) => Record<string, unknown> = (values) => values): FillStateOutput {
 	return {
 		artifact_kind: kind,
 		phase: state.phase,
@@ -53,6 +53,7 @@ function stateOutput(kind: 'form' | 'checklist', state: {
 		done: structuredClone(state.done),
 		...(problems.notApplicable && problems.notApplicable.length > 0 ? { not_applicable: problems.notApplicable } : {}),
 		...(problems.unprintedNames && problems.unprintedNames.length > 0 ? { unprinted_names: problems.unprintedNames } : {}),
+		...(problems.unprintedParts && problems.unprintedParts.length > 0 ? { unprinted_parts: problems.unprintedParts } : {}),
 		candidates: structuredClone(state.candidates),
 		next: structuredClone(state.next),
 		evaluation_context: contextSnapshot(context),
@@ -66,7 +67,7 @@ export async function executeGetFillState(
 ): Promise<FillStateOutput> {
 	try {
 		const normalized = FillStateInputSchema.parse(input)
-		const { isChecklist, isForm, load, notApplicableProblems, redactDefsValues, unprintedNameProblems } = await import('@asterdoc/core')
+		const { isChecklist, isForm, load, notApplicableProblems, redactDefsValues, unprintedNameProblems, unprintedPartProblems } = await import('@asterdoc/core')
 		const { artifact, base_url } = await resolveSource(normalized, config)
 		if (isForm(artifact)) {
 			const instance = await loadToolForm(artifact, base_url, config)
@@ -81,7 +82,7 @@ export async function executeGetFillState(
 				const issues: ToolError[] = state.issues.map((issue) => ({ code: 'logic_unresolved', message: issue.message, ...(issue.path.length > 0 ? { path: [...issue.path] } : {}) }))
 				return stateOutput('form', state, state.rules, {}, draft.context, issues, redact)
 			}
-			return stateOutput('form', state, state.rules, { notApplicable: notApplicableProblems(state), unprintedNames: unprintedNameProblems(state) }, draft.context, undefined, redact)
+			return stateOutput('form', state, state.rules, { notApplicable: notApplicableProblems(state), unprintedNames: unprintedNameProblems(state), unprintedParts: unprintedPartProblems(state) }, draft.context, undefined, redact)
 		}
 		if (isChecklist(artifact)) {
 			const instance = await load<'checklist'>(artifact, { resolver: artifactFileResolver(artifact, base_url, config) })
