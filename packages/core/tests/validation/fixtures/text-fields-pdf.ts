@@ -6,6 +6,7 @@ export interface TextBox {
   height: number
   flags?: number
   maxLen?: number
+  da?: string
 }
 
 /** A one-page PDF whose AcroForm holds the given text fields. */
@@ -20,6 +21,7 @@ export function acroFormPdf(boxes: TextBox[]): Uint8Array {
       `<< /FT /Tx /T (${box.name}) /Subtype /Widget /Rect [20 20 ${20 + box.width} ${20 + box.height}] /P 3 0 R`,
       box.flags === undefined ? '' : ` /Ff ${box.flags}`,
       box.maxLen === undefined ? '' : ` /MaxLen ${box.maxLen}`,
+      box.da === undefined ? '' : ` /DA (${box.da})`,
       ' >>',
     ].join('')),
     `<< /Fields [${fieldIds.map((id) => `${id} 0 R`).join(' ')}] >>`,

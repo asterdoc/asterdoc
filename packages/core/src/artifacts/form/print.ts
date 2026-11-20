@@ -1,8 +1,17 @@
 import type { Form, FormData, Formatter, Layer, RendererExpressions } from '@asterdoc/types'
 import { isPdfMimeType } from '@asterdoc/schemas'
 import { resolveLayerBindings } from '@asterdoc/render'
-import { pdfPrintFailures, readPdfPrintProfile, type PdfPrintProfile } from '@asterdoc/render/pdf'
+import {
+  pdfBoxCapacities,
+  PdfFieldFillError,
+  pdfPrintFailures,
+  readPdfPrintProfile,
+  type PdfBoxCapacity,
+  type PdfPrintFailure,
+  type PdfPrintProfile,
+} from '@asterdoc/render/pdf'
 import type { ValidationError } from '@/types'
+import type { FitWarning } from '@/fill-state/types'
 import {
   buildRendererLayer,
   LayerReadError,
@@ -80,6 +89,32 @@ export async function loadEachLayerPrint(
   return { print: { profiles }, failures }
 }
 
+function failureErrors(layer: string, failures: readonly PdfPrintFailure[]): ValidationError[] {
+  return failures.map((failure) => ({
+    field: failure.paths[0] ?? `layers.${layer}`,
+    message: `Layer "${layer}": ${failure.message}`,
+    code: 'unprintable',
+    layer,
+    ...(failure.field && { pdfField: failure.field }),
+  }))
+}
+
+function layerFailures(
+  print: FormPrint,
+  layer: string,
+  data: FormData,
+  expressions: RendererExpressions,
+  formatter: Formatter | undefined,
+): PdfPrintFailure[] {
+  const profile = print.profiles.get(layer)
+  if (!profile) return []
+  return pdfPrintFailures(profile, {
+    data: data as unknown as Record<string, unknown>,
+    expressions,
+    ...(formatter && { formatter }),
+  })
+}
+
 /**
  * Each value the PDF layer `layer` would refuse to print, as an error naming
  * the layer, the PDF field and the artifact path. A layer that is not a PDF
@@ -92,19 +127,51 @@ export function printErrors(
   expressions: RendererExpressions,
   formatter?: Formatter,
 ): ValidationError[] {
+  return failureErrors(layer, layerFailures(print, layer, data, expressions, formatter))
+}
+
+/**
+ * The values of {@link printErrors} that do not fit their box: too long for
+ * it at the minimum size, or longer than its comb cells. Each has the words
+ * the render check gives it.
+ */
+export function fitWarnings(
+  print: FormPrint,
+  layer: string,
+  data: FormData,
+  expressions: RendererExpressions,
+  formatter?: Formatter,
+): FitWarning[] {
+  return layerFailures(print, layer, data, expressions, formatter).flatMap((failure): FitWarning[] => {
+    const { error } = failure
+    if (!(error instanceof PdfFieldFillError) || (error.reason !== 'overflow' && error.reason !== 'comb-length'))
+      return []
+    const [reported] = failureErrors(layer, [failure])
+    return [{ path: reported!.field, layer, field: error.field, message: reported!.message }]
+  })
+}
+
+/**
+ * The PDF layer a fill state reports boxes and fit for: `requested`, else the
+ * target layer when it is a PDF layer, else the form's only PDF layer.
+ *
+ * @throws when `requested` is not a PDF layer of the form.
+ */
+export function fillLayer(print: FormPrint, target: string, requested?: string): string | undefined {
+  if (requested !== undefined) {
+    if (print.profiles.has(requested)) return requested
+    throw new Error(
+      `Layer "${requested}" is not a PDF layer of this form. PDF layers: ${[...print.profiles.keys()].join(', ') || '(none)'}.`,
+    )
+  }
+  if (print.profiles.has(target)) return target
+  return print.profiles.size === 1 ? [...print.profiles.keys()][0] : undefined
+}
+
+/** How much text each free-text box of the PDF layer `layer` prints. */
+export function layerCapacities(print: FormPrint, layer: string): PdfBoxCapacity[] {
   const profile = print.profiles.get(layer)
-  if (!profile) return []
-  return pdfPrintFailures(profile, {
-    data: data as unknown as Record<string, unknown>,
-    expressions,
-    ...(formatter && { formatter }),
-  }).map((failure) => ({
-    field: failure.paths[0] ?? `layers.${layer}`,
-    message: `Layer "${layer}": ${failure.message}`,
-    code: 'unprintable',
-    layer,
-    ...(failure.field && { pdfField: failure.field }),
-  }))
+  return profile ? pdfBoxCapacities(profile) : []
 }
 
 /**

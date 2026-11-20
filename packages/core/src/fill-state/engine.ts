@@ -260,6 +260,7 @@ export function computeFillState(
       unprintedNames: [],
       unprintedFieldNames: [],
       unprintedParts: [],
+      fitWarnings: [],
       candidates: [],
       next: null,
     }
@@ -545,6 +546,7 @@ export function computeFillState(
     unprintedNames: unprintedPartyNames(form, partyValues),
     unprintedFieldNames: unprintedFieldNames(form, fieldValues),
     unprintedParts: unprintedValueParts(form, { fields: fieldValues, parties: partyValues }),
+    fitWarnings: [],
     candidates,
     next: candidates[0] ?? null,
   }

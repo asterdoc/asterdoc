@@ -28,7 +28,7 @@ A CLI older than the next release sends usage events by default: set `ASTERDOC_T
    asterdoc data next g-28/g-28.json
    ```
 
-   A description often names the Part and Item on the paper form. `page 2` is the page a value prints on: a field that asks for the page of another item takes that number. In a list, a row field shows the page of each row: `workers[1] page 11` is where that field of the second row prints. `[required]` marks a field that must have a value; every other field is optional. `Waiting` counts the fields that open after your answers.
+   A description often names the Part and Item on the paper form. `page 2` is the page a value prints on: a field that asks for the page of another item takes that number. In a list, a row field shows the page of each row: `workers[1] page 11` is where that field of the second row prints. `[required]` marks a field that must have a value; every other field is optional. `box: about 111 characters at 10 pt, 186 at 6 pt` is how much text the field's box prints: read it before you write a long text. `Waiting` counts the fields that open after your answers.
 
    The listing of a long form is large. When your shell shows only a part of it, write it to a file and read the whole file.
 
@@ -49,7 +49,7 @@ A CLI older than the next release sends usage events by default: set `ASTERDOC_T
    asterdoc data next g-28/g-28.json --data data.json
    ```
 
-   Correct each line under `Problems in the data` in `data.json`. `Rules not met yet` names what the form still needs. `Warnings` names a value the form accepts but that is probably wrong: check it against the facts, then correct it, or keep it and name it in your report. For the fields your answers opened, go back to step 2.
+   Correct each line under `Problems in the data` in `data.json`. `Rules not met yet` names what the form still needs. `Warnings` names a value the form accepts but that is probably wrong: check it against the facts, then correct it, or keep it and name it in your report. `Fit warnings` names a value too long for its box: write it as the `box:` row of the Values table says. For the fields your answers opened, go back to step 2.
 
    This pass describes in full each required field and each field your answers opened. An optional field that was open before is one line under `In short form`: check each of those lines against your facts again.
 
@@ -84,7 +84,7 @@ A CLI older than the next release sends usage events by default: set `ASTERDOC_T
 ## Facts
 
 - A field with no fact stays out of `data.json` and goes in your report. This holds for a required field too: never write a value you have no fact for to make the form complete.
-- A field the facts say does not apply stays out too.
+- A field the facts say does not apply stays out too, unless its description says what to write then, such as "N/A".
 - A "no" is a fact. When the facts say that something did not happen or does not exist, the field that asks about it takes that answer.
 - When facts disagree, the latest or most specific one wins.
 - The form wins over a fact. A field's description, a rule, a warning and the agent notes are the form's own instructions. When a fact gives a value or says how to fill a field and the form's instructions say otherwise, write what the form's instructions call for and put the conflict in your report.
@@ -99,6 +99,7 @@ A CLI older than the next release sends usage events by default: set `ASTERDOC_T
 | `limits: maxLength 10, pattern "^\d+$"` | The fact rewritten to fit: `"6145550142"` for (614) 555-0142 |
 | A fact that fits the field's limits | The fact in full, as the source writes it: `"1200 North Larkmoor Street"` |
 | A fact longer than `maxLength`, or one that does not fit its box | The form's own short form: an abbreviated street type, or the continuation field the description names |
+| `box: about 111 characters at 10 pt, 186 at 6 pt`, and a long answer | As much of the answer as fits the box, in whole sentences with the key facts first; the rest in the continuation entry the description names. Never only a reference such as "see Part 15" when part of the answer fits |
 | `rows: one object for each row, with these fields:` | An array with one object for each row, with the field names listed under it: `[{ "familyName": "Quintero", "givenName": "Elena" }]` |
 | `(party, person)` | An object under `parties.<role>`, with `name` and each member on its `prints` line: `firstName`, `middleName`, `lastName` |
 | `(party, any)` | The party is a person or an organization. Write the shape of its kind. A person gives `name` and the name parts on the `prints` line. An organization gives `name` and `legalName`; with `name` alone it is read as a person |

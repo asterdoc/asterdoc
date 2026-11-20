@@ -22,6 +22,8 @@ export type {
   PdfPrintProfile,
   ReadPdfPrintProfileOptions,
 } from './pdf/print-profile'
+export { pdfBoxCapacities } from './pdf/box-capacity'
+export type { PdfBoxCapacity } from './pdf/box-capacity'
 export { embedPdfSignature, preparePdfSignature, readPdfSignature, signedBytes } from './pdf/signature'
 export type { PdfSignatureOptions, PdfSignatureRecord, PreparedPdfSignature } from './pdf/signature'
 export { parseBinding, parseBindings, PdfBindingKeyError, PdfBindingSyntaxError } from './layer-bindings'

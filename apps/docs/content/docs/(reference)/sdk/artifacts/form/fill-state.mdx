@@ -133,6 +133,7 @@ Returned by `draft.getFillState()`.
   { name: 'unprintedNames', type: 'UnprintedPartyName[]', description: 'Parties whose name a PDF layer does not print. Each entry has the `role`, the `index` of the party, the `layer`, and the name `members` that layer prints' },
   { name: 'unprintedFieldNames', type: 'UnprintedFieldName[]', description: 'Person and organization field values whose name a PDF layer does not print. Each entry has the `path` of the value in the fields, the `layer`, and the name `members` that layer prints' },
   { name: 'unprintedParts', type: 'UnprintedValuePart[]', description: 'Values whose part a PDF layer prints, and that part cannot be printed from the value. Each entry has the `path` of the value, the `layer`, the PDF `field`, the `part`, the `code` and the `message` a render gives' },
+  { name: 'fitWarnings', type: 'FitWarning[]', description: 'Values given that do not fit their PDF text box even at the minimum size, on the layer the state reports. Each entry has the `path` of the value, the `layer`, the PDF `field` and the `message` the render check gives. The data stays valid' },
   { name: 'candidates', type: 'FillTarget[]', description: 'Available fill targets in dependency order, with required targets before optional targets by default and declaration order breaking ties' },
   { name: 'next', type: 'FillTarget | null', description: 'First candidate — convenience shorthand for candidates[0]' },
 ]} />
@@ -142,7 +143,7 @@ Returned by `draft.getFillState()`.
 Returned by `draft.getFillBatch()` and `fillBatch(form, state)`.
 
 <PropertiesTable properties={[
-  { name: 'complete', type: 'boolean', description: 'No required target is open, every rule passes, every value given applies, every party\'s name prints and every part a layer binds prints' },
+  { name: 'complete', type: 'boolean', description: 'No required target is open, every rule passes, every value given applies, every party\'s name prints, every part a layer binds prints and every value fits its box' },
   { name: 'summary', type: 'FillStateSummary', description: 'Progress summary, as in FillState' },
   { name: 'open', type: 'FillBatchTarget[]', description: 'Visible, unfilled targets: required first, in dependency order' },
   { name: 'waiting', type: '{ count: number; on: string[] }', description: 'Hidden targets that can still open, and the open targets they wait on' },
@@ -151,6 +152,7 @@ Returned by `draft.getFillBatch()` and `fillBatch(form, state)`.
   { name: 'notApplicable', type: 'FillBatchProblem[]', description: 'Values given for targets that do not apply, each with the condition that hides it' },
   { name: 'unprintedNames', type: 'FillBatchProblem[]', description: 'Parties and person or organization field values whose name a PDF layer does not print, each with the members the layer prints' },
   { name: 'unprintedParts', type: 'FillBatchProblem[]', description: 'Values whose part a PDF layer prints and cannot print from the value, each with the layer, the PDF field and what to give' },
+  { name: 'fitWarnings', type: 'FillBatchProblem[]', description: 'Values that do not fit their PDF text box even at the minimum size, in the words of the render check. The data stays valid; a render refuses each one' },
 ]} />
 
 ### FillBatchTarget
@@ -171,6 +173,33 @@ Returned by `draft.getFillBatch()` and `fillBatch(form, state)`.
   { name: 'rows', type: 'FillBatchTarget[]', description: 'The fields of each row of a list whose rows are objects', isOptional: true },
   { name: 'prints', type: 'string[]', description: 'The members of a party that a PDF layer of the form prints, such as `firstName` and `lastName`', isOptional: true },
   { name: 'conditional', type: 'boolean', description: 'The target is open because of a `visible` condition on it or on a field above it', isOptional: true },
+  { name: 'boxes', type: 'FillBox[]', description: 'The PDF text boxes that print free text of the target, each with how much text it holds', isOptional: true },
+]} />
+
+### FillBox
+
+A PDF text box that prints a free-text value: a `text`, `email` or `uri` field with no mask or pattern, or a text member of an address, person, organization or party. A list has a box for each row, and an address or a party one for each member the layer prints. A fieldset has none: each field in it has its own.
+
+<PropertiesTable properties={[
+  { name: 'path', type: 'string', description: 'The value the box prints, as the fill state keys it: `relationship`, `children[0].name`, `parties.buyer.lastName`' },
+  { name: 'layer', type: 'string', description: 'The PDF layer' },
+  { name: 'field', type: 'string', description: 'The AcroForm field' },
+  { name: 'capacity', type: 'BoxCapacity', description: 'How much usual text the box prints' },
+  { name: 'sharedWith', type: 'string[]', description: 'Present when a template fills the box: the other values it prints there. The capacity is that of the whole box', isOptional: true },
+]} />
+
+### BoxCapacity
+
+Measured with the code a render draws with, in usual English text. A longer value prints smaller than `size`; a value longer than `charactersAtMinimum` does not fit, and a render refuses it.
+
+<PropertiesTable properties={[
+  { name: 'size', type: 'number', description: 'The font size in points a short value prints at: the box\'s own size, or the size automatic sizing gives it' },
+  { name: 'characters', type: 'number', description: 'Characters of usual text that print at `size`' },
+  { name: 'minimumSize', type: 'number', description: 'The smallest size in points a value shrinks to: 6' },
+  { name: 'charactersAtMinimum', type: 'number', description: 'Characters of usual text that print at `minimumSize`' },
+  { name: 'lines', type: 'number', description: 'For a multi-line box, the lines it holds at `size`', isOptional: true },
+  { name: 'maxLength', type: 'number', description: 'The PDF field\'s `MaxLen`, which caps both counts', isOptional: true },
+  { name: 'comb', type: 'number', description: 'The box\'s comb cells: one character in each', isOptional: true },
 ]} />
 
 ### FillStateSummary
@@ -228,6 +257,7 @@ Extended fill target with runtime state. Used in `openRequired`, `openOptional`,
   { name: 'status', type: "'hidden' | 'optional' | 'required'", description: 'Effective status combining visible and required. hidden < optional < required; required implies visible, so "hidden but required" cannot occur' },
   { name: 'filled', type: 'boolean', description: 'Whether this item has been filled' },
   { name: 'blockedBy', type: 'string[]', description: 'Transitive unfilled prerequisites gating this item\'s visibility (the full chain, not just the direct dependency)' },
+  { name: 'boxes', type: 'FillBox[]', description: 'The PDF text boxes that print free text of this item, each with how much text it holds', isOptional: true },
 ]} />
 
 ### FillTargetKind
@@ -243,6 +273,7 @@ Options for `getFillState`, `getNextFillTarget`, and `getAvailableFillTargets`.
 <PropertiesTable properties={[
   { name: 'requiredFirst', type: 'boolean', description: 'Sort required targets before optional in candidates. Default: true', isOptional: true },
   { name: 'includeOptional', type: 'boolean', description: 'Include optional targets in candidates. Default: false', isOptional: true },
+  { name: 'layer', type: 'string', description: 'The PDF layer whose boxes and fit to report. Default: the target layer when it is a PDF layer, else the form\'s only PDF layer. A key that is not a PDF layer throws', isOptional: true },
 ]} />
 
 ### FillOptions
@@ -274,6 +305,8 @@ FillState evaluates conditional `visible` and `required` expressions on fields, 
 - **unprintedNames** — a party whose name a PDF layer of the form does not print. A person carries `name`, and optionally `firstName`, `middleName` and `lastName`. An organization carries `name`, and optionally `legalName`. A PDF layer that binds its boxes to the split members or to `legalName` prints nothing for a party that gives only `name`. A party is listed when the layer prints its name from members and the party gives none of them. On a role that takes a person or an organization, an organization that gives `legalName` is not listed when the layer prints `legalName`. `fill()` accepts such a party; `validate()` reports it, so `prepareForSigning()`, `seal()` and `asterdoc render` refuse the form. Text and React layers are not checked.
 - **unprintedFieldNames** — the same check for a `person` or `organization` field value, in the fields or in a list row: a layer that binds `spouse.lastName` and `spouse.firstName` prints nothing for a spouse given only `name`. `validate()` reports it at the path of the value, such as `fields.spouse` or `fields.workers[1].person`.
 - **unprintedParts** — a value whose part a PDF layer prints, and that part cannot be printed from the value. A binding with `part: "nationalNumber"` prints the national number of a phone, and a number that no numbering plan accepts, such as `+15555550100`, has none. The check uses the part logic of the render, so it refuses what `asterdoc render` refuses. A phone bound whole is not checked. `fill()` accepts such a value; `validate()` reports it at the path of the value, and so do `getFillBatch()`, `asterdoc data validate` and `asterdoc data next`.
+- **boxes** — each item that a PDF text box prints as free text has the box and its capacity: the characters of usual text that print at the box's own size and at the minimum size. A filler reads it before it writes a long answer, and puts as much of the answer in the box as fits there. `getFillBatch()` gives the same boxes on each target; `getFillBatch({ layer })` and the `layer` option choose the PDF layer.
+- **fitWarnings** — a value given that does not fit its box even at the minimum size, or that has more characters than the box's comb cells. The check is the render check (`renderProblems`), with its words. `fill()` and `validate()` accept the value; a render refuses it, so `getFillBatch()` is not `complete` while it is there.
 - **notApplicable** — filled, but hidden by a `visible` condition that is not met, on the item or on a field above it. The value is given for something that does not apply, such as an LLC code on a form for an individual. `fill()` accepts such a value, so an answer can change while a form is filled. `validate()` reports it, so `prepareForSigning()`, `seal()` and `asterdoc render` refuse the form. The outermost item is listed, not the items inside it. A value of `false`, an empty value, and an item whose `visible` is the literal `false` are never listed. A declared `default` is never listed: a default is the value of a field only while the field applies, at every state of the draft. See [Defaults](/sdk/artifacts/form#defaults).
 
 Each item also carries a `status` ordinal (`hidden < optional < required`) that folds `visible` and `required` together; `required` implies `visible`, so a "hidden but required" item cannot exist.

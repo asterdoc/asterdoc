@@ -45,7 +45,16 @@ import type {
   RendererExpressions,
 } from '@asterdoc/types'
 import { createLayerRenderer, resolveLayerBindings } from '@asterdoc/render'
-import { loadEachLayerPrint, loadFormPrint, printErrors, RenderRefusedError, type FormPrint } from './print'
+import {
+  fillLayer,
+  fitWarnings,
+  layerCapacities,
+  loadEachLayerPrint,
+  loadFormPrint,
+  printErrors,
+  RenderRefusedError,
+  type FormPrint,
+} from './print'
 import type { SchemaVersion } from '@asterdoc/schemas'
 import {
   migratedFromOf,
@@ -146,6 +155,7 @@ import {
 import { unprintedNameProblems } from '@/fill-state/printed-names'
 import { unprintedPartProblems } from '@/fill-state/printed-parts'
 import { fillBatch } from '@/fill-state/batch'
+import { fillBoxes, withFillBoxes } from '@/fill-state/boxes'
 import { effectiveFieldValues, emptyKeys, givenFieldValues, withEmpties, withoutEmpties } from './effective-values'
 import {
   captureRuntimeContext,
@@ -1139,7 +1149,7 @@ export interface DraftForm<F extends Form> extends RuntimeFormBase<F> {
    * Describe every target that is open now, for a filler that supplies them in
    * one batch, with the count that waits behind unfilled answers.
    */
-  getFillBatch(): FillBatch
+  getFillBatch(options?: { layer?: string }): FillBatch
 
   /**
    * Get the next recommended fill target, or null if all required are done.
@@ -1818,6 +1828,18 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     return { data, expressions }
   }
 
+  const withLayerFit = (state: FillState, requested: string | undefined): FillState => {
+    const layer = fillLayer(print, targetLayer, requested)
+    if (layer === undefined) return state
+    const { data, expressions } = renderPayload()
+    return withFillBoxes(
+      formDef,
+      state,
+      fillBoxes(layer, layerCapacities(print, layer)),
+      fitWarnings(print, layer, data, expressions),
+    )
+  }
+
   const augmentParty = (
     party: RuntimeParty,
     roleId: string,
@@ -2377,14 +2399,20 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 
     getFillState(options?: FillTargetOptions): FillState {
       const state = getRuntimeState()
-      return computeFillState(formDef, fieldValues, partyValues, annexValues, state, options, witnesses, context)
+      return withLayerFit(
+        computeFillState(formDef, fieldValues, partyValues, annexValues, state, options, witnesses, context),
+        options?.layer,
+      )
     },
 
-    getFillBatch(): FillBatch {
+    getFillBatch(options?: { layer?: string }): FillBatch {
       const state = getRuntimeState()
       return fillBatch(
         formDef,
-        computeFillState(formDef, fieldValues, partyValues, annexValues, state, undefined, witnesses, context),
+        withLayerFit(
+          computeFillState(formDef, fieldValues, partyValues, annexValues, state, undefined, witnesses, context),
+          options?.layer,
+        ),
       )
     },
 

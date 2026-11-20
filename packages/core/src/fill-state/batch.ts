@@ -3,6 +3,7 @@ import { describeCompositeShape } from '@/inference/composite-shapes'
 import { fieldAtSegments } from '@/logic/shared/sensitive-values'
 import { ORGANIZATION_MEMBERS } from '@/primitives/party'
 import { fieldInputGuidance } from '@/validation/input-guidance'
+import { fitWarningProblems } from './boxes'
 import { notApplicableProblems } from './engine'
 import { printedPartyMembers, unprintedNameProblems } from './printed-names'
 import { unprintedPartProblems } from './printed-parts'
@@ -121,7 +122,8 @@ function fieldTarget(form: Form, item: FillItemState): FillBatchTarget {
     ...(conditional ? { conditional } : {}),
   }
   const field = fieldAtSegments(form.fields ?? {}, segments)
-  return field === undefined ? base : { ...base, ...fieldDetails(field) }
+  const described = field === undefined ? base : { ...base, ...fieldDetails(field) }
+  return item.boxes ? { ...described, boxes: item.boxes } : described
 }
 
 const EITHER_KIND = `The members say which kind the party is. For an organization give \`legalName\` next to \`name\`, with the text of \`name\` when it has no other registered name. A party with none of ${ORGANIZATION_MEMBERS.slice(0, -1).join(', ')} and ${ORGANIZATION_MEMBERS[ORGANIZATION_MEMBERS.length - 1]!} is read as a person.`
@@ -144,6 +146,7 @@ function partyTarget(form: Form, item: FillItemState): FillBatchTarget {
     ...(either ? { input: EITHER_KIND } : {}),
     ...(prints.length > 0 ? { prints } : {}),
     ...(max > 1 ? { item: kinds.join(' or '), constraints: { maxItems: max } } : {}),
+    ...(item.boxes ? { boxes: item.boxes } : {}),
   }
 }
 
@@ -176,10 +179,13 @@ function targetOf(form: Form, item: FillItemState): FillBatchTarget {
  * they open in the batch after that answer. A value given for a target that
  * does not apply is listed in `notApplicable`, and a party whose name a PDF
  * layer does not print in `unprintedNames`, and a value whose part a PDF
- * layer binds and cannot print in `unprintedParts`. `complete` means no required
- * target is open, every rule passes, every value given applies, every
- * party's name prints and every part a layer binds prints; optional targets
- * may still be open.
+ * layer binds and cannot print in `unprintedParts`. A value that does not fit
+ * its PDF text box even at the minimum size is listed in `fitWarnings`: the
+ * data stays valid, and a render refuses the value. Each target a PDF text box
+ * prints free text for has its `boxes`, with how much text each holds.
+ * `complete` means no required target is open, every rule passes, every value
+ * given applies, every party's name prints, every part a layer binds prints
+ * and every value fits its box; optional targets may still be open.
  */
 export function fillBatch(form: Form, state: FillState): FillBatch {
   const open = [...state.openRequired, ...state.openOptional].map((item) => targetOf(form, item))
@@ -199,6 +205,7 @@ export function fillBatch(form: Form, state: FillState): FillBatch {
   const notApplicable = notApplicableProblems(state)
   const unprintedNames = unprintedNameProblems(state)
   const unprintedParts = unprintedPartProblems(state)
+  const fitWarnings = fitWarningProblems(state)
   return {
     complete:
       state.summary.requiredRemaining === 0 &&
@@ -206,7 +213,8 @@ export function fillBatch(form: Form, state: FillState): FillBatch {
       issues.length === 0 &&
       notApplicable.length === 0 &&
       unprintedNames.length === 0 &&
-      unprintedParts.length === 0,
+      unprintedParts.length === 0 &&
+      fitWarnings.length === 0,
     summary: { ...state.summary },
     open,
     waiting: { count: state.blocked.length, on: blockers },
@@ -215,5 +223,6 @@ export function fillBatch(form: Form, state: FillState): FillBatch {
     notApplicable,
     unprintedNames,
     unprintedParts,
+    fitWarnings,
   }
 }

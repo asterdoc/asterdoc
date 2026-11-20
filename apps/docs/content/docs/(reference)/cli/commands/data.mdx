@@ -241,7 +241,7 @@ asterdoc data next <form-file> [options]
 |--------|-------------|
 | `--data <data>` | Data filled so far: file path, `-` for stdin, or inline JSON |
 | `--full` | With `--data`: describe every open target in full |
-| `--layer <key>` | PDF layer whose page numbers to show. Defaults to the form's only PDF layer, or its default layer. |
+| `--layer <key>` | PDF layer whose page numbers, box sizes and fit to show. Defaults to the form's only PDF layer, or its default layer. |
 | `--json` | Output machine-readable JSON |
 
 ### Output
@@ -252,7 +252,7 @@ The second line gives the state of the data:
 |------------------|---------|
 | `Complete` | No target is open and every rule passes. |
 | `Ready to render` | No required target is open and every rule passes. Optional targets are still open. |
-| `Not ready to render` | A required target is open, a rule is not met, or the data has a problem. |
+| `Not ready to render` | A required target is open, a rule is not met, the data has a problem, or a value does not fit its box. |
 
 Without `--data`, every open target is described in full. With `--data`, a required target and a target that an answer opened are described in full. An optional target that no answer opened is one line under `In short form`, because the first listing described it. `--full` describes each of those in full again.
 
@@ -260,11 +260,20 @@ Only a required target is marked, with `[required]`; every other target is optio
 
 A list whose rows are objects prints the fields of a row under `rows`, each with its type, options and limits. In `--json`, they are in the `rows` of the list.
 
+A field that a PDF text box prints as free text has a `box` line: how much usual text the box prints at its own font size, and at the minimum size of 6 pt. A longer value prints smaller than the box's own size; a value longer than the second count does not fit, and a render refuses it.
+
+```text
+  organizationRelationship (text, page 10): Part 9, 5. Relationship ...
+      box: about 111 characters at 10 pt, 186 at 6 pt
+```
+
+A multi-line box gives its lines first (`box: 3 lines, about 331 characters at 10 pt, 930 at 6 pt`). A box with its own `MaxLen` gives that count (`box: at most 34 characters (the box's MaxLen)`), and a comb box its cells. A list gives the box of each row where the rows' boxes differ (`box: [0], [1]: 6 lines, about 636 characters at 10 pt, 1768 at 6 pt; [2], [3]: 7 lines, about 744 characters at 10 pt, 2120 at 6 pt`), and an address or a party the box of each member. A box that a template fills with several values names the other values it prints. An enum, a checkbox, a date or a masked value has no `box` line.
+
 A party that can be a person or an organization prints both shapes, and an `input` line that says how the kind is read: an organization gives `legalName` next to `name`, and a party with no organization member is read as a person.
 
-`Problems in the data` lists each value the form refuses. `Rules not met yet` lists the rules that fail. `Warnings` lists values the form accepts but that are probably wrong. `Waiting` counts the targets that can open after more answers.
+`Problems in the data` lists each value the form refuses. `Fit warnings` lists each value given that does not fit its box even at the minimum size, in the words of [`data validate --render-check`](#data-validate): the data stays valid, and a render refuses the value. `Rules not met yet` lists the rules that fail. `Warnings` lists values the form accepts but that are probably wrong. `Waiting` counts the targets that can open after more answers.
 
-`--json` gives the same data as one object: `complete`, `problems`, `rules`, `summary`, `open`, `waiting` and `warnings`. Each entry of `open` is in full, and has `conditional: true` when an answer opened it.
+`--json` gives the same data as one object: `complete`, `problems`, `rules`, `summary`, `open`, `waiting`, `warnings` and `fitWarnings`. Each entry of `open` is in full, and has `conditional: true` when an answer opened it, and `boxes` when a PDF text box prints it: each with the `path` it prints, the `layer`, the PDF `field` and the `capacity` (`size`, `characters`, `minimumSize`, `charactersAtMinimum`, and `lines`, `maxLength` or `comb` where the box has them).
 
 ### Examples
 

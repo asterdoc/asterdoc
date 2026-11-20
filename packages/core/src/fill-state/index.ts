@@ -14,7 +14,11 @@ export type {
   FillBatchProblem,
   FillBatchRule,
   FillBatchTarget,
+  BoxCapacity,
+  FillBox,
+  FitWarning,
 } from './types'
+export { fitWarningProblems } from './boxes'
 export { fillBatch } from './batch'
 export { notApplicableProblems } from './engine'
 export { printedPartyMembers, unprintedNameProblems } from './printed-names'

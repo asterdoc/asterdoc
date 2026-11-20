@@ -18,10 +18,12 @@ import { bindingFonts, PdfBindingKeyError } from '../layer-bindings'
 import { assignedValue, layerValues } from './render'
 import { PdfModel } from './syntax'
 
-interface FieldProfile {
+export interface FieldProfile {
   name: string
   type: 'text' | 'dropdown' | 'other'
   flags: number
+  /** The field's `MaxLen`, when it sets one. */
+  maxLength?: number
   options: Array<{ value: string; display: string }>
   /** One per widget with a usable rectangle; a dropdown's layout is taken per value. */
   widgets: Array<(value: { multiline: boolean; comb?: number }) => FieldLayout & { appearance: DefaultAppearance }>
@@ -87,6 +89,7 @@ export async function readPdfPrintProfile({
       name: field.name,
       type,
       flags: field.flags,
+      ...(field.maxLength !== undefined && field.maxLength > 0 && { maxLength: field.maxLength }),
       options: type === 'dropdown' ? choiceOptions(model, field) : [],
       widgets: layouts,
       textLayouts: layouts.map((layout) => layout(drawing)),

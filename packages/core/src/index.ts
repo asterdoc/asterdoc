@@ -417,9 +417,13 @@ export type {
   FillBatchProblem,
   FillBatchRule,
   FillBatchTarget,
+  BoxCapacity,
+  FillBox,
+  FitWarning,
 } from './fill-state'
 export {
   fillBatch,
+  fitWarningProblems,
   notApplicableProblems,
   printedPartyMembers,
   unprintedNameProblems,

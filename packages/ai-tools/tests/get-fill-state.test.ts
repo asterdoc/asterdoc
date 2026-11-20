@@ -380,3 +380,66 @@ describe('get_fill_state targets', () => {
     expect(parsed.success).toBe(false)
   })
 })
+
+describe('get_fill_state box capacity and fit', () => {
+  const notice = {
+    kind: 'form' as const,
+    name: 'notice',
+    version: '1.0.0',
+    title: 'Notice',
+    fields: {
+      relationship: { type: 'text' as const, label: 'Relationship', required: true },
+      status: { type: 'enum' as const, label: 'Status', enum: [{ value: 'single' }, { value: 'married' }] },
+    },
+    layers: {
+      pdf: {
+        kind: 'file' as const,
+        mimeType: 'application/pdf',
+        path: 'form.pdf',
+        bindings: { relationship: 'relationship', status: 'status' },
+      },
+    },
+    defaultLayer: 'pdf',
+  }
+  const stateOf = async (fields: Record<string, unknown>) =>
+    FillStateOutputSchema.parse(
+      await executeGetFillState(
+        { source: 'artifact', artifact: notice, base_url: PDF_FILES_URL, data: { fields }, include_optional: true },
+        pdfFilesWith(['relationship', 'status']),
+      ),
+    )
+  const typical = (length: number) =>
+    'The quick brown fox jumps over the lazy dog '.repeat(Math.ceil(length / 44)).slice(0, length)
+
+  it('gives a free-text target its box, with the characters at its own size and at the minimum size', async () => {
+    const state = await stateOf({})
+    const [box] = state.open_required.find((item) => item.key === 'relationship')!.boxes!
+    expect(box).toEqual({
+      path: 'relationship',
+      layer: 'pdf',
+      pdf_field: 'relationship',
+      size: 10,
+      characters: expect.any(Number),
+      minimum_size: 6,
+      characters_at_minimum: expect.any(Number),
+    })
+    expect(box!.characters_at_minimum).toBeGreaterThan(box!.characters)
+    expect(state.open_optional.find((item) => item.key === 'status')!.boxes).toBeUndefined()
+    expect('fit_warnings' in state).toBe(false)
+  })
+
+  it('names a value too long for its box as a fit warning, and none for a value that fits', async () => {
+    const [box] = (await stateOf({})).open_required.find((item) => item.key === 'relationship')!.boxes!
+    const long = await stateOf({ relationship: typical(box!.characters_at_minimum + 40) })
+    expect(long.errors).toBeUndefined()
+    expect(long.fit_warnings).toEqual([
+      {
+        path: 'fields.relationship',
+        message:
+          'Layer "pdf": Cannot fill PDF field "relationship" with fields.relationship: the value does not fit at the minimum size of 6 pt',
+      },
+    ])
+    const fits = await stateOf({ relationship: typical(box!.characters_at_minimum) })
+    expect('fit_warnings' in fits).toBe(false)
+  })
+})

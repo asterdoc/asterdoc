@@ -23,6 +23,8 @@ export interface FillTargetOptions {
   requiredFirst?: boolean
   /** Include optional (non-required) targets in candidates. Default: false */
   includeOptional?: boolean
+  /** The PDF layer whose boxes and fit to report. Default: the target layer when it is a PDF layer, else the form's only PDF layer. */
+  layer?: string
 }
 
 /**
@@ -45,6 +47,41 @@ export interface FillTarget {
 }
 
 /**
+ * How much usual text a PDF text box prints, measured as a render draws it.
+ * A longer value prints smaller than `size`; a value longer than
+ * `charactersAtMinimum` does not fit, and a render refuses it.
+ */
+export interface BoxCapacity {
+  /** The size in points a short value prints at: the box's own font size. */
+  size: number
+  /** Characters of usual text that print at `size`. */
+  characters: number
+  /** The smallest size in points a value shrinks to. */
+  minimumSize: number
+  /** Characters of usual text that print at `minimumSize`. */
+  charactersAtMinimum: number
+  /** For a multi-line box, the lines it holds at `size`. */
+  lines?: number
+  /** The PDF field's `MaxLen`, which caps both counts. */
+  maxLength?: number
+  /** The box's comb cells: one character in each. */
+  comb?: number
+}
+
+/** A PDF text box that prints a value of a fill target, with how much text it holds. */
+export interface FillBox {
+  /** The value the box prints, as the fill state keys it: `name`, `children[0].name`, `parties.buyer.lastName`. */
+  path: string
+  /** The key of the PDF layer. */
+  layer: string
+  /** The AcroForm field. */
+  field: string
+  capacity: BoxCapacity
+  /** Present when a template prints the box: the other values it prints there, each in fill data notation. The capacity is the whole box's. */
+  sharedWith?: string[]
+}
+
+/**
  * A field's effective status: the single ordinal that composes `visible` and
  * `required`. `hidden` < `optional` < `required`; `required` implies `visible`,
  * so the impossible "hidden but required" combination cannot be represented.
@@ -63,6 +100,8 @@ export interface FillItemState extends FillTarget {
   filled: boolean
   /** Transitive unfilled fillable prerequisites gating this item's visibility */
   blockedBy: string[]
+  /** The PDF text boxes that print free text of this item, each with its capacity */
+  boxes?: FillBox[]
 }
 
 /**
@@ -118,6 +157,22 @@ export interface UnprintedValuePart {
   /** Why the part cannot be printed, such as `invalid_phone` */
   code: string
   /** What fails, as the render says it */
+  message: string
+}
+
+/**
+ * A value given that does not fit its PDF text box even at the minimum size,
+ * or that has more characters than the box has comb cells. The data stays
+ * valid; a render of the layer refuses the value.
+ */
+export interface FitWarning {
+  /** The artifact path of the value, such as `fields.relationship` */
+  path: string
+  /** The key of the PDF layer */
+  layer: string
+  /** The AcroForm field */
+  field: string
+  /** What fails, as the render check says it */
   message: string
 }
 
@@ -182,6 +237,11 @@ export interface FillState {
    * phone cannot print it for a number no numbering plan accepts.
    */
   unprintedParts: UnprintedValuePart[]
+  /**
+   * Values given that do not fit their PDF text box on the layer the fill
+   * state reports, as the render check finds them. The data stays valid.
+   */
+  fitWarnings: FitWarning[]
   /** Available fill targets in dependency order, required before optional by default */
   candidates: FillTarget[]
   /** First candidate (convenience) */
@@ -225,6 +285,8 @@ export interface FillBatchTarget {
   prints?: string[]
   /** The target is open because of a condition on other answers: it, or a field above it, has a `visible` condition */
   conditional?: boolean
+  /** The PDF text boxes that print free text of this target, each with its capacity */
+  boxes?: FillBox[]
 }
 
 /** A problem in the data given, at the path of the value. */
@@ -245,7 +307,7 @@ export interface FillBatchRule {
  * wait behind unfilled answers, and what the data already given breaks.
  */
 export interface FillBatch {
-  /** No required target is open, every rule passes, every value given applies, every party's name prints and every part a layer binds prints */
+  /** No required target is open, every rule passes, every value given applies, every party's name prints, every part a layer binds prints and every value fits its box */
   complete: boolean
   summary: FillState['summary']
   /** Visible, unfilled targets: required first, in dependency order */
@@ -261,4 +323,6 @@ export interface FillBatch {
   unprintedNames: FillBatchProblem[]
   /** Values whose part a PDF layer prints and cannot print from the value, each with what to give */
   unprintedParts: FillBatchProblem[]
+  /** Values that do not fit their PDF text box even at the minimum size: the data stays valid, and a render refuses them */
+  fitWarnings: FillBatchProblem[]
 }

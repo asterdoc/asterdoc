@@ -399,11 +399,38 @@ export const FillTargetSchema = z.object({
   order: z.number().describe('Declaration order'),
 })
 
+export const FillBoxSchema = z.object({
+  path: z.string().describe('The value the box prints, as the fill state keys it, such as children[0].name'),
+  layer: z.string().describe('The PDF layer'),
+  pdf_field: z.string().describe('The AcroForm field'),
+  size: z.number().describe('The font size in points a short value prints at: the own size of the box'),
+  characters: z.number().describe('Characters of usual text that print at size'),
+  minimum_size: z.number().describe('The smallest font size in points a value shrinks to'),
+  characters_at_minimum: z
+    .number()
+    .describe(
+      'Characters of usual text that print at minimum_size; a longer value does not fit, and a render refuses it',
+    ),
+  lines: z.number().optional().describe('For a multi-line box, the lines it holds at size'),
+  max_length: z.number().optional().describe('The MaxLen of the PDF field, which caps both counts'),
+  comb: z.number().optional().describe('The comb cells of the box: one character in each'),
+  shared_with: z
+    .array(z.string())
+    .optional()
+    .describe('A template prints the box: the other values it prints there. The capacity is that of the whole box'),
+})
+
 export const FillItemStateSchema = FillTargetSchema.extend({
   visible: z.boolean(),
   status: z.enum(['hidden', 'optional', 'required']),
   filled: z.boolean(),
   blockedBy: z.array(z.string()).describe('Unfilled targets that keep this target hidden'),
+  boxes: z
+    .array(FillBoxSchema)
+    .optional()
+    .describe(
+      'The PDF text boxes that print free text of this target, with how much text each holds. Before a long text, put as much of the answer in the box as fits',
+    ),
 })
 
 export const FillStateOutputSchema = z.object({
@@ -424,6 +451,12 @@ export const FillStateOutputSchema = z.object({
   not_applicable: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
   unprinted_names: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
   unprinted_parts: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+  fit_warnings: z
+    .array(z.object({ path: z.string(), message: z.string() }))
+    .optional()
+    .describe(
+      'Values that do not fit their PDF text box even at the minimum size: the data stays valid, and a render refuses each one',
+    ),
   candidates: z.array(FillTargetSchema),
   next: FillTargetSchema.nullable(),
   evaluation_context: z.record(z.string(), z.unknown()).optional(),
@@ -536,6 +569,7 @@ export type FillStateOutput = z.infer<typeof FillStateOutputSchema>
 export type RuleViolation = z.infer<typeof RuleViolationSchema>
 export type FillTarget = z.infer<typeof FillTargetSchema>
 export type FillItemState = z.infer<typeof FillItemStateSchema>
+export type FillBox = z.infer<typeof FillBoxSchema>
 export type UpdateFillOutput = z.infer<typeof UpdateFillOutputSchema>
 export type RenderOutput = z.infer<typeof RenderOutputSchema>
 export type GetRegistryOutput = z.infer<typeof GetRegistryOutputSchema>

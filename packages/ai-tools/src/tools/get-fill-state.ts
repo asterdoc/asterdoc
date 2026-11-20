@@ -1,7 +1,8 @@
-import type { RuleValidationResult } from '@asterdoc/core'
+import type { FillBox as CoreFillBox, FillItemState as CoreFillItemState, RuleValidationResult } from '@asterdoc/core'
 import type { AsterdocToolsConfig } from '../config'
 import {
   FillStateInputSchema,
+  type FillBox,
   type FillItemState,
   type FillStateInput,
   type FillStateOutput,
@@ -33,16 +34,40 @@ function rulesOutput(rules: CoreRules): FillStateOutput['rules'] {
   }
 }
 
+function boxOutput(box: CoreFillBox): FillBox {
+  const { capacity } = box
+  return {
+    path: box.path,
+    layer: box.layer,
+    pdf_field: box.field,
+    size: capacity.size,
+    characters: capacity.characters,
+    minimum_size: capacity.minimumSize,
+    characters_at_minimum: capacity.charactersAtMinimum,
+    ...(capacity.lines !== undefined && { lines: capacity.lines }),
+    ...(capacity.maxLength !== undefined && { max_length: capacity.maxLength }),
+    ...(capacity.comb !== undefined && { comb: capacity.comb }),
+    ...(box.sharedWith !== undefined && { shared_with: [...box.sharedWith] }),
+  }
+}
+
+function itemsOutput(items: readonly (FillItemState | CoreFillItemState)[]): FillItemState[] {
+  return items.map((item) => {
+    const { boxes, ...rest } = structuredClone(item) as CoreFillItemState
+    return boxes ? { ...rest, boxes: boxes.map(boxOutput) } : rest
+  })
+}
+
 function stateOutput(
   kind: 'form' | 'checklist',
   state: {
     phase: string
     summary: { requiredTotal: number; requiredDone: number; requiredRemaining: number; completionPercent: number }
     defsValues?: Record<string, unknown>
-    openRequired: FillItemState[]
-    openOptional: FillItemState[]
-    blocked: FillItemState[]
-    done: FillItemState[]
+    openRequired: readonly (FillItemState | CoreFillItemState)[]
+    openOptional: readonly (FillItemState | CoreFillItemState)[]
+    blocked: readonly (FillItemState | CoreFillItemState)[]
+    done: readonly (FillItemState | CoreFillItemState)[]
     candidates: FillTarget[]
     next: FillTarget | null
   },
@@ -51,6 +76,7 @@ function stateOutput(
     notApplicable?: FillStateOutput['not_applicable']
     unprintedNames?: FillStateOutput['unprinted_names']
     unprintedParts?: FillStateOutput['unprinted_parts']
+    fitWarnings?: FillStateOutput['fit_warnings']
   },
   context: unknown,
   errors?: ToolError[],
@@ -67,10 +93,10 @@ function stateOutput(
     },
     ...(state.defsValues ? { defs_values: redact(structuredClone(state.defsValues)) } : {}),
     rules: rulesOutput(rules),
-    open_required: structuredClone(state.openRequired),
-    open_optional: structuredClone(state.openOptional),
-    blocked: structuredClone(state.blocked),
-    done: structuredClone(state.done),
+    open_required: itemsOutput(state.openRequired),
+    open_optional: itemsOutput(state.openOptional),
+    blocked: itemsOutput(state.blocked),
+    done: itemsOutput(state.done),
     ...(problems.notApplicable && problems.notApplicable.length > 0 ? { not_applicable: problems.notApplicable } : {}),
     ...(problems.unprintedNames && problems.unprintedNames.length > 0
       ? { unprinted_names: problems.unprintedNames }
@@ -78,6 +104,7 @@ function stateOutput(
     ...(problems.unprintedParts && problems.unprintedParts.length > 0
       ? { unprinted_parts: problems.unprintedParts }
       : {}),
+    ...(problems.fitWarnings && problems.fitWarnings.length > 0 ? { fit_warnings: problems.fitWarnings } : {}),
     candidates: structuredClone(state.candidates),
     next: structuredClone(state.next),
     evaluation_context: contextSnapshot(context),
@@ -92,6 +119,7 @@ export async function executeGetFillState(
   try {
     const normalized = FillStateInputSchema.parse(input)
     const {
+      fitWarningProblems,
       isChecklist,
       isForm,
       load,
@@ -142,6 +170,7 @@ export async function executeGetFillState(
           notApplicable: notApplicableProblems(state),
           unprintedNames: unprintedNameProblems(state),
           unprintedParts: unprintedPartProblems(state),
+          fitWarnings: fitWarningProblems(state),
         },
         draft.context,
         undefined,

@@ -3,8 +3,10 @@ import kleur from 'kleur'
 import {
   FormValidationError,
   isForm,
+  type BoxCapacity,
   type FillBatch,
   type FillBatchTarget,
+  type FillBox,
   type Form,
   type FormInstance,
 } from '@asterdoc/core'
@@ -16,7 +18,7 @@ import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
 import { loadFormFile } from '../../utils/load-form.js'
 import { parseDataInput, toFormPayload } from '../../utils/data-input.js'
 import { loadValidatedArtifact } from '../../utils/artifact-file.js'
-import { batchProblems, printRuleWarnings } from '../../utils/validate-data.js'
+import { batchProblems, formatRenderProblems, printRuleWarnings } from '../../utils/validate-data.js'
 
 interface NextOptions {
   data?: string
@@ -134,7 +136,7 @@ interface Problem {
 
 type NextResult = { problems: Problem[]; rules: Problem[]; batch: FillBatch | null }
 
-function nextBatch(instance: FormInstance<Form>, payload: Record<string, unknown>): NextResult {
+function nextBatch(instance: FormInstance<Form>, payload: Record<string, unknown>, layer?: string): NextResult {
   const filled = instance.safeFill(payload as never)
   if (!filled.success) {
     const problems =
@@ -143,10 +145,70 @@ function nextBatch(instance: FormInstance<Form>, payload: Record<string, unknown
         : [{ path: 'root', message: filled.error.message }]
     return { problems, rules: [], batch: null }
   }
-  const batch = filled.data.getFillBatch()
+  const batch = filled.data.getFillBatch(layer === undefined ? undefined : { layer })
   const problems = batchProblems(batch).map((issue) => ({ path: issue.path || 'root', message: issue.message }))
   const rules = batch.rules.errors.map((rule) => ({ path: `rules.${rule.ruleId}`, message: rule.message }))
   return { problems, rules, batch }
+}
+
+const points = (size: number) => String(Number(size.toFixed(1)))
+
+function capacityText(capacity: BoxCapacity): string {
+  if (capacity.comb !== undefined) return `${capacity.comb} comb cells, one character in each`
+  if (capacity.maxLength !== undefined && capacity.characters >= capacity.maxLength)
+    return `at most ${capacity.maxLength} characters (the box's MaxLen)`
+  const lines = capacity.lines === undefined ? '' : `${count(capacity.lines, 'line', 'lines')}, `
+  const smaller =
+    capacity.charactersAtMinimum > capacity.characters
+      ? `, ${capacity.charactersAtMinimum} at ${points(capacity.minimumSize)} pt`
+      : ''
+  const most = capacity.maxLength === undefined ? '' : `, at most ${capacity.maxLength} (the box's MaxLen)`
+  return `${lines}about ${capacity.characters} characters at ${points(capacity.size)} pt${smaller}${most}`
+}
+
+function boxText(box: FillBox): string {
+  const shared =
+    box.sharedWith === undefined
+      ? ''
+      : box.sharedWith.length > 0
+        ? ` (the box also prints ${box.sharedWith.join(', ')})`
+        : ' (the box also prints the text of its template)'
+  return `${capacityText(box.capacity)}${shared}`
+}
+
+function inside(path: string, root: string): boolean {
+  return path === root || path.startsWith(`${root}.`) || path.startsWith(`${root}[`)
+}
+
+function labelRun(labels: string[]): string {
+  const indexes = labels.map((label) => /^\[(\d+)\]$/.exec(label)?.[1])
+  if (labels.length < 3 || indexes.some((index) => index === undefined)) return labels.join(', ')
+  const numbers = indexes.map(Number)
+  const consecutive = numbers.every((number, position) => position === 0 || number === numbers[position - 1]! + 1)
+  return consecutive ? `${labels[0]} to ${labels.at(-1)}` : labels.join(', ')
+}
+
+function boxesText(boxes: readonly FillBox[], root: string, member = ''): string | undefined {
+  const entries = boxes.flatMap((box) => {
+    if (member === '') return inside(box.path, root) ? [{ label: box.path.slice(root.length), box }] : []
+    const row = /^\[(\d+)\]\.(.*)$/.exec(box.path.slice(root.length))
+    if (!box.path.startsWith(`${root}[`) || !row || !inside(row[2]!, member)) return []
+    return [{ label: `[${row[1]}]${row[2]!.slice(member.length)}`, box }]
+  })
+  if (entries.length === 0) return undefined
+  const groups = new Map<string, string[]>()
+  for (const { label, box } of entries) {
+    const text = boxText(box)
+    groups.set(text, [...(groups.get(text) ?? []), label.replace(/^\./, '')])
+  }
+  if (entries.length === 1 && entries[0]!.label === '') return [...groups.keys()][0]
+  if (groups.size === 1 && entries.every(({ label }) => /^\[\d+\]$/.test(label)))
+    return `each row: ${[...groups.keys()][0]}`
+  return [...groups].map(([text, labels]) => `${labelRun(labels)}: ${text}`).join('; ')
+}
+
+function targetRoot(target: FillBatchTarget): string {
+  return target.kind === 'party' ? `parties.${target.key}` : target.key
 }
 
 const OPTIONS_LINE_LIMIT = 400
@@ -237,7 +299,14 @@ function rowLines(target: FillBatchTarget, printed: OptionSets, rowPages: RowPag
     '      rows: one object for each row, with these fields:',
     ...(shared === undefined ? [] : [`      every field of the row prints on: ${shared}`]),
     ...target.rows.flatMap((field) =>
-      targetLines(field, undefined, printed, rowFieldPageNote(field, rowPages)).map((line) => `${ROW_INDENT}${line}`),
+      targetLines(
+        field,
+        undefined,
+        printed,
+        rowFieldPageNote(field, rowPages),
+        undefined,
+        boxesText(target.boxes ?? [], target.key, field.key),
+      ).map((line) => `${ROW_INDENT}${line}`),
     ),
   ]
 }
@@ -248,6 +317,7 @@ function targetLines(
   printed: OptionSets,
   pageNote?: string,
   rowPages?: RowPages[],
+  box = target.rows === undefined ? boxesText(target.boxes ?? [], targetRoot(target)) : undefined,
 ): string[] {
   const details: Array<[string, string | undefined]> = [
     ['shape', target.shape],
@@ -259,6 +329,7 @@ function targetLines(
     ],
     ['format', target.format],
     ['limits', constraintText(target)],
+    ['box', box],
     [
       'list',
       target.kind === 'party' && target.item !== undefined
@@ -291,6 +362,9 @@ function statusLine(result: NextResult, batch: FillBatch): string {
     ...(result.rules.length > 0 ? [count(result.rules.length, 'rule is not met', 'rules are not met')] : []),
     ...(result.problems.length > 0
       ? [count(result.problems.length, 'problem is in the data', 'problems are in the data')]
+      : []),
+    ...(batch.fitWarnings.length > 0
+      ? [count(batch.fitWarnings.length, 'value does not fit its box', 'values do not fit their boxes')]
       : []),
   ]
   return `Not ready to render: ${reasons.join(', ')}.`
@@ -347,6 +421,18 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
       for (const target of seen) console.log(headLine(target, targetPages(target, source), [target.label ?? '']))
     }
   }
+  if (batch.fitWarnings.length > 0) {
+    console.log('')
+    console.log(
+      kleur.yellow(
+        'Fit warnings (the data is valid, but render refuses each value: it is too long for its box even at the minimum size; put what fits in the box, and the rest where the field description says):',
+      ),
+    )
+    for (const line of formatRenderProblems(
+      batch.fitWarnings.map((warning) => ({ field: warning.path, message: warning.message })),
+    ))
+      console.log(`  - ${line}`)
+  }
   if (result.rules.length > 0) {
     console.log('')
     console.log('Rules not met yet (they say what else the form needs):')
@@ -372,7 +458,7 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
     return
   }
   console.log(`Next: add the values to ${dataArg} and run: asterdoc data next ${formTarget} --data ${dataArg}`)
-  if (dataTarget !== undefined && result.problems.length === 0) {
+  if (dataTarget !== undefined && result.problems.length === 0 && batch.fitWarnings.length === 0) {
     console.log(
       `With no fact for what is still open, render a draft and name each open item in your report: ${renderCommand} --draft`,
     )
@@ -393,7 +479,7 @@ export function createNextCommand(): Command {
     .option('--json', 'Output machine-readable JSON')
     .option(
       '--layer <key>',
-      "PDF layer whose page numbers to show (defaults to the form's only PDF layer, or its default layer)",
+      "PDF layer whose page numbers, box sizes and fit to show (defaults to the form's only PDF layer, or its default layer)",
     )
     .option('--full', 'With --data: describe every open target in full, not the optional ones in short form')
     .action(async (formTarget: string, options: NextOptions) => {
@@ -405,8 +491,8 @@ export function createNextCommand(): Command {
         if (!isForm(artifact)) throw new Error(`Expected form artifact, but received kind "${artifact.kind}".`)
         const form = artifact as Form
         const payload = options.data === undefined ? {} : toFormPayload((await parseDataInput(options.data)).data)
-        const result = nextBatch(await loadFormFile(form, baseDir), payload)
         const source = await pageSource(form, baseDir, options.layer)
+        const result = nextBatch(await loadFormFile(form, baseDir), payload, source?.layer ?? options.layer)
 
         if (options.json) {
           const output = {
@@ -423,6 +509,7 @@ export function createNextCommand(): Command {
               }),
               waiting: result.batch.waiting,
               warnings: result.batch.rules.warnings,
+              fitWarnings: result.batch.fitWarnings,
             }),
             ...(source && { pagesFrom: { layer: source.layer, path: source.path } }),
           }

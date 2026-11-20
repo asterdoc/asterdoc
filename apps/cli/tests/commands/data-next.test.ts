@@ -827,18 +827,21 @@ describe('asterdoc data next', () => {
           '      every field of the row prints on: workers[1] page 3',
           '        [required] familyName (text, workers[0] page 1): Family name',
           '            limits: maxLength 40',
+          '            box: each row: about 59 characters at 10 pt, 100 at 6 pt',
           '        dateOfBirth (date, workers[0] page 2): Date of birth',
         ].join('\n'),
       )
       expect(result.stdout).toContain(
-        '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
+        '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      box: each row: about 59 characters at 10 pt, 100 at 6 pt\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
       )
     })
 
     it('writes one note for a run of rows on the same pages, and none when every row prints on the pages of the list', async () => {
       const result = await runCli(['data', 'next', formFile])
       expect(result.stdout).toContain('      rows: text (extras[0] to [1] page 1, extras[2] page 3)\n')
-      expect(result.stdout).toContain('  remarks (list, page 2): Remarks\n      limits: maxItems 2\n      rows: text\n')
+      expect(result.stdout).toContain(
+        '  remarks (list, page 2): Remarks\n      limits: maxItems 2\n      box: each row: about 59 characters at 10 pt, 100 at 6 pt\n      rows: text\n',
+      )
     })
 
     it('gives the pages of each row in the JSON output', async () => {

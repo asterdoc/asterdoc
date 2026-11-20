@@ -192,7 +192,7 @@ function wrap(text: string, font: FontMetrics, size: number, width: number): str
 }
 
 /** The smallest size a value may shrink to: the minimum, or the declared size when that is already smaller. */
-const sizeFloor = (layout: FieldLayout) =>
+export const sizeFloor = (layout: FieldLayout) =>
   layout.appearance.size ? Math.min(MIN_FONT_SIZE, layout.appearance.size) : MIN_FONT_SIZE
 
 /**
@@ -208,13 +208,26 @@ function oneLineSize(layout: FieldLayout, font: FontMetrics, unitWidth: number, 
   return size
 }
 
-function singleLine(layout: FieldLayout, text: string, font: DrawingFont): string {
-  const unitWidth = font.width(text) / 1000
-  const size = oneLineSize(layout, font, unitWidth, layout.width - 2 * PADDING_X)
-  return show(font, size, alignedX(layout, unitWidth * size), centeredBaseline(layout, font, size), text)
+/**
+ * How many lines a multi-line box holds at `size`: the lines whose glyphs,
+ * with the line spacing between them, fit the box's height. One for a
+ * single-line box.
+ */
+export function boxLines(layout: FieldLayout, font: FontMetrics, size: number): number {
+  if (!layout.multiline) return 1
+  const glyphHeight = ((font.ascent - font.descent) / 1000) * size
+  let lines = 0
+  while (2 * PADDING_Y + glyphHeight + lines * LINE_SPACING * size <= layout.height) lines++
+  return lines
 }
 
-function combed(layout: FieldLayout, boxes: number, text: string, font: DrawingFont): string {
+/** Where a value goes in its box: the size it draws at, and its lines. */
+interface Placement {
+  size: number
+  lines: string[]
+}
+
+function combPlacement(layout: FieldLayout, boxes: number, text: string, font: FontMetrics): Placement {
   const characters = [...text]
   if (characters.length > boxes) {
     throw new PdfFieldFillError(
@@ -224,9 +237,69 @@ function combed(layout: FieldLayout, boxes: number, text: string, font: DrawingF
       `the field has ${boxes} comb boxes, but the value has ${characters.length} characters`,
     )
   }
-  const cell = layout.width / boxes
   const widest = Math.max(0, ...characters.map((character) => font.width(character) / 1000))
-  const size = oneLineSize(layout, font, widest, cell)
+  return { size: oneLineSize(layout, font, widest, layout.width / boxes), lines: [text] }
+}
+
+/** The lines a multi-line box draws `text` in at `size`, or undefined when they do not fit it. */
+function linesAt(layout: FieldLayout, text: string, font: FontMetrics, size: number): string[] | undefined {
+  const available = layout.width - 2 * PADDING_X
+  const lines = wrap(text, font, size, available)
+  const fits =
+    lines.every((line) => (font.width(line) / 1000) * size <= available) && lines.length <= boxLines(layout, font, size)
+  return fits ? lines : undefined
+}
+
+function multilinePlacement(layout: FieldLayout, text: string, font: FontMetrics): Placement {
+  const floor = sizeFloor(layout)
+  const start = layout.appearance.size || AUTO_MULTILINE_MAX
+  const candidates: number[] = []
+  for (let size = start; size > floor; size -= SHRINK_STEP) candidates.push(size)
+  candidates.push(floor)
+  for (const size of candidates) {
+    const lines = linesAt(layout, text, font, size)
+    if (lines) return { size, lines }
+  }
+  return overflow(layout, floor)
+}
+
+function placement(layout: FieldLayout, text: string, font: FontMetrics): Placement {
+  if (layout.comb !== undefined && layout.comb > 0 && !layout.multiline)
+    return combPlacement(layout, layout.comb, text, font)
+  if (layout.multiline) return multilinePlacement(layout, text, font)
+  const line = text.replace(/\r\n|\r|\n/g, ' ')
+  return { size: oneLineSize(layout, font, font.width(line) / 1000, layout.width - 2 * PADDING_X), lines: [line] }
+}
+
+/**
+ * The font size a value draws at in a field's box, as filling chooses it: the
+ * declared size, or automatic sizing, shrunk until the value fits.
+ *
+ * @throws {PdfFieldFillError} when the value cannot fit at the minimum size,
+ * or has more characters than a comb field has boxes.
+ */
+export function fieldTextSize(layout: FieldLayout, text: string, font: FontMetrics): number {
+  return placement(layout, text, font).size
+}
+
+/**
+ * Whether a value draws in a field's box at `size`: in a multi-line box, its
+ * lines at that size fit the box; in any other box, filling draws it at that
+ * size or larger.
+ */
+export function fitsAtSize(layout: FieldLayout, text: string, font: FontMetrics, size: number): boolean {
+  if (layout.multiline) return linesAt(layout, text, font, size) !== undefined
+  try {
+    return placement(layout, text, font).size >= size
+  } catch (error) {
+    if (error instanceof PdfFieldFillError) return false
+    throw error
+  }
+}
+
+function drawCombed(layout: FieldLayout, boxes: number, { size, lines }: Placement, font: DrawingFont): string {
+  const characters = [...lines[0]!]
+  const cell = layout.width / boxes
   const unused = boxes - characters.length
   const first = layout.alignment === 1 ? Math.floor(unused / 2) : layout.alignment === 2 ? unused : 0
   const baseline = centeredBaseline(layout, font, size)
@@ -239,35 +312,19 @@ function combed(layout: FieldLayout, boxes: number, text: string, font: DrawingF
     .join('\n')
 }
 
-function multiline(layout: FieldLayout, text: string, font: DrawingFont): string {
-  const floor = sizeFloor(layout)
-  const available = layout.width - 2 * PADDING_X
-  const fits = (size: number, lines: string[]) =>
-    lines.every((line) => (font.width(line) / 1000) * size <= available) &&
-    2 * PADDING_Y + ((font.ascent - font.descent) / 1000) * size + (lines.length - 1) * LINE_SPACING * size <=
-      layout.height
-
-  const start = layout.appearance.size || AUTO_MULTILINE_MAX
-  const candidates: number[] = []
-  for (let size = start; size > floor; size -= SHRINK_STEP) candidates.push(size)
-  candidates.push(floor)
-  for (const size of candidates) {
-    const lines = wrap(text, font, size, available)
-    if (!fits(size, lines)) continue
-    const firstBaseline = layout.height - PADDING_Y - (font.ascent / 1000) * size
-    return lines
-      .map((line, index) =>
-        show(
-          font,
-          size,
-          alignedX(layout, (font.width(line) / 1000) * size),
-          firstBaseline - index * LINE_SPACING * size,
-          line,
-        ),
-      )
-      .join('\n')
-  }
-  return overflow(layout, floor)
+function drawLines(layout: FieldLayout, { size, lines }: Placement, font: DrawingFont): string {
+  const firstBaseline = layout.height - PADDING_Y - (font.ascent / 1000) * size
+  return lines
+    .map((line, index) =>
+      show(
+        font,
+        size,
+        alignedX(layout, (font.width(line) / 1000) * size),
+        firstBaseline - index * LINE_SPACING * size,
+        line,
+      ),
+    )
+    .join('\n')
 }
 
 /**
@@ -277,9 +334,11 @@ function multiline(layout: FieldLayout, text: string, font: DrawingFont): string
  * or that has more characters than a comb field has boxes, fails naming the field.
  */
 export function layoutFieldText(layout: FieldLayout, text: string, font: DrawingFont): string {
-  if (layout.comb !== undefined && layout.comb > 0 && !layout.multiline) {
-    return combed(layout, layout.comb, text, font)
-  }
-  if (layout.multiline) return multiline(layout, text, font)
-  return singleLine(layout, text.replace(/\r\n|\r|\n/g, ' '), font)
+  const placed = placement(layout, text, font)
+  if (layout.comb !== undefined && layout.comb > 0 && !layout.multiline)
+    return drawCombed(layout, layout.comb, placed, font)
+  if (layout.multiline) return drawLines(layout, placed, font)
+  const [line] = placed.lines
+  const width = (font.width(line!) / 1000) * placed.size
+  return show(font, placed.size, alignedX(layout, width), centeredBaseline(layout, font, placed.size), line!)
 }
