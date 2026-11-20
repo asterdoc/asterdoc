@@ -161,7 +161,7 @@ describe('extractPdfData', () => {
         count: 12345,
         dependents: [{ name: 'Sam' }],
       },
-      parties: { applicant: { name: 'Jane Public' } },
+      parties: { applicant: { name: 'Jane Public', id: 'applicant-0' } },
     })
   })
 

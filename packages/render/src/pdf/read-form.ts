@@ -17,6 +17,7 @@ import type {
   EnumOptionValue,
   Form,
   FormField,
+  FormParty,
   Formatter,
   LayerBooleanFormat,
   LayerCountryFormat,
@@ -41,6 +42,7 @@ import type { BindingTemplate, BindingTemplatePiece, BindingTemplateSlot } from 
 import { formatterFor, mergeFormats } from '../presentation'
 import { bindingDeclaration } from '../parts/rules'
 import { pathSegments } from '../path'
+import { inferredPartyType } from '../party-type'
 import { acroFields, type AcroField } from './acroform'
 import { isName, PdfEncryptedError, PdfModel, type PdfValue } from './syntax'
 import { byteString, decodeTextString } from './text-string'
@@ -67,8 +69,17 @@ export class PdfExtractionError extends Error {
   }
 }
 
-/** What happened to one artifact path the layer's bindings target. */
-export type PdfExtractionStatus = 'recovered' | 'empty' | 'not_recoverable' | 'unparseable'
+/**
+ * What happened to one artifact path the layer's bindings target, or to a
+ * value extraction adds from the artifact's declarations. `recovered` is read
+ * from the PDF alone. `from_artifact` is a value the PDF does not hold in
+ * full, completed from what the artifact declares, and its `reason` says what
+ * was taken: a phone printed as its national number, with the field's
+ * `countryCode`, keeps its box as a source; a member no box prints, such as a
+ * party's `id`, a `name` composed from its name parts or a `legalName` that
+ * copies the name, has a source only when its box is bound but empty.
+ */
+export type PdfExtractionStatus = 'recovered' | 'from_artifact' | 'empty' | 'not_recoverable' | 'unparseable'
 
 /** One PDF field that carries a binding target, with the raw value read from it. */
 export interface PdfExtractionSource {
@@ -85,12 +96,12 @@ export interface PdfExtractionEntry {
   status: PdfExtractionStatus
   /** Every PDF field that carries this path. */
   sources: PdfExtractionSource[]
-  /** Why the value is not recoverable or could not be parsed. */
+  /** Why the value is not recoverable or could not be parsed, or what was taken from the artifact. */
   reason?: string
   /**
-   * Set on every `recovered` entry: true when the format the value was
-   * printed with drops detail, so the recovered value is the person's answer
-   * but may not be exactly the one filled.
+   * Set on every `recovered` and `from_artifact` entry: true when the format
+   * the value was printed with drops detail, so the value is the person's
+   * answer but may not be exactly the one filled.
    */
   lossy?: boolean
 }
@@ -107,7 +118,11 @@ export interface PdfExtractionReport {
   unbound: PdfUnboundField[]
 }
 
-/** Partial artifact data in the fill payload shape. It holds only recovered values, never guesses; a lossy one is flagged in the report. */
+/**
+ * Partial artifact data in the fill payload shape. It holds recovered values
+ * and the values completed from the artifact's declarations, never guesses;
+ * the report marks each completed one `from_artifact`, and flags a lossy one.
+ */
 export interface PdfExtractedData {
   fields: Record<string, unknown>
   parties?: Record<string, unknown>
@@ -892,7 +907,7 @@ function parseTarget(raw: string, target: Target, reader: Reader): Parsed {
 // ---------------------------------------------------------------------------
 
 type Reading =
-  | { kind: 'value'; value: unknown; lossy: boolean }
+  | { kind: 'value'; value: unknown; lossy: boolean; fromArtifact?: string }
   | { kind: 'region'; raw: string; countryPath: string; formatter: Formatter }
   | { kind: 'empty' }
   | { kind: 'unparseable'; reason: string }
@@ -1029,20 +1044,37 @@ function readMoneyParts(parts: ReadonlyMap<ValuePart, string | undefined>, targe
   return recovered({ amount: Number(`${units}.${cents}`), currency })
 }
 
-function readPhoneParts(parts: ReadonlyMap<ValuePart, string | undefined>): Reading {
+/** The country calling code the field declares, which a number printed as its national number keeps. */
+function declaredCallingCode(target: Target): { code: string; reason: string } | undefined {
+  const declared = target.kind === 'field' && target.field.type === 'phone' ? target.field.countryCode : undefined
+  return declared === undefined
+    ? undefined
+    : {
+        code: declared,
+        reason: `The PDF holds the national number only; the country calling code +${declared} is the field's declared countryCode.`,
+      }
+}
+
+function readPhoneParts(
+  parts: ReadonlyMap<ValuePart, string | undefined>,
+  declared: { code: string; reason: string } | undefined,
+): Reading {
   const split = parts.has('areaCode') && parts.has('subscriberNumber')
   if (!parts.has('nationalNumber') && !split) {
     return notRecoverable(
       "A phone number is joined back only from its nationalNumber, or a +1 number's areaCode and subscriberNumber, and neither is bound.",
     )
   }
-  if (!parts.has('countryCode') && !split)
-    return notRecoverable('A phone number is joined back only with its countryCode, which is not bound.')
+  const supplied = !parts.has('countryCode') && !split ? declared : undefined
+  if (!parts.has('countryCode') && !split && supplied === undefined)
+    return notRecoverable(
+      'A phone number is joined back only with its countryCode, which is not bound, and the field declares none.',
+    )
   const text = (part: ValuePart) => parts.get(part)?.trim() ?? ''
   const national = parts.has('nationalNumber')
     ? text('nationalNumber')
     : `${text('areaCode')}${text('subscriberNumber')}`
-  const countryCode = parts.has('countryCode') ? text('countryCode') : '1'
+  const countryCode = parts.has('countryCode') ? text('countryCode') : (supplied?.code ?? '1')
   if (!/^\d{1,3}$/.test(countryCode) || !/^\d+$/.test(national))
     return unparseable('The phone parts are not a country calling code and a national number in digits.')
   const parsed = phoneProvider.parse(`+${countryCode}${national}`)
@@ -1063,7 +1095,8 @@ function readPhoneParts(parts: ReadonlyMap<ValuePart, string | undefined>): Read
     )
   }
   const extension = text('extension')
-  return recovered({ number: parsed.number, ...(extension && { extension }) })
+  const value = { number: parsed.number, ...(extension && { extension }) }
+  return supplied ? { kind: 'value', value, lossy: false, fromArtifact: supplied.reason } : recovered(value)
 }
 
 /**
@@ -1080,7 +1113,7 @@ function readValueParts(work: PathWork, target: Target): Reading | undefined {
   if (target.kind === 'fixed') return notRecoverable(target.reason)
   if (work.partKind === 'date') return readDateParts(parts)
   if (work.partKind === 'money') return readMoneyParts(parts, target)
-  if (work.partKind === 'phone') return readPhoneParts(parts)
+  if (work.partKind === 'phone') return readPhoneParts(parts, declaredCallingCode(target))
   return notRecoverable(`A ${work.partKind ?? 'value'} has no parts to join back.`)
 }
 
@@ -1146,7 +1179,10 @@ function resolvePath(
   if (values.length > 0) {
     const [first] = values
     if (values.every((reading) => sameValue(reading.value, first!.value))) {
-      return { status: 'recovered', value: first!.value, lossy: values.some((reading) => reading.lossy) }
+      const lossy = values.some((reading) => reading.lossy)
+      const read = values.find((reading) => reading.fromArtifact === undefined)
+      if (read) return { status: 'recovered', value: first!.value, lossy }
+      return { status: 'from_artifact', value: first!.value, reason: values[0]!.fromArtifact, lossy }
     }
     return { status: 'unparseable', reason: 'The PDF fields that carry this path hold different values.' }
   }
@@ -1275,6 +1311,225 @@ function placeValue(data: PdfExtractedData, path: string, value: unknown): void 
     return
   }
   setValue(data.fields, segments, value)
+}
+
+const PERSON_NAME_PARTS = ['title', 'firstName', 'middleName', 'lastName', 'suffix'] as const
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** A member of a party or a name field that no box prints, given a value from the artifact's declarations. */
+interface Supplied {
+  member: string
+  value: string
+  reason: string
+}
+
+type Plan = { supplied: Supplied[] } | { problem: string }
+
+function entryAt(entries: readonly PdfExtractionEntry[], segments: readonly string[]): PdfExtractionEntry | undefined {
+  return entries.find((entry) => sameValue(pathSegments(entry.path), segments))
+}
+
+function isUnder(entry: PdfExtractionEntry, segments: readonly string[]): boolean {
+  const own = pathSegments(entry.path)
+  return own.length > segments.length && segments.every((segment, index) => own[index] === segment)
+}
+
+type Unreadable = (member: string) => boolean
+
+/**
+ * The `name` a person or organization read from its member boxes needs, when
+ * no box gives it: an organization takes the text of its legal name, and a
+ * person's is composed from the name parts read. A name box that holds text
+ * that cannot be read is never replaced.
+ */
+function planName(
+  formatter: Formatter,
+  value: Record<string, unknown>,
+  organization: boolean,
+  unreadable: Unreadable,
+): Plan {
+  if (typeof value.name === 'string') return { supplied: [] }
+  if (unreadable('name')) return { problem: 'its name box holds text that cannot be read' }
+  if (organization) {
+    if (typeof value.legalName !== 'string') return { problem: 'no box gives its name or legal name' }
+    return {
+      supplied: [
+        {
+          member: 'name',
+          value: value.legalName,
+          reason: 'No box prints the name of this organization, so it takes the text of its legal name.',
+        },
+      ],
+    }
+  }
+  const parts = PERSON_NAME_PARTS.filter((part) => typeof value[part] === 'string')
+  if (parts.length === 0) return { problem: 'no box gives its name or a part of it' }
+  const composed = formatter.safeFormatPerson(Object.fromEntries(parts.map((part) => [part, value[part]])))
+  if (!composed.success) return { problem: 'its name parts do not print as a name' }
+  return {
+    supplied: [
+      {
+        member: 'name',
+        value: composed.value,
+        reason: `No box prints the full name, so it is composed from ${parts.join(', ')} as a person's name prints.`,
+      },
+    ],
+  }
+}
+
+function unreadableIn(entries: readonly PdfExtractionEntry[], segments: readonly string[]): Unreadable {
+  return (member) => {
+    const status = entryAt(entries, [...segments, member])?.status
+    return status === 'not_recoverable' || status === 'unparseable'
+  }
+}
+
+/**
+ * What one party read from its member boxes needs to be a party filling would
+ * make: its `name`, for an organization a `legalName`, and its `id`.
+ */
+function planParty(
+  entries: readonly PdfExtractionEntry[],
+  formatter: Formatter,
+  party: Record<string, unknown>,
+  declared: FormParty,
+  id: string,
+  base: string,
+): Plan {
+  const unreadable = unreadableIn(entries, pathSegments(base))
+  const allowed = declared.partyType ?? 'any'
+  const organization = allowed === 'organization' || (allowed === 'any' && inferredPartyType(party) === 'organization')
+  const named = planName(formatter, party, organization, unreadable)
+  if ('problem' in named) return named
+  const supplied = [...named.supplied]
+  if (organization && inferredPartyType(party) === 'person') {
+    if (unreadable('legalName')) return { problem: 'its legal name box holds text that cannot be read' }
+    supplied.push({
+      member: 'legalName',
+      value: party.name as string,
+      reason:
+        'The role declares an organization, and no box gives its legal name or another organization member, so the legal name takes the text of its name.',
+    })
+  }
+  if (party.id === undefined)
+    supplied.push({
+      member: 'id',
+      value: id,
+      reason: `Filling gives the party at this place of the role the id ${id}.`,
+    })
+  return { supplied }
+}
+
+function applyPlan(
+  entries: PdfExtractionEntry[],
+  target: Record<string, unknown>,
+  base: string,
+  supplied: readonly Supplied[],
+): void {
+  for (const { member, value, reason } of supplied) {
+    target[member] = value
+    const existing = entryAt(entries, [...pathSegments(base), member])
+    const status = { status: 'from_artifact' as const, reason, lossy: false }
+    if (existing) Object.assign(existing, status)
+    else entries.push({ path: `${base}.${member}`, sources: [], ...status })
+  }
+}
+
+function leaveOut(entries: PdfExtractionEntry[], segments: readonly string[], problem: string): void {
+  for (const entry of entries) {
+    if (!isUnder(entry, segments) || entry.status !== 'recovered') continue
+    entry.status = 'not_recoverable'
+    entry.reason = `The box is read, but the value it is part of is left out: ${problem}.`
+    delete entry.lossy
+  }
+}
+
+/**
+ * Complete each party read from its member boxes, so the data holds parties
+ * the artifact accepts: the type the role declares, a `name`, and the `id`
+ * filling gives it, each added value marked `from_artifact`. A role with a
+ * party that cannot be named is left out, and each of its member entries is
+ * reported not recoverable.
+ */
+function rebuildParties(form: Form, data: PdfExtractedData, entries: PdfExtractionEntry[], formatter: Formatter): void {
+  const parties = data.parties
+  if (!parties) return
+  for (const [role, value] of Object.entries(parties)) {
+    const declared = form.parties?.[role]
+    if (!declared) continue
+    const many = (declared.max ?? 1) > 1
+    if (many !== Array.isArray(value)) continue
+    const list: unknown[] = many ? (value as unknown[]) : [value]
+    const plans: Array<{ party: Record<string, unknown>; base: string; supplied: Supplied[] }> = []
+    let problem: string | undefined
+    for (const [index, party] of list.entries()) {
+      const base = many ? `parties.${role}[${index}]` : `parties.${role}`
+      if (!isRecord(party)) {
+        problem = `${base} holds no value, so the parties after it cannot keep their places`
+        break
+      }
+      const plan = planParty(entries, formatter, party, declared, `${role}-${index}`, base)
+      if ('problem' in plan) {
+        problem = `${base} cannot be named, as ${plan.problem}`
+        break
+      }
+      plans.push({ party, base, supplied: plan.supplied })
+    }
+    if (problem === undefined) {
+      for (const plan of plans) applyPlan(entries, plan.party, plan.base, plan.supplied)
+      continue
+    }
+    leaveOut(entries, ['parties', role], problem)
+    delete parties[role]
+  }
+  if (Object.keys(parties).length === 0) delete data.parties
+}
+
+/**
+ * Complete each person and organization field read from its member boxes
+ * with the `name` the field needs, marked `from_artifact`. One that cannot be
+ * named is left out, and each of its member entries is reported not
+ * recoverable.
+ */
+function rebuildNamedFields(
+  fields: Record<string, FormField> | undefined,
+  values: Record<string, unknown>,
+  prefix: string,
+  entries: PdfExtractionEntry[],
+  formatter: Formatter,
+): void {
+  type Step = { problem: string } | { apply: () => void }
+  const done: Step = { apply: () => {} }
+  const stepOf = (field: FormField, value: unknown, base: string): Step => {
+    if (field.type === 'fieldset' && isRecord(value))
+      return { apply: () => rebuildNamedFields(field.fields, value, `${base}.`, entries, formatter) }
+    if (field.type === 'list' && Array.isArray(value)) {
+      const steps: Array<{ apply: () => void }> = []
+      for (const [index, item] of value.entries()) {
+        const step = stepOf(field.item, item, `${base}[${index}]`)
+        if ('problem' in step) return step
+        steps.push(step)
+      }
+      return { apply: () => steps.forEach((step) => step.apply()) }
+    }
+    if ((field.type !== 'person' && field.type !== 'organization') || !isRecord(value)) return done
+    const plan = planName(formatter, value, field.type === 'organization', unreadableIn(entries, pathSegments(base)))
+    if ('problem' in plan) return { problem: `${base} cannot be named, as ${plan.problem}` }
+    return { apply: () => applyPlan(entries, value, base, plan.supplied) }
+  }
+  for (const [key, field] of Object.entries(fields ?? {})) {
+    const base = `${prefix}${key}`
+    const step = stepOf(field, values[key], base)
+    if ('apply' in step) {
+      step.apply()
+      continue
+    }
+    leaveOut(entries, pathSegments(base), step.problem)
+    delete values[key]
+  }
 }
 
 /**
@@ -1496,15 +1751,19 @@ export async function extractPdfData({
   for (const entry of work.values()) entry.readings = readRegions(entry.readings, countryOf)
   for (const [path, entry] of work) {
     const resolved = resolve(path, entry)
-    if (resolved.status === 'recovered') placeValue(data, path, resolved.value)
+    const holds = resolved.status === 'recovered' || resolved.status === 'from_artifact'
+    if (holds) placeValue(data, path, resolved.value)
     entries.push({
       path,
       status: resolved.status,
       sources: entry.sources,
       ...(resolved.reason ? { reason: resolved.reason } : {}),
-      ...(resolved.status === 'recovered' && { lossy: resolved.lossy ?? false }),
+      ...(holds && { lossy: resolved.lossy ?? false }),
     })
   }
+
+  rebuildParties(form, data, entries, filledWith)
+  rebuildNamedFields(form.fields, data.fields, '', entries, filledWith)
 
   const boundNames = new Set(Object.keys(bindings))
   const unbound: PdfUnboundField[] = []

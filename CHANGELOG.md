@@ -8,6 +8,8 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 - Expr: a string literal refuses an unknown escape, so an expression that was accepted before is now an artifact error. Before, the backslash was dropped, so `matches(x, '^\d\d$')` matched the letters `dd` and not digits. Now the parse fails with a syntax error that names the escape, and `asterdoc validate` reports it at the rule. The known escapes are `\n`, `\t`, `\r`, `\\`, `\'` and `\"`. To fix a rule, write `\\d` in the expression, or use the class `[0-9]`.
 
+- Extraction reports have a new entry status, `from_artifact`, and `data` holds those values. Code that handles each status must handle it: a value the PDF holds in part, such as a phone with its national number, keeps its box in `sources`; a member no box prints, such as a party `id`, has none. See Render.
+
 ### Core
 
 - A form, document, checklist or bundle instance checks its definition once. Later instances from update, `clone()` or other transitions reuse the frozen definition and its compiled data schema, so `validateLayers` on a large form runs two to four times as fast.
@@ -25,8 +27,11 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 - A phone `nationalNumber` or `countryCode` part with no `phone.region` is checked in the plan of the field's `countryCode`: 10 digits for `"1"`. Before, any plan's 14 digits were used.
 - A phone that a PDF layer prints by part, such as `part: "nationalNumber"`, and that no numbering plan accepts (`+447700900123`) is refused at input, not first at render. `validate()`, the fill state (`unprintedParts`), the fill batch, `asterdoc data validate`, `asterdoc data next` and `get_fill_state` (`unprinted_parts`) name the field, the value, the layer, the PDF field and what to give. The check uses the part logic of the render (`pdfPartFailures` in `@asterdoc/render/pdf`). A phone bound whole is not affected.
 
+- Extraction completes what the artifact declares and the PDF does not hold, so data read back from a valid fill validates. Each such value has the new report status `from_artifact`, with a `reason` that says what was taken. A party read from its member boxes gets the `id` filling gives it (`<role>-<index>`), a `name` composed from the name parts read when no box prints the full name, and, for a role that declares an organization, a `legalName` with the text of its name, so it reads as the type the role declares. A `person` or `organization` field gets its `name` the same way. A phone whose box holds only the national number takes the field's `countryCode`. Before, a party came back without its `name` and `id`, or as a person for an organization role, and `validate` stopped at it. A party or field that cannot be named, because its name box holds text that cannot be read or no box gives a name, is left out, and its member entries are `not_recoverable`; a role of several parties is left out whole in that case.
+
 ### CLI
 
+- `asterdoc render --check` compares a value read-back completes from the artifact when a box holds part of it, such as a phone's national number, and passes over a member no box prints, such as a party `id`.
 - `asterdoc data validate` lists each failed warning rule: in `warnings` (`ruleId`, `message`) with `--json`, and under Warnings in the text output. `success` does not change.
 - `asterdoc data validate` and `asterdoc data fill --data` say that more errors may follow when a step stops the check: value types come first, then masks, then required fields and rules, so an error of one step hides those of the later steps. `data validate --json` adds `moreErrorsMayFollow: true`, also when `--render-check` did not run because the data is not valid.
 - `asterdoc validate` ends its text output with a count of warnings per kind, and `--json` gives each warning its `kind` and adds `warningSummary`. `--quiet-warning <kind>`, repeatable, counts a kind but does not list its warnings. The CLI kinds are `checksum-missing` and `sensitive-test-input`, and the `validateLayers` codes.

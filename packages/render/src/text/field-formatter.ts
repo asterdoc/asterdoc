@@ -39,6 +39,7 @@ import {
 } from '@asterdoc/format'
 import { bindingDataPath, renderDataPath } from '../layer-bindings'
 import { getPath, pathSegments } from '../path'
+import { inferredPartyType } from '../party-type'
 
 /** Explicit policy for rendering a value that is missing or incomplete. */
 export type ProgressiveFormattingOptions = FormatterProgressivePolicy
@@ -86,13 +87,6 @@ export interface FieldFormattingOptions {
 }
 
 type RecordValue = Record<string, unknown>
-
-const organizationPartyKeys = new Set(['legalName', 'domicile', 'entityType', 'entityId', 'taxId'])
-
-/** Match core's party inference: any organization-only member makes an organization; otherwise it is a person. */
-function inferredPartyType(value: RecordValue): 'person' | 'organization' {
-  return Object.keys(value).some((key) => organizationPartyKeys.has(key)) ? 'organization' : 'person'
-}
 
 const rawValues = new WeakMap<FormattedFieldValue, unknown>()
 const renderedValues = new WeakMap<FormattedFieldValue, string>()

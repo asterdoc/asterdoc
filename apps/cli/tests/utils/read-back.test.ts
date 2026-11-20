@@ -37,6 +37,52 @@ describe('readBack', () => {
     expect(readBackLines('filled.pdf', result)).toEqual(['Read back from filled.pdf: 3 values equal the data.'])
   })
 
+  it('compares a value completed from the artifact when a box holds part of it, and passes over one no box prints', () => {
+    const result = readBack(
+      extraction(
+        {
+          fields: { phone: { number: '+13015550142' } },
+          parties: { agency: { id: 'agency-0', name: 'County DHS', legalName: 'County DHS' } },
+        },
+        [
+          {
+            path: 'phone',
+            status: 'from_artifact',
+            lossy: false,
+            sources: [{ field: 'phone_box', value: '3015550142' }],
+          },
+          {
+            path: 'parties.agency.name',
+            status: 'recovered',
+            lossy: false,
+            sources: [{ field: 'n', value: 'County DHS' }],
+          },
+          { path: 'parties.agency.legalName', status: 'from_artifact', lossy: false },
+          { path: 'parties.agency.id', status: 'from_artifact', lossy: false },
+        ],
+      ),
+      {
+        fields: { phone: { number: '+13015550142' } },
+        parties: { agency: { id: 'agency-0', name: 'County DHS', legalName: 'County Department of Human Services' } },
+      },
+    )
+    expect(result).toEqual({ equal: 2, differ: [], notPrinted: [], unreadable: [], notCompared: [] })
+    expect(readBackPasses(result)).toBe(true)
+  })
+
+  it('names a completed value that is not the value the data gives', () => {
+    const result = readBack(
+      extraction({ fields: { phone: { number: '+13015550199' } } }, [
+        { path: 'phone', status: 'from_artifact', lossy: false, sources: [{ field: 'p', value: '3015550199' }] },
+      ]),
+      { fields: { phone: { number: '+13015550142' } } },
+    )
+    expect(result.differ).toEqual([
+      { path: 'phone', given: { number: '+13015550142' }, read: { number: '+13015550199' } },
+    ])
+    expect(readBackPasses(result)).toBe(false)
+  })
+
   it('names a value the PDF holds that is not the value the data gives', () => {
     const result = readBack(
       extraction({ fields: { city: 'Accra' } }, [{ path: 'city', status: 'recovered', lossy: false }]),

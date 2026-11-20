@@ -264,7 +264,7 @@ A value prints through its effective format when a binding, an overlay, a field-
 | `text.mask` | The canonical value, with or without the mask's literals |
 | `person.order: family-first` | `not_recoverable`; bind the name parts by sub-path instead |
 | `case: upper` | Recovered, lossy |
-| Parts | Joined only when every part the value needs is bound; otherwise `not_recoverable` |
+| Parts | Joined only when every part the value needs is bound; a phone's national number alone joins with the field's `countryCode`, marked `from_artifact`; otherwise `not_recoverable` |
 | Template binding | Recovered only when the text splits into the template's values in exactly one way; otherwise `not_recoverable` or `unparseable` |
 
 `data` never holds a guess. On a W-9 layer with `case: "upper"`, for example, a name filled as `Jordan Lee` comes back as `JORDAN LEE` with `lossy: true`, and an SSN printed in three boxes comes back as `000123456`.

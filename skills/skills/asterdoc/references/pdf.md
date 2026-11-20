@@ -132,7 +132,7 @@ For June 15, 1990, `SignedOn` prints `06/15/1990` and `FiledOn` `1990-06-15`. `S
   - Validation refuses a binding or a placeholder that breaks one of these, naming the field and what to add. Render refuses the layer too, before any value.
 - Phone parts need the phone provider, which the default formatter has ([formatting.md § Lookup providers](./formatting.md#lookup-providers)).
 - Validation refuses a part the kind does not have (`Binding "dob" prints the part "cents" of fields.dob, a date value, whose parts are "year", "month", "day".`), a `format` or `part` on a split part such as `ssn:2`, a `format` on an option test such as `status:married`, and a `part` on a template (write it on the placeholder).
-- Read-back joins the parts only when every part the value needs is bound: a date's year, month and day; money's units and cents, in the field's `currency`; a phone's country code and national number, or a +1 number's area code and subscriber number. Otherwise the path is `not_recoverable`. Parts that disagree make it `unparseable`.
+- Read-back joins the parts only when every part the value needs is bound: a date's year, month and day; money's units and cents, in the field's `currency`; a phone's country code and national number, or a +1 number's area code and subscriber number. A phone's national number alone joins with the field's `countryCode` and is `from_artifact`. Otherwise the path is `not_recoverable`. Parts that disagree make it `unparseable`. Give a phone bound by its national number a `countryCode`, or read-back cannot complete it.
 - A layer that reuses bindings through `bindingsFrom` takes each binding with its `format` and `part`, but not the other layer's own `format`.
 
 ## Template bindings
@@ -371,13 +371,14 @@ const refilled = w9.safeFill(data);
 if (!refilled.success) console.error(refilled.error.message); // "Form data validation failed: Missing required field: fields.mailingAddress.country": no box holds the country, so ask for it
 ```
 
-`data` holds only values recovered exactly, in the fill payload shape. Extraction does not validate: pass `data` to `safeFill()`. A partial structured value stays partial and fails there with the missing parts named. A template box gives all its values only when its text splits one way; `2150 Market Street, Suite 300` read with the optional-unit `Street` template above splits two ways, so `line1` and `line2` are `not_recoverable`. The CLI `data extract` and the `extract` AI tool ([ai-tools.md](./ai-tools.md)) return the same result.
+`data` holds the values recovered exactly and the values completed from the artifact (`from_artifact`), in the fill payload shape. Extraction does not validate: pass `data` to `safeFill()`. A partial structured value stays partial and fails there with the missing parts named. A template box gives all its values only when its text splits one way; `2150 Market Street, Suite 300` read with the optional-unit `Street` template above splits two ways, so `line1` and `line2` are `not_recoverable`. The CLI `data extract` and the `extract` AI tool ([ai-tools.md](./ai-tools.md)) return the same result.
 
 `report.entries` has one entry per bound path: `{ path, status, sources: [{ field, value }], reason?, lossy? }`. Every `recovered` entry carries `lossy`: `true` when the format the box was printed with dropped detail, as `case: "upper"` drops the letter case and `money.fractionDigits: 0` drops the cents. The value is the person's answer but may differ from the one filled: confirm it with the person before you rely on it. A person printed `family-first` in one box is `not_recoverable`; bind the name parts to read them back.
 
 | Status | Meaning |
 |--------|---------|
 | `recovered` | Read back exactly. |
+| `from_artifact` | Completed from what the artifact declares, because the PDF does not hold it in full: a phone's country calling code from the field's `countryCode`; a party's `id` (`<role>-<index>`); a `name` composed from the name parts read, for a party or a person field; a `legalName` with the text of the name, for a role that declares an organization. `reason` says what was taken. A party or field that cannot be named is left out, and its member entries are `not_recoverable`. |
 | `empty` | The bound PDF fields hold no value. |
 | `not_recoverable` | The binding cannot be reversed: a template whose text splits more than one way (`The field's text splits into the template's values in more than one way, and extraction does not guess.`) or that prints a computed value (`The template prints a computed value, which cannot be read back.`), whole composite, whole party, `defs.*`, `annexes.*`, or an unbound split part. `reason` says which. |
 | `unparseable` | The PDF value does not parse into the field type, does not match the binding's template (`The field's text does not match the binding's template.`), two boxes are checked for one enum, or the fields that carry the path disagree. |

@@ -146,7 +146,7 @@ npx asterdoc validate volunteer-signup.json
 On the PDF branch, list what did not come back:
 
 ```bash
-jq -r '.report.entries[] | select(.status != "recovered") | "\(.status) \(.path)"' extracted.json
+jq -r '.report.entries[] | select(.status != "recovered" and .status != "from_artifact") | "\(.status) \(.path)"' extracted.json
 jq '.report.unbound | length' extracted.json
 ```
 

@@ -62,30 +62,30 @@ function same(given: unknown, read: unknown, lossy: boolean): boolean {
 /**
  * Compare what a filled PDF holds with the data it was rendered from, one
  * binding target at a time. A value the form computes or defaults is not in
- * the data, so it is not compared. A `false` the data gives prints as an empty
+ * the data, so it is not compared. A value extraction completes from the
+ * artifact is compared when a box holds part of it, such as a phone's
+ * national number, and passed over when no box prints it, such as a party id. A `false` the data gives prints as an empty
  * box, so an empty box for it is not a fault.
  */
 export function readBack(extraction: FormExtraction, data: FilledPayload): ReadBack {
   const result: ReadBack = { equal: 0, differ: [], notPrinted: [], unreadable: [], notCompared: [] }
   for (const entry of extraction.report.entries) {
     const given = valueAt(data, entry.path)
+    const holds = entry.sources.flatMap((source) => (source.value === undefined ? [] : [source.value]))
+    if (entry.status === 'from_artifact' && holds.length === 0) continue
     if (entry.status === 'unparseable') {
       result.unreadable.push({
         path: entry.path,
         reason: entry.reason ?? 'The box holds text that is not a value of this field.',
       })
-    } else if (entry.status === 'recovered') {
+    } else if (entry.status === 'recovered' || entry.status === 'from_artifact') {
       if (given === undefined || given === null) continue
       const read = valueAt(extraction.data, entry.path)
       if (same(given, read, entry.lossy === true)) result.equal += 1
       else result.differ.push({ path: entry.path, given, read })
     } else if (isGiven(given)) {
       if (entry.status === 'empty') result.notPrinted.push(entry.path)
-      else
-        result.notCompared.push({
-          path: entry.path,
-          holds: entry.sources.flatMap((source) => (source.value === undefined ? [] : [source.value])),
-        })
+      else result.notCompared.push({ path: entry.path, holds })
     }
   }
   return result

@@ -7,6 +7,7 @@ import type {
   SignaturePlaceholderValue,
   Signer,
 } from '@asterdoc/types'
+import { inferredPartyType } from '../party-type'
 import { escapeHtml, Markup, type SigningDirective } from './template'
 
 export interface TextSignatureOptions {
@@ -80,15 +81,12 @@ function isRenderParty(value: Record<string, unknown>): value is Record<string, 
   return typeof value._role === 'string' && typeof value.id === 'string'
 }
 
-/** Keys only an Organization carries; a party with none of them is a Person. */
-const ORGANIZATION_KEYS = ['legalName', 'domicile', 'entityType', 'entityId', 'taxId']
-
 /**
  * The signer for a party with no signatories: a Person signs for itself, as
  * `signerId = partyId`; an Organization issues without a personal signature.
  */
 function selfSignerId(party: RenderParty): string {
-  return ORGANIZATION_KEYS.some((key) => key in party) ? '' : party.id
+  return inferredPartyType(party) === 'organization' ? '' : party.id
 }
 
 function resolveContext(value: unknown): ResolvedContext | undefined {

@@ -45,7 +45,10 @@ describe('extract tool', () => {
     expect(result.success).toBe(true)
     expect(result.data).toEqual({
       fields: { petName: 'Bella', species: 'dog', weight: 35, isVaccinated: true },
-      parties: { tenant: { name: 'Jane Doe' }, landlord: { name: 'Acme Properties LLC' } },
+      parties: {
+        tenant: { name: 'Jane Doe', id: 'tenant-0' },
+        landlord: { name: 'Acme Properties LLC', legalName: 'Acme Properties LLC', id: 'landlord-0' },
+      },
     })
     const { form } = await import('@asterdoc/core')
     const { createMemoryResolver } = await import('@asterdoc/resolvers/memory')
@@ -63,14 +66,16 @@ describe('extract tool', () => {
     })
   })
 
-  it('flags each recovered entry lossy or not, as the contract declares', async () => {
+  it('flags each recovered and from_artifact entry lossy or not, as the contract declares', async () => {
     const result = await executeExtract(
       { source: 'artifact', artifact, base_url, pdf: bytesToBase64(await filled()) },
       { fetch: fetchFixtures },
     )
     const entries = result.report?.entries ?? []
     expect(entries.some((entry) => entry.status === 'recovered')).toBe(true)
-    for (const entry of entries) expect(entry.lossy).toBe(entry.status === 'recovered' ? false : undefined)
+    expect(entries.some((entry) => entry.status === 'from_artifact')).toBe(true)
+    for (const entry of entries)
+      expect(entry.lossy).toBe(entry.status === 'recovered' || entry.status === 'from_artifact' ? false : undefined)
     const parsed = ExtractOutputSchema.strict().safeParse(result)
     expect(parsed.success).toBe(true)
     expect(ExtractOutputSchema.shape.report.unwrap().shape.entries.element.shape.lossy).toBeDefined()

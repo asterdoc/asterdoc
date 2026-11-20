@@ -474,18 +474,21 @@ The result has three parts:
 | Part | Description |
 |------|-------------|
 | `layer` | The PDF layer the PDF was read against |
-| `data` | A `{ fields, parties? }` payload with only recovered values, never guesses |
-| `report.entries` | One entry for each binding target: `{ path, status, sources, reason?, lossy? }`. `sources` lists the PDF fields that carry the path with their raw values. |
+| `data` | A `{ fields, parties? }` payload with the recovered values and the values completed from the artifact, never guesses |
+| `report.entries` | One entry for each binding target, and one for each value completed from the artifact: `{ path, status, sources, reason?, lossy? }`. `sources` lists the PDF fields that carry the path with their raw values. |
 | `report.unbound` | PDF fields that hold a value no binding covers |
 
 Each entry's `status` is one of:
 
 - `recovered`: the value was read back and is in `data`. `lossy` is `true` when the format it was printed with drops detail, so the value may differ from the one filled.
+- `from_artifact`: the PDF does not hold the value in full, so it is completed from what the artifact declares and is in `data`. `reason` says what was taken. A phone whose box holds only the national number takes the field's `countryCode`, and keeps the box in `sources`. A member no box prints has no source: a party's `id` (`<role>-<index>`, as filling gives it), a `name` composed from the name parts read, and for a role that declares an organization a `legalName` with the text of its name. A person or organization field gets its `name` the same way.
 - `empty`: the PDF fields are empty. An unchecked box counts as empty, because it cannot be told apart from an unanswered one.
 - `not_recoverable`: the value cannot be mapped back. A box bound to a computed value (`defs.<name>`) is `not_recoverable` when it holds a value and `empty` when it does not, whatever the kind of box: text, checkbox, radio group or dropdown. A template binding that writes several values into one box is read back only when its text splits into the template's values in exactly one way. When it splits more than one way, such as a street line with an optional unit, or the template prints a computed value, extraction does not guess; `reason` says why and the raw text is in `sources`.
 - `unparseable`: the text does not parse into the field's type, does not match the binding's template, or two PDF fields that carry the path disagree.
 
 Direct bindings, enum checkboxes, radio groups, dropdowns, and split fields are reversed exactly. Text is parsed back into the field's type: the formatter's own output for enums, numbers, percentages, dates, and money, as well as plain values a person might type, such as `1234.50` or a date in the locale's numeric order. A money amount needs its currency symbol, or a binding to its `amount` alone. On a layer that prints money without a symbol (`format: { money: { currencyDisplay: 'none' } }`), the amount is read in the currency the field declares; a field with no `currency` is `unparseable`. On a layer that declares a date pattern (`format: { date: { pattern: 'DD/MM/YYYY' } }`), a date is read by that pattern, not by the locale's order. A binding object's own `format` reads its value back the same way. A structured value written into one box, such as a whole address, is `not_recoverable`; bind its parts to recover them.
+
+A party, or a person or organization field, that cannot be named is left out of `data`: its name box holds text that cannot be read, or no box gives its name or a name part. Each of its member entries is then `not_recoverable`, with a `reason` that names the party, and `validate` reports the party as missing. A role of several parties is left out whole when one of them cannot be named, or when one holds no value before another, so no party takes another's place.
 
 A partial value stays partial. When a template's text splits two ways, none of its values are recovered: if the street line holds `2150 Market Street, Suite 300` and the template has an optional unit, `data` has neither `line1` nor `line2`, and `safeFill` names the missing parts. The city line `Boston, MA 02110` splits one way, so its three values are recovered.
 

@@ -754,6 +754,116 @@ describe('CLI Data Commands', () => {
       }
     }
 
+    const agencyForm = {
+      $schema: ASTERDOC_SCHEMA_URL,
+      kind: 'form',
+      name: 'agency-verification',
+      version: '1.0.0',
+      title: 'Agency Verification Request',
+      parties: { registeredAgency: { label: 'Registered Agency', partyType: 'organization' } },
+      fields: {
+        agencyAddress: { type: 'address', label: 'Agency address', codes: true, required: true },
+        officialPhone: { type: 'phone', label: 'Daytime phone', countryCode: '1', required: true },
+        caseNumber: { type: 'text', label: 'Case number', required: true },
+      },
+      defaultLayer: 'pdf',
+      layers: {
+        pdf: {
+          kind: 'file',
+          mimeType: 'application/pdf',
+          path: 'agency-verification.pdf',
+          bindings: {
+            agency: {
+              template:
+                '{{parties.registeredAgency.name}}\n{{fields.agencyAddress.line1}}\n{{fields.agencyAddress.locality}}, {{fields.agencyAddress.region}} {{fields.agencyAddress.postalCode}}',
+            },
+            country: 'agencyAddress.country',
+            phone: { path: 'officialPhone', part: 'nationalNumber' },
+            extension: { path: 'officialPhone', part: 'extension' },
+            case_number: 'caseNumber',
+          },
+        },
+      },
+    }
+    const agencyData = {
+      fields: {
+        agencyAddress: {
+          line1: '330 Oak Street',
+          locality: 'Hagerstown',
+          region: 'MD',
+          postalCode: '21740',
+          country: 'US',
+        },
+        officialPhone: { number: '+13015550142', extension: '12' },
+        caseNumber: 'SAVE-20931',
+      },
+      parties: {
+        registeredAgency: {
+          id: 'registeredAgency-0',
+          name: 'Silverpine County DHS',
+          legalName: 'Silverpine County Department of Human Services',
+        },
+      },
+    }
+
+    it('reads back an organization party, a phone and an address that validate as the artifact declares them', async () => {
+      const formPath = path.join(tempDir, 'agency.json')
+      const pdfPath = path.join(tempDir, 'agency-filled.pdf')
+      const dataPath = path.join(tempDir, 'agency-data.json')
+      await fs.writeFile(formPath, JSON.stringify(agencyForm))
+      await fs.copyFile(
+        path.join(fixturesDir, 'agency-verification.pdf'),
+        path.join(tempDir, 'agency-verification.pdf'),
+      )
+
+      const rendered = await executeCliCommand([
+        'render',
+        formPath,
+        '--data',
+        JSON.stringify(agencyData),
+        '--out',
+        pdfPath,
+        '--check',
+        '--format',
+        'json',
+      ])
+      expect(rendered.exitCode, rendered.stderr).toBe(0)
+      expect(JSON.parse(rendered.stdout)).toMatchObject({
+        check: {
+          passed: true,
+          differ: [],
+          notCompared: [],
+        },
+      })
+
+      const extracted = await executeCliCommand(['data', 'extract', formPath, pdfPath])
+      expect(extracted.exitCode, extracted.stderr).toBe(0)
+      const output = JSON.parse(extracted.stdout) as {
+        data: Record<string, unknown>
+        report: { entries: Array<{ path: string; status: string }> }
+      }
+      expect(output.data).toEqual({
+        fields: agencyData.fields,
+        parties: {
+          registeredAgency: {
+            id: 'registeredAgency-0',
+            name: 'Silverpine County DHS',
+            legalName: 'Silverpine County DHS',
+          },
+        },
+      })
+      const statusOf = (entryPath: string) => output.report.entries.find((entry) => entry.path === entryPath)?.status
+      expect(statusOf('officialPhone')).toBe('from_artifact')
+      expect(statusOf('parties.registeredAgency.legalName')).toBe('from_artifact')
+      expect(statusOf('parties.registeredAgency.id')).toBe('from_artifact')
+      expect(statusOf('parties.registeredAgency.name')).toBe('recovered')
+
+      await fs.writeFile(dataPath, JSON.stringify(output.data))
+      const validated = await executeCliCommand(['data', 'validate', formPath, dataPath, '--json'])
+      expect(validated.exitCode, validated.stdout).toBe(0)
+      expect(JSON.parse(validated.stdout)).toMatchObject({ success: true })
+    })
+
     const computedForm = {
       ...extractForm,
       defs: { heavy: { type: 'boolean', value: 'fields.weight > 5' } },

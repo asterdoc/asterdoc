@@ -555,6 +555,28 @@ describe('reading parts back', () => {
     expect(uk.data.fields).toEqual({ uk: { number: '+442079460958' } })
   })
 
+  it("completes a national number with the field's declared countryCode, and marks it from_artifact", async () => {
+    const result = await readBack({ nn: { path: 'home', part: 'nationalNumber' } })
+    expect(result.data.fields).toEqual({ home: { number: '+12125551234' } })
+    expect(entry(result, 'home')).toEqual({
+      path: 'home',
+      status: 'from_artifact',
+      sources: [{ field: 'nn', value: '2125551234' }],
+      reason:
+        "The PDF holds the national number only; the country calling code +1 is the field's declared countryCode.",
+      lossy: false,
+    })
+  })
+
+  it('keeps a bound calling code as read, so a phone with every part bound is recovered', async () => {
+    const result = await readBack({
+      cc: { path: 'home', part: 'countryCode' },
+      nn: { path: 'home', part: 'nationalNumber' },
+    })
+    expect(entry(result, 'home')).toMatchObject({ status: 'recovered', lossy: false })
+    expect(entry(result, 'home')).not.toHaveProperty('reason')
+  })
+
   it('joins a +1 number back from its area code and subscriber number', async () => {
     const result = await readBack({
       a: { path: 'home', part: 'areaCode' },
@@ -564,9 +586,9 @@ describe('reading parts back', () => {
   })
 
   it('reports a phone not recoverable without its calling code or national number', async () => {
-    expect(entry(await readBack({ nn: { path: 'home', part: 'nationalNumber' } }), 'home')).toMatchObject({
+    expect(entry(await readBack({ nn: { path: 'uk', part: 'nationalNumber' } }), 'uk')).toMatchObject({
       status: 'not_recoverable',
-      reason: expect.stringContaining('countryCode'),
+      reason: expect.stringContaining('the field declares none'),
     })
     expect(
       entry(
