@@ -19,6 +19,13 @@
  *   (the widest Latin letter or digit when open, `W` in Helvetica). When only
  *   this value cannot fit, unusual answers fail to fill: a warning.
  *
+ * A `maxLength` within the `MaxLen` of a box that is not a comb, the box's own
+ * or that of another box printing the same field (another row of a list), is
+ * the PDF's limit, not the box's size, so the box fit is not checked: a given
+ * value that does not fit is reported when it is given. Only a `maxLength`
+ * above the box's own `MaxLen` is reported. A pattern, a mask, a template, or
+ * a `maxLength` no `MaxLen` gives is checked as above.
+ *
  * A split binding (`path:2`) takes the matching hyphen-separated part of the
  * pattern, or the whole value's bound when the pattern does not fix the parts.
  * Enum and multiselect fields write known option values, so they are checked
@@ -156,6 +163,8 @@ interface BoundSource {
   longest?: (font: MeasuringFont) => string
   /** True when the value is one of known option values, so typical and widest are one check. */
   exact: boolean
+  /** The field's `maxLength`, when it and not a pattern or mask bounds the value. */
+  maxLength?: number
   value(font: MeasuringFont, kind: ValueKind): string
 }
 
@@ -267,6 +276,7 @@ function textSource(
       probe: shown(probeOf(sets)),
       basis,
       exact: false,
+      ...(!byPattern && maxLength === field.maxLength && { maxLength }),
       value(font, kind) {
         const measured = shapeFor(font, kind)
         if (byPattern && measured?.value !== undefined) return measured.value
@@ -954,9 +964,11 @@ function freeTextLimit(
  * field can be filled: that it fits the box at the minimum font size, and
  * that it has no more characters than a comb field has boxes. A number or
  * an amount with nothing bounding its length is a warning. Free text with no
- * `maxLength` or pattern is not checked against the box, because the box's
- * size is not a limit of the data; it is a warning only when the field has a
- * `MaxLen` or comb boxes. A PDF without an AcroForm has nothing to check.
+ * `maxLength` or pattern, and text bounded only by a `maxLength` within the
+ * `MaxLen` of a box that prints it and is not a comb, is not checked against
+ * the box, because the box's size is not a limit of the data; it is a warning
+ * only when it can have more characters than the field's `MaxLen` or comb
+ * boxes. A PDF without an AcroForm has nothing to check.
  *
  * @throws {PdfFontError} when the layer's font cannot be read.
  * @throws {PdfBindingSyntaxError} when a binding cannot be parsed.
@@ -985,13 +997,16 @@ export async function checkPdfBindingFit({
         .filter(([, field]) => field.type !== 'fieldset')
         .map(([name]) => [name, name])
 
-  const issues: PdfBindingFitIssue[] = []
-  for (const [name, value] of entries) {
+  const targets = entries.flatMap(([name, value]) => {
     const field = byName.get(name)
-    if (!field || field.type !== 'text') continue
+    if (!field || field.type !== 'text') return []
     const analysis = analyzeBinding(form, value, format, formatter)
-    if (!analysis) continue
-    const { binding, prints } = analysis
+    return analysis ? [{ field, ...analysis }] : []
+  })
+  const limits = pdfLimits(targets)
+
+  const issues: PdfBindingFitIssue[] = []
+  for (const { field, binding, prints } of targets) {
     const drawing = textFieldDrawing(field)
     const layouts = field.widgets
       .map((widget) => widgetLayout(model, field, widget, drawing))
@@ -1030,7 +1045,7 @@ export async function checkPdfBindingFit({
     const failed = (): PdfBindingFitIssue | undefined => {
       for (const print of bounded) {
         for (const layout of layouts) {
-          const issue = checkLayout(fonts, field, binding, print, layout)
+          const issue = checkLayout(fonts, field, binding, print, layout, limits)
           if (issue) return issue
         }
       }
@@ -1042,12 +1057,61 @@ export async function checkPdfBindingFit({
   return issues
 }
 
+/** A list row's path as its definition's: `dependents[2].familyName` and `dependents.2.familyName` as `dependents.[].familyName`. */
+const definitionKey = (path: string) =>
+  pathSegments(path)
+    .map((segment) => (/^\d+$/.test(segment) ? '[]' : segment))
+    .join('.')
+
+/** The one value a binding prints alone, with no template text around it. */
+function soleSource<S>(print: BindingPrint<S>): S | undefined {
+  return !print.template && print.sources.length === 1 ? print.sources[0] : undefined
+}
+
+/**
+ * For each field definition, the largest `MaxLen` of a box that is not a comb
+ * and prints it alone: a list field takes the boxes of all its rows.
+ */
+function pdfLimits(targets: readonly { field: AcroField; prints: BindingPrint[] }[]): Map<string, number> {
+  const limits = new Map<string, number>()
+  for (const { field, prints } of targets) {
+    const own = field.maxLength
+    if (own === undefined || own <= 0 || textFieldDrawing(field).comb !== undefined || prints.length !== 1) continue
+    const source = soleSource(prints[0]!)
+    if (source?.kind !== 'bounded' || source.source.maxLength === undefined) continue
+    const key = definitionKey(source.source.path)
+    limits.set(key, Math.max(limits.get(key) ?? 0, own))
+  }
+  return limits
+}
+
+/**
+ * True when the value's only limit is a `maxLength` the PDF itself gives: it
+ * is within the `MaxLen` of this box, or of a box that prints the same field
+ * (another row of a list). That is the PDF's limit, not the box's size, so
+ * the box fit is not checked, as for free text: a given value that does not
+ * fit is reported when it is given. A `maxLength` above this box's own
+ * `MaxLen` is a `max-length` warning.
+ */
+function boundByMaxLen(
+  field: AcroField,
+  print: BindingPrint<BoundSource>,
+  layout: FieldLayout,
+  limits: ReadonlyMap<string, number>,
+): boolean {
+  const source = soleSource(print)
+  if (source?.maxLength === undefined || layout.comb !== undefined) return false
+  if (field.maxLength !== undefined && field.maxLength > 0) return true
+  return source.maxLength <= (limits.get(definitionKey(source.path)) ?? 0)
+}
+
 function checkLayout(
   fonts: PdfFontSet,
   field: AcroField,
   binding: string,
   print: BindingPrint<BoundSource>,
   layout: FieldLayout & { appearance: { fontName?: string } },
+  limits: ReadonlyMap<string, number>,
 ): PdfBindingFitIssue | undefined {
   const { sources } = print
   let chosen: MeasuringFont
@@ -1060,6 +1124,7 @@ function checkLayout(
     throw error
   }
   const exact = sources.every((source) => source.exact)
+  const ownLimit = boundByMaxLen(field, print, layout, limits)
   const checks: { kind: ValueKind; text: string }[] = [
     { kind: 'typical', text: printedText(print, (source) => source.value(chosen, 'typical')) },
     ...(exact
@@ -1072,7 +1137,7 @@ function checkLayout(
       text: printedText(print, (source) => source.longest?.(chosen) ?? source.value(chosen, 'widest')),
     })
   }
-  for (const { kind, text } of checks) {
+  for (const { kind, text } of ownLimit ? [] : checks) {
     try {
       layoutFieldText(layout, text, fonts.select(field.name, text))
     } catch (error) {

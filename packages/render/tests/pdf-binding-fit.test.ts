@@ -304,6 +304,73 @@ describe('checkPdfBindingFit', () => {
     expect(await check([box('name', 300, 14)], form, { name: 'name' })).toEqual([])
   })
 
+  it("does not hold a maxLength of the box's own MaxLen to the box size; a long value is refused when it is given", async () => {
+    const own = [box('name', 174, 12, { maxLen: 255 })]
+    const form = formOf({ name: { type: 'text', maxLength: 255 } })
+    expect(await check(own, form, { name: 'name' })).toEqual([])
+    expect(await check([box('name', 174, 12, { maxLen: 300 })], form, { name: 'name' })).toEqual([])
+    expect(await fillFails(own, form, { name: 'name' }, { name: typical(61) })).toBeUndefined()
+    expect(await fillFails(own, form, { name: 'name' }, { name: typical(255) })).toBe('overflow')
+  })
+
+  it('takes the MaxLen of one row of a list as the limit of every row, whose boxes may have none', async () => {
+    const rows = (maxLength: number) =>
+      formOf({
+        rows: {
+          type: 'list',
+          maxItems: 2,
+          item: { type: 'fieldset', fields: { name: { type: 'text', maxLength } } },
+        } as FormField,
+      })
+    const fields = [box('first', 174, 12), box('second', 174, 12, { maxLen: 255 })]
+    const bindings = { first: 'rows[0].name', second: 'rows[1].name' }
+    expect(await check(fields, rows(255), bindings)).toEqual([])
+    expect(await check(fields, rows(255), { first: 'rows[0].name', second: 'rows.1.name' })).toEqual([])
+    expect(await check(fields, rows(256), bindings)).toEqual([
+      expect.objectContaining({ field: 'first', severity: 'error', reason: 'overflow' }),
+      expect.objectContaining({ field: 'second', severity: 'warning', reason: 'max-length', limit: 255 }),
+    ])
+    expect(
+      await check(fields, rows(255), { first: 'rows[0].name', second: { template: '{{fields.rows[1].name}}!' } }),
+    ).toEqual([
+      expect.objectContaining({ field: 'first', severity: 'error', reason: 'overflow' }),
+      expect.objectContaining({ field: 'second', severity: 'error', reason: 'overflow' }),
+    ])
+  })
+
+  it("warns when a maxLength is above the box's own MaxLen, and does not call it an overflow", async () => {
+    const form = formOf({ name: { type: 'text', maxLength: 256 } })
+    const issues = await check([box('name', 174, 12, { maxLen: 255 })], form, { name: 'name' })
+    expect(issues).toEqual([
+      expect.objectContaining({ severity: 'warning', reason: 'max-length', limit: 255, length: 256 }),
+    ])
+  })
+
+  it('still refuses a maxLength in a box with no MaxLen, a pattern, a mask, or a comb that cannot print', async () => {
+    const stated = await check([box('name', 174, 12)], formOf({ name: { type: 'text', maxLength: 255 } }), {
+      name: 'name',
+    })
+    expect(stated).toEqual([expect.objectContaining({ severity: 'error', reason: 'overflow', value: 'typical' })])
+    const code = formOf({ code: { type: 'text', maxLength: 10, pattern: '^\\d{10}$' } })
+    expect(await check([box('code', 20, 12, { maxLen: 10 })], code, { code: 'code' })).toEqual([
+      expect.objectContaining({ severity: 'error', reason: 'overflow' }),
+    ])
+    const masked = formOf({ ssn: { type: 'text', mask: '###-##-####' } })
+    expect(await check([box('ssn', 20, 12, { maxLen: 11 })], masked, { ssn: 'ssn' })).toEqual([
+      expect.objectContaining({ severity: 'error', reason: 'overflow' }),
+    ])
+    const comb = formOf({ ref: { type: 'text', maxLength: 10 } })
+    expect(await check([box('ref', 20, 12, { flags: COMB, maxLen: 10 })], comb, { ref: 'ref' })).toEqual([
+      expect.objectContaining({ severity: 'error', reason: 'overflow' }),
+    ])
+    const template = { template: 'Name: {{fields.name}}' }
+    expect(
+      await check([box('name', 174, 12, { maxLen: 255 })], formOf({ name: { type: 'text', maxLength: 200 } }), {
+        name: template,
+      }),
+    ).toEqual([expect.objectContaining({ severity: 'error', reason: 'overflow' })])
+  })
+
   it('checks a template binding at the text it prints: each value and the text between them', async () => {
     const form = formOf({ city: { type: 'text', maxLength: 20 }, state: { type: 'text', maxLength: 2 } })
     const place = { template: '{{fields.city}}, {{fields.state}}' }

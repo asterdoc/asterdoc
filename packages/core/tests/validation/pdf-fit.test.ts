@@ -22,6 +22,7 @@ const resolver = createMemoryResolver({
       { name: 'ssnLast', width: 60, height: 14, flags: COMB, maxLen: 3 },
       { name: 'name', width: 200, height: 14 },
       { name: 'boxed', width: 200, height: 14, maxLen: 10 },
+      { name: 'longName', width: 174, height: 12, maxLen: 255 },
     ]),
   },
 })
@@ -144,6 +145,23 @@ describe('validateLayers PDF binding fit', () => {
       { resolver },
     )
     expect(fits.warnings).toBeUndefined()
+  })
+
+  it("accepts a maxLength that is the box's own MaxLen, though a value that long does not fit the box", async () => {
+    const own = await validateLayers(
+      artifact({ name: { type: 'text', label: 'Name', maxLength: 255 } }, { longName: 'name' }),
+      { resolver },
+    )
+    expect(own.issues).toBeUndefined()
+    expect(own.warnings).toBeUndefined()
+    const over = await validateLayers(
+      artifact({ name: { type: 'text', label: 'Name', maxLength: 256 } }, { longName: 'name' }),
+      { resolver },
+    )
+    expect(over.issues).toBeUndefined()
+    expect(over.warnings).toEqual([
+      expect.objectContaining({ path: ['layers', 'pdf', 'bindings', 'longName'], code: 'pdf-fit-max-length' }),
+    ])
   })
 
   it('checks a layer that reuses another layer bindings through bindingsFrom', async () => {
