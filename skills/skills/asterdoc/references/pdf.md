@@ -274,7 +274,9 @@ A PDF often has a printed "Sign here" label and no signature field. Use `locate(
 | Result | When |
 |--------|------|
 | Error | A typical value of that length cannot fit at 6 points. An enum option value cannot fit. A value or split part has more characters than a comb field has boxes. |
-| Warning | Only the widest value (all `W`) overflows. A value has more characters than the `maxLen` of a box that is not a comb. Or the bound field has no `maxLength` or `pattern`, or a bound number or money field has no `min` or `max`. |
+| Warning | Only the widest value (all `W`) overflows. A value has more characters than the `maxLen` of a box, or than a comb has boxes, when the field has no `maxLength` or `pattern`. Or a bound number or money field has no `min` or `max`. |
+
+Free text with no `maxLength` or `pattern`, in a box with no `maxLen`, gets no warning: the box size is not a limit of the data. Give `maxLength` only for a real limit (the box's `maxLen`, a count the form states, comb cells). A given value that does not fit is reported at render.
 
 A number, and money of one `currency`, is measured as it prints, with grouping separators: `max: 99999` prints `99,999`, six characters. Set `step: 1` on a whole number, or the check counts the fraction digits the formatter prints. A phone `nationalNumber` part holds up to 14 digits in any plan; give the phone field a `countryCode` (or the layer a `phone.region`) to bound it to one plan.
 
@@ -282,10 +284,10 @@ Real messages name the layer, PDF field, path, and limit:
 
 ```text
 ✗ Layer "pdf", PDF field "topmostSubform[0].Page1[0].f1_02[0]" (bound to fields.businessName): the typical value fields.businessName accepts under maxLength 400 (400 characters) does not fit the 517.4 × 14.001 pt box at the minimum size of 6 pt
-⚠ Layer "pdf", PDF field "topmostSubform[0].Page1[0].f1_02[0]" (bound to fields.businessName): fields.businessName has no maxLength or pattern that bounds its length, so a long value can fail to fill the 517.4 × 14.001 pt box
+⚠ Layer "pdf", PDF field "topmostSubform[0].Page1[0].f1_02[0]" (bound to fields.businessName): fields.businessName has no maxLength or pattern, so a value can have more characters than the field's MaxLen of 40
 ```
 
-Fix each by giving the field a `maxLength` its box can hold (use `maxLen` from `inspect`, or the box width), or a `pattern`. Use a multiline PDF field for free text.
+Fix the error by lowering `maxLength` to what the box holds, or by removing it when the form states no limit. Fix the warning by giving the field the box's `maxLen` as its `maxLength`. Use a multiline PDF field for free text.
 
 At fill time the renderer honors each field's font size (auto when 0), alignment, color, comb boxes, and multiline wrapping. A value that does not fit shrinks to 6 points. Past that, the render check reports it, and the render refuses with `RenderRefusedError` before drawing.
 

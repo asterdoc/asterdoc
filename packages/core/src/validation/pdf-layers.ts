@@ -24,7 +24,8 @@ import {
 /**
  * What a layer issue is about, a stable name to count or fold warnings by:
  * a PDF binding whose value may not fit (`pdf-fit-overflow`,
- * `pdf-fit-comb-length`, `pdf-fit-max-length`, `pdf-fit-unbounded`), labels a
+ * `pdf-fit-comb-length`, `pdf-fit-max-length`, and `pdf-fit-unbounded` for a
+ * number with no min or max; free text is not held to its box), labels a
  * PDF read cannot tell apart, a place default that does not normalize, a
  * person printed family-first, and a list or multiselect with a least count
  * but no `required`.

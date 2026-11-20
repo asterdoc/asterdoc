@@ -503,18 +503,26 @@ describe('CLI Validate Command', () => {
       expect(JSON.parse(result.stdout).errors).toEqual([])
     })
 
-    it('warns, and still passes, when a bound text field has no length bound', async () => {
-      const formPath = await write({ type: 'text' })
+    it('gives no fit warning for a bound free-text field with no length bound', async () => {
+      const json = await executeCliCommand(['validate', await write({ type: 'text' }), '--json'])
+      expect(json.exitCode).toBe(0)
+      const kinds = (JSON.parse(json.stdout).warnings as Array<{ kind: string }>).map((warning) => warning.kind)
+      expect(kinds.filter((kind) => kind.startsWith('pdf-fit'))).toEqual([])
+    })
+
+    it('warns, and still passes, when a bound number has no max', async () => {
+      const formPath = await write({ type: 'number', min: 0 })
       const json = await executeCliCommand(['validate', formPath, '--json'])
       expect(json.exitCode).toBe(0)
       expect(JSON.parse(json.stdout).warnings).toContainEqual(
         expect.objectContaining({
-          message: expect.stringContaining('fields.amountSource has no maxLength or pattern'),
+          kind: 'pdf-fit-unbounded',
+          message: expect.stringContaining('fields.amountSource has no max that bounds its length'),
         }),
       )
       const human = await executeCliCommand(['validate', formPath])
       expect(human.exitCode).toBe(0)
-      expect(human.stdout).toContain('fields.amountSource has no maxLength or pattern')
+      expect(human.stdout).toContain('fields.amountSource has no max that bounds its length')
     })
   })
 

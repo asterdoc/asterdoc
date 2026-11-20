@@ -63,8 +63,8 @@ Each warning has a kind. The text output ends with a count of the warnings of ea
 | `sensitive-test-input` | A test case sets a `sensitive` field |
 | `pdf-fit-overflow` | Only the widest value (all `W`) of a binding overflows its PDF text field |
 | `pdf-fit-comb-length` | A value can have more characters than a comb field has boxes |
-| `pdf-fit-max-length` | A value can have more characters than the `MaxLen` of a PDF field that is not a comb |
-| `pdf-fit-unbounded` | Nothing bounds the length of a bound value |
+| `pdf-fit-max-length` | A value can have more characters than the `MaxLen` of a PDF field that is not a comb, also when the field has no `maxLength` |
+| `pdf-fit-unbounded` | A bound number or money field has no `min` or `max`. Free text with no `maxLength` is not held to the size of its box |
 | `pdf-label-collision` | Labels a layer prints that reading the PDF back cannot tell apart |
 | `place-format-default` | A country or region default that a layer printing places cannot render |
 | `person-family-first` | A person printed family-first, which a person with only `name` cannot be |

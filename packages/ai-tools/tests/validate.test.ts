@@ -299,12 +299,21 @@ describe('executeValidateArtifact', () => {
       ])
     })
 
-    it('stays valid and returns a warning for a bound text field with no length bound', async () => {
+    it('stays valid with no fit warning for a bound free-text field with no length bound', async () => {
       const result = await validateWith({ type: 'text' })
       expect(result.valid).toBe(true)
       expect(result.issues).toBeUndefined()
+      expect(result.warnings).toBeUndefined()
+    })
+
+    it('stays valid and returns a warning for a bound number with no max', async () => {
+      const result = await validateWith({ type: 'number', min: 0 })
+      expect(result.valid).toBe(true)
+      expect(result.issues).toBeUndefined()
       expect(result.warnings).toEqual([
-        expect.objectContaining({ message: expect.stringContaining('fields.source has no maxLength or pattern') }),
+        expect.objectContaining({
+          message: expect.stringContaining('fields.source has no max that bounds its length'),
+        }),
       ])
     })
   })

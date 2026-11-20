@@ -206,11 +206,27 @@ describe('checkPdfBindingFit', () => {
     ])
   })
 
-  it('warns about a text field with nothing bounding its length', async () => {
-    const issues = await check([box('memo', 100, 12)], formOf({ memo: { type: 'text' } }), { memo: 'memo' })
-    expect(issues).toEqual([
-      expect.objectContaining({ severity: 'warning', reason: 'unbounded', paths: ['fields.memo'] }),
+  it('does not hold free text with no maxLength to the size of a box with no MaxLen', async () => {
+    const fields = [box('memo', 100, 12)]
+    expect(await check(fields, formOf({ memo: { type: 'text' } }), { memo: 'memo' })).toEqual([])
+    expect(await check(fields, formOf({ memo: { type: 'email' } }), { memo: 'memo' })).toEqual([])
+    expect(await check(fields, formOf({ memo: { type: 'text', maxLength: 200 } }), { memo: 'memo' })).toEqual([
+      expect.objectContaining({ severity: 'error', reason: 'overflow' }),
     ])
+  })
+
+  it('warns when free text with no maxLength fills a box with its own MaxLen or comb boxes', async () => {
+    const form = formOf({ memo: { type: 'text' } })
+    const capped = await check([box('memo', 100, 12, { maxLen: 30 })], form, { memo: 'memo' })
+    expect(capped).toEqual([
+      expect.objectContaining({ severity: 'warning', reason: 'max-length', limit: 30, paths: ['fields.memo'] }),
+    ])
+    expect(capped[0]!.message).toContain("more characters than the field's MaxLen of 30")
+    const combed = await check([box('memo', 100, 12, { flags: COMB, maxLen: 9 })], form, { memo: 'memo' })
+    expect(combed).toEqual([
+      expect.objectContaining({ severity: 'warning', reason: 'comb-length', limit: 9, paths: ['fields.memo'] }),
+    ])
+    expect(combed[0]!.message).toContain("more characters than the field's 9 comb boxes")
   })
 
   it('checks a number at the text it prints, with its grouping separator', async () => {
@@ -363,14 +379,23 @@ describe('checkPdfBindingFit', () => {
     expect(await check([box('place', 20, 12)], form, { place: { template: '{{upper(fields.city)}}' } })).toEqual([])
   })
 
-  it('warns once about a template value with nothing bounding its length', async () => {
+  it('leaves a template with free text alone, and warns once when its box has a MaxLen', async () => {
     const form = formOf({ memo: { type: 'text' }, code: { type: 'text', maxLength: 4 } })
-    const issues = await check([box('memo', 100, 12)], form, {
-      memo: { template: '{{fields.code}}: {{fields.memo}}{{#if fields.code != null}} ({{fields.memo}}){{/if}}' },
-    })
-    expect(issues).toEqual([
-      expect.objectContaining({ severity: 'warning', reason: 'unbounded', paths: ['fields.memo'] }),
+    const bindings = (maxLen?: number) =>
+      check([box('memo', 100, 12, maxLen === undefined ? {} : { maxLen })], form, {
+        memo: { template: '{{fields.code}}: {{fields.memo}}{{#if fields.code != null}} ({{fields.memo}}){{/if}}' },
+      })
+    expect(await bindings()).toEqual([])
+    expect(await bindings(40)).toEqual([
+      expect.objectContaining({ severity: 'warning', reason: 'max-length', limit: 40, paths: ['fields.memo'] }),
     ])
+  })
+
+  it('warns about a number with no max in a template, even beside free text', async () => {
+    const form = formOf({ memo: { type: 'text' }, count: { type: 'number', min: 0 } })
+    expect(
+      await check([box('memo', 100, 12)], form, { memo: { template: '{{fields.memo}} {{fields.count}}' } }),
+    ).toEqual([expect.objectContaining({ severity: 'warning', reason: 'unbounded', paths: ['fields.count'] })])
   })
 
   it('fills same-named fields when the layer declares no bindings', async () => {

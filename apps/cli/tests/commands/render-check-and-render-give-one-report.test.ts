@@ -95,6 +95,33 @@ describe('data validation and the render check of a layer', () => {
     await expect(fs.access(path.join(dir, 'out.pdf'))).rejects.toThrow()
   })
 
+  it('with --check, reports a free-text value with no maxLength that does not fit its box as a render problem, not a data error', async () => {
+    const free = { ...artifact, fields: { name: { type: 'text', label: 'Name', required: true } } }
+    await fs.writeFile(formFile, JSON.stringify(free))
+    const validate = await runCli(['validate', formFile, '--json'])
+    expect(validate.stdout).not.toContain('pdf-fit-unbounded')
+    const out = path.join(dir, 'out.pdf')
+    const rendered = await runCli(['render', formFile, '--data', LONG, '--out', out, '--check', '--format', 'json'])
+    expect(rendered.exitCode).toBe(1)
+    const report = JSON.parse(rendered.stdout) as Record<string, unknown>
+    expect(report).not.toHaveProperty('errors')
+    expect(report).toEqual({
+      success: false,
+      layer: 'pdf',
+      renderProblems: [
+        expect.objectContaining({
+          field: 'fields.name',
+          pdfField: 'name',
+          message: expect.stringContaining('does not fit at the minimum size'),
+        }),
+      ],
+    })
+    const short = JSON.stringify({ fields: { name: 'Ana Li' } })
+    const fits = await runCli(['render', formFile, '--data', short, '--out', out, '--check', '--format', 'json'])
+    expect(fits.exitCode, fits.stderr).toBe(0)
+    expect(JSON.parse(fits.stdout)).toMatchObject({ success: true, check: { passed: true, equal: 1 } })
+  })
+
   it('says, in the pretty report, which value does not render and why', async () => {
     const rendered = await runCli(['render', formFile, '--data', LONG, '--out', path.join(dir, 'out.pdf')])
     expect(rendered.exitCode).toBe(1)

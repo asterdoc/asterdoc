@@ -100,11 +100,11 @@ export interface PdfBindingFitIssue {
   /**
    * `error` when a typical value, an option value, or a value's length cannot
    * be filled; `warning` when only the widest value overflows, a value has
-   * more characters than the field's `MaxLen`, or nothing bounds the value.
+   * more characters than the field's `MaxLen`, or nothing bounds a number.
    */
   severity: 'error' | 'warning'
   reason: PdfBindingFitReason
-  /** Which value failed: a typical one, or the widest. Absent for `unbounded`. */
+  /** Which value failed: a typical one, or the widest. Absent for `unbounded`, and for free text over a field with a `MaxLen`. */
   value?: 'typical' | 'widest'
   /** For `overflow`, the minimum font size in points; for `comb-length`, the number of comb boxes; for `max-length`, the field's `MaxLen`. */
   limit?: number
@@ -161,7 +161,8 @@ interface BoundSource {
 
 type SourceAnalysis =
   | { kind: 'bounded'; source: BoundSource }
-  | { kind: 'unbounded'; path: string; bound?: string }
+  | { kind: 'unbounded'; path: string; bound: string }
+  | { kind: 'free'; path: string }
   | { kind: 'other' }
 
 /** Longest widest value a message quotes in full. */
@@ -251,7 +252,7 @@ function textSource(
   const lengthOnly: MeasuringFont = { width: (text) => text.length, covers: () => true }
   const shape = shapeFor(lengthOnly, 'widest')
   const maxLength = Math.min(field.maxLength ?? Infinity, shape?.maxLength ?? Infinity)
-  if (maxLength === Infinity) return { kind: 'unbounded', path }
+  if (maxLength === Infinity) return { kind: 'free', path }
   const sets = shape?.sets ?? analysis?.sets() ?? [ANY]
   const byPattern =
     shape !== undefined &&
@@ -913,11 +914,49 @@ function maxLengthFailure(
 }
 
 /**
+ * Free text with no `maxLength` or pattern: the box's size is not a limit of
+ * the data, so a value that does not fit is reported when it is given. Only
+ * the field's own `MaxLen`, or its comb boxes, is a limit the data can state.
+ */
+function freeTextLimit(
+  field: AcroField,
+  binding: string,
+  free: readonly { path: string }[],
+  comb: number | undefined,
+): PdfBindingFitIssue | undefined {
+  const maxLength = field.maxLength
+  if (maxLength === undefined || maxLength <= 0) return undefined
+  const paths = [...new Set(free.map((source) => displayPath(source.path)))]
+  const subject = `${paths.join(', ')} has no maxLength or pattern`
+  return comb === undefined
+    ? {
+        field: field.name,
+        binding,
+        paths,
+        severity: 'warning',
+        reason: 'max-length',
+        limit: maxLength,
+        message: `${subject}, so a value can have more characters than the field's MaxLen of ${maxLength}`,
+      }
+    : {
+        field: field.name,
+        binding,
+        paths,
+        severity: 'warning',
+        reason: 'comb-length',
+        limit: comb,
+        message: `${subject}, so a value can have more characters than the field's ${comb} comb boxes`,
+      }
+}
+
+/**
  * Check that every value the artifact accepts for a binding to a PDF text
  * field can be filled: that it fits the box at the minimum font size, and
- * that it has no more characters than a comb field has boxes. A text field
- * with nothing bounding its length is a warning. A PDF without an AcroForm
- * has nothing to check.
+ * that it has no more characters than a comb field has boxes. A number or
+ * an amount with nothing bounding its length is a warning. Free text with no
+ * `maxLength` or pattern is not checked against the box, because the box's
+ * size is not a limit of the data; it is a warning only when the field has a
+ * `MaxLen` or comb boxes. A PDF without an AcroForm has nothing to check.
  *
  * @throws {PdfFontError} when the layer's font cannot be read.
  * @throws {PdfBindingSyntaxError} when a binding cannot be parsed.
@@ -959,9 +998,10 @@ export async function checkPdfBindingFit({
       .filter((layout): layout is NonNullable<typeof layout> => layout !== undefined)
     if (layouts.length === 0) continue
 
-    const unbounded = prints
-      .flatMap((print) => print.sources)
-      .filter((source): source is Extract<SourceAnalysis, { kind: 'unbounded' }> => source.kind === 'unbounded')
+    const sources = prints.flatMap((print) => print.sources)
+    const unbounded = sources.filter(
+      (source): source is Extract<SourceAnalysis, { kind: 'unbounded' }> => source.kind === 'unbounded',
+    )
     if (unbounded.length > 0) {
       const paths = [...new Set(unbounded.map((source) => displayPath(source.path)))]
       issues.push({
@@ -970,8 +1010,14 @@ export async function checkPdfBindingFit({
         paths,
         severity: 'warning',
         reason: 'unbounded',
-        message: `${paths.join(', ')} has no ${unbounded[0]!.bound ?? 'maxLength or pattern'} that bounds its length, so a long value can fail to fill the ${describe(layouts[0]!)}${drawing.comb ? ` with ${drawing.comb} comb boxes` : ''}`,
+        message: `${paths.join(', ')} has no ${unbounded[0]!.bound} that bounds its length, so a long value can fail to fill the ${describe(layouts[0]!)}${drawing.comb ? ` with ${drawing.comb} comb boxes` : ''}`,
       })
+      continue
+    }
+    const free = sources.filter((source): source is Extract<SourceAnalysis, { kind: 'free' }> => source.kind === 'free')
+    if (free.length > 0) {
+      const issue = freeTextLimit(field, binding, free, drawing.comb)
+      if (issue) issues.push(issue)
       continue
     }
 

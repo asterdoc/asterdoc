@@ -75,6 +75,8 @@ A CLI older than the next release sends usage events by default: set `ASTERDOC_T
 
    When a required field has no fact, `render` refuses the data. Add `--draft`: the form prints with that box empty and the command lists what is open.
 
+   When `render` says a value does not fit its box, the data is still valid: write the form's short form in that field, or the continuation entry its description names, and render again.
+
    Done when the `Read back` line names no value that differs, did not print or cannot be read.
 
 6. **Report.** Give the user the file, each field left empty for lack of a fact (required ones first), each fact the form has no field for, each choice you made between facts that disagree, and each fact you set aside because the form says otherwise.
@@ -96,7 +98,7 @@ A CLI older than the next release sends usage events by default: set `ASTERDOC_T
 | `options: the same as mailingState` | One of the options listed under `mailingState` |
 | `limits: maxLength 10, pattern "^\d+$"` | The fact rewritten to fit: `"6145550142"` for (614) 555-0142 |
 | A fact that fits the field's limits | The fact in full, as the source writes it: `"1200 North Larkmoor Street"` |
-| A fact longer than `maxLength` | The form's own short form: an abbreviated street type, or the continuation field the description names |
+| A fact longer than `maxLength`, or one that does not fit its box | The form's own short form: an abbreviated street type, or the continuation field the description names |
 | `rows: one object for each row, with these fields:` | An array with one object for each row, with the field names listed under it: `[{ "familyName": "Quintero", "givenName": "Elena" }]` |
 | `(party, person)` | An object under `parties.<role>`, with `name` and each member on its `prints` line: `firstName`, `middleName`, `lastName` |
 | `(party, any)` | The party is a person or an organization. Write the shape of its kind. A person gives `name` and the name parts on the `prints` line. An organization gives `name` and `legalName`; with `name` alone it is read as a person |

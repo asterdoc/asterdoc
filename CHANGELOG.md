@@ -22,6 +22,7 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ### Render
 
+- The PDF fit check no longer warns (`unbounded`, code `pdf-fit-unbounded`) about a free-text field (`text`, `email`, `uuid`, `uri`) with no `maxLength` or `pattern`. The size of a box is not a limit of the data, so an artifact should not copy it into `maxLength`. Such a field is checked only against the PDF field's own `MaxLen` (a `max-length` warning) or its comb boxes (a `comb-length` warning). A given value that does not fit its box is still reported per value by the render check (`renderProblems`, `asterdoc render --check`, `asterdoc data validate --render-check`), and the render refuses it: the data stays valid. A number or money field with no `min` or `max` is still an `unbounded` warning.
 - The PDF fit check measures a bound number, and money of one `currency`, at the text the formatter prints for the values `min` and `max` allow: with grouping separators, sign and fraction digits. `max: 99999` in a 5-box comb is an error, since 99999 prints as "99,999". Before, a number was not checked. A number or money field without `min` or `max` is an `unbounded` warning.
 - The PDF fit check warns (`max-length`) when a value has more characters than the `MaxLen` of a PDF field that is not a comb. Filling draws every character, but a viewer may cut the value when it is edited. A phone `nationalNumber` of any plan (14 digits) in a box with `MaxLen` 10 is such a warning.
 - A phone `nationalNumber` or `countryCode` part with no `phone.region` is checked in the plan of the field's `countryCode`: 10 digits for `"1"`. Before, any plan's 14 digits were used.
@@ -43,6 +44,7 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 ### Skills
 
 - The `asterdoc` skill says how `asterdoc validate` counts and folds warnings by kind, that `data validate` stops at the first step that fails, and how the fit check measures numbers, money, a `maxLen` that is not a comb, and a phone `nationalNumber`.
+- The `asterdoc` skill says that free text with no `maxLength` is not held to the size of its box. The `asterdoc-fill` skill says what to write when `render` says a value does not fit its box: the form's short form, or the continuation entry the description names.
 
 ### Expr
 

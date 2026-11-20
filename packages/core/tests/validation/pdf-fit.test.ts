@@ -2,8 +2,9 @@
  * `validateLayers()` checks that the values a form binds to its PDF layers'
  * text fields can fill them: a value that cannot fit its box, or has more
  * characters than a comb field has boxes, is an error naming the layer, the
- * PDF field, and the artifact path; a text field with no length bound is a
- * warning, which does not fail validation.
+ * PDF field, and the artifact path; a number with no min or max is a warning,
+ * which does not fail validation. Free text with no length bound is not held
+ * to the size of its box.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -81,17 +82,43 @@ describe('validateLayers PDF binding fit', () => {
     ])
   })
 
-  it('warns, without failing, about a bound text field with no length bound', async () => {
+  it('does not warn about free text with no length bound in a box with no MaxLen', async () => {
     const result = await validateLayers(artifact({ memo: { type: 'text', label: 'Memo' } }, { memo: 'memo' }), {
+      resolver,
+    })
+    expect(result.issues).toBeUndefined()
+    expect(result.warnings).toBeUndefined()
+  })
+
+  it('warns, without failing, about a bound number with no max', async () => {
+    const result = await validateLayers(
+      artifact({ memo: { type: 'number', label: 'Count', min: 0 } }, { memo: 'memo' }),
+      { resolver },
+    )
+    expect(result.issues).toBeUndefined()
+    expect(result.warnings).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('fields.memo has no max that bounds its length'),
+        path: ['layers', 'pdf', 'bindings', 'memo'],
+        severity: 'warning',
+        code: 'pdf-fit-unbounded',
+      }),
+    ])
+  })
+
+  it('warns, without failing, about free text with no length bound in a box with a MaxLen', async () => {
+    const result = await validateLayers(artifact({ name: { type: 'text', label: 'Name' } }, { boxed: 'name' }), {
       resolver,
     })
     expect(result.issues).toBeUndefined()
     expect(result.warnings).toEqual([
       expect.objectContaining({
-        message: expect.stringContaining('fields.memo has no maxLength or pattern'),
-        path: ['layers', 'pdf', 'bindings', 'memo'],
+        message: expect.stringContaining(
+          "fields.name has no maxLength or pattern, so a value can have more characters than the field's MaxLen of 10",
+        ),
+        path: ['layers', 'pdf', 'bindings', 'boxed'],
         severity: 'warning',
-        code: 'pdf-fit-unbounded',
+        code: 'pdf-fit-max-length',
       }),
     ])
   })
