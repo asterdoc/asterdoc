@@ -5,8 +5,8 @@ declare const __VERSION__: string | undefined
 const arg = process.argv[2]
 
 if (arg === '--version' || arg === '-v') {
-	const version = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev'
-	console.log(version)
+  const version = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev'
+  console.log(version)
 } else {
-	await import('./cli.js')
+  await import('./cli.js')
 }

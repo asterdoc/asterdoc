@@ -30,11 +30,7 @@ export function mergeRuns(runs: TextRun[]): TextRun[] {
   for (const run of runs) {
     const previous = merged[merged.length - 1]
     const boundary = !previous || containsEncoding(previous.text) || containsEncoding(run.text)
-    if (
-      !boundary &&
-      Math.abs(run.y - previous.y) < 0.5 &&
-      Math.abs(run.x - (previous.x + previous.width)) < 1
-    ) {
+    if (!boundary && Math.abs(run.y - previous.y) < 0.5 && Math.abs(run.x - (previous.x + previous.width)) < 1) {
       previous.text += run.text
       previous.width = run.x + run.width - previous.x
       previous.height = Math.max(previous.height, run.height)
@@ -223,7 +219,12 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
     return cached
   }
 
-  const interpret = async (content: Uint8Array, resources: PdfDict | undefined, base: Matrix, depth: number): Promise<void> => {
+  const interpret = async (
+    content: Uint8Array,
+    resources: PdfDict | undefined,
+    base: Matrix,
+    depth: number,
+  ): Promise<void> => {
     if (depth > 8) return
     const tokens = tokenize(content)
     const state: GraphicsState = {
@@ -277,7 +278,7 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
     }
 
     const adjust = (amount: number): void => {
-      const tx = ((-amount / 1000) * state.fontSize) * state.horizontalScale
+      const tx = (-amount / 1000) * state.fontSize * state.horizontalScale
       textMatrix = multiply([1, 0, 0, 1, tx, 0], textMatrix)
     }
 
@@ -389,7 +390,9 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
           if (!isName(subtype) || subtype.value !== 'Form') break
           const matrixValues = model.resolve(record.value.entries.get('Matrix'))
           const matrix: Matrix =
-            Array.isArray(matrixValues) && matrixValues.length === 6 && matrixValues.every((entry) => typeof entry === 'number')
+            Array.isArray(matrixValues) &&
+            matrixValues.length === 6 &&
+            matrixValues.every((entry) => typeof entry === 'number')
               ? (matrixValues as Matrix)
               : IDENTITY
           const formResources = model.dict(record.value.entries.get('Resources')) ?? resources

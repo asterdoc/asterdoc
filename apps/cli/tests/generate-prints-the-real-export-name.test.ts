@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const cliPath = path.resolve(__dirname, '../dist/index.js')
-const scratch = '/private/tmp/claude-501/-Users-amuaddi-projects-asterdoc-workspace/3c3d0125-1acb-434a-8ef8-4b49600f0eae/scratchpad/val-p2a'
+const scratch =
+  '/private/tmp/claude-501/-Users-amuaddi-projects-asterdoc-workspace/3c3d0125-1acb-434a-8ef8-4b49600f0eae/scratchpad/val-p2a'
 
 function tempDir(name: string): string {
   const dir = path.join(scratch, 'runs', `${name}-${process.pid}-${Math.random().toString(36).slice(2)}`)
@@ -19,7 +20,13 @@ function run(args: string[], cwd: string, input?: string) {
     cwd,
     input,
     encoding: 'utf8',
-    env: { ...process.env, HOME: path.join(scratch, 'home'), DO_NOT_TRACK: '1', ASTERDOC_TELEMETRY_DISABLED: '1', CI: '1' },
+    env: {
+      ...process.env,
+      HOME: path.join(scratch, 'home'),
+      DO_NOT_TRACK: '1',
+      ASTERDOC_TELEMETRY_DISABLED: '1',
+      CI: '1',
+    },
     timeout: 60000,
   })
   return { stdout: r.stdout, stderr: r.stderr, exitCode: r.status ?? -1 }

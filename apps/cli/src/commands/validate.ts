@@ -57,7 +57,7 @@ interface TestCheckResult {
 
 /** Per-ContentRef check result */
 interface ContentRefCheckResult {
-  field: string              // "instructions" | "agentInstructions"
+  field: string // "instructions" | "agentInstructions"
   kind: 'file' | 'inline'
   mimeType?: string
   path?: string
@@ -81,7 +81,11 @@ export function createValidateCommand(): Command {
     .option('--expect-kind <kind>', 'Assert artifact kind (form, document, checklist, bundle)')
     .option('--schema-only', 'Only validate artifact schema (skip layer checks)')
     .option('--checksum-only', 'Validate schema and verify checksums for files that exist')
-    .option('--quiet-warning <kind>', `Count the warnings of a kind in the summary but do not list them (repeatable): ${WARNING_KINDS.join(', ')}`, (kind: string, kinds: string[] = []) => [...kinds, kind])
+    .option(
+      '--quiet-warning <kind>',
+      `Count the warnings of a kind in the summary but do not list them (repeatable): ${WARNING_KINDS.join(', ')}`,
+      (kind: string, kinds: string[] = []) => [...kinds, kind],
+    )
     .action(async (artifactTargets: string[], options: ValidateOptions) => {
       // Validate flag exclusivity — a global option error, unrelated to any one file
       const scopeFlags = [options.schemaOnly, options.checksumOnly].filter(Boolean)
@@ -90,9 +94,15 @@ export function createValidateCommand(): Command {
         process.exitCode = 1
         return
       }
-      const unknownKinds = (options.quietWarning ?? []).filter((kind) => !(WARNING_KINDS as readonly string[]).includes(kind))
+      const unknownKinds = (options.quietWarning ?? []).filter(
+        (kind) => !(WARNING_KINDS as readonly string[]).includes(kind),
+      )
       if (unknownKinds.length > 0) {
-        console.error(kleur.red(`Error: unknown warning kind ${unknownKinds.map((kind) => `"${kind}"`).join(', ')} for --quiet-warning. Warning kinds: ${WARNING_KINDS.join(', ')}.`))
+        console.error(
+          kleur.red(
+            `Error: unknown warning kind ${unknownKinds.map((kind) => `"${kind}"`).join(', ')} for --quiet-warning. Warning kinds: ${WARNING_KINDS.join(', ')}.`,
+          ),
+        )
         process.exitCode = 1
         return
       }
@@ -259,7 +269,9 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     const artifactRecord = artifact as unknown as Record<string, unknown>
 
     for (const field of contentRefFields) {
-      const ref = artifactRecord[field] as { kind: string; path?: string; mimeType?: string; checksum?: string } | undefined
+      const ref = artifactRecord[field] as
+        | { kind: string; path?: string; mimeType?: string; checksum?: string }
+        | undefined
       if (!ref || ref.kind !== 'file') continue
 
       const check: ContentRefCheckResult = {
@@ -330,14 +342,29 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
         issues: [],
       }
       if (!exists && !options.checksumOnly) {
-        check.issues.push({ message: `File not found: ${reference.path}`, path: [...reference.propertyPath, 'path'], severity: 'error' })
+        check.issues.push({
+          message: `File not found: ${reference.path}`,
+          path: [...reference.propertyPath, 'path'],
+          severity: 'error',
+        })
       } else if (exists && reference.checksum) {
         const matches = await verifyHashFromFile(storage.getAbsolutePath(reference.path), reference.checksum)
         check.checksumMatch = matches
-        if (!matches) check.issues.push({ message: 'Checksum mismatch. Run `asterdoc fix` to update.', path: [...reference.propertyPath, 'checksum'], severity: 'error' })
+        if (!matches)
+          check.issues.push({
+            message: 'Checksum mismatch. Run `asterdoc fix` to update.',
+            path: [...reference.propertyPath, 'checksum'],
+            severity: 'error',
+          })
       } else if (exists && reference.propertyPath[0] !== 'contents') {
-        const message = reference.propertyPath.at(-1) === 'font' ? UNVERIFIED_FILE : 'No checksum set. Run `asterdoc fix` to add one.'
-        check.issues.push({ message, path: [...reference.propertyPath, 'checksum'], severity: 'warning', kind: 'checksum-missing' })
+        const message =
+          reference.propertyPath.at(-1) === 'font' ? UNVERIFIED_FILE : 'No checksum set. Run `asterdoc fix` to add one.'
+        check.issues.push({
+          message,
+          path: [...reference.propertyPath, 'checksum'],
+          severity: 'warning',
+          kind: 'checksum-missing',
+        })
       }
       contentRefChecks.push(check)
     }
@@ -365,17 +392,19 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
         fieldIssues.push(reported)
         continue
       }
-      const check = root === 'layers'
-        ? layerChecks.find((candidate) => candidate.key === key)
-        : contentRefChecks.find((candidate) => candidate.field === root)
+      const check =
+        root === 'layers'
+          ? layerChecks.find((candidate) => candidate.key === key)
+          : contentRefChecks.find((candidate) => candidate.field === root)
       if (!check || check.fileExists === false) continue
       check.issues.push(reported)
     }
   }
 
-  const testChecks = !options.schemaOnly && !options.checksumOnly && artifact?.kind === 'form' && schemaIssues.length === 0
-    ? await runFormTests(artifact as Form, baseDir)
-    : []
+  const testChecks =
+    !options.schemaOnly && !options.checksumOnly && artifact?.kind === 'form' && schemaIssues.length === 0
+      ? await runFormTests(artifact as Form, baseDir)
+      : []
 
   // Aggregate
   const allIssues = [
@@ -410,12 +439,16 @@ function listed(ids: readonly string[]): string {
 function testFailure(result: FormTestResult): string {
   const problems: string[] = []
   if (result.valid !== result.expected.valid) {
-    const failed = result.expected.failures === undefined && result.failures.length > 0 ? ` (failed rules: ${listed(result.failures)})` : ''
+    const failed =
+      result.expected.failures === undefined && result.failures.length > 0
+        ? ` (failed rules: ${listed(result.failures)})`
+        : ''
     problems.push(`expected valid ${result.expected.valid}, got ${result.valid}${failed}`)
   }
   if (result.expected.failures !== undefined) {
     const expected = [...result.expected.failures].sort()
-    if (expected.join() !== result.failures.join()) problems.push(`expected failures ${listed(expected)}, got ${listed(result.failures)}`)
+    if (expected.join() !== result.failures.join())
+      problems.push(`expected failures ${listed(expected)}, got ${listed(result.failures)}`)
   }
   const errors = result.errors.map((error) => `${error.field}: ${error.message}`)
   return `Test "${result.name}" failed: ${problems.join('; ')}${errors.length > 0 ? ` (${errors.join('; ')})` : ''}`
@@ -427,18 +460,28 @@ async function runFormTests(form: Form, baseDir: string): Promise<TestCheckResul
   const loaded = await formApi.safeLoad(form, { resolver: createFsResolver({ root: baseDir }) })
   if (!loaded.success) {
     const tests = count === 1 ? 'test' : `${count} tests`
-    return [{
-      name: 'tests',
-      passed: false,
-      issues: [{ message: `The form's ${tests} did not run: the form did not load. ${loaded.error.message}`, path: ['tests'], severity: 'error' }],
-    }]
+    return [
+      {
+        name: 'tests',
+        passed: false,
+        issues: [
+          {
+            message: `The form's ${tests} did not run: the form did not load. ${loaded.error.message}`,
+            path: ['tests'],
+            severity: 'error',
+          },
+        ],
+      },
+    ]
   }
   const report = loaded.data.runTests()
   return report.results.map((result, index) => ({
     name: result.name,
     passed: result.passed,
     issues: [
-      ...(result.passed ? [] : [{ message: testFailure(result), path: ['tests', String(index)], severity: 'error' as const }]),
+      ...(result.passed
+        ? []
+        : [{ message: testFailure(result), path: ['tests', String(index)], severity: 'error' as const }]),
       ...result.sensitiveInputs.map((path) => ({
         message: `Test "${result.name}" sets the sensitive field ${path}. Tests ship inside the artifact: use synthetic values only.`,
         path: ['tests', String(index), 'input', path],
@@ -518,40 +561,38 @@ function buildJsonPayload(context: ResultContext, folded: ReadonlySet<WarningKin
           version: context.artifact.version,
         }
       : undefined,
-    errors: allIssues
-      .filter((i) => i.severity === 'error')
-      .map((e) => ({ message: e.message, path: e.path })),
+    errors: allIssues.filter((i) => i.severity === 'error').map((e) => ({ message: e.message, path: e.path })),
     warnings: shown(allIssues, folded)
       .filter((i) => i.severity === 'warning')
       .map((w) => ({ kind: kindOf(w), message: w.message, path: w.path })),
     ...(summary.length > 0 && { warningSummary: summary }),
-    layers: context.layerChecks.length > 0
-      ? context.layerChecks.map((c) => ({
-          key: c.key,
-          kind: c.kind,
-          mimeType: c.mimeType,
-          ...(c.path !== undefined && { path: c.path }),
-          ...(c.fileExists !== undefined && { fileExists: c.fileExists }),
-          ...(c.checksumExpected !== undefined && { checksumExpected: c.checksumExpected }),
-          ...(c.checksumMatch !== undefined && { checksumMatch: c.checksumMatch }),
-          ok: c.issues.every((i) => i.severity !== 'error'),
-        }))
-      : undefined,
-    contentRefs: context.contentRefChecks.length > 0
-      ? context.contentRefChecks.map((c) => ({
-          field: c.field,
-          kind: c.kind,
-          ...(c.mimeType !== undefined && { mimeType: c.mimeType }),
-          ...(c.path !== undefined && { path: c.path }),
-          ...(c.fileExists !== undefined && { fileExists: c.fileExists }),
-          ...(c.checksumExpected !== undefined && { checksumExpected: c.checksumExpected }),
-          ...(c.checksumMatch !== undefined && { checksumMatch: c.checksumMatch }),
-          ok: c.issues.every((i) => i.severity !== 'error'),
-        }))
-      : undefined,
-    tests: context.testChecks.length > 0
-      ? context.testChecks.map((c) => ({ name: c.name, ok: c.passed }))
-      : undefined,
+    layers:
+      context.layerChecks.length > 0
+        ? context.layerChecks.map((c) => ({
+            key: c.key,
+            kind: c.kind,
+            mimeType: c.mimeType,
+            ...(c.path !== undefined && { path: c.path }),
+            ...(c.fileExists !== undefined && { fileExists: c.fileExists }),
+            ...(c.checksumExpected !== undefined && { checksumExpected: c.checksumExpected }),
+            ...(c.checksumMatch !== undefined && { checksumMatch: c.checksumMatch }),
+            ok: c.issues.every((i) => i.severity !== 'error'),
+          }))
+        : undefined,
+    contentRefs:
+      context.contentRefChecks.length > 0
+        ? context.contentRefChecks.map((c) => ({
+            field: c.field,
+            kind: c.kind,
+            ...(c.mimeType !== undefined && { mimeType: c.mimeType }),
+            ...(c.path !== undefined && { path: c.path }),
+            ...(c.fileExists !== undefined && { fileExists: c.fileExists }),
+            ...(c.checksumExpected !== undefined && { checksumExpected: c.checksumExpected }),
+            ...(c.checksumMatch !== undefined && { checksumMatch: c.checksumMatch }),
+            ok: c.issues.every((i) => i.severity !== 'error'),
+          }))
+        : undefined,
+    tests: context.testChecks.length > 0 ? context.testChecks.map((c) => ({ name: c.name, ok: c.passed })) : undefined,
     ...(context.layersSkipped && { layersSkipped: true, layersSkipReason: context.layersSkipReason }),
   }
 
@@ -645,7 +686,11 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
       const hasWarning = issues.some((i) => i.severity === 'warning')
 
       const icon = hasError ? kleur.red('✗') : hasWarning ? kleur.yellow('⚠') : kleur.green('✓')
-      const label = hasError ? kleur.red(check.field) : hasWarning ? kleur.yellow(check.field) : kleur.green(check.field)
+      const label = hasError
+        ? kleur.red(check.field)
+        : hasWarning
+          ? kleur.yellow(check.field)
+          : kleur.green(check.field)
 
       console.log(`  ${icon} ${label}` + kleur.dim(` [file, ${check.mimeType ?? 'unknown'}]`))
       console.log(kleur.dim(`      path: ${check.path}`))
@@ -695,7 +740,11 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
       const issues = shown(check.issues, folded)
       const hasWarning = issues.some((i) => i.severity === 'warning')
       const icon = !check.passed ? kleur.red('✗') : hasWarning ? kleur.yellow('⚠') : kleur.green('✓')
-      const label = !check.passed ? kleur.red(check.name) : hasWarning ? kleur.yellow(check.name) : kleur.green(check.name)
+      const label = !check.passed
+        ? kleur.red(check.name)
+        : hasWarning
+          ? kleur.yellow(check.name)
+          : kleur.green(check.name)
       console.log(`  ${icon} ${label}`)
       for (const issue of issues) {
         const line = `      ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
@@ -710,7 +759,10 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
     console.log('')
     console.log(kleur.bold('Warnings by kind:'))
     for (const entry of summary) {
-      console.log(kleur.yellow(`  ${entry.kind.padEnd(width)}  ${String(entry.count).padStart(5)}`) + (entry.folded ? kleur.dim('  (folded)') : ''))
+      console.log(
+        kleur.yellow(`  ${entry.kind.padEnd(width)}  ${String(entry.count).padStart(5)}`) +
+          (entry.folded ? kleur.dim('  (folded)') : ''),
+      )
     }
   }
 

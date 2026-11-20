@@ -12,16 +12,16 @@ import { FormSchema } from '../src/zod'
 import { SCHEMA_VERSION } from '../src/zod/config'
 
 describe('Registering a schema keeps its title and description', () => {
-	it('keeps the Form title and description after registration', () => {
-		expect(FormSchema.meta()).toMatchObject({ id: 'Form', title: 'Form' })
-		expect(FormSchema.description).toBeTypeOf('string')
-	})
+  it('keeps the Form title and description after registration', () => {
+    expect(FormSchema.meta()).toMatchObject({ id: 'Form', title: 'Form' })
+    expect(FormSchema.description).toBeTypeOf('string')
+  })
 
-	it('publishes a title for every bundle $defs entry', () => {
-		const bundle = JSON.parse(readFileSync(join(__dirname, '..', 'schemas', `${SCHEMA_VERSION}.json`), 'utf8'))
-		const untitled = Object.entries(bundle.$defs as Record<string, { title?: string }>)
-			.filter(([, def]) => !def.title)
-			.map(([name]) => name)
-		expect(untitled).toEqual([])
-	})
+  it('publishes a title for every bundle $defs entry', () => {
+    const bundle = JSON.parse(readFileSync(join(__dirname, '..', 'schemas', `${SCHEMA_VERSION}.json`), 'utf8'))
+    const untitled = Object.entries(bundle.$defs as Record<string, { title?: string }>)
+      .filter(([, def]) => !def.title)
+      .map(([name]) => name)
+    expect(untitled).toEqual([])
+  })
 })

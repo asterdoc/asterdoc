@@ -26,16 +26,49 @@ const form = {
     firstName: { type: 'text', label: 'First name' },
     lastName: { type: 'text', label: 'Last name' },
     ssn: { type: 'text', label: 'SSN' },
-    status: { type: 'enum', label: 'Status', enum: [{ value: 'single', label: 'Single' }, { value: 'married', label: 'Married' }] },
-    color: { type: 'enum', label: 'Color', enum: [{ value: 'red', label: 'Red' }, { value: 'green', label: 'Green' }] },
-    state: { type: 'enum', label: 'State', enum: [{ value: 'CA', label: 'California' }, { value: 'NY', label: 'New York' }] },
-    hobbies: { type: 'multiselect', label: 'Hobbies', enum: [{ value: 'read', label: 'Reading' }, { value: 'run', label: 'Running' }] },
+    status: {
+      type: 'enum',
+      label: 'Status',
+      enum: [
+        { value: 'single', label: 'Single' },
+        { value: 'married', label: 'Married' },
+      ],
+    },
+    color: {
+      type: 'enum',
+      label: 'Color',
+      enum: [
+        { value: 'red', label: 'Red' },
+        { value: 'green', label: 'Green' },
+      ],
+    },
+    state: {
+      type: 'enum',
+      label: 'State',
+      enum: [
+        { value: 'CA', label: 'California' },
+        { value: 'NY', label: 'New York' },
+      ],
+    },
+    hobbies: {
+      type: 'multiselect',
+      label: 'Hobbies',
+      enum: [
+        { value: 'read', label: 'Reading' },
+        { value: 'run', label: 'Running' },
+      ],
+    },
     agree: { type: 'boolean', label: 'Agree' },
     amount: { type: 'money', label: 'Amount' },
     fee: { type: 'money', label: 'Fee' },
     born: { type: 'date', label: 'Born' },
     count: { type: 'number', label: 'Count' },
-    dependents: { type: 'list', label: 'Dependents', maxItems: 1, item: { type: 'fieldset', label: 'Dependent', fields: { name: { type: 'text', label: 'Name' } } } },
+    dependents: {
+      type: 'list',
+      label: 'Dependents',
+      maxItems: 1,
+      item: { type: 'fieldset', label: 'Dependent', fields: { name: { type: 'text', label: 'Name' } } },
+    },
   },
 } as unknown as Form
 
@@ -140,7 +173,8 @@ describe('extractPdfData', () => {
         path,
         status: 'not_recoverable',
         sources: [{ field: 'names', value: 'Public, Jr., Jane' }],
-        reason: 'The field\'s text splits into the template\'s values in more than one way, and extraction does not guess.',
+        reason:
+          "The field's text splits into the template's values in more than one way, and extraction does not guess.",
       })
     }
     expect(result.data.fields).not.toHaveProperty('firstName')
@@ -157,28 +191,42 @@ describe('extractPdfData', () => {
     const pdf = await renderPdf({ template: acroFormPdf(layout), form, data, bindings: written })
     const result = await extractPdfData({ pdf, form, bindings: written })
 
-    expect(result.data.fields).toMatchObject({ fullName: 'Jane Q. Public', firstName: 'Jane', ssn: '123-45-6789', status: 'married' })
+    expect(result.data.fields).toMatchObject({
+      fullName: 'Jane Q. Public',
+      firstName: 'Jane',
+      ssn: '123-45-6789',
+      status: 'married',
+    })
     expect(result.report.entries.map((item) => item.path)).not.toContain('fields.fullName')
     expect(result.report.entries.map((item) => item.path)).not.toContain('fields.firstName')
   })
 
   it('refuses a binding it cannot parse', async () => {
-    await expect(extractPdfData({ pdf: await filled(data), form, bindings: { ...bindings, names: 'firstName, lastName' } }))
-      .rejects.toThrow('joins several paths with a comma')
+    await expect(
+      extractPdfData({ pdf: await filled(data), form, bindings: { ...bindings, names: 'firstName, lastName' } }),
+    ).rejects.toThrow('joins several paths with a comma')
   })
 
   it('reports empty fields, unparseable text, and PDF fields no binding covers', async () => {
-    const pdf = acroFormPdf(layout.map((field): AcroFormFixtureField => {
-      if (field.kind !== 'text') return field
-      if (field.name === 'born') return { ...field, value: 'sometime in spring' }
-      if (field.name === 'count') return { ...field, value: '12abc' }
-      if (field.name === 'stray') return { ...field, value: 'left over' }
-      return field
-    }))
+    const pdf = acroFormPdf(
+      layout.map((field): AcroFormFixtureField => {
+        if (field.kind !== 'text') return field
+        if (field.name === 'born') return { ...field, value: 'sometime in spring' }
+        if (field.name === 'count') return { ...field, value: '12abc' }
+        if (field.name === 'stray') return { ...field, value: 'left over' }
+        return field
+      }),
+    )
     const result = await extractPdfData({ pdf, form, bindings })
 
-    expect(entry(result, 'born')).toMatchObject({ status: 'unparseable', sources: [{ field: 'born', value: 'sometime in spring' }] })
-    expect(entry(result, 'count')).toMatchObject({ status: 'unparseable', sources: [{ field: 'count', value: '12abc' }] })
+    expect(entry(result, 'born')).toMatchObject({
+      status: 'unparseable',
+      sources: [{ field: 'born', value: 'sometime in spring' }],
+    })
+    expect(entry(result, 'count')).toMatchObject({
+      status: 'unparseable',
+      sources: [{ field: 'count', value: '12abc' }],
+    })
     expect(entry(result, 'fullName')).toEqual({ path: 'fullName', status: 'empty', sources: [{ field: 'full_name' }] })
     expect(entry(result, 'status')).toMatchObject({ status: 'empty' })
     expect(result.data.fields).toEqual({})
@@ -186,34 +234,49 @@ describe('extractPdfData', () => {
   })
 
   it('reads text a person typed in the locale forms the parser accepts', async () => {
-    const pdf = acroFormPdf(layout.map((field): AcroFormFixtureField => {
-      if (field.kind !== 'text') return field
-      if (field.name === 'born') return { ...field, value: '03/05/1990' }
-      if (field.name === 'count') return { ...field, value: '1,200' }
-      if (field.name === 'fee') return { ...field, value: '99.95' }
-      return field
-    }))
+    const pdf = acroFormPdf(
+      layout.map((field): AcroFormFixtureField => {
+        if (field.kind !== 'text') return field
+        if (field.name === 'born') return { ...field, value: '03/05/1990' }
+        if (field.name === 'count') return { ...field, value: '1,200' }
+        if (field.name === 'fee') return { ...field, value: '99.95' }
+        return field
+      }),
+    )
     const result = await extractPdfData({ pdf, form, bindings })
 
     expect(result.data.fields).toEqual({ born: '1990-03-05', count: 1200, fee: { amount: 99.95 } })
   })
 
   it('refuses a money amount whose currency the text does not show', async () => {
-    const pdf = acroFormPdf(layout.map((field): AcroFormFixtureField =>
-      field.kind === 'text' && field.name === 'amount' ? { ...field, value: '1234.50' } : field))
+    const pdf = acroFormPdf(
+      layout.map(
+        (field): AcroFormFixtureField =>
+          field.kind === 'text' && field.name === 'amount' ? { ...field, value: '1234.50' } : field,
+      ),
+    )
     const result = await extractPdfData({ pdf, form, bindings })
 
-    expect(entry(result, 'amount')).toMatchObject({ status: 'unparseable', sources: [{ field: 'amount', value: '1234.50' }] })
+    expect(entry(result, 'amount')).toMatchObject({
+      status: 'unparseable',
+      sources: [{ field: 'amount', value: '1234.50' }],
+    })
     expect(result.data.fields).not.toHaveProperty('amount')
   })
 
   it('reads an amount the layer printed without a symbol in the currency its field declares', async () => {
     const amountOnly = { money: { currencyDisplay: 'none' as const } }
-    const usd = { ...form, fields: { ...form.fields, amount: { type: 'money', label: 'Amount', currency: 'USD' } } } as unknown as Form
+    const usd = {
+      ...form,
+      fields: { ...form.fields, amount: { type: 'money', label: 'Amount', currency: 'USD' } },
+    } as unknown as Form
     const pdf = await renderPdf({ template: acroFormPdf(layout), form: usd, data, bindings, format: amountOnly })
     const result = await extractPdfData({ pdf, form: usd, bindings, format: amountOnly })
 
-    expect(entry(result, 'amount')).toMatchObject({ status: 'recovered', sources: [{ field: 'amount', value: '1,234.50' }] })
+    expect(entry(result, 'amount')).toMatchObject({
+      status: 'recovered',
+      sources: [{ field: 'amount', value: '1,234.50' }],
+    })
     expect(result.data.fields).toMatchObject({ amount: { amount: 1234.5, currency: 'USD' } })
   })
 
@@ -230,18 +293,26 @@ describe('extractPdfData', () => {
   })
 
   it('reads only the currency a money field declares', async () => {
-    const eur = { ...form, fields: { ...form.fields, amount: { type: 'money', label: 'Amount', currency: 'EUR' } } } as unknown as Form
+    const eur = {
+      ...form,
+      fields: { ...form.fields, amount: { type: 'money', label: 'Amount', currency: 'EUR' } },
+    } as unknown as Form
     const result = await extractPdfData({ pdf: await filled(data), form: eur, bindings })
 
-    expect(entry(result, 'amount')).toMatchObject({ status: 'unparseable', sources: [{ field: 'amount', value: '$1,234.50' }] })
+    expect(entry(result, 'amount')).toMatchObject({
+      status: 'unparseable',
+      sources: [{ field: 'amount', value: '$1,234.50' }],
+    })
   })
 
   it('reports a split identifier with a gap as unparseable rather than joining out of order', async () => {
-    const pdf = acroFormPdf(layout.map((field): AcroFormFixtureField => {
-      if (field.kind === 'text' && field.name === 'ssn_1') return { ...field, value: '123' }
-      if (field.kind === 'text' && field.name === 'ssn_3') return { ...field, value: '6789' }
-      return field
-    }))
+    const pdf = acroFormPdf(
+      layout.map((field): AcroFormFixtureField => {
+        if (field.kind === 'text' && field.name === 'ssn_1') return { ...field, value: '123' }
+        if (field.kind === 'text' && field.name === 'ssn_3') return { ...field, value: '6789' }
+        return field
+      }),
+    )
     const result = await extractPdfData({ pdf, form, bindings })
 
     expect(entry(result, 'ssn')).toMatchObject({ status: 'unparseable' })
@@ -249,7 +320,10 @@ describe('extractPdfData', () => {
   })
 
   it('does not join split parts when a middle part has no binding', async () => {
-    const pdf = acroFormPdf([{ kind: 'text', name: 'first', value: '123' }, { kind: 'text', name: 'last', value: '6789' }])
+    const pdf = acroFormPdf([
+      { kind: 'text', name: 'first', value: '123' },
+      { kind: 'text', name: 'last', value: '6789' },
+    ])
     const result = await extractPdfData({ pdf, form, bindings: { first: 'ssn:1', last: 'ssn:3' } })
 
     expect(entry(result, 'ssn')).toMatchObject({ status: 'not_recoverable' })
@@ -257,11 +331,21 @@ describe('extractPdfData', () => {
   })
 
   it('refuses a checkbox map with two options checked for a field that takes one', async () => {
-    const pdf = acroFormPdf(layout.map((field): AcroFormFixtureField =>
-      field.kind === 'checkbox' && field.name.startsWith('status_') ? { ...field, checked: true } : field))
+    const pdf = acroFormPdf(
+      layout.map(
+        (field): AcroFormFixtureField =>
+          field.kind === 'checkbox' && field.name.startsWith('status_') ? { ...field, checked: true } : field,
+      ),
+    )
     const result = await extractPdfData({ pdf, form, bindings })
 
-    expect(entry(result, 'status')).toMatchObject({ status: 'unparseable', sources: [{ field: 'status_single', value: '1' }, { field: 'status_married', value: '2' }] })
+    expect(entry(result, 'status')).toMatchObject({
+      status: 'unparseable',
+      sources: [
+        { field: 'status_single', value: '1' },
+        { field: 'status_married', value: '2' },
+      ],
+    })
     expect(result.data.fields).not.toHaveProperty('status')
   })
 
@@ -293,7 +377,9 @@ describe('extractPdfData', () => {
     })
 
     it('refuses an encrypted PDF with the shared encryption error', async () => {
-      const error = await extractPdfData({ pdf: acroFormPdf(layout, { encrypted: true }), form, bindings }).catch((caught: unknown) => caught)
+      const error = await extractPdfData({ pdf: acroFormPdf(layout, { encrypted: true }), form, bindings }).catch(
+        (caught: unknown) => caught,
+      )
       expect(error).toBeInstanceOf(PdfEncryptedError)
       expect((error as PdfEncryptedError).code).toBe('encrypted_pdf')
     })
@@ -304,7 +390,10 @@ describe('extractPdfData', () => {
         form,
         bindings: { full_name: 'fullName', count: 'count' },
       }).catch((caught: unknown) => caught)
-      expect(error).toMatchObject({ code: 'not_matching', message: expect.stringContaining('1 of the layer\'s 2 bindings: count') })
+      expect(error).toMatchObject({
+        code: 'not_matching',
+        message: expect.stringContaining("1 of the layer's 2 bindings: count"),
+      })
     })
 
     it('refuses a PDF whose fields match none of the bindings', async () => {
@@ -336,18 +425,26 @@ describe('selectPdfExtractionLayer', () => {
   const pdfLayer = (keys: Record<string, string>) => ({ mimeType: 'application/pdf', bindings: keys })
 
   it('uses the only PDF layer when none is named', () => {
-    expect(selectPdfExtractionLayer({ md: { mimeType: 'text/markdown' }, pdf: pdfLayer({ a: 'b' }) })).toEqual({ key: 'pdf', bindings: { a: 'b' } })
+    expect(selectPdfExtractionLayer({ md: { mimeType: 'text/markdown' }, pdf: pdfLayer({ a: 'b' }) })).toEqual({
+      key: 'pdf',
+      bindings: { a: 'b' },
+    })
   })
 
   it('requires a name when several PDF layers exist, and uses the one named', () => {
     const layers = { copyA: pdfLayer({ a: 'b' }), copyB: pdfLayer({ c: 'd' }) }
-    expect(() => selectPdfExtractionLayer(layers)).toThrow(expect.objectContaining({ code: 'layer_required', message: expect.stringContaining('copyA, copyB') }))
+    expect(() => selectPdfExtractionLayer(layers)).toThrow(
+      expect.objectContaining({ code: 'layer_required', message: expect.stringContaining('copyA, copyB') }),
+    )
     expect(selectPdfExtractionLayer(layers, 'copyB')).toEqual({ key: 'copyB', bindings: { c: 'd' } })
   })
 
   it('returns the format the chosen layer declares, never one it reuses bindings from', () => {
     const format = { money: { currencyDisplay: 'none' as const } }
-    const layers = { copyA: { ...pdfLayer({ a: 'b' }), format }, copyB: { mimeType: 'application/pdf', bindingsFrom: 'copyA' } }
+    const layers = {
+      copyA: { ...pdfLayer({ a: 'b' }), format },
+      copyB: { mimeType: 'application/pdf', bindingsFrom: 'copyA' },
+    }
     expect(selectPdfExtractionLayer(layers, 'copyA')).toEqual({ key: 'copyA', bindings: { a: 'b' }, format })
     expect(selectPdfExtractionLayer(layers, 'copyB')).toEqual({ key: 'copyB', bindings: { a: 'b' } })
   })
@@ -358,20 +455,27 @@ describe('selectPdfExtractionLayer', () => {
   })
 
   it('takes no bindings from a layer that is not a PDF', () => {
-    const layers = { source: { mimeType: 'text/markdown', bindings: { a: 'b' } }, pdf: { mimeType: 'application/pdf', bindingsFrom: 'source' } }
+    const layers = {
+      source: { mimeType: 'text/markdown', bindings: { a: 'b' } },
+      pdf: { mimeType: 'application/pdf', bindingsFrom: 'source' },
+    }
     expect(() => selectPdfExtractionLayer(layers)).toThrow(expect.objectContaining({ code: 'not_matching' }))
   })
 
   it('refuses a layer whose bindingsFrom names no layer, naming it', () => {
     const layers = { pdf: { mimeType: 'application/pdf', bindingsFrom: 'missing' } }
-    expect(() => selectPdfExtractionLayer(layers)).toThrow(expect.objectContaining({
-      code: 'unknown_bindings_source',
-      message: expect.stringContaining('"missing"'),
-    }))
+    expect(() => selectPdfExtractionLayer(layers)).toThrow(
+      expect.objectContaining({
+        code: 'unknown_bindings_source',
+        message: expect.stringContaining('"missing"'),
+      }),
+    )
   })
 
   it('refuses an artifact with no PDF layer, listing its layers', () => {
-    expect(() => selectPdfExtractionLayer({ md: { mimeType: 'text/markdown' } })).toThrow(expect.objectContaining({ code: 'no_pdf_layer', message: expect.stringContaining('md') }))
+    expect(() => selectPdfExtractionLayer({ md: { mimeType: 'text/markdown' } })).toThrow(
+      expect.objectContaining({ code: 'no_pdf_layer', message: expect.stringContaining('md') }),
+    )
   })
 
   it('refuses an unknown or non-PDF layer name', () => {

@@ -193,7 +193,7 @@ export function isBlockedContentType(contentType: string): boolean {
  */
 export function isAllowedContentType(
   contentType: string,
-  allowedTypes: readonly string[] = DEFAULT_ALLOWED_CONTENT_TYPES
+  allowedTypes: readonly string[] = DEFAULT_ALLOWED_CONTENT_TYPES,
 ): boolean {
   const baseMimeType = (contentType.split(';')[0] ?? '').trim().toLowerCase()
   return allowedTypes.some((allowed) => allowed.toLowerCase() === baseMimeType)
@@ -209,7 +209,7 @@ export function isAllowedContentType(
  */
 export function validateLayerContentType(
   contentType: string,
-  allowedTypes: readonly string[] = DEFAULT_ALLOWED_CONTENT_TYPES
+  allowedTypes: readonly string[] = DEFAULT_ALLOWED_CONTENT_TYPES,
 ): string | null {
   const baseMimeType = (contentType.split(';')[0] ?? '').trim().toLowerCase()
 

@@ -1,9 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import type {
-  Bundle,
-  BundleContentItem,
-  CondExpr,
-} from '@asterdoc/types'
+import type { Bundle, BundleContentItem, CondExpr } from '@asterdoc/types'
 import { createTypeEnv } from '@asterdoc/expr'
 import { parseExpression } from './expression-parser'
 import { validateFormDefs } from './validate-form-logic'
@@ -62,7 +58,7 @@ import { defsDependencyExpressions } from '../../shared/defs-dependencies'
  */
 export function validateBundleDefs(
   bundle: Bundle,
-  options: LogicValidationOptions = {}
+  options: LogicValidationOptions = {},
 ): StandardSchemaV1.Result<Bundle> {
   const { collectAllErrors = true } = options
   const issues: LogicValidationIssue[] = []
@@ -175,7 +171,15 @@ export function validateBundleDefs(
     for (let i = 0; i < bundle.contents.length; i++) {
       const item = bundle.contents[i]
       if (!item) continue
-      if (!typeCheckBooleanExpression(getIncludeExpression(item), ['contents', i, 'include'], typeEnv, issues, collectAllErrors)) {
+      if (
+        !typeCheckBooleanExpression(
+          getIncludeExpression(item),
+          ['contents', i, 'include'],
+          typeEnv,
+          issues,
+          collectAllErrors,
+        )
+      ) {
         return { issues }
       }
     }
@@ -189,5 +193,5 @@ export function validateBundleDefs(
  * Every reference kind supports the same optional condition.
  */
 function getIncludeExpression(item: BundleContentItem): CondExpr | undefined {
-	return item.include
+  return item.include
 }

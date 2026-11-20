@@ -9,7 +9,9 @@ import { ASTERDOC_SCHEMA_URL } from '@asterdoc/schemas'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
-const packageVersion = (JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { version: string }).version
+const packageVersion = (
+  JSON.parse(readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { version: string }
+).version
 
 /**
  * Execute a CLI command and return the result
@@ -65,7 +67,9 @@ describe('CLI General Commands', () => {
         )
         await fs.writeFile(
           preload,
-          terminalStreams.map((stream) => `Object.defineProperty(process.${stream}, 'isTTY', { value: true })\n`).join(''),
+          terminalStreams
+            .map((stream) => `Object.defineProperty(process.${stream}, 'isTTY', { value: true })\n`)
+            .join(''),
         )
         await fs.writeFile(
           path.join(root, 'form.json'),
@@ -143,10 +147,7 @@ describe('CLI General Commands', () => {
     })
 
     it('should print the same help for bare help as for --help', async () => {
-      const [viaCommand, viaFlag] = await Promise.all([
-        executeCliCommand(['help']),
-        executeCliCommand(['--help']),
-      ])
+      const [viaCommand, viaFlag] = await Promise.all([executeCliCommand(['help']), executeCliCommand(['--help'])])
 
       expect(viaCommand.exitCode).toBe(0)
       expect(viaCommand.stderr).not.toContain('unknown command')
@@ -308,5 +309,4 @@ describe('CLI General Commands', () => {
       expect(result.stdout).toContain('--out')
     })
   })
-
 })

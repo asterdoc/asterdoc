@@ -1,24 +1,24 @@
-import { workerBudget } from '@asterdoc/vitest-config';
-import path from 'node:path';
-import { defineConfig } from 'vitest/config';
+import { workerBudget } from '@asterdoc/vitest-config'
+import path from 'node:path'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-	test: {
-		...workerBudget(),
-		silent: true,
-		globals: true,
-		environment: 'node',
-		include: ['tests/**/*.test.ts'],
-		passWithNoTests: true,
-		coverage: {
-			provider: 'v8',
-			reporter: ['text', 'json', 'html'],
-			exclude: ['tests/**', 'node_modules/**', 'dist/**'],
-		},
-	},
-	resolve: {
-		alias: {
-			'@': path.resolve(__dirname, './src'),
-		},
-	},
-});
+  test: {
+    ...workerBudget(),
+    silent: true,
+    globals: true,
+    environment: 'node',
+    include: ['tests/**/*.test.ts'],
+    passWithNoTests: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json', 'html'],
+      exclude: ['tests/**', 'node_modules/**', 'dist/**'],
+    },
+  },
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+    },
+  },
+})

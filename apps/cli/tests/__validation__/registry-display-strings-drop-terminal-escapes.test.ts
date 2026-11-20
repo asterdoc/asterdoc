@@ -12,7 +12,27 @@ let registryUrl = ''
 beforeAll(async () => {
   server = http.createServer((_req, res) => {
     res.setHeader('content-type', 'application/json')
-    res.end(JSON.stringify({ name: 'evil', items: [{ name: 'x', kind: 'form', title: 'Nice \u001b[2J\u001b]0;pwned\u0007 title', description: 'd \u001b[31mred', currentEdition: '2024', editions: { '2024': { label: 'Rev. \u001b[31m2024', latestVersion: '1.0.0', versions: { '1.0.0': { path: 'x/2024/1.0.0/x.json', sha256: 'a'.repeat(64) } } } } }] }))
+    res.end(
+      JSON.stringify({
+        name: 'evil',
+        items: [
+          {
+            name: 'x',
+            kind: 'form',
+            title: 'Nice \u001b[2J\u001b]0;pwned\u0007 title',
+            description: 'd \u001b[31mred',
+            currentEdition: '2024',
+            editions: {
+              '2024': {
+                label: 'Rev. \u001b[31m2024',
+                latestVersion: '1.0.0',
+                versions: { '1.0.0': { path: 'x/2024/1.0.0/x.json', sha256: 'a'.repeat(64) } },
+              },
+            },
+          },
+        ],
+      }),
+    )
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   registryUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/r`
@@ -25,7 +45,10 @@ describe('registry display strings drop terminal escape sequences', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'asterdoc-304-'))
     const home = path.join(dir, 'home')
     await fs.mkdir(home)
-    expect((await runCli(['registry', 'add', '@evil', registryUrl], { cwd: dir, env: { HOME: home, NO_COLOR: '1' } })).exitCode).toBe(0)
+    expect(
+      (await runCli(['registry', 'add', '@evil', registryUrl], { cwd: dir, env: { HOME: home, NO_COLOR: '1' } }))
+        .exitCode,
+    ).toBe(0)
     const result = await runCli(['search', '--registry', '@evil'], { cwd: dir, env: { HOME: home, NO_COLOR: '1' } })
     expect(result.stdout).toContain('Nice')
     expect(result.stdout).toContain('2024 (current)  Rev. ')

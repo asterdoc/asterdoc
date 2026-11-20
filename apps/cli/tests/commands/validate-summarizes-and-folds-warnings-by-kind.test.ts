@@ -50,14 +50,21 @@ describe('asterdoc validate counts warnings by kind', () => {
     const text = await runCli(['validate', file], { cwd: dir })
     expect(text.exitCode, text.stderr).toBe(0)
     expect(text.stdout.match(new RegExp(SENSITIVE, 'g'))).toHaveLength(2)
-    expect(text.stdout).toContain('Warnings by kind:\n  sensitive-test-input      2\n  checksum-missing          1\n  list-presence             1\n\n✓ Valid (4 warnings)')
+    expect(text.stdout).toContain(
+      'Warnings by kind:\n  sensitive-test-input      2\n  checksum-missing          1\n  list-presence             1\n\n✓ Valid (4 warnings)',
+    )
   }, 60_000)
 
   it('gives each JSON warning its kind and adds the summary', async () => {
     const json = await runCli(['validate', file, '--json'], { cwd: dir })
     expect(json.exitCode, json.stderr).toBe(0)
     const output = JSON.parse(json.stdout) as ValidateJson
-    expect(output.warnings.map((warning) => warning.kind)).toEqual(['checksum-missing', 'list-presence', 'sensitive-test-input', 'sensitive-test-input'])
+    expect(output.warnings.map((warning) => warning.kind)).toEqual([
+      'checksum-missing',
+      'list-presence',
+      'sensitive-test-input',
+      'sensitive-test-input',
+    ])
     expect(output.warningSummary).toEqual([
       { kind: 'sensitive-test-input', count: 2 },
       { kind: 'checksum-missing', count: 1 },
@@ -66,7 +73,10 @@ describe('asterdoc validate counts warnings by kind', () => {
   }, 60_000)
 
   it('folds each kind given to --quiet-warning: counted in the summary, not listed', async () => {
-    const text = await runCli(['validate', file, '--quiet-warning', 'sensitive-test-input', '--quiet-warning', 'checksum-missing'], { cwd: dir })
+    const text = await runCli(
+      ['validate', file, '--quiet-warning', 'sensitive-test-input', '--quiet-warning', 'checksum-missing'],
+      { cwd: dir },
+    )
     expect(text.exitCode, text.stderr).toBe(0)
     expect(text.stdout).not.toContain(SENSITIVE)
     expect(text.stdout).not.toContain('No checksum set')

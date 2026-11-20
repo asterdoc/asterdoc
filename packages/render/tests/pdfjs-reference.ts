@@ -232,7 +232,9 @@ export async function fieldValuesWithPdfjs(pdf: Uint8Array): Promise<Record<stri
   const document = await pdfjs.getDocument({ data: pdf.slice(), isEvalSupported: false }).promise
   try {
     const fields = (await document.getFieldObjects()) ?? {}
-    return Object.fromEntries(Object.entries(fields).map(([name, [first]]) => [name, (first as { value?: unknown }).value]))
+    return Object.fromEntries(
+      Object.entries(fields).map(([name, [first]]) => [name, (first as { value?: unknown }).value]),
+    )
   } finally {
     await document.destroy()
   }

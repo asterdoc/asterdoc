@@ -17,7 +17,11 @@ const form = await a.form.load({
   },
 })
 
-const accepted = (fieldPath: string, value: unknown, options: { locale?: string; input?: 'canonical' | 'formatted' } = {}) => {
+const accepted = (
+  fieldPath: string,
+  value: unknown,
+  options: { locale?: string; input?: 'canonical' | 'formatted' } = {},
+) => {
   const result = form.validateFieldInput({ fieldPath, value, ...options })
   if (!result.success) throw new Error(JSON.stringify(result.errors))
   return result.value
@@ -38,7 +42,11 @@ describe('Codes and masks guide', () => {
     })
 
     test('a name in the input locale is accepted', () => {
-      expect(form.validateFieldInput({ fieldPath: 'birthCountry', value: 'Allemagne', locale: 'fr-FR' })).toEqual({ success: true, value: 'DE', errors: null })
+      expect(form.validateFieldInput({ fieldPath: 'birthCountry', value: 'Allemagne', locale: 'fr-FR' })).toEqual({
+        success: true,
+        value: 'DE',
+        errors: null,
+      })
     })
 
     test('a former code is refused', () => {
@@ -49,12 +57,17 @@ describe('Codes and masks guide', () => {
       expect(form.validateFieldInput({ fieldPath: 'birthCountry', value: 'Georgia' })).toEqual({
         success: false,
         value: null,
-        errors: [{
-          field: 'fields.birthCountry',
-          message: '"Georgia" names a country and a subdivision of another country.',
-          code: 'ambiguous_country',
-          candidates: [{ code: 'GE', name: 'Georgia' }, { code: 'US-GA', name: 'Georgia, United States' }],
-        }],
+        errors: [
+          {
+            field: 'fields.birthCountry',
+            message: '"Georgia" names a country and a subdivision of another country.',
+            code: 'ambiguous_country',
+            candidates: [
+              { code: 'GE', name: 'Georgia' },
+              { code: 'US-GA', name: 'Georgia, United States' },
+            ],
+          },
+        ],
       })
     })
 
@@ -91,11 +104,25 @@ describe('Codes and masks guide', () => {
   describe('coded addresses', () => {
     const draft = form.fill({})
     const filled = draft.update({
-      fields: { homeAddress: { line1: '1 Rue Exemple', locality: 'Montréal', region: 'Québec', postalCode: 'H2X 1Y4', country: 'Canada' } },
+      fields: {
+        homeAddress: {
+          line1: '1 Rue Exemple',
+          locality: 'Montréal',
+          region: 'Québec',
+          postalCode: 'H2X 1Y4',
+          country: 'Canada',
+        },
+      },
     })
 
     test('country and region store as codes', () => {
-      expect(filled.fields.homeAddress).toEqual({ line1: '1 Rue Exemple', locality: 'Montréal', region: 'QC', postalCode: 'H2X 1Y4', country: 'CA' })
+      expect(filled.fields.homeAddress).toEqual({
+        line1: '1 Rue Exemple',
+        locality: 'Montréal',
+        region: 'QC',
+        postalCode: 'H2X 1Y4',
+        country: 'CA',
+      })
     })
 
     test('a patch is read in the stored country', () => {
@@ -104,7 +131,17 @@ describe('Codes and masks guide', () => {
     })
 
     test('without codes the address stores what it is given', () => {
-      const plain = draft.update({ fields: { plainAddress: { line1: '1 Rue Exemple', locality: 'Montréal', region: 'Québec', postalCode: 'H2X 1Y4', country: 'Canada' } } })
+      const plain = draft.update({
+        fields: {
+          plainAddress: {
+            line1: '1 Rue Exemple',
+            locality: 'Montréal',
+            region: 'Québec',
+            postalCode: 'H2X 1Y4',
+            country: 'Canada',
+          },
+        },
+      })
       expect(plain.fields.plainAddress).toMatchObject({ region: 'Québec', country: 'Canada' })
     })
   })
@@ -130,13 +167,28 @@ describe('Codes and masks guide', () => {
       })
       const draft = masked.fill({ fields: { ssn: '12345' } })
       expect(draft.validate().errors.map((error) => error.code)).toEqual(['mask_mismatch'])
-      await expect(draft.render({ layer: 'text' })).rejects.toMatchObject({ name: 'ArtifactFieldFormatError', issues: [{ code: 'mask_mismatch' }] })
+      await expect(draft.render({ layer: 'text' })).rejects.toMatchObject({
+        name: 'ArtifactFieldFormatError',
+        issues: [{ code: 'mask_mismatch' }],
+      })
       expect(await draft.render({ layer: 'text', progressive: {} })).toBe('[…]')
     })
 
     test('a country default must be the code', async () => {
-      await expect(a.form.load({ name: 'bad-default', fields: { country: { type: 'country', label: 'Country', default: 'Canada' } } })).rejects.toThrow()
-      expect((await a.form.load({ name: 'good-default', fields: { country: { type: 'country', label: 'Country', default: 'CA' } } })).fill({}).fields.country).toBe('CA')
+      await expect(
+        a.form.load({
+          name: 'bad-default',
+          fields: { country: { type: 'country', label: 'Country', default: 'Canada' } },
+        }),
+      ).rejects.toThrow()
+      expect(
+        (
+          await a.form.load({
+            name: 'good-default',
+            fields: { country: { type: 'country', label: 'Country', default: 'CA' } },
+          })
+        ).fill({}).fields.country,
+      ).toBe('CA')
     })
 
     test('a masked default is accepted in either form and stored canonical', async () => {

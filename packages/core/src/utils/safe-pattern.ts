@@ -7,10 +7,10 @@
  */
 
 import {
-	ISO_8601_DURATION_PATTERN,
-	describePatternProblem,
-	findPatternProblem,
-	type PatternProblem,
+  ISO_8601_DURATION_PATTERN,
+  describePatternProblem,
+  findPatternProblem,
+  type PatternProblem,
 } from '@asterdoc/schemas'
 import { TIME_PATTERN } from '@/primitives/time'
 
@@ -21,27 +21,27 @@ import { TIME_PATTERN } from '@/primitives/time'
  * with their literal separators, so no catastrophic backtracking is possible.
  */
 const KNOWN_SAFE_PATTERNS = new Set([
-	// ISO 8601 duration: \d+ groups separated by non-overlapping literals (P,Y,M,W,D,T,H,S).
-	// The lookaheads enforce that P and T are followed by a component.
-	ISO_8601_DURATION_PATTERN,
-	// Time-of-day (@/primitives/time.ts): fixed-width HH:MM:SS digit classes followed
-	// by one unambiguous trailing `\d+` for the fraction, anchored at the end of the
-	// string. No overlap between the quantified group and anything after it.
-	TIME_PATTERN,
+  // ISO 8601 duration: \d+ groups separated by non-overlapping literals (P,Y,M,W,D,T,H,S).
+  // The lookaheads enforce that P and T are followed by a component.
+  ISO_8601_DURATION_PATTERN,
+  // Time-of-day (@/primitives/time.ts): fixed-width HH:MM:SS digit classes followed
+  // by one unambiguous trailing `\d+` for the fraction, anchored at the end of the
+  // string. No overlap between the quantified group and anything after it.
+  TIME_PATTERN,
 ])
 
 /**
  * Error thrown when a pattern is unsafe or invalid
  */
 export class UnsafePatternError extends Error {
-	constructor(
-		message: string,
-		public pattern: string,
-		public reason: PatternProblem
-	) {
-		super(message)
-		this.name = 'UnsafePatternError'
-	}
+  constructor(
+    message: string,
+    public pattern: string,
+    public reason: PatternProblem,
+  ) {
+    super(message)
+    this.name = 'UnsafePatternError'
+  }
 }
 
 /**
@@ -50,8 +50,8 @@ export class UnsafePatternError extends Error {
  * in `KNOWN_SAFE_PATTERNS` skip the ReDoS check.
  */
 function findProblem(pattern: string): PatternProblem | undefined {
-	const problem = findPatternProblem(pattern)
-	return problem === 'redos' && KNOWN_SAFE_PATTERNS.has(pattern) ? undefined : problem
+  const problem = findPatternProblem(pattern)
+  return problem === 'redos' && KNOWN_SAFE_PATTERNS.has(pattern) ? undefined : problem
 }
 
 /**
@@ -62,10 +62,10 @@ function findProblem(pattern: string): PatternProblem | undefined {
  * @throws UnsafePatternError if the pattern is unsafe or invalid
  */
 export function assertSafePattern(pattern: string, fieldName?: string): void {
-	const problem = findProblem(pattern)
-	if (!problem) return
-	const fieldContext = fieldName ? ` in field "${fieldName}"` : ''
-	throw new UnsafePatternError(describePatternProblem(problem, `Regex pattern${fieldContext}`), pattern, problem)
+  const problem = findProblem(pattern)
+  if (!problem) return
+  const fieldContext = fieldName ? ` in field "${fieldName}"` : ''
+  throw new UnsafePatternError(describePatternProblem(problem, `Regex pattern${fieldContext}`), pattern, problem)
 }
 
 /**
@@ -75,12 +75,12 @@ export function assertSafePattern(pattern: string, fieldName?: string): void {
  * @returns Object with safe flag and optional error details
  */
 export function isSafePattern(pattern: string): {
-	safe: boolean
-	reason?: PatternProblem
-	message?: string
+  safe: boolean
+  reason?: PatternProblem
+  message?: string
 } {
-	const problem = findProblem(pattern)
-	return problem ? { safe: false, reason: problem, message: describePatternProblem(problem) } : { safe: true }
+  const problem = findProblem(pattern)
+  return problem ? { safe: false, reason: problem, message: describePatternProblem(problem) } : { safe: true }
 }
 
 /**
@@ -93,6 +93,6 @@ export function isSafePattern(pattern: string): {
  * @throws UnsafePatternError if the pattern is unsafe
  */
 export function createSafeRegex(pattern: string, flags?: string, fieldName?: string): RegExp {
-	assertSafePattern(pattern, fieldName)
-	return new RegExp(pattern, flags)
+  assertSafePattern(pattern, fieldName)
+  return new RegExp(pattern, flags)
 }

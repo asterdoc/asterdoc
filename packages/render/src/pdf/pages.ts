@@ -39,7 +39,9 @@ export async function decodeStream(model: PdfModel, dict: PdfDict, raw: Uint8Arr
 function asNumberArray(model: PdfModel, value: PdfValue | undefined): number[] | undefined {
   const resolved = model.resolve(value)
   if (!Array.isArray(resolved)) return undefined
-  const numbers = resolved.map((entry) => model.resolve(entry)).filter((entry): entry is number => typeof entry === 'number')
+  const numbers = resolved
+    .map((entry) => model.resolve(entry))
+    .filter((entry): entry is number => typeof entry === 'number')
   return numbers.length === resolved.length ? numbers : undefined
 }
 

@@ -77,7 +77,10 @@ export function createSearchCommand(): Command {
         const namespace = await searchNamespace(options.registry)
 
         // Parse tags
-        const tags = options.tags?.split(',').map((t) => t.trim()).filter(Boolean)
+        const tags = options.tags
+          ?.split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
 
         // Resolve registry (an unconfigured namespace fails here, naming the add command)
         const registry = await resolveRegistry(namespace)
@@ -88,14 +91,18 @@ export function createSearchCommand(): Command {
         // Search artifacts
         let results
         try {
-          results = await registryClient.searchArtifacts(registry, {
-            query,
-            kind: options.kind,
-            tags,
-          }, {
-            cacheTtl: options.cache === false ? 0 : cache.ttl,
-            skipCache: options.cache === false,
-          })
+          results = await registryClient.searchArtifacts(
+            registry,
+            {
+              query,
+              kind: options.kind,
+              tags,
+            },
+            {
+              cacheTtl: options.cache === false ? 0 : cache.ttl,
+              skipCache: options.cache === false,
+            },
+          )
         } catch (error) {
           if (isUnreachable(error)) {
             throw new Error(`Cannot reach registry ${namespace} at ${registry.baseUrl}: ${describeUnreachable(error)}`)
@@ -132,9 +139,7 @@ export function createSearchCommand(): Command {
               console.log(`  ${item.title}`)
             }
             if (item.description) {
-              const desc = item.description.length > 80
-                ? item.description.substring(0, 77) + '...'
-                : item.description
+              const desc = item.description.length > 80 ? item.description.substring(0, 77) + '...' : item.description
               console.log(`  ${desc}`)
             }
 
@@ -157,7 +162,9 @@ export function createSearchCommand(): Command {
           }
 
           // Hint
-          console.log(`Run ${kleur.white(`asterdoc add ${namespace}/<name>`)} to install an artifact, or ${kleur.white(`${namespace}/<name>/<edition>@<version>`)} for one release.`)
+          console.log(
+            `Run ${kleur.white(`asterdoc add ${namespace}/<name>`)} to install an artifact, or ${kleur.white(`${namespace}/<name>/<edition>@<version>`)} for one release.`,
+          )
         }
       } catch (error) {
         spinner.fail('Search failed')

@@ -16,14 +16,20 @@ function docExample(name: string): string {
   const doc = source.slice(source.lastIndexOf('/**', end), end)
   const code = doc.match(/@example\s*\n\s*\*\s*```typescript\n([\s\S]*?)\n\s*\*\s*```/)
   if (!code) throw new Error(`No @example for ${name}`)
-  return code[1]!.split('\n').map((line) => line.replace(/^\s*\* ?/, '')).join('\n')
+  return code[1]!
+    .split('\n')
+    .map((line) => line.replace(/^\s*\* ?/, ''))
+    .join('\n')
 }
 
 /** Runs the example with its import and type annotations removed, and returns its `form` and `result`. */
 function runExample(code: string): { form: unknown; result: ReturnType<typeof validateLogic>; logged: unknown[][] } {
   const body = code.replace(/^import .*$/m, '').replace(/const form: Form =/, 'const form =')
   const logged: unknown[][] = []
-  const sink = { log: (...args: unknown[]) => logged.push(args), error: (...args: unknown[]) => logged.push(['error', ...args]) }
+  const sink = {
+    log: (...args: unknown[]) => logged.push(args),
+    error: (...args: unknown[]) => logged.push(['error', ...args]),
+  }
   const run = new Function('validateLogic', 'console', `${body}\nreturn { form, result }`) as (
     validator: typeof validateLogic,
     console: typeof sink,

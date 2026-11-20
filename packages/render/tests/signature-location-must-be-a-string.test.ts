@@ -8,10 +8,10 @@ const party = { parties: { tenant: { _role: 'tenant', id: 'tenant-0', name: 'Ada
 
 describe('signature location must be a string', () => {
   it('rejects a location that is not a string', () => {
-    expect(() => renderText({ template: '{{signature(parties.tenant, 1)}}', data: party }))
-      .toThrow(TemplateError)
-    expect(() => renderText({ template: '{{signature(parties.tenant, 1)}}', data: party }))
-      .toThrow(/location must be a string/)
+    expect(() => renderText({ template: '{{signature(parties.tenant, 1)}}', data: party })).toThrow(TemplateError)
+    expect(() => renderText({ template: '{{signature(parties.tenant, 1)}}', data: party })).toThrow(
+      /location must be a string/,
+    )
   })
 
   it('renders a string location', () => {

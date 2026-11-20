@@ -12,12 +12,12 @@ import { SCHEMA_VERSION } from '../src/zod/config'
 const dir = join(__dirname, '..', 'schemas', SCHEMA_VERSION)
 
 describe('Each individual schema $id names its own file', () => {
-	it('each file $id names its own file', () => {
-		const mismatches = readdirSync(dir)
-			.filter((f) => f.endsWith('.json'))
-			.map((f) => [f, JSON.parse(readFileSync(join(dir, f), 'utf8')).$id as string] as const)
-			.filter(([f, id]) => id !== `https://schema.asterdoc.com/${SCHEMA_VERSION}/${f}`)
-			.map(([f, id]) => `${f} -> ${id}`)
-		expect(mismatches).toEqual([])
-	})
+  it('each file $id names its own file', () => {
+    const mismatches = readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => [f, JSON.parse(readFileSync(join(dir, f), 'utf8')).$id as string] as const)
+      .filter(([f, id]) => id !== `https://schema.asterdoc.com/${SCHEMA_VERSION}/${f}`)
+      .map(([f, id]) => `${f} -> ${id}`)
+    expect(mismatches).toEqual([])
+  })
 })

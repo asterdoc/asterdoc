@@ -8,11 +8,11 @@
  * would be checked against a different document.
  */
 
-import type { PageBreakPlan } from "../src";
+import type { PageBreakPlan } from '../src'
 
 /** The plan itself, plus the page count it describes. */
 export const PREVIEW_PLAN: PageBreakPlan & { pages: number } = {
   pages: 4,
-  breaks: ["line-items:13", "line-items:39", "line-items:65"],
-  repeats: [[], ["line-items:header"], ["line-items:header"], ["line-items:header"]],
-};
+  breaks: ['line-items:13', 'line-items:39', 'line-items:65'],
+  repeats: [[], ['line-items:header'], ['line-items:header'], ['line-items:header']],
+}

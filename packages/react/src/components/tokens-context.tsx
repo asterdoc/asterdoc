@@ -24,25 +24,20 @@
  * `renderPdf` supplies the same context the furniture does.
  */
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 
-import {
-  DOCUMENT_ROOT,
-  TOKEN_OVERRIDE,
-  documentTokensOf,
-  type TokenMarkers,
-} from "../lib/document-tokens";
+import { DOCUMENT_ROOT, TOKEN_OVERRIDE, documentTokensOf, type TokenMarkers } from '../lib/document-tokens'
 import {
   disagreeingRootToken,
   resolveDocumentTokens,
   ROOT_ONLY_TOKEN_KEYS,
   type DocumentTokens,
   type DocumentTokensInput,
-} from "../lib/tokens";
-import { useDrawnPaper } from "./paper-geometry";
+} from '../lib/tokens'
+import { useDrawnPaper } from './paper-geometry'
 
-const DocumentTokensContext = createContext<DocumentTokens | null>(null);
-const TokenOverrideContext = createContext<DocumentTokensInput | undefined>(undefined);
+const DocumentTokensContext = createContext<DocumentTokens | null>(null)
+const TokenOverrideContext = createContext<DocumentTokensInput | undefined>(undefined)
 
 /**
  * The resolved branding of the document being rendered.
@@ -52,7 +47,7 @@ const TokenOverrideContext = createContext<DocumentTokensInput | undefined>(unde
  * package's defaults, so a component can always ask.
  */
 export function useDocumentTokens(): DocumentTokens {
-  return useContext(DocumentTokensContext) ?? resolveDocumentTokens();
+  return useContext(DocumentTokensContext) ?? resolveDocumentTokens()
 }
 
 /**
@@ -66,12 +61,9 @@ export function useDocumentTokens(): DocumentTokens {
  * the render's override as the last layer either way.
  */
 export function useDocumentTokensAround(children: ReactNode): DocumentTokens {
-  const inherited = useContext(DocumentTokensContext);
-  const override = useTokenOverride();
-  return useMemo(
-    () => inherited ?? documentTokensOf(children, override),
-    [inherited, children, override]
-  );
+  const inherited = useContext(DocumentTokensContext)
+  const override = useTokenOverride()
+  return useMemo(() => inherited ?? documentTokensOf(children, override), [inherited, children, override])
 }
 
 /**
@@ -81,13 +73,13 @@ export function useDocumentTokensAround(children: ReactNode): DocumentTokens {
  * `Pages` and `Paper` read it to resolve the same paper the root will.
  */
 export function useTokenOverride(): DocumentTokensInput | undefined {
-  return useContext(TokenOverrideContext);
+  return useContext(TokenOverrideContext)
 }
 
 export interface TokenOverrideProviderProps {
   /** The tokens this render imposes on whatever document is below it. */
-  tokens: DocumentTokensInput | undefined;
-  children: ReactNode;
+  tokens: DocumentTokensInput | undefined
+  children: ReactNode
 }
 
 /**
@@ -99,26 +91,26 @@ export interface TokenOverrideProviderProps {
  * the document, because the element walk recognises it.
  */
 export function TokenOverrideProvider({ tokens, children }: TokenOverrideProviderProps) {
-  return <TokenOverrideContext.Provider value={tokens}>{children}</TokenOverrideContext.Provider>;
+  return <TokenOverrideContext.Provider value={tokens}>{children}</TokenOverrideContext.Provider>
 }
 
-(TokenOverrideProvider as TokenMarkers)[TOKEN_OVERRIDE] = true;
+;(TokenOverrideProvider as TokenMarkers)[TOKEN_OVERRIDE] = true
 
 /** A nested document tried to change a root-only setting of its bundle. */
 export class NestedPaperTokenError extends Error {
   /** The token it tried to set. */
-  readonly token: string;
+  readonly token: string
 
   constructor(token: string, value: unknown) {
     super(
       `A <Document> inside a <Bundle> set the token "${token}" to ${JSON.stringify(value)}. ` +
-        "Paper, script, and rhythm are declared once, on the root: a bundle is one sequence of " +
-        "pages laid out one way, and the page furniture and the PDF both read that one " +
-        "declaration. Set it on the <Bundle> instead. A nested document may still set " +
-        "accentColor and logo."
-    );
-    this.name = "NestedPaperTokenError";
-    this.token = token;
+        'Paper, script, and rhythm are declared once, on the root: a bundle is one sequence of ' +
+        'pages laid out one way, and the page furniture and the PDF both read that one ' +
+        'declaration. Set it on the <Bundle> instead. A nested document may still set ' +
+        'accentColor and logo.',
+    )
+    this.name = 'NestedPaperTokenError'
+    this.token = token
   }
 }
 
@@ -132,19 +124,19 @@ export class NestedPaperTokenError extends Error {
  */
 export class RootTokenMismatchError extends Error {
   /** The root-only token the two disagree about. */
-  readonly token: string;
+  readonly token: string
 
   constructor(token: string, resolved: unknown, drawn: unknown) {
     super(
       `The document resolved the root token "${token}" as ${JSON.stringify(resolved)}, but ` +
         `whatever is drawing it resolved ${JSON.stringify(drawn)}. The page furniture and ` +
         "`renderPdf` read a document's tokens off the element they are handed and never enter " +
-        "a component, so a composition that sets its own tokens inside itself is invisible to " +
-        "them. Accept `tokens` as a prop and pass it through, or put the <Bundle> or " +
-        "<Document> directly under <Pages> or into the render call."
-    );
-    this.name = "RootTokenMismatchError";
-    this.token = token;
+        'a component, so a composition that sets its own tokens inside itself is invisible to ' +
+        'them. Accept `tokens` as a prop and pass it through, or put the <Bundle> or ' +
+        '<Document> directly under <Pages> or into the render call.',
+    )
+    this.name = 'RootTokenMismatchError'
+    this.token = token
   }
 }
 
@@ -154,15 +146,15 @@ export class RootTokenMismatchError extends Error {
  * A `Document` inside a `Bundle` inherits the bundle's set and is not the root.
  */
 export interface ResolvedRoot {
-  tokens: DocumentTokens;
+  tokens: DocumentTokens
   /** True when nothing above this component already resolved a token set. */
-  isRoot: boolean;
+  isRoot: boolean
 }
 
 /** Fails when a nested document sets a token only a root may set. */
 function assertNestedTokens(own: DocumentTokensInput): void {
   for (const key of ROOT_ONLY_TOKEN_KEYS) {
-    if (own[key] !== undefined) throw new NestedPaperTokenError(key, own[key]);
+    if (own[key] !== undefined) throw new NestedPaperTokenError(key, own[key])
   }
 }
 
@@ -178,42 +170,37 @@ function assertNestedTokens(own: DocumentTokensInput): void {
  * @throws {RootTokenMismatchError} when a root-only token is not the drawn one.
  */
 export function useDocumentRootTokens(own: DocumentTokensInput | undefined): ResolvedRoot {
-  const inherited = useContext(DocumentTokensContext);
-  const override = useTokenOverride();
-  const drawn = useDrawnPaper();
+  const inherited = useContext(DocumentTokensContext)
+  const override = useTokenOverride()
+  const drawn = useDrawnPaper()
 
-  const isRoot = inherited === null;
-  if (!isRoot && own !== undefined) assertNestedTokens(own);
+  const isRoot = inherited === null
+  if (!isRoot && own !== undefined) assertNestedTokens(own)
 
-  const tokens = useMemo(
-    () => resolveDocumentTokens(inherited ?? undefined, own, override),
-    [inherited, own, override]
-  );
+  const tokens = useMemo(() => resolveDocumentTokens(inherited ?? undefined, own, override), [inherited, own, override])
 
   if (isRoot && drawn !== null) {
-    const token = disagreeingRootToken(tokens, drawn.tokens);
+    const token = disagreeingRootToken(tokens, drawn.tokens)
     if (token !== undefined) {
-      throw new RootTokenMismatchError(token, tokens[token], drawn.tokens[token]);
+      throw new RootTokenMismatchError(token, tokens[token], drawn.tokens[token])
     }
   }
 
-  return { tokens, isRoot };
+  return { tokens, isRoot }
 }
 
 export interface DocumentTokensProviderProps {
-  tokens: DocumentTokens;
-  children: ReactNode;
+  tokens: DocumentTokens
+  children: ReactNode
 }
 
 /** Supplies the resolved branding to everything below a document root. */
 export function DocumentTokensProvider({ tokens, children }: DocumentTokensProviderProps) {
-  return (
-    <DocumentTokensContext.Provider value={tokens}>{children}</DocumentTokensContext.Provider>
-  );
+  return <DocumentTokensContext.Provider value={tokens}>{children}</DocumentTokensContext.Provider>
 }
 
 /** Marks a component as a place a token set may be declared. */
 export function markDocumentRoot<T>(component: T): T {
-  (component as TokenMarkers)[DOCUMENT_ROOT] = true;
-  return component;
+  ;(component as TokenMarkers)[DOCUMENT_ROOT] = true
+  return component
 }

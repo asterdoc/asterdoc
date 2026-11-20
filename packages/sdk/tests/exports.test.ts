@@ -28,7 +28,10 @@ describe('@asterdoc/sdk exports', () => {
     expect(sdk.defaultFormatter).toBe(render.defaultFormatter)
     expect(sdk.defaultFormatter.formatPhone('+12125551234', { style: 'national' })).toBe('(212) 555-1234')
     expect(sdk.defaultFormatter.providers.phone).toBe(sdk.phoneProvider)
-    expect(sdk.createFormatter().safeFormatPhone('+12125551234', { style: 'national' })).toMatchObject({ success: false, status: 'unsupported' })
+    expect(sdk.createFormatter().safeFormatPhone('+12125551234', { style: 'national' })).toMatchObject({
+      success: false,
+      status: 'unsupported',
+    })
   })
 
   it("exports the regions provider, which render's default formatter carries", () => {

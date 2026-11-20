@@ -1,6 +1,13 @@
 import { Command } from 'commander'
 import kleur from 'kleur'
-import { FormValidationError, isForm, type FillBatch, type FillBatchTarget, type Form, type FormInstance } from '@asterdoc/core'
+import {
+  FormValidationError,
+  isForm,
+  type FillBatch,
+  type FillBatchTarget,
+  type Form,
+  type FormInstance,
+} from '@asterdoc/core'
 import { resolveLayerBindings } from '@asterdoc/render'
 import { pdfBindingPages } from '@asterdoc/render/pdf'
 import { createFsResolver } from '@asterdoc/resolvers/fs'
@@ -26,9 +33,14 @@ interface PageSource {
 
 function pageLayerKey(form: Form, requested: string | undefined): string | undefined {
   const layers = form.layers ?? {}
-  const pdfKeys = Object.keys(layers).filter((key) => layers[key]!.kind === 'file' && layers[key]!.mimeType.toLowerCase() === 'application/pdf')
+  const pdfKeys = Object.keys(layers).filter(
+    (key) => layers[key]!.kind === 'file' && layers[key]!.mimeType.toLowerCase() === 'application/pdf',
+  )
   if (requested !== undefined) {
-    if (!pdfKeys.includes(requested)) throw new Error(`Layer "${requested}" is not a PDF layer of this form. PDF layers: ${pdfKeys.join(', ') || '(none)'}.`)
+    if (!pdfKeys.includes(requested))
+      throw new Error(
+        `Layer "${requested}" is not a PDF layer of this form. PDF layers: ${pdfKeys.join(', ') || '(none)'}.`,
+      )
     return requested
   }
   if (pdfKeys.length === 1) return pdfKeys[0]
@@ -47,14 +59,17 @@ async function pageSource(form: Form, baseDir: string, requested: string | undef
     template = await createFsResolver({ root: baseDir }).read(layer.path)
   } catch (error) {
     if (requested === undefined) return undefined
-    throw new Error(`Layer "${key}" could not be read from "${layer.path}": ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(
+      `Layer "${key}" could not be read from "${layer.path}": ${error instanceof Error ? error.message : String(error)}`,
+    )
   }
   return { layer: key, path: layer.path, byPath: await pdfBindingPages({ template, bindings }) }
 }
 
 function targetPages(target: FillBatchTarget, source: PageSource | undefined): number[] | undefined {
   if (!source) return undefined
-  const root = target.kind === 'party' ? `parties.${target.key}` : target.kind === 'annex' ? `annexes.${target.key}` : target.key
+  const root =
+    target.kind === 'party' ? `parties.${target.key}` : target.kind === 'annex' ? `annexes.${target.key}` : target.key
   const pages = pagesUnder(source.byPath, root)
   return pages.length === 0 ? undefined : pages
 }
@@ -80,7 +95,8 @@ function samePages(a: number[], b: number[]): boolean {
 function pagesUnder(byPath: Map<string, number[]>, root: string): number[] {
   const pages = new Set<number>()
   for (const [path, found] of byPath) {
-    if (path === root || path.startsWith(`${root}.`) || path.startsWith(`${root}[`)) for (const page of found) pages.add(page)
+    if (path === root || path.startsWith(`${root}.`) || path.startsWith(`${root}[`))
+      for (const page of found) pages.add(page)
   }
   return [...pages].sort((a, b) => a - b)
 }
@@ -95,16 +111,20 @@ function listRowPages(target: FillBatchTarget, source: PageSource | undefined): 
     if (Number.isInteger(index) && path.startsWith(`${prefix}${index}]`)) indexes.add(index)
   }
   if (indexes.size === 0) return undefined
-  return [...indexes].sort((a, b) => a - b).map((index) => {
-    const path = `${target.key}[${index}]`
-    const pages = pagesUnder(source.byPath, path)
-    const fields = Object.fromEntries(
-      (target.rows ?? []).map((field) => [field.key, pagesUnder(source.byPath, `${path}.${field.key}`)] as const).filter(([, found]) => found.length > 0)
-    )
-    const bound = Object.values(fields)
-    const shared = bound.every((found) => samePages(found, pages))
-    return shared ? { path, pages } : { path, pages, fields }
-  })
+  return [...indexes]
+    .sort((a, b) => a - b)
+    .map((index) => {
+      const path = `${target.key}[${index}]`
+      const pages = pagesUnder(source.byPath, path)
+      const fields = Object.fromEntries(
+        (target.rows ?? [])
+          .map((field) => [field.key, pagesUnder(source.byPath, `${path}.${field.key}`)] as const)
+          .filter(([, found]) => found.length > 0),
+      )
+      const bound = Object.values(fields)
+      const shared = bound.every((found) => samePages(found, pages))
+      return shared ? { path, pages } : { path, pages, fields }
+    })
 }
 
 interface Problem {
@@ -136,7 +156,9 @@ type OptionSets = Map<string, string>
 
 function optionText(option: NonNullable<FillBatchTarget['options']>[number]): string {
   const value = JSON.stringify(option.value)
-  return option.label === undefined || option.label.toLowerCase() === String(option.value).toLowerCase() ? value : `${value} = ${option.label}`
+  return option.label === undefined || option.label.toLowerCase() === String(option.value).toLowerCase()
+    ? value
+    : `${value} = ${option.label}`
 }
 
 function optionLines(target: FillBatchTarget, printed: OptionSets): string[] {
@@ -148,7 +170,9 @@ function optionLines(target: FillBatchTarget, printed: OptionSets): string[] {
     if (first !== undefined) return [`      options: the same as ${first}`]
     printed.set(line, target.key)
   }
-  return line.length <= OPTIONS_LINE_LIMIT ? [`      options: ${line}`] : ['      options:', ...options.map((option) => `        ${option}`)]
+  return line.length <= OPTIONS_LINE_LIMIT
+    ? [`      options: ${line}`]
+    : ['      options:', ...options.map((option) => `        ${option}`)]
 }
 
 function constraintText(target: FillBatchTarget): string | undefined {
@@ -158,8 +182,14 @@ function constraintText(target: FillBatchTarget): string | undefined {
     .join(', ')
 }
 
-function headLine(target: FillBatchTarget, pages: number[] | undefined, about: string[], pageNote = pageText(pages)): string {
-  const kind = target.kind === 'field' ? target.type ?? 'field' : `${target.kind}${target.type ? `, ${target.type}` : ''}`
+function headLine(
+  target: FillBatchTarget,
+  pages: number[] | undefined,
+  about: string[],
+  pageNote = pageText(pages),
+): string {
+  const kind =
+    target.kind === 'field' ? (target.type ?? 'field') : `${target.kind}${target.type ? `, ${target.type}` : ''}`
   const head = `  ${target.required ? '[required] ' : ''}${target.key} (${kind}${pageNote})`
   const text = about.filter((part) => part !== '').join(' — ')
   return text === '' ? head : `${head}: ${text}`
@@ -191,7 +221,12 @@ function sharedRowText(rowPages: RowPages[] | undefined): string | undefined {
     else runs.push([row])
   }
   if (runs.length === 0) return undefined
-  return runs.map((run) => `${run.length === 1 ? run[0]!.path : `${run[0]!.path} to [${rowIndex(run.at(-1)!.path)}]`} ${pageList(run[0]!.pages)}`).join(', ')
+  return runs
+    .map(
+      (run) =>
+        `${run.length === 1 ? run[0]!.path : `${run[0]!.path} to [${rowIndex(run.at(-1)!.path)}]`} ${pageList(run[0]!.pages)}`,
+    )
+    .join(', ')
 }
 
 function rowLines(target: FillBatchTarget, printed: OptionSets, rowPages: RowPages[] | undefined): string[] {
@@ -201,17 +236,35 @@ function rowLines(target: FillBatchTarget, printed: OptionSets, rowPages: RowPag
   return [
     '      rows: one object for each row, with these fields:',
     ...(shared === undefined ? [] : [`      every field of the row prints on: ${shared}`]),
-    ...target.rows.flatMap((field) => targetLines(field, undefined, printed, rowFieldPageNote(field, rowPages)).map((line) => `${ROW_INDENT}${line}`)),
+    ...target.rows.flatMap((field) =>
+      targetLines(field, undefined, printed, rowFieldPageNote(field, rowPages)).map((line) => `${ROW_INDENT}${line}`),
+    ),
   ]
 }
 
-function targetLines(target: FillBatchTarget, pages: number[] | undefined, printed: OptionSets, pageNote?: string, rowPages?: RowPages[]): string[] {
+function targetLines(
+  target: FillBatchTarget,
+  pages: number[] | undefined,
+  printed: OptionSets,
+  pageNote?: string,
+  rowPages?: RowPages[],
+): string[] {
   const details: Array<[string, string | undefined]> = [
     ['shape', target.shape],
-    ['prints', target.prints === undefined ? undefined : `${target.prints.join(', ')} (the form prints these: give each one${target.type === 'any' ? ' that the kind of the party has' : ''})`],
+    [
+      'prints',
+      target.prints === undefined
+        ? undefined
+        : `${target.prints.join(', ')} (the form prints these: give each one${target.type === 'any' ? ' that the kind of the party has' : ''})`,
+    ],
     ['format', target.format],
     ['limits', constraintText(target)],
-    ['list', target.kind === 'party' && target.item !== undefined ? `this role takes a list: write an array with one ${target.item} object for each party` : undefined],
+    [
+      'list',
+      target.kind === 'party' && target.item !== undefined
+        ? `this role takes a list: write an array with one ${target.item} object for each party`
+        : undefined,
+    ],
     ['input', target.input],
   ]
   return [
@@ -232,9 +285,13 @@ function statusLine(result: NextResult, batch: FillBatch): string {
     return `Ready to render, with ${count(batch.open.length, 'optional target', 'optional targets')} still open: fill each one you have a fact for first.`
   }
   const reasons = [
-    ...(batch.summary.requiredRemaining > 0 ? [count(batch.summary.requiredRemaining, 'required target is open', 'required targets are open')] : []),
+    ...(batch.summary.requiredRemaining > 0
+      ? [count(batch.summary.requiredRemaining, 'required target is open', 'required targets are open')]
+      : []),
     ...(result.rules.length > 0 ? [count(result.rules.length, 'rule is not met', 'rules are not met')] : []),
-    ...(result.problems.length > 0 ? [count(result.problems.length, 'problem is in the data', 'problems are in the data')] : []),
+    ...(result.problems.length > 0
+      ? [count(result.problems.length, 'problem is in the data', 'problems are in the data')]
+      : []),
   ]
   return `Not ready to render: ${reasons.join(', ')}.`
 }
@@ -264,16 +321,29 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
   console.log(`Form ${formName}: ${requiredDone} of ${requiredTotal} required targets done.`)
   console.log(statusLine(result, batch))
   if (batch.open.length > 0) {
-    const seen = dataTarget === undefined || full ? [] : batch.open.filter((target) => !target.required && target.conditional !== true)
+    const seen =
+      dataTarget === undefined || full
+        ? []
+        : batch.open.filter((target) => !target.required && target.conditional !== true)
     const detailed = batch.open.filter((target) => !seen.includes(target))
     console.log('')
     console.log(`Open now (${batch.open.length}): fill every one you have a fact for, in one batch.`)
     console.log('A target marked [required] must have a value. Every other target is optional.')
     if (source) console.log(`A page is where the value prints in ${source.path}.`)
     const printed: OptionSets = new Map()
-    for (const target of detailed) for (const line of targetLines(target, targetPages(target, source), printed, undefined, listRowPages(target, source))) console.log(line)
+    for (const target of detailed)
+      for (const line of targetLines(
+        target,
+        targetPages(target, source),
+        printed,
+        undefined,
+        listRowPages(target, source),
+      ))
+        console.log(line)
     if (seen.length > 0) {
-      console.log(`In short form (${seen.length}): the optional targets that no answer opened. The listing without --data has each one in full, and so does --full.`)
+      console.log(
+        `In short form (${seen.length}): the optional targets that no answer opened. The listing without --data has each one in full, and so does --full.`,
+      )
       for (const target of seen) console.log(headLine(target, targetPages(target, source), [target.label ?? '']))
     }
   }
@@ -284,7 +354,10 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
   }
   if (batch.rules.warnings.length > 0) {
     console.log('')
-    printRuleWarnings(batch.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' })), (line) => console.log(line))
+    printRuleWarnings(
+      batch.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' })),
+      (line) => console.log(line),
+    )
   }
   if (batch.waiting.on.length > 0) {
     console.log('')
@@ -293,13 +366,16 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
   console.log('')
   const renderCommand = `asterdoc render ${formTarget} --data ${dataArg} --out filled.pdf`
   if (batch.complete) {
-    if (batch.rules.warnings.length > 0) console.log('Correct each value under Warnings, or keep it and name it in your report.')
+    if (batch.rules.warnings.length > 0)
+      console.log('Correct each value under Warnings, or keep it and name it in your report.')
     console.log(`Render: ${renderCommand}`)
     return
   }
   console.log(`Next: add the values to ${dataArg} and run: asterdoc data next ${formTarget} --data ${dataArg}`)
   if (dataTarget !== undefined && result.problems.length === 0) {
-    console.log(`With no fact for what is still open, render a draft and name each open item in your report: ${renderCommand} --draft`)
+    console.log(
+      `With no fact for what is still open, render a draft and name each open item in your report: ${renderCommand} --draft`,
+    )
   }
 }
 
@@ -315,7 +391,10 @@ export function createNextCommand(): Command {
     .description('Show the fields open now, with how to fill each, for a batch fill')
     .option('--data <data>', 'Data filled so far: file path, "-" for stdin, or inline JSON')
     .option('--json', 'Output machine-readable JSON')
-    .option('--layer <key>', 'PDF layer whose page numbers to show (defaults to the form\'s only PDF layer, or its default layer)')
+    .option(
+      '--layer <key>',
+      "PDF layer whose page numbers to show (defaults to the form's only PDF layer, or its default layer)",
+    )
     .option('--full', 'With --data: describe every open target in full, not the optional ones in short form')
     .action(async (formTarget: string, options: NextOptions) => {
       try {
@@ -349,7 +428,14 @@ export function createNextCommand(): Command {
           }
           console.log(JSON.stringify(output, null, 2))
         } else {
-          printText({ formName: form.name, formTarget, dataTarget: options.data, full: options.full === true, result, source })
+          printText({
+            formName: form.name,
+            formTarget,
+            dataTarget: options.data,
+            full: options.full === true,
+            result,
+            source,
+          })
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)

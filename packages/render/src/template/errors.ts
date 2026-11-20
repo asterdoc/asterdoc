@@ -73,9 +73,12 @@ export function removedSyntaxHint(source: string): string | undefined {
     if (COMPARISON_HELPERS[name]) {
       return `The "${name}" helper is removed; compare with the ${COMPARISON_HELPERS[name]} operator, such as fields.status ${COMPARISON_HELPERS[name]} "active".`
     }
-    if (name === 'not') return 'The "not" helper is removed; write not before the condition, such as not fields.approved.'
-    if (name === 'and' || name === 'or') return `The "${name}" helper is removed; join conditions with the ${name} operator, such as fields.a ${name} fields.b.`
-    if (name === 'contains') return 'The "contains" helper is removed; write "value" in fields.list or contains(fields.list, "value").'
+    if (name === 'not')
+      return 'The "not" helper is removed; write not before the condition, such as not fields.approved.'
+    if (name === 'and' || name === 'or')
+      return `The "${name}" helper is removed; join conditions with the ${name} operator, such as fields.a ${name} fields.b.`
+    if (name === 'contains')
+      return 'The "contains" helper is removed; write "value" in fields.list or contains(fields.list, "value").'
     return 'The "default" helper is removed; use coalesce(fields.value, "fallback").'
   }
   if (/^(signature|initials|signatureDate|capacity|printedName)\s+["']/.test(text)) {
@@ -85,14 +88,16 @@ export function removedSyntaxHint(source: string): string | undefined {
   if (/^INS\s/.test(text)) return 'The INS form is removed; write the expression alone, such as {{fields.name}}.'
   if (text.startsWith('&')) return 'The {{& }} form is removed; use {{{ }}} to print without HTML escaping.'
   if (/===|!==/.test(text)) return 'The === and !== operators are removed; use == and !=.'
-  if (/(^|[^\w.])this\b/.test(text)) return '"this" is removed; use item inside a loop, or a full path such as fields.name.'
+  if (/(^|[^\w.])this\b/.test(text))
+    return '"this" is removed; use item inside a loop, or a full path such as fields.name.'
   if (text.includes('../')) return '"../" is removed; use parent inside a nested loop, or a full path from the root.'
   if (/@root\b/.test(text)) return '"@root" is removed; write the path from the root, such as fields.name.'
   if (/@index\b/.test(text)) return '"@index" is removed; use index(item) inside a loop.'
   if (/@first\b/.test(text)) return '"@first" is removed; use first(item) inside a loop.'
   if (/@last\b/.test(text)) return '"@last" is removed; use last(item) inside a loop.'
   if (/@key\b/.test(text)) return '"@key" is removed; a loop runs over a list.'
-  if (/(^|[^\w])\$[A-Za-z_]/.test(text)) return 'The $name form is removed; a DOCX loop names its row, such as {{FOR line IN fields.items}} and then {{line.amount}}.'
+  if (/(^|[^\w])\$[A-Za-z_]/.test(text))
+    return 'The $name form is removed; a DOCX loop names its row, such as {{FOR line IN fields.items}} and then {{line.amount}}.'
   if (/\.\[\d+\]/.test(text)) return 'The .[n] segment is removed; index a list with [n], such as parties.preparer[0].'
   return undefined
 }

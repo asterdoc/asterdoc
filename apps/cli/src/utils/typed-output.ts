@@ -36,10 +36,13 @@ export async function writeTypedOutput(
 
   if (options.format === 'ts') {
     await beforeWrite(options.primaryPath)
-    await storage.writeFile(options.primaryPath, jsonToTsModule(artifact, {
-      artifactKind: artifact.kind,
-      exportName,
-    }))
+    await storage.writeFile(
+      options.primaryPath,
+      jsonToTsModule(artifact, {
+        artifactKind: artifact.kind,
+        exportName,
+      }),
+    )
     writtenPaths.push(options.primaryPath)
     return { exportName, writtenPaths }
   }

@@ -4,7 +4,13 @@ import ora from 'ora'
 import prompts from 'prompts'
 
 import type { RegistryEntry, ViewOptions } from '../types.js'
-import { assertConfigurableNamespace, configManager, isReservedNamespace, normalizeNamespace, type ConfiguredRegistry } from '../utils/config.js'
+import {
+  assertConfigurableNamespace,
+  configManager,
+  isReservedNamespace,
+  normalizeNamespace,
+  type ConfiguredRegistry,
+} from '../utils/config.js'
 import { lockFileManager } from '../utils/lock.js'
 import { registryClient, RegistryFetchError } from '../utils/registry-client.js'
 import { parseArtifactRef, resolveRegistry } from '../utils/registry.js'
@@ -80,196 +86,207 @@ export function createRegistryCommand(): Command {
     .option('--project', 'Save to project config (asterdoc.json)')
     .option('-y, --yes', 'Skip confirmation prompts (overwrites on conflict)')
     .description('Add or update a registry')
-    .action(async (first: string, second: string | undefined, options: { header: Record<string, string>; global?: boolean; project?: boolean; yes?: boolean }) => {
-      try {
-        let namespace: string
-        let url: string
-
-        if (second) {
-          // Two args: first = namespace, second = url
-          namespace = normalizeNamespace(first)
-          url = second
-        } else {
-          // One arg: must be a URL — fetch registry.json to get the name
-          let parsedUrl: URL
-          try {
-            parsedUrl = new URL(first)
-          } catch {
-            console.error(kleur.red(`When using a single argument, it must be a valid URL.`))
-            console.error(kleur.gray('Usage: asterdoc registry add <url>'))
-            console.error(kleur.gray('   or: asterdoc registry add <namespace> <url>'))
-            process.exitCode = 1
-            return
-          }
-
-          url = parsedUrl.origin + parsedUrl.pathname.replace(/\/$/, '')
-
-          const spinner = ora(`Fetching registry from ${url}...`).start()
-          let index
-          try {
-            const resolved: import('../types.js').ResolvedRegistry = {
-              namespace: '',
-              baseUrl: url,
-              headers: Object.keys(options.header).length > 0 ? options.header : undefined,
-            }
-            index = await registryClient.fetchIndex(resolved, { skipCache: true })
-          } catch (error) {
-            spinner.fail('Failed to fetch registry')
-            if (error instanceof RegistryFetchError) {
-              console.error(kleur.red(`${error.statusCode}: ${error.message}`))
-            } else {
-              console.error(kleur.red(error instanceof Error ? error.message : String(error)))
-            }
-            process.exitCode = 1
-            return
-          }
-          spinner.succeed(`Found registry: ${kleur.bold(index.name)}`)
-
-          const suggested = `@${index.name}`
-          if (!options.yes) {
-            const { confirmed } = await prompts({
-              type: 'text',
-              name: 'confirmed',
-              message: 'Namespace:',
-              initial: suggested,
-              validate: (v: string) => {
-                if (isReservedNamespace(v)) return `${normalizeNamespace(v)} is reserved; choose another namespace`
-                return normalizeNamespace(v).length >= 2 || 'Namespace is required'
-              },
-            })
-            if (!confirmed) {
-              console.log(kleur.yellow('Cancelled.'))
-              process.exitCode = 1
-              return
-            }
-            namespace = normalizeNamespace(confirmed)
-          } else {
-            namespace = suggested
-          }
-        }
-
-        assertConfigurableNamespace(namespace)
-
-        // Validate URL
+    .action(
+      async (
+        first: string,
+        second: string | undefined,
+        options: { header: Record<string, string>; global?: boolean; project?: boolean; yes?: boolean },
+      ) => {
         try {
-          new URL(url)
-        } catch {
-          console.error(kleur.red(`Invalid URL: ${url}`))
-          process.exitCode = 1
-          return
-        }
+          let namespace: string
+          let url: string
 
-        // Check if we're in a project
-        const projectRoot = await findRepoRoot()
-        if (projectRoot) {
-          await configManager.loadProjectManifest(projectRoot)
-        }
-
-        // Check for namespace conflict
-        const existing = await configManager.getRegistry(namespace)
-        if (existing) {
-          const existingUrl = typeof existing === 'string' ? existing : existing.url
-          if (!options.yes) {
-            const { action } = await prompts({
-              type: 'select',
-              name: 'action',
-              message: `Namespace ${kleur.bold(namespace)} already exists (${existingUrl}). What would you like to do?`,
-              choices: [
-                { title: 'Overwrite with new URL', value: 'overwrite' },
-                { title: 'Use a different name', value: 'rename' },
-                { title: 'Cancel', value: 'cancel' },
-              ],
-              initial: 0,
-            })
-            if (action === 'cancel' || action === undefined) {
-              console.log(kleur.yellow('Cancelled.'))
+          if (second) {
+            // Two args: first = namespace, second = url
+            namespace = normalizeNamespace(first)
+            url = second
+          } else {
+            // One arg: must be a URL — fetch registry.json to get the name
+            let parsedUrl: URL
+            try {
+              parsedUrl = new URL(first)
+            } catch {
+              console.error(kleur.red(`When using a single argument, it must be a valid URL.`))
+              console.error(kleur.gray('Usage: asterdoc registry add <url>'))
+              console.error(kleur.gray('   or: asterdoc registry add <namespace> <url>'))
               process.exitCode = 1
               return
             }
-            if (action === 'rename') {
-              const { newName } = await prompts({
+
+            url = parsedUrl.origin + parsedUrl.pathname.replace(/\/$/, '')
+
+            const spinner = ora(`Fetching registry from ${url}...`).start()
+            let index
+            try {
+              const resolved: import('../types.js').ResolvedRegistry = {
+                namespace: '',
+                baseUrl: url,
+                headers: Object.keys(options.header).length > 0 ? options.header : undefined,
+              }
+              index = await registryClient.fetchIndex(resolved, { skipCache: true })
+            } catch (error) {
+              spinner.fail('Failed to fetch registry')
+              if (error instanceof RegistryFetchError) {
+                console.error(kleur.red(`${error.statusCode}: ${error.message}`))
+              } else {
+                console.error(kleur.red(error instanceof Error ? error.message : String(error)))
+              }
+              process.exitCode = 1
+              return
+            }
+            spinner.succeed(`Found registry: ${kleur.bold(index.name)}`)
+
+            const suggested = `@${index.name}`
+            if (!options.yes) {
+              const { confirmed } = await prompts({
                 type: 'text',
-                name: 'newName',
-                message: 'Enter a new namespace:',
-                initial: `${namespace}-2`,
-                validate: (v: string) => isReservedNamespace(v) ? `${normalizeNamespace(v)} is reserved; choose another namespace` : normalizeNamespace(v).length >= 2 || 'Namespace is required',
+                name: 'confirmed',
+                message: 'Namespace:',
+                initial: suggested,
+                validate: (v: string) => {
+                  if (isReservedNamespace(v)) return `${normalizeNamespace(v)} is reserved; choose another namespace`
+                  return normalizeNamespace(v).length >= 2 || 'Namespace is required'
+                },
               })
-              if (!newName) {
+              if (!confirmed) {
                 console.log(kleur.yellow('Cancelled.'))
                 process.exitCode = 1
                 return
               }
-              namespace = normalizeNamespace(newName)
+              namespace = normalizeNamespace(confirmed)
+            } else {
+              namespace = suggested
             }
-            // action === 'overwrite' falls through
           }
-          // --yes mode: silently overwrite (matches previous behavior)
-        }
 
-        // Build registry entry
-        let entry: RegistryEntry
-        if (Object.keys(options.header).length > 0) {
-          entry = {
-            url,
-            headers: options.header,
-          }
-        } else {
-          entry = url
-        }
+          assertConfigurableNamespace(namespace)
 
-        // Determine target config
-        let target: ConfigTarget
-
-        if (options.global && options.project) {
-          console.error(kleur.red('Cannot specify both --global and --project'))
-          process.exitCode = 1
-          return
-        }
-
-        if (options.global) {
-          target = 'global'
-        } else if (options.project) {
-          if (!projectRoot) {
-            console.error(kleur.red(`${PROJECT_REQUIRED_MESSAGE} Cannot use --project flag.`))
-            console.error(kleur.gray('Use --global to save to global config, or run from a project directory.'))
+          // Validate URL
+          try {
+            new URL(url)
+          } catch {
+            console.error(kleur.red(`Invalid URL: ${url}`))
             process.exitCode = 1
             return
           }
-          target = 'project'
-        } else if (options.yes) {
-          target = projectRoot ? 'project' : 'global'
-        } else {
-          // Interactive prompt
+
+          // Check if we're in a project
+          const projectRoot = await findRepoRoot()
           if (projectRoot) {
-            target = await promptConfigTarget('save')
-          } else {
-            // Not in a project, default to global
-            console.log(kleur.gray('Not in a project, saving to global config.'))
-            target = 'global'
+            await configManager.loadProjectManifest(projectRoot)
           }
-        }
 
-        // Save to the chosen config
-        if (target === 'project') {
-          await configManager.setProjectRegistry(namespace, entry)
-          console.log(kleur.green('✓') + ` Added registry ${kleur.bold(namespace)} to ${kleur.blue('project config')}`)
-        } else {
-          await configManager.setGlobalRegistry(namespace, entry)
-          console.log(kleur.green('✓') + ` Added registry ${kleur.bold(namespace)} to ${kleur.gray('global config')}`)
-        }
+          // Check for namespace conflict
+          const existing = await configManager.getRegistry(namespace)
+          if (existing) {
+            const existingUrl = typeof existing === 'string' ? existing : existing.url
+            if (!options.yes) {
+              const { action } = await prompts({
+                type: 'select',
+                name: 'action',
+                message: `Namespace ${kleur.bold(namespace)} already exists (${existingUrl}). What would you like to do?`,
+                choices: [
+                  { title: 'Overwrite with new URL', value: 'overwrite' },
+                  { title: 'Use a different name', value: 'rename' },
+                  { title: 'Cancel', value: 'cancel' },
+                ],
+                initial: 0,
+              })
+              if (action === 'cancel' || action === undefined) {
+                console.log(kleur.yellow('Cancelled.'))
+                process.exitCode = 1
+                return
+              }
+              if (action === 'rename') {
+                const { newName } = await prompts({
+                  type: 'text',
+                  name: 'newName',
+                  message: 'Enter a new namespace:',
+                  initial: `${namespace}-2`,
+                  validate: (v: string) =>
+                    isReservedNamespace(v)
+                      ? `${normalizeNamespace(v)} is reserved; choose another namespace`
+                      : normalizeNamespace(v).length >= 2 || 'Namespace is required',
+                })
+                if (!newName) {
+                  console.log(kleur.yellow('Cancelled.'))
+                  process.exitCode = 1
+                  return
+                }
+                namespace = normalizeNamespace(newName)
+              }
+              // action === 'overwrite' falls through
+            }
+            // --yes mode: silently overwrite (matches previous behavior)
+          }
 
-        console.log(kleur.gray('URL:'), url)
-        if (Object.keys(options.header).length > 0) {
-          console.log(kleur.gray('Headers:'), Object.keys(options.header).join(', '))
-        }
+          // Build registry entry
+          let entry: RegistryEntry
+          if (Object.keys(options.header).length > 0) {
+            entry = {
+              url,
+              headers: options.header,
+            }
+          } else {
+            entry = url
+          }
 
-        // Track registry add for telemetry (fire and forget)
-        trackRegistryAdd(url, { hasHeaders: Object.keys(options.header).length > 0 })
-      } catch (error) {
-        console.error(kleur.red(error instanceof Error ? error.message : String(error)))
-        process.exitCode = 1
-      }
-    })
+          // Determine target config
+          let target: ConfigTarget
+
+          if (options.global && options.project) {
+            console.error(kleur.red('Cannot specify both --global and --project'))
+            process.exitCode = 1
+            return
+          }
+
+          if (options.global) {
+            target = 'global'
+          } else if (options.project) {
+            if (!projectRoot) {
+              console.error(kleur.red(`${PROJECT_REQUIRED_MESSAGE} Cannot use --project flag.`))
+              console.error(kleur.gray('Use --global to save to global config, or run from a project directory.'))
+              process.exitCode = 1
+              return
+            }
+            target = 'project'
+          } else if (options.yes) {
+            target = projectRoot ? 'project' : 'global'
+          } else {
+            // Interactive prompt
+            if (projectRoot) {
+              target = await promptConfigTarget('save')
+            } else {
+              // Not in a project, default to global
+              console.log(kleur.gray('Not in a project, saving to global config.'))
+              target = 'global'
+            }
+          }
+
+          // Save to the chosen config
+          if (target === 'project') {
+            await configManager.setProjectRegistry(namespace, entry)
+            console.log(
+              kleur.green('✓') + ` Added registry ${kleur.bold(namespace)} to ${kleur.blue('project config')}`,
+            )
+          } else {
+            await configManager.setGlobalRegistry(namespace, entry)
+            console.log(kleur.green('✓') + ` Added registry ${kleur.bold(namespace)} to ${kleur.gray('global config')}`)
+          }
+
+          console.log(kleur.gray('URL:'), url)
+          if (Object.keys(options.header).length > 0) {
+            console.log(kleur.gray('Headers:'), Object.keys(options.header).join(', '))
+          }
+
+          // Track registry add for telemetry (fire and forget)
+          trackRegistryAdd(url, { hasHeaders: Object.keys(options.header).length > 0 })
+        } catch (error) {
+          console.error(kleur.red(error instanceof Error ? error.message : String(error)))
+          process.exitCode = 1
+        }
+      },
+    )
 
   // registry remove
   registry
@@ -320,14 +337,20 @@ export function createRegistryCommand(): Command {
           if (target === 'project') {
             removed = await configManager.removeProjectRegistry(normalizedNamespace)
             if (removed) {
-              console.log(kleur.green('✓') + ` Removed registry ${kleur.bold(normalizedNamespace)} from ${kleur.blue('project config')}`)
+              console.log(
+                kleur.green('✓') +
+                  ` Removed registry ${kleur.bold(normalizedNamespace)} from ${kleur.blue('project config')}`,
+              )
             } else {
               console.log(kleur.yellow(`Registry not found in project config: ${normalizedNamespace}`))
             }
           } else {
             removed = await configManager.removeGlobalRegistry(normalizedNamespace)
             if (removed) {
-              console.log(kleur.green('✓') + ` Removed registry ${kleur.bold(normalizedNamespace)} from ${kleur.dim('global config')}`)
+              console.log(
+                kleur.green('✓') +
+                  ` Removed registry ${kleur.bold(normalizedNamespace)} from ${kleur.dim('global config')}`,
+              )
             } else {
               console.log(kleur.yellow(`Registry not found in global config: ${normalizedNamespace}`))
             }
@@ -377,7 +400,9 @@ export function createRegistryCommand(): Command {
           if (reg.source === 'project') {
             removed = await configManager.removeProjectRegistry(reg.namespace)
             if (removed) {
-              console.log(kleur.green('✓') + ` Removed ${kleur.bold(reg.namespace)} from ${kleur.blue('project config')}`)
+              console.log(
+                kleur.green('✓') + ` Removed ${kleur.bold(reg.namespace)} from ${kleur.blue('project config')}`,
+              )
             }
           } else {
             removed = await configManager.removeGlobalRegistry(reg.namespace)
@@ -445,153 +470,169 @@ export function createRegistryCommand(): Command {
     .option('--no-directory', 'Do not list this registry in the Asterdoc Hub')
     .option('-y, --yes', 'Skip confirmation prompts')
     .description(`Create a new ${REGISTRY_CONFIG_FILE}: the source file that registry compile builds a registry from`)
-    .action(async (directory: string, options: {
-      name?: string
-      description?: string
-      homepage?: string
-      registryTelemetry?: boolean
-      directory?: boolean
-      yes?: boolean
-    }) => {
-      try {
-        const { LocalFileSystem } = await import('../utils/local-fs.js')
-        const storage = new LocalFileSystem()
-        const targetDir = storage.getAbsolutePath(directory)
+    .action(
+      async (
+        directory: string,
+        options: {
+          name?: string
+          description?: string
+          homepage?: string
+          registryTelemetry?: boolean
+          directory?: boolean
+          yes?: boolean
+        },
+      ) => {
+        try {
+          const { LocalFileSystem } = await import('../utils/local-fs.js')
+          const storage = new LocalFileSystem()
+          const targetDir = storage.getAbsolutePath(directory)
 
-        // Check if the config already exists
-        const registryPath = storage.joinPath(targetDir, REGISTRY_CONFIG_FILE)
-        if (await storage.exists(registryPath)) {
-          if (!options.yes) {
-            const { overwrite } = await prompts({
-              type: 'confirm',
-              name: 'overwrite',
-              message: `${REGISTRY_CONFIG_FILE} already exists. Overwrite?`,
-              initial: false,
-            })
-            if (!overwrite) {
-              console.log(kleur.yellow('Cancelled.'))
-              return
-            }
-          } else {
-            console.log(kleur.yellow(`${REGISTRY_CONFIG_FILE} already exists, overwriting...`))
-          }
-        }
-
-        // Get registry name
-        let registryName = options.name
-        if (!registryName && !options.yes) {
-          const initial = slugify(storage.basename(targetDir)) || ''
-          const { name } = await prompts({
-            type: 'text',
-            name: 'name',
-            message: 'Registry name (lowercase, a-z, 0-9, hyphens):',
-            initial,
-            validate: (v: string) => REGISTRY_NAME_PATTERN.test(v) || 'Must be a lowercase slug (a-z, 0-9, hyphens, no leading/trailing hyphens)',
-          })
-          if (!name) {
-            console.log(kleur.yellow('Cancelled.'))
-            return
-          }
-          registryName = name
-        }
-        if (!registryName) {
-          registryName = storage.basename(targetDir)
-        }
-
-        // Validate slug pattern (for --name flag or --yes fallback)
-        if (!REGISTRY_NAME_PATTERN.test(registryName)) {
-          const suggested = slugify(registryName)
-          if (!suggested) {
-            console.error(kleur.red(`Invalid registry name: "${registryName}". Must be a lowercase slug (a-z, 0-9, hyphens).`))
-            process.exitCode = 1
-            return
-          }
-          if (options.yes) {
-            console.log(kleur.yellow(`Auto-corrected registry name: "${registryName}" → "${suggested}"`))
-            registryName = suggested
-          } else {
-            // Interactive mode but came from --name flag
-            const { useSuggested } = await prompts({
-              type: 'confirm',
-              name: 'useSuggested',
-              message: `"${registryName}" is not a valid slug. Use "${suggested}" instead?`,
-              initial: true,
-            })
-            if (!useSuggested) {
-              const { custom } = await prompts({
-                type: 'text',
-                name: 'custom',
-                message: 'Registry name (lowercase, a-z, 0-9, hyphens):',
-                validate: (v: string) => REGISTRY_NAME_PATTERN.test(v) || 'Must be a lowercase slug (a-z, 0-9, hyphens, no leading/trailing hyphens)',
+          // Check if the config already exists
+          const registryPath = storage.joinPath(targetDir, REGISTRY_CONFIG_FILE)
+          if (await storage.exists(registryPath)) {
+            if (!options.yes) {
+              const { overwrite } = await prompts({
+                type: 'confirm',
+                name: 'overwrite',
+                message: `${REGISTRY_CONFIG_FILE} already exists. Overwrite?`,
+                initial: false,
               })
-              if (!custom) {
+              if (!overwrite) {
                 console.log(kleur.yellow('Cancelled.'))
                 return
               }
-              registryName = custom
             } else {
-              registryName = suggested
+              console.log(kleur.yellow(`${REGISTRY_CONFIG_FILE} already exists, overwriting...`))
             }
           }
-        }
 
-        // Get description
-        let description = options.description
-        if (!description && !options.yes) {
-          const { desc } = await prompts({
-            type: 'text',
-            name: 'desc',
-            message: 'Description (optional, press Enter to skip):',
-          })
-          description = desc || undefined
-        }
+          // Get registry name
+          let registryName = options.name
+          if (!registryName && !options.yes) {
+            const initial = slugify(storage.basename(targetDir)) || ''
+            const { name } = await prompts({
+              type: 'text',
+              name: 'name',
+              message: 'Registry name (lowercase, a-z, 0-9, hyphens):',
+              initial,
+              validate: (v: string) =>
+                REGISTRY_NAME_PATTERN.test(v) ||
+                'Must be a lowercase slug (a-z, 0-9, hyphens, no leading/trailing hyphens)',
+            })
+            if (!name) {
+              console.log(kleur.yellow('Cancelled.'))
+              return
+            }
+            registryName = name
+          }
+          if (!registryName) {
+            registryName = storage.basename(targetDir)
+          }
 
-        // Get homepage
-        let homepage = options.homepage
-        if (!homepage && !options.yes) {
-          const { hp } = await prompts({
-            type: 'text',
-            name: 'hp',
-            message: 'Homepage URL (optional, press Enter to skip):',
-            validate: (v: string) => {
-              if (!v) return true
-              try { new URL(v); return true } catch { return 'Must be a valid URL' }
-            },
-          })
-          homepage = hp || undefined
-        }
+          // Validate slug pattern (for --name flag or --yes fallback)
+          if (!REGISTRY_NAME_PATTERN.test(registryName)) {
+            const suggested = slugify(registryName)
+            if (!suggested) {
+              console.error(
+                kleur.red(`Invalid registry name: "${registryName}". Must be a lowercase slug (a-z, 0-9, hyphens).`),
+              )
+              process.exitCode = 1
+              return
+            }
+            if (options.yes) {
+              console.log(kleur.yellow(`Auto-corrected registry name: "${registryName}" → "${suggested}"`))
+              registryName = suggested
+            } else {
+              // Interactive mode but came from --name flag
+              const { useSuggested } = await prompts({
+                type: 'confirm',
+                name: 'useSuggested',
+                message: `"${registryName}" is not a valid slug. Use "${suggested}" instead?`,
+                initial: true,
+              })
+              if (!useSuggested) {
+                const { custom } = await prompts({
+                  type: 'text',
+                  name: 'custom',
+                  message: 'Registry name (lowercase, a-z, 0-9, hyphens):',
+                  validate: (v: string) =>
+                    REGISTRY_NAME_PATTERN.test(v) ||
+                    'Must be a lowercase slug (a-z, 0-9, hyphens, no leading/trailing hyphens)',
+                })
+                if (!custom) {
+                  console.log(kleur.yellow('Cancelled.'))
+                  return
+                }
+                registryName = custom
+              } else {
+                registryName = suggested
+              }
+            }
+          }
 
-        // Build the config. The telemetry and directory flags are always
-        // written, so the publisher sees what the registry states.
-        const registry: RegistryConfig = {
-          name: registryName as string,
-          ...(homepage && { homepage }),
-          ...(description && { description }),
-          enableTelemetry: options.registryTelemetry !== false,
-          enableDirectory: options.directory !== false,
-          sources: [],
-        }
+          // Get description
+          let description = options.description
+          if (!description && !options.yes) {
+            const { desc } = await prompts({
+              type: 'text',
+              name: 'desc',
+              message: 'Description (optional, press Enter to skip):',
+            })
+            description = desc || undefined
+          }
 
-        await writeRegistryConfig(storage, registryPath, registry)
+          // Get homepage
+          let homepage = options.homepage
+          if (!homepage && !options.yes) {
+            const { hp } = await prompts({
+              type: 'text',
+              name: 'hp',
+              message: 'Homepage URL (optional, press Enter to skip):',
+              validate: (v: string) => {
+                if (!v) return true
+                try {
+                  new URL(v)
+                  return true
+                } catch {
+                  return 'Must be a valid URL'
+                }
+              },
+            })
+            homepage = hp || undefined
+          }
 
-        console.log(kleur.green('✓') + ` Created ${kleur.cyan(REGISTRY_CONFIG_FILE)}`)
-        console.log()
-        console.log(kleur.gray('Name:'), registryName)
-        if (homepage) {
-          console.log(kleur.gray('Homepage:'), homepage)
+          // Build the config. The telemetry and directory flags are always
+          // written, so the publisher sees what the registry states.
+          const registry: RegistryConfig = {
+            name: registryName as string,
+            ...(homepage && { homepage }),
+            ...(description && { description }),
+            enableTelemetry: options.registryTelemetry !== false,
+            enableDirectory: options.directory !== false,
+            sources: [],
+          }
+
+          await writeRegistryConfig(storage, registryPath, registry)
+
+          console.log(kleur.green('✓') + ` Created ${kleur.cyan(REGISTRY_CONFIG_FILE)}`)
+          console.log()
+          console.log(kleur.gray('Name:'), registryName)
+          if (homepage) {
+            console.log(kleur.gray('Homepage:'), homepage)
+          }
+          if (description) {
+            console.log(kleur.gray('Description:'), description)
+          }
+          console.log()
+          console.log(kleur.gray('Next steps:'))
+          console.log(kleur.gray('  1. Add artifacts with: asterdoc registry catalog add <artifact>'))
+          console.log(kleur.gray('  2. Compile registry with: asterdoc registry compile'))
+        } catch (error) {
+          console.error(kleur.red(error instanceof Error ? error.message : String(error)))
+          process.exitCode = 1
         }
-        if (description) {
-          console.log(kleur.gray('Description:'), description)
-        }
-        console.log()
-        console.log(kleur.gray('Next steps:'))
-        console.log(kleur.gray('  1. Add artifacts with: asterdoc registry catalog add <artifact>'))
-        console.log(kleur.gray('  2. Compile registry with: asterdoc registry compile'))
-      } catch (error) {
-        console.error(kleur.red(error instanceof Error ? error.message : String(error)))
-        process.exitCode = 1
-      }
-    })
+      },
+    )
 
   // registry info
   registry
@@ -634,16 +675,22 @@ export function createRegistryCommand(): Command {
         spinner.stop()
 
         if (options.json) {
-          console.log(JSON.stringify({
-            namespace: normalizedNamespace,
-            url: resolved.baseUrl,
-            name: index.name,
-            description: index.description,
-            homepage: index.homepage,
-            artifactCount: index.items.length,
-            editionCount: countReleases(index.items).editions,
-            releaseCount: countReleases(index.items).releases,
-          }, null, 2))
+          console.log(
+            JSON.stringify(
+              {
+                namespace: normalizedNamespace,
+                url: resolved.baseUrl,
+                name: index.name,
+                description: index.description,
+                homepage: index.homepage,
+                artifactCount: index.items.length,
+                editionCount: countReleases(index.items).editions,
+                releaseCount: countReleases(index.items).releases,
+              },
+              null,
+              2,
+            ),
+          )
         } else {
           console.log()
           console.log(kleur.bold(index.name || normalizedNamespace))
@@ -693,7 +740,9 @@ export function createRegistryCommand(): Command {
     .command('add')
     .argument('<artifact>', 'Path to artifact file (JSON/YAML): one release of one artifact')
     .option('-c, --config <path>', `Path to ${REGISTRY_CONFIG_FILE}`, `./${REGISTRY_CONFIG_FILE}`)
-    .description('Add an artifact source file to the registry catalog. Files with the same name are the editions and versions of one artifact.')
+    .description(
+      'Add an artifact source file to the registry catalog. Files with the same name are the editions and versions of one artifact.',
+    )
     .action(async (artifactPath: string, options: { config: string }) => {
       try {
         const { LocalFileSystem } = await import('../utils/local-fs.js')
@@ -719,7 +768,9 @@ export function createRegistryCommand(): Command {
         // Security: the artifact must be in the config's folder or below it
         const source = storage.relative(configDir, fullArtifactPath).split('\\').join('/')
         if (leavesFolder(source)) {
-          console.error(kleur.red(`Security error: Artifact must be at the same level or below ${REGISTRY_CONFIG_FILE}`))
+          console.error(
+            kleur.red(`Security error: Artifact must be at the same level or below ${REGISTRY_CONFIG_FILE}`),
+          )
           console.error(kleur.gray(`Config: ${configPath}`))
           console.error(kleur.gray(`Artifact: ${fullArtifactPath}`))
           process.exitCode = 1
@@ -792,9 +843,10 @@ export function createRegistryCommand(): Command {
         // A listed source path names one file; anything else is an artifact name.
         const asPath = storage.relative(configDir, storage.getAbsolutePath(target)).split('\\').join('/')
         const listedPath = [target, asPath].find((candidate) => config.sources.includes(candidate))
-        const removed = listedPath !== undefined
-          ? [listedPath]
-          : loaded.releases.filter((release) => release.name === target).map((release) => release.source)
+        const removed =
+          listedPath !== undefined
+            ? [listedPath]
+            : loaded.releases.filter((release) => release.name === target).map((release) => release.source)
 
         if (removed.length === 0) {
           console.error(kleur.red(`Artifact not found: ${target}`))
@@ -822,11 +874,16 @@ export function createRegistryCommand(): Command {
         const sources = config.sources.filter((source) => !removed.includes(source))
 
         // A default or tags for an artifact with no source file left would stop the next compile.
-        const namesLeft = new Set(loaded.releases.filter((release) => sources.includes(release.source)).map((release) => release.name))
-        const namesRemoved = loaded.releases.filter((release) => removed.includes(release.source)).map((release) => release.name)
-        const keep = <T,>(byName: Record<string, T> | undefined): Record<string, T> => Object.fromEntries(
-          Object.entries(byName ?? {}).filter(([name]) => !namesRemoved.includes(name) || namesLeft.has(name)),
+        const namesLeft = new Set(
+          loaded.releases.filter((release) => sources.includes(release.source)).map((release) => release.name),
         )
+        const namesRemoved = loaded.releases
+          .filter((release) => removed.includes(release.source))
+          .map((release) => release.name)
+        const keep = <T>(byName: Record<string, T> | undefined): Record<string, T> =>
+          Object.fromEntries(
+            Object.entries(byName ?? {}).filter(([name]) => !namesRemoved.includes(name) || namesLeft.has(name)),
+          )
         const defaults = keep(config.defaults)
         const tags = keep(config.tags)
         const { defaults: _defaults, tags: _tags, ...rest } = config
@@ -868,7 +925,9 @@ export function createRegistryCommand(): Command {
         try {
           data = JSON.parse(await storage.readFile(registryPath))
         } catch (error) {
-          console.error(kleur.red(`Invalid JSON in ${registryPath}: ${error instanceof Error ? error.message : String(error)}`))
+          console.error(
+            kleur.red(`Invalid JSON in ${registryPath}: ${error instanceof Error ? error.message : String(error)}`),
+          )
           process.exitCode = 1
           return
         }
@@ -892,15 +951,21 @@ export function createRegistryCommand(): Command {
         const counts = countReleases(registryData.items)
 
         if (options.json) {
-          console.log(JSON.stringify({
-            name: registryData.name,
-            totalArtifacts: registryData.items.length,
-            totalEditions: counts.editions,
-            totalReleases: counts.releases,
-            byKind: Object.fromEntries(kindCounts),
-            telemetryEnabled: registryData.enableTelemetry !== false,
-            directoryEnabled: registryData.enableDirectory !== false,
-          }, null, 2))
+          console.log(
+            JSON.stringify(
+              {
+                name: registryData.name,
+                totalArtifacts: registryData.items.length,
+                totalEditions: counts.editions,
+                totalReleases: counts.releases,
+                byKind: Object.fromEntries(kindCounts),
+                telemetryEnabled: registryData.enableTelemetry !== false,
+                directoryEnabled: registryData.enableDirectory !== false,
+              },
+              null,
+              2,
+            ),
+          )
         } else {
           console.log()
           console.log(kleur.bold(registryData.name))
@@ -931,7 +996,10 @@ export function createRegistryCommand(): Command {
   registry
     .command('compile')
     .option('-c, --config <path>', `Path to ${REGISTRY_CONFIG_FILE}`, `./${REGISTRY_CONFIG_FILE}`)
-    .option('-o, --output <path>', `Output directory for ${REGISTRY_MANIFEST_FILE} and the release folders (default: the folder of the config)`)
+    .option(
+      '-o, --output <path>',
+      `Output directory for ${REGISTRY_MANIFEST_FILE} and the release folders (default: the folder of the config)`,
+    )
     .option('--dry-run', 'Show what would be compiled without writing files')
     .description(
       `Compile a registry: validate each source file, compute checksums, and write ${REGISTRY_MANIFEST_FILE} with every release at <name>/<edition>/<version>/ (or <name>/<version>/ for an artifact with no editions)`,
@@ -988,13 +1056,20 @@ export function createRegistryCommand(): Command {
 
         // Say which release each artifact installs by default: it is the publisher's statement.
         for (const item of build.manifest.items) {
-          const latest = item.editions === undefined ? item.latestVersion : item.editions[item.currentEdition]?.latestVersion
+          const latest =
+            item.editions === undefined ? item.latestVersion : item.editions[item.currentEdition]?.latestVersion
           const edition = item.editions === undefined ? undefined : item.currentEdition
-          console.log(kleur.gray(`  ${item.name} default: ${formatInstalledRelease({ edition, version: latest ?? '' })}`))
+          console.log(
+            kleur.gray(`  ${item.name} default: ${formatInstalledRelease({ edition, version: latest ?? '' })}`),
+          )
         }
 
         console.log()
-        console.log(kleur.green(`Compiled ${build.compiled.length} release(s) of ${build.manifest.items.length} artifact(s) successfully`))
+        console.log(
+          kleur.green(
+            `Compiled ${build.compiled.length} release(s) of ${build.manifest.items.length} artifact(s) successfully`,
+          ),
+        )
 
         if (options.dryRun) {
           console.log(kleur.gray('(dry run - no files written)'))

@@ -12,6 +12,8 @@ describe('compile preserves source files', () => {
       expect(result.exitCode).toBe(0)
       expect(await readFile(path.join(root, 'forms/w9.yaml'), 'utf8')).toBe(SOURCE_YAML)
       expect(JSON.parse(await readFile(path.join(root, 'w9/1.0.0/w9.json'), 'utf8')).name).toBe('w9')
-    } finally { await rm(root, { recursive: true, force: true }) }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })

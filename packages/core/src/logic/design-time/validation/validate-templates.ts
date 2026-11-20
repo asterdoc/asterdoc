@@ -23,7 +23,6 @@ import { isDocxMimeType, isTextTemplateMimeType } from '@asterdoc/schemas'
 import { flowPlacementIssues } from '@/validation/layer-references'
 import { buildFormTypeAcc, registerPartyTypes } from '../type-checking/build-type-environment'
 
-
 /** An artifact whose layers carry templates. */
 export interface TemplateArtifact {
   kind: string
@@ -78,7 +77,9 @@ function issueFor(key: string, diagnostic: TemplateDiagnostic): StandardSchemaV1
     `layer "${key}"`,
     diagnostic.location,
     diagnostic.position ? `line ${diagnostic.position.line}, column ${diagnostic.position.column}` : undefined,
-  ].filter(Boolean).join(', ')
+  ]
+    .filter(Boolean)
+    .join(', ')
   const expression = diagnostic.expression === undefined ? '' : ` in {{${diagnostic.expression}}}`
   return { message: `Template error at ${where}${expression}: ${diagnostic.message}`, path: ['layers', key] }
 }
@@ -89,11 +90,18 @@ function isTextLayer(layer: Layer): boolean {
 
 /** Check the template expressions of every inline text layer. */
 export function validateInlineTemplates(artifact: TemplateArtifact): StandardSchemaV1.Issue[] {
-  const layers = Object.entries(artifact.layers ?? {}).filter(([, layer]) => layer.kind === 'inline' && isTextLayer(layer))
+  const layers = Object.entries(artifact.layers ?? {}).filter(
+    ([, layer]) => layer.kind === 'inline' && isTextLayer(layer),
+  )
   if (layers.length === 0) return []
   const env = buildTemplateTypeEnvironment(artifact)
   return layers.flatMap(([key, layer]) =>
-    checkTextTemplate((layer as Extract<Layer, { kind: 'inline' }>).text, env, templateCheckOptions(artifact, layer)).map((diagnostic) => issueFor(key, diagnostic)))
+    checkTextTemplate(
+      (layer as Extract<Layer, { kind: 'inline' }>).text,
+      env,
+      templateCheckOptions(artifact, layer),
+    ).map((diagnostic) => issueFor(key, diagnostic)),
+  )
 }
 
 /**
@@ -102,9 +110,13 @@ export function validateInlineTemplates(artifact: TemplateArtifact): StandardSch
  * each through the resolver. A layer the resolver cannot read is skipped:
  * `validateLayers()` reports every unreadable file once.
  */
-export async function validateFileTemplates(artifact: TemplateArtifact, resolver: Resolver): Promise<StandardSchemaV1.Issue[]> {
-  const layers = Object.entries(artifact.layers ?? {}).filter(([, layer]) =>
-    layer.kind === 'file' && (isTextLayer(layer) || isDocxMimeType(layer.mimeType)))
+export async function validateFileTemplates(
+  artifact: TemplateArtifact,
+  resolver: Resolver,
+): Promise<StandardSchemaV1.Issue[]> {
+  const layers = Object.entries(artifact.layers ?? {}).filter(
+    ([, layer]) => layer.kind === 'file' && (isTextLayer(layer) || isDocxMimeType(layer.mimeType)),
+  )
   if (layers.length === 0) return []
   const env = buildTemplateTypeEnvironment(artifact)
   const issues: StandardSchemaV1.Issue[] = []

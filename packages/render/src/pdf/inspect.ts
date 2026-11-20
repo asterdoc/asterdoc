@@ -93,34 +93,40 @@ export async function inspectAcroFormFields(
     } else if (type === 'dropdown') {
       const selected = Array.isArray(rawValue) ? rawValue : rawValue === undefined ? [] : [rawValue]
       fieldValue = selected.map(textValue).filter((item): item is string => item !== undefined)
-    } else if (Array.isArray(rawValue)) fieldValue = rawValue.map(textValue).filter((item): item is string => item !== undefined)
+    } else if (Array.isArray(rawValue))
+      fieldValue = rawValue.map(textValue).filter((item): item is string => item !== undefined)
     else fieldValue = textValue(rawValue)
 
     const widgets = field.widgets.map((widget): PdfFieldWidget => {
       const rectangle = model.resolve(widget.dict.entries.get('Rect'))
-      const rect = Array.isArray(rectangle) && rectangle.length === 4 && rectangle.every((item) => typeof item === 'number')
-        ? rectangle as [number, number, number, number]
-        : undefined
+      const rect =
+        Array.isArray(rectangle) && rectangle.length === 4 && rectangle.every((item) => typeof item === 'number')
+          ? (rectangle as [number, number, number, number])
+          : undefined
       const page = pageOfWidget(widget)
       return { ...(page !== undefined && { page }), ...(rect && { rect }) }
     })
     const { page, rect } = widgets[0] ?? {}
 
-    const choices = type === 'dropdown'
-      ? choiceOptions(model, field).map(({ value, display }) => ({ value, label: display }))
-      : type === 'radio' ? radioStates(model, field).map((state) => ({ value: state, label: state })) : undefined
+    const choices =
+      type === 'dropdown'
+        ? choiceOptions(model, field).map(({ value, display }) => ({ value, label: display }))
+        : type === 'radio'
+          ? radioStates(model, field).map((state) => ({ value: state, label: state }))
+          : undefined
 
     result.push({
       name: field.name,
       type,
       value: fieldValue,
       ...(choices && { options: choices }),
-      required: type === 'text' || type === 'checkbox' || type === 'dropdown' || type === 'radio'
-        ? (flags & 2) !== 0
-        : undefined,
+      required:
+        type === 'text' || type === 'checkbox' || type === 'dropdown' || type === 'radio'
+          ? (flags & 2) !== 0
+          : undefined,
       page,
       rect,
-      maxLen: type === 'text' ? field.maxLength ?? null : undefined,
+      maxLen: type === 'text' ? (field.maxLength ?? null) : undefined,
       ...(type === 'text' && { multiline: textFieldDrawing(field).multiline }),
       widgets,
     })
@@ -141,7 +147,10 @@ function widgetPages(model: PdfModel): (widget: AcroWidget) => number | undefine
   })
   return (widget) => {
     const parent = widget.dict.entries.get('P')
-    return (isRef(parent) ? pageOf.get(parent.object) : undefined) ?? (widget.ref ? annotationPage.get(widget.ref.object) : undefined)
+    return (
+      (isRef(parent) ? pageOf.get(parent.object) : undefined) ??
+      (widget.ref ? annotationPage.get(widget.ref.object) : undefined)
+    )
   }
 }
 
@@ -156,7 +165,11 @@ function fieldPages(model: PdfModel): Map<string, number[]> {
       const page = pageOfWidget(widget)
       if (page !== undefined) pages.add(page)
     }
-    if (pages.size > 0) result.set(field.name, [...pages].sort((a, b) => a - b))
+    if (pages.size > 0)
+      result.set(
+        field.name,
+        [...pages].sort((a, b) => a - b),
+      )
   }
   return result
 }

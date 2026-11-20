@@ -46,27 +46,27 @@ export type RendererRegistry = Record<string, AsterdocRenderer<RendererLayer, un
  * validation rule reads them.
  */
 export function findRegisteredRenderer(
-	registry: RendererRegistry | undefined,
-	mimeType: string | undefined,
+  registry: RendererRegistry | undefined,
+  mimeType: string | undefined,
 ): AsterdocRenderer<RendererLayer, unknown> | undefined {
-	if (!registry || mimeType === undefined) return undefined
-	const direct = registry[mimeType]
-	if (direct) return direct
-	const wanted = mimeType.toLowerCase()
-	for (const [key, renderer] of Object.entries(registry)) {
-		if (key.toLowerCase() === wanted) return renderer
-	}
-	return undefined
+  if (!registry || mimeType === undefined) return undefined
+  const direct = registry[mimeType]
+  if (direct) return direct
+  const wanted = mimeType.toLowerCase()
+  for (const [key, renderer] of Object.entries(registry)) {
+    if (key.toLowerCase() === wanted) return renderer
+  }
+  return undefined
 }
 
 /** One React layer an artifact declares. */
 export interface ReactLayerEntry {
-	/** Key the artifact declares the layer under. */
-	key: string
-	/** Path of the composition module, as the artifact declares it. */
-	path: string
-	/** The layer's MIME type, exactly as written. */
-	mimeType: string
+  /** Key the artifact declares the layer under. */
+  key: string
+  /** Path of the composition module, as the artifact declares it. */
+  path: string
+  /** The layer's MIME type, exactly as written. */
+  mimeType: string
 }
 
 /**
@@ -81,14 +81,14 @@ export interface ReactLayerEntry {
  * there is nothing to report.
  */
 export function reactLayersOf(artifact: { layers?: Record<string, Layer> } | Artifact): ReactLayerEntry[] {
-	const layers = (artifact as { layers?: Record<string, Layer> }).layers
-	if (!layers) return []
-	const found: ReactLayerEntry[] = []
-	for (const [key, layer] of Object.entries(layers)) {
-		if (!isReactLayerMimeType(layer.mimeType) || layer.kind !== 'file') continue
-		found.push({ key, path: layer.path, mimeType: layer.mimeType })
-	}
-	return found
+  const layers = (artifact as { layers?: Record<string, Layer> }).layers
+  if (!layers) return []
+  const found: ReactLayerEntry[] = []
+  for (const [key, layer] of Object.entries(layers)) {
+    if (!isReactLayerMimeType(layer.mimeType) || layer.kind !== 'file') continue
+    found.push({ key, path: layer.path, mimeType: layer.mimeType })
+  }
+  return found
 }
 
 /**
@@ -96,22 +96,22 @@ export function reactLayersOf(artifact: { layers?: Record<string, Layer> } | Art
  * renderer was registered for it.
  */
 export class UnregisteredLayerRendererError extends Error {
-	/** Key the artifact declares the layer under. */
-	readonly layer: string
-	/** MIME type nothing was registered for. */
-	readonly mimeType: string
+  /** Key the artifact declares the layer under. */
+  readonly layer: string
+  /** MIME type nothing was registered for. */
+  readonly mimeType: string
 
-	constructor(layer: string, mimeType: string) {
-		super(
-			`Layer "${layer}" has MIME type ${mimeType} and no renderer is registered for it. ` +
-				'Core renders text, PDF and DOCX layers itself; every other format arrives as an injection. ' +
-				'Pass one in the `renderers` option, keyed by MIME type — for a React composition, ' +
-				'`reactLayerRenderers({ baseDir })` or `reactLayerRenderers({ components })` from @asterdoc/react-pdf builds the entries.',
-		)
-		this.name = 'UnregisteredLayerRendererError'
-		this.layer = layer
-		this.mimeType = mimeType
-	}
+  constructor(layer: string, mimeType: string) {
+    super(
+      `Layer "${layer}" has MIME type ${mimeType} and no renderer is registered for it. ` +
+        'Core renders text, PDF and DOCX layers itself; every other format arrives as an injection. ' +
+        'Pass one in the `renderers` option, keyed by MIME type — for a React composition, ' +
+        '`reactLayerRenderers({ baseDir })` or `reactLayerRenderers({ components })` from @asterdoc/react-pdf builds the entries.',
+    )
+    this.name = 'UnregisteredLayerRendererError'
+    this.layer = layer
+    this.mimeType = mimeType
+  }
 }
 
 /**
@@ -119,14 +119,14 @@ export class UnregisteredLayerRendererError extends Error {
  * so it is reached only by an artifact assembled without it.
  */
 export class InlineReactLayerError extends Error {
-	/** Key the artifact declares the layer under. */
-	readonly layer: string
+  /** Key the artifact declares the layer under. */
+  readonly layer: string
 
-	constructor(layer: string) {
-		super(`Layer "${layer}" is inline with a React MIME type. ${REACT_LAYER_RULE}.`)
-		this.name = 'InlineReactLayerError'
-		this.layer = layer
-	}
+  constructor(layer: string) {
+    super(`Layer "${layer}" is inline with a React MIME type. ${REACT_LAYER_RULE}.`)
+    this.name = 'InlineReactLayerError'
+    this.layer = layer
+  }
 }
 
 /** Re-exported so a caller can name the type a React layer's MIME type has. */

@@ -8,9 +8,8 @@ const cli = JSON.parse(readFileSync(path.join(cliDirectory, 'package.json'), 'ut
 const shim = JSON.parse(readFileSync(path.join(cliDirectory, '../cli-shim/package.json'), 'utf8'))
 
 describe('CLI package manifests stay in step', () => {
-  it.each(['version', 'keywords', 'license', 'author', 'engines', 'homepage', 'bugs'])(
-    'shares the %s field',
-    (field) => expect(cli[field]).toEqual(shim[field]),
+  it.each(['version', 'keywords', 'license', 'author', 'engines', 'homepage', 'bugs'])('shares the %s field', (field) =>
+    expect(cli[field]).toEqual(shim[field]),
   )
 
   it('contains no duplicate keywords', () => {

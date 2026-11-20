@@ -5,7 +5,10 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 
-const formFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/optional-list-and-warning-rule.json')
+const formFile = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../fixtures/optional-list-and-warning-rule.json',
+)
 
 describe('asterdoc data validate on a form with a warning rule', () => {
   let dir: string
@@ -24,7 +27,13 @@ describe('asterdoc data validate on a form with a warning rule', () => {
   })
 
   it('lists a failed warning rule in the JSON output and keeps success true', async () => {
-    const result = await runCli(['data', 'validate', formFile, await write({ fields: { pick: 'a', rows: ['r'], note: 'hi' } }), '--json'])
+    const result = await runCli([
+      'data',
+      'validate',
+      formFile,
+      await write({ fields: { pick: 'a', rows: ['r'], note: 'hi' } }),
+      '--json',
+    ])
     expect(result.exitCode, result.stderr).toBe(0)
     const output = JSON.parse(result.stdout) as { success: boolean; warnings?: unknown }
     expect(output.success).toBe(true)
@@ -32,10 +41,17 @@ describe('asterdoc data validate on a form with a warning rule', () => {
   })
 
   it('prints a failed warning rule under Warnings in the text output', async () => {
-    const result = await runCli(['data', 'validate', formFile, await write({ fields: { pick: 'a', rows: ['r'], note: 'hi' } })])
+    const result = await runCli([
+      'data',
+      'validate',
+      formFile,
+      await write({ fields: { pick: 'a', rows: ['r'], note: 'hi' } }),
+    ])
     expect(result.exitCode, result.stderr).toBe(0)
     expect(result.stdout).toContain('✓ Instance data is valid')
-    expect(result.stdout).toContain('Warnings (the form accepts these values, but each is probably wrong: check it against the facts):\n  - rules.noteWarn: Note is set.')
+    expect(result.stdout).toContain(
+      'Warnings (the form accepts these values, but each is probably wrong: check it against the facts):\n  - rules.noteWarn: Note is set.',
+    )
   })
 
   it('lists the failed warning rule beside the errors of data that is not valid', async () => {

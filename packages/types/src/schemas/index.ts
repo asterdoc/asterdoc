@@ -20,7 +20,7 @@ export type {
   Signature,
   SignatureMethod,
   Attachment,
-} from "./primitives";
+} from './primitives'
 
 // Artifact types (includes shared expression types)
 export type {
@@ -154,4 +154,4 @@ export type {
   FormPayment,
   // Unions
   Artifact,
-} from "./artifacts";
+} from './artifacts'

@@ -1,4 +1,13 @@
-import type { BindingValue, Bindings, Form, FormField, LayerFormat, StandardPdfFont, ValueFormat, ValuePart } from '@asterdoc/types'
+import type {
+  BindingValue,
+  Bindings,
+  Form,
+  FormField,
+  LayerFormat,
+  StandardPdfFont,
+  ValueFormat,
+  ValuePart,
+} from '@asterdoc/types'
 import { pathSegments } from './path'
 import { mergeFormats } from './presentation'
 import { ALL_VALUE_PARTS, bindingDeclaration, isValuePart, partsOf, printProblem } from './parts/rules'
@@ -35,7 +44,9 @@ export function resolveLayerBindings(
   if (layer.bindings || !layer.bindingsFrom) return layer.bindings
   const source = layers[layer.bindingsFrom]
   if (!source) {
-    throw new Error(`bindingsFrom "${layer.bindingsFrom}" references unknown layer. Available: ${Object.keys(layers).join(', ')}`)
+    throw new Error(
+      `bindingsFrom "${layer.bindingsFrom}" references unknown layer. Available: ${Object.keys(layers).join(', ')}`,
+    )
   }
   return isPdfLayer(source) ? source.bindings : undefined
 }
@@ -115,13 +126,22 @@ export function parseBinding(value: BindingValue): ParsedPdfBinding {
   }
   const text = path ?? template
   if (typeof text !== 'string') {
-    throw new PdfBindingSyntaxError(described(), 'is neither a path string nor a binding object with a string path or template')
+    throw new PdfBindingSyntaxError(
+      described(),
+      'is neither a path string nor a binding object with a string path or template',
+    )
   }
-  if (format !== undefined && !isRecord(format)) throw new PdfBindingSyntaxError(text, 'has a format that is not an object')
-  if (font !== undefined && font !== 'Helvetica' && font !== 'Courier') throw new PdfBindingSyntaxError(text, 'has a font that is neither "Helvetica" nor "Courier"')
+  if (format !== undefined && !isRecord(format))
+    throw new PdfBindingSyntaxError(text, 'has a format that is not an object')
+  if (font !== undefined && font !== 'Helvetica' && font !== 'Courier')
+    throw new PdfBindingSyntaxError(text, 'has a font that is neither "Helvetica" nor "Courier"')
   const chosen = font === undefined ? {} : { font: font as StandardPdfFont }
   if (template !== undefined) {
-    if (part !== undefined) throw new PdfBindingSyntaxError(text, 'sets a part on a template; write it on a placeholder, such as {{fields.dob | part="year"}}')
+    if (part !== undefined)
+      throw new PdfBindingSyntaxError(
+        text,
+        'sets a part on a template; write it on a placeholder, such as {{fields.dob | part="year"}}',
+      )
     const parsed = parseBindingTemplate(text)
     if ('problem' in parsed) throw new PdfBindingSyntaxError(text, parsed.problem)
     return {
@@ -132,7 +152,8 @@ export function parseBinding(value: BindingValue): ParsedPdfBinding {
       ...chosen,
     }
   }
-  if (part !== undefined && typeof part !== 'string') throw new PdfBindingSyntaxError(text, 'has a part that is not a string')
+  if (part !== undefined && typeof part !== 'string')
+    throw new PdfBindingSyntaxError(text, 'has a part that is not a string')
   return {
     path: text,
     parts: [parsePath(text)],
@@ -175,12 +196,18 @@ function templateSegments(source: string): string[] {
  * @throws {PdfBindingSyntaxError} when a joined path is empty or has a `:` qualifier.
  */
 export function joinedBindingTemplate(binding: string): string {
-  return joinedTemplate(binding.split(',').map((text) => {
-    const source = text.trim()
-    if (!source) throw new PdfBindingSyntaxError(binding, 'has an empty path')
-    if (source.includes(':')) throw new PdfBindingSyntaxError(binding, 'qualifies a part of a joined binding; a joined binding reads whole values')
-    return templateSegments(source)
-  }))
+  return joinedTemplate(
+    binding.split(',').map((text) => {
+      const source = text.trim()
+      if (!source) throw new PdfBindingSyntaxError(binding, 'has an empty path')
+      if (source.includes(':'))
+        throw new PdfBindingSyntaxError(
+          binding,
+          'qualifies a part of a joined binding; a joined binding reads whole values',
+        )
+      return templateSegments(source)
+    }),
+  )
 }
 
 function joinProblem(binding: string): string {
@@ -209,7 +236,9 @@ export function parseBindings(bindings: Bindings): ParsedLayerBinding[] {
 
 /** The standard font each binding object declares, by the AcroForm field it fills. */
 export function bindingFonts(bindings: Bindings | undefined): Map<string, StandardPdfFont> {
-  return new Map(parseBindings(bindings ?? {}).flatMap((binding) => binding.font ? [[binding.field, binding.font] as const] : []))
+  return new Map(
+    parseBindings(bindings ?? {}).flatMap((binding) => (binding.font ? [[binding.field, binding.font] as const] : [])),
+  )
 }
 
 /** The field definition a data path names, through fieldsets and list items. */
@@ -274,11 +303,16 @@ export function bindingPartProblem(form: Form | undefined, binding: ParsedPdfBin
   }
   if (!form) return `prints the part "${part}", which needs the artifact's declarations to read`
   const declared = bindingDeclaration(form, only.source)
-  const what = declared ? `${declared.path}, ${/^[aeiou]/.test(declared.kind) ? 'an' : 'a'} ${declared.kind} value` : `"${only.source}", which the artifact does not declare`
-  if (!isValuePart(part)) return `has the part ${JSON.stringify(part)}, which is none of ${ALL_VALUE_PARTS.map((name) => JSON.stringify(name)).join(', ')}`
+  const what = declared
+    ? `${declared.path}, ${/^[aeiou]/.test(declared.kind) ? 'an' : 'a'} ${declared.kind} value`
+    : `"${only.source}", which the artifact does not declare`
+  if (!isValuePart(part))
+    return `has the part ${JSON.stringify(part)}, which is none of ${ALL_VALUE_PARTS.map((name) => JSON.stringify(name)).join(', ')}`
   const parts = declared && partsOf(declared.kind)
   if (!parts) return `prints the part "${part}" of ${what}; only date, phone and money values have parts`
-  return parts.includes(part) ? undefined : `prints the part "${part}" of ${what}, whose parts are ${parts.map((name) => JSON.stringify(name)).join(', ')}`
+  return parts.includes(part)
+    ? undefined
+    : `prints the part "${part}" of ${what}, whose parts are ${parts.map((name) => JSON.stringify(name)).join(', ')}`
 }
 
 /**
@@ -308,7 +342,9 @@ export class PdfBindingKeyError extends Error {
   constructor(keys: string[], templateFields: string[]) {
     super(
       `PDF bindings name form fields the template does not have: ${keys.map((key) => JSON.stringify(key)).join(', ')}. ` +
-        (templateFields.length > 0 ? `Template fields: ${templateFields.join(', ')}` : 'The template has no form fields'),
+        (templateFields.length > 0
+          ? `Template fields: ${templateFields.join(', ')}`
+          : 'The template has no form fields'),
     )
     this.name = 'PdfBindingKeyError'
     this.keys = keys
@@ -347,7 +383,9 @@ export class PdfPrintRuleError extends Error {
   readonly binding?: string
 
   constructor(found: LayerPrintProblem) {
-    super(`${found.binding === undefined ? 'The PDF layer' : `PDF field ${JSON.stringify(found.binding)}`} ${found.problem}.`)
+    super(
+      `${found.binding === undefined ? 'The PDF layer' : `PDF field ${JSON.stringify(found.binding)}`} ${found.problem}.`,
+    )
     this.name = 'PdfPrintRuleError'
     if (found.binding !== undefined) this.binding = found.binding
   }
@@ -375,7 +413,8 @@ function bindingPrintProblems(form: Form, value: BindingValue, format: LayerForm
   if (parsed.template) {
     return parsed.template.slots.flatMap((slot) => {
       const source = templateSlotPart(slot.segments)
-      const problem = source && printProblem(bindingDeclaration(form, source.source), slot.part, mergeFormats(effective, slot.format))
+      const problem =
+        source && printProblem(bindingDeclaration(form, source.source), slot.part, mergeFormats(effective, slot.format))
       return problem ? [`prints {{${slot.source}}}, but ${problem}`] : []
     })
   }
@@ -403,10 +442,22 @@ interface BoundLists {
   problems: Map<string, string>
 }
 
-function walkBoundRows(field: FormField, path: string, paths: readonly string[][], depth: number, found: BoundLists): void {
+function walkBoundRows(
+  field: FormField,
+  path: string,
+  paths: readonly string[][],
+  depth: number,
+  found: BoundLists,
+): void {
   if (field.type === 'fieldset') {
     for (const [key, child] of Object.entries(field.fields)) {
-      walkBoundRows(child, `${path}.${key}`, paths.filter((segments) => segments[depth] === key), depth + 1, found)
+      walkBoundRows(
+        child,
+        `${path}.${key}`,
+        paths.filter((segments) => segments[depth] === key),
+        depth + 1,
+        found,
+      )
     }
     return
   }
@@ -420,28 +471,46 @@ function walkBoundRows(field: FormField, path: string, paths: readonly string[][
     rows.set(Number(row), members)
   }
   if (rows.size === 0) return
-  const dead = [...rows.keys()].filter((row) => field.maxItems !== undefined && row >= field.maxItems).sort((left, right) => left - right)
+  const dead = [...rows.keys()]
+    .filter((row) => field.maxItems !== undefined && row >= field.maxItems)
+    .sort((left, right) => left - right)
   if (dead.length > 0) {
-    found.problems.set(`${path}:dead`, `binds row ${dead.map((row) => row + 1).join(', ')} of ${path}, past its "maxItems": ${field.maxItems}, so ${dead.length === 1 ? 'that row never fills' : 'those rows never fill'}; remove ${dead.length === 1 ? 'its' : 'their'} bindings, or raise maxItems`)
+    found.problems.set(
+      `${path}:dead`,
+      `binds row ${dead.map((row) => row + 1).join(', ')} of ${path}, past its "maxItems": ${field.maxItems}, so ${dead.length === 1 ? 'that row never fills' : 'those rows never fill'}; remove ${dead.length === 1 ? 'its' : 'their'} bindings, or raise maxItems`,
+    )
   }
   for (const row of dead) rows.delete(row)
   if (rows.size === 0) return
   const count = Math.max(...rows.keys()) + 1
   const missing = Array.from({ length: count }, (_, row) => row).filter((row) => !rows.has(row))
   if (missing.length > 0) {
-    found.problems.set(`${path}:gap`, `binds rows of ${path} up to row ${count}, but not row ${missing.map((row) => row + 1).join(', ')}; bind every row from the first`)
+    found.problems.set(
+      `${path}:gap`,
+      `binds rows of ${path} up to row ${count}, but not row ${missing.map((row) => row + 1).join(', ')}; bind every row from the first`,
+    )
   }
   const first = field.item.type === 'list' ? undefined : rows.get(0)
   for (const [row, members] of first ? rows : []) {
     const lacking = [...first!].filter((member) => !members.has(member))
     if (lacking.length > 0) {
-      found.problems.set(`${path}:members`, `binds ${lacking.map((member) => member === '' ? 'the value' : member).join(', ')} in row 1 of ${path} but not in row ${row + 1}; bind the same members in every row`)
+      found.problems.set(
+        `${path}:members`,
+        `binds ${lacking.map((member) => (member === '' ? 'the value' : member)).join(', ')} in row 1 of ${path} but not in row ${row + 1}; bind the same members in every row`,
+      )
       break
     }
   }
   const known = found.rows.get(path)
   found.rows.set(path, { field, fewest: Math.min(rows.size, known?.fewest ?? rows.size) })
-  for (const row of rows.keys()) walkBoundRows(field.item, `${path}[]`, paths.filter((segments) => segments[depth] === String(row)), depth + 1, found)
+  for (const row of rows.keys())
+    walkBoundRows(
+      field.item,
+      `${path}[]`,
+      paths.filter((segments) => segments[depth] === String(row)),
+      depth + 1,
+      found,
+    )
 }
 
 /**
@@ -455,11 +524,21 @@ function boundListProblems(form: Form, bindings: Bindings): string[] {
   const paths = boundPaths(bindings)
   const found: BoundLists = { rows: new Map(), problems: new Map() }
   for (const [key, field] of Object.entries(form.fields ?? {})) {
-    walkBoundRows(field, `fields.${key}`, paths.filter((segments) => segments[0] === key), 1, found)
+    walkBoundRows(
+      field,
+      `fields.${key}`,
+      paths.filter((segments) => segments[0] === key),
+      1,
+      found,
+    )
   }
-  const capacity = [...found.rows].flatMap(([path, { field, fewest }]) => field.maxItems !== undefined && field.maxItems <= fewest
-    ? []
-    : [`binds ${fewest} row${fewest === 1 ? '' : 's'} of ${path}, and the field accepts ${field.maxItems === undefined ? 'any number of items' : `${field.maxItems} items`}; give it "maxItems": ${fewest}, or bind more rows`])
+  const capacity = [...found.rows].flatMap(([path, { field, fewest }]) =>
+    field.maxItems !== undefined && field.maxItems <= fewest
+      ? []
+      : [
+          `binds ${fewest} row${fewest === 1 ? '' : 's'} of ${path}, and the field accepts ${field.maxItems === undefined ? 'any number of items' : `${field.maxItems} items`}; give it "maxItems": ${fewest}, or bind more rows`,
+        ],
+  )
   return [...found.problems.values(), ...capacity]
 }
 
@@ -471,16 +550,26 @@ function boundListProblems(form: Form, bindings: Bindings): string[] {
  * `bindings` are the layer's resolved bindings; without them each top-level
  * field the layer fills by its id is checked under `format`.
  */
-export function layerPrintProblems(form: Form, bindings: Bindings | undefined, format: LayerFormat | undefined): LayerPrintProblem[] {
+export function layerPrintProblems(
+  form: Form,
+  bindings: Bindings | undefined,
+  format: LayerFormat | undefined,
+): LayerPrintProblem[] {
   if (bindings) {
     return [
-      ...Object.entries(bindings).flatMap(([binding, value]) => bindingPrintProblems(form, value, format).map((problem) => ({ binding, problem }))),
+      ...Object.entries(bindings).flatMap(([binding, value]) =>
+        bindingPrintProblems(form, value, format).map((problem) => ({ binding, problem })),
+      ),
       ...boundListProblems(form, bindings).map((problem) => ({ rows: true as const, problem })),
     ]
   }
   return Object.entries(form.fields ?? {}).flatMap(([name, field]) => {
     if (field.type === 'fieldset') return []
-    const problem = printProblem({ source: 'field', kind: field.type, field, path: `fields.${name}` }, undefined, format)
+    const problem = printProblem(
+      { source: 'field', kind: field.type, field, path: `fields.${name}` },
+      undefined,
+      format,
+    )
     return problem ? [{ problem: `prints fields.${name}, but ${problem}` }] : []
   })
 }

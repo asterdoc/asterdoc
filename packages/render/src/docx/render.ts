@@ -3,7 +3,14 @@ import type { Form, Formatter, LayerFormat } from '@asterdoc/types'
 import { unzipSync, zipSync } from 'fflate'
 import { formatFieldData, withoutSensitiveValues } from '../text/field-formatter'
 import { formatFieldOptions, formatterFor } from '../presentation'
-import { loopFrames, loopRows, renderTemplateNodes, templateEnvironment, type SigningDirective, type TemplateRenderOptions } from '../text/template'
+import {
+  loopFrames,
+  loopRows,
+  renderTemplateNodes,
+  templateEnvironment,
+  type SigningDirective,
+  type TemplateRenderOptions,
+} from '../text/template'
 import { templateData, type TemplateExpressionOptions } from '../template/context'
 import { TemplateError } from '../template/errors'
 import { blockSlot, parseTemplate } from '../template/markers'
@@ -70,9 +77,7 @@ export function normalizeDelimiters(value: string, delimiters: [string, string])
 }
 
 export function paragraphText(paragraph: string): string {
-  return [...paragraph.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)]
-    .map((match) => decodeXml(match[1] ?? ''))
-    .join('')
+  return [...paragraph.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g)].map((match) => decodeXml(match[1] ?? '')).join('')
 }
 
 function visibleParagraph(paragraph: string): string {
@@ -103,8 +108,10 @@ function controlsIn(xml: string, delimiters: [string, string]): Control[] {
       const end = start + match[0].length
       const command = commandIn(match[0], delimiters)
       const marker = command === undefined ? undefined : `${delimiters[0]}${command}${delimiters[1]}`
-      const row = marker === undefined ? undefined : rows.find((candidate) =>
-        candidate.start <= start && candidate.end >= end && candidate.value === marker)
+      const row =
+        marker === undefined
+          ? undefined
+          : rows.find((candidate) => candidate.start <= start && candidate.end >= end && candidate.value === marker)
       return { command, start: row?.start ?? start, end: row?.end ?? end }
     })
     .filter((item): item is Control => item.command !== undefined)
@@ -130,13 +137,12 @@ export function normalizeInlineControls(xml: string, delimiters: [string, string
     const opening = paragraph.match(/^<w:p\b[^>]*>/)?.[0] ?? '<w:p>'
     const properties = paragraph.match(/<w:pPr\b[\s\S]*?<\/w:pPr>/)?.[0] ?? ''
     const makeParagraph = (text: string) => {
-      const content = text.length > 0
-        ? `<w:r><w:t xml:space="preserve">${encodeXml(text)}</w:t></w:r>`
-        : ''
+      const content = text.length > 0 ? `<w:r><w:t xml:space="preserve">${encodeXml(text)}</w:t></w:r>` : ''
       return `${opening}${properties}${content}</w:p>`
     }
 
-    return text.split(anyCommand)
+    return text
+      .split(anyCommand)
       .filter((piece) => piece.length > 0)
       .map(makeParagraph)
       .join('')
@@ -172,8 +178,10 @@ export function docxControlProblems(commands: readonly (string | undefined)[]): 
       const [closer, alias] = command.split(/\s+/) as [string, string | undefined]
       const block = open.pop()
       if (!block) problems.push({ index, message: `Unexpected ${command}: no block is open.` })
-      else if (closer !== `END-${block.kind}`) problems.push({ index, message: `${command} cannot close ${block.command}; write END-${block.kind}.` })
-      else if (alias !== undefined && alias !== block.alias) problems.push({ index, message: `${command} cannot close ${block.command}; write END-FOR ${block.alias}.` })
+      else if (closer !== `END-${block.kind}`)
+        problems.push({ index, message: `${command} cannot close ${block.command}; write END-${block.kind}.` })
+      else if (alias !== undefined && alias !== block.alias)
+        problems.push({ index, message: `${command} cannot close ${block.command}; write END-FOR ${block.alias}.` })
       return
     }
     if (command === 'ELSE') {
@@ -183,7 +191,8 @@ export function docxControlProblems(commands: readonly (string | undefined)[]): 
       else block.hasElse = true
     }
   })
-  for (const block of open) problems.push({ index: block.index, message: `Unclosed DOCX control command: ${block.command}` })
+  for (const block of open)
+    problems.push({ index: block.index, message: `Unclosed DOCX control command: ${block.command}` })
   return problems.sort((a, b) => a.index - b.index)
 }
 
@@ -234,7 +243,10 @@ function expandControls(xml: string, run: DocxRun): string {
     if (OPENING.test(control.command)) depth++
     else if (CLOSING.test(control.command)) {
       depth--
-      if (depth === 0) { closing = control; break }
+      if (depth === 0) {
+        closing = control
+        break
+      }
     } else if (control.command === 'ELSE' && depth === 1) alternative = control
   }
   const openingXml = xml.slice(opening.start, opening.end)
@@ -261,7 +273,14 @@ function expandControls(xml: string, run: DocxRun): string {
     if (!slot.ast) throw new TemplateError(slot.problem!, run.options.layer)
     const value = run.scope.evaluate(slot.ast, slot.source, slot.position)
     if (value.kind !== 'boolean' && value.kind !== 'null') {
-      throw new TemplateError({ code: 'non-boolean-gate', message: `A condition must be boolean, got ${value.kind}.`, expression: slot.source }, run.options.layer)
+      throw new TemplateError(
+        {
+          code: 'non-boolean-gate',
+          message: `A condition must be boolean, got ${value.kind}.`,
+          expression: slot.source,
+        },
+        run.options.layer,
+      )
     }
     return expandControls(value.kind === 'boolean' && value.value ? truthyBody : falseBody, run)
   })
@@ -274,7 +293,10 @@ function validateControls(xml: string, run: DocxRun): void {
   const [problem] = docxControlProblems(controls.map(({ command }) => command))
   if (!problem) return
   const control = controls[problem.index]!
-  throw new TemplateError({ code: 'markers', message: problem.message, location: locate(run, xml.slice(control.start, control.end)) }, run.options.layer)
+  throw new TemplateError(
+    { code: 'markers', message: problem.message, location: locate(run, xml.slice(control.start, control.end)) },
+    run.options.layer,
+  )
 }
 
 function renderRunText(text: string, run: DocxRun): string {
@@ -286,30 +308,36 @@ function renderRunText(text: string, run: DocxRun): string {
 function renderLeafXml(xml: string, run: DocxRun): string {
   const { delimiters } = run
   const textNode = /(<w:t\b[^>]*>)([\s\S]*?)(<\/w:t>)/g
-  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paragraph) => located(run, paragraph, () => {
-    const nodes = [...paragraph.matchAll(textNode)]
-    const texts = nodes.map((match) => decodeXml(match[2] ?? ''))
-    const visible = texts.join('')
-    let offset = 0
-    const boundaries = texts.slice(0, -1).map((text) => (offset += text.length))
-    const commandPattern = new RegExp(`${regexEscape(delimiters[0])}[\\s\\S]*?${regexEscape(delimiters[1])}`, 'g')
-    const hasSplitCommand = [...visible.matchAll(commandPattern)].some((match) =>
-      boundaries.some((boundary) => boundary > match.index! && boundary < match.index! + match[0].length))
+  return xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paragraph) =>
+    located(run, paragraph, () => {
+      const nodes = [...paragraph.matchAll(textNode)]
+      const texts = nodes.map((match) => decodeXml(match[2] ?? ''))
+      const visible = texts.join('')
+      let offset = 0
+      const boundaries = texts.slice(0, -1).map((text) => (offset += text.length))
+      const commandPattern = new RegExp(`${regexEscape(delimiters[0])}[\\s\\S]*?${regexEscape(delimiters[1])}`, 'g')
+      const hasSplitCommand = [...visible.matchAll(commandPattern)].some((match) =>
+        boundaries.some((boundary) => boundary > match.index! && boundary < match.index! + match[0].length),
+      )
 
-    // Inspect original template runs before inserting data. Inserted text is never
-    // reinterpreted as a command, including literal braces from a formatter.
-    if (!hasSplitCommand) {
-      return paragraph.replace(textNode, (_, open: string, content: string, close: string) =>
-        `${open}${renderRunText(decodeXml(content), run)}${close}`)
-    }
-    const replacement = renderRunText(visible, run)
-    let used = false
-    return paragraph.replace(textNode, (_, open: string, _content: string, close: string) => {
-      if (used) return `${open}${close}`
-      used = true
-      return `${open}${replacement}${close}`
-    })
-  }))
+      // Inspect original template runs before inserting data. Inserted text is never
+      // reinterpreted as a command, including literal braces from a formatter.
+      if (!hasSplitCommand) {
+        return paragraph.replace(
+          textNode,
+          (_, open: string, content: string, close: string) =>
+            `${open}${renderRunText(decodeXml(content), run)}${close}`,
+        )
+      }
+      const replacement = renderRunText(visible, run)
+      let used = false
+      return paragraph.replace(textNode, (_, open: string, _content: string, close: string) => {
+        if (used) return `${open}${close}`
+        used = true
+        return `${open}${replacement}${close}`
+      })
+    }),
+  )
 }
 
 export async function renderDocx(options: RenderDocxOptions): Promise<Uint8Array> {
@@ -332,9 +360,7 @@ async function renderDocxWithValues({
   format,
 }: RenderDocxOptions): Promise<Uint8Array> {
   const formatter = formatterFor(callerFormatter, format)
-  const prepared = form
-    ? formatFieldData(data, form, formatter, format && formatFieldOptions(format))
-    : data
+  const prepared = form ? formatFieldData(data, form, formatter, format && formatFieldOptions(format)) : data
   const { context, resolveData, resolveRaw } = templateData(data, prepared, form, expressions)
   const directives: Record<string, SigningDirective> = createDocxSignatureDirectives(signatureOptions)
   const templateOptions: TemplateRenderOptions = {

@@ -2,17 +2,17 @@
  * Form party type for design-time party role definitions
  */
 
-import type { Money } from "../../primitives";
-import type { CondExpr } from "../shared/expressions/cond-expr";
-import type { MoneyExpression } from "../shared/expressions/expression";
+import type { Money } from '../../primitives'
+import type { CondExpr } from '../shared/expressions/cond-expr'
+import type { MoneyExpression } from '../shared/expressions/expression'
 
 export interface FormSignature {
   /** Whether signature is required. Defaults to false. */
-  required?: boolean;
+  required?: boolean
   /** Number of witnesses required for this signature. */
-  witnesses?: number;
+  witnesses?: number
   /** Whether at least one witness must be a notary. */
-  notarized?: boolean;
+  notarized?: boolean
 }
 
 /**
@@ -29,12 +29,12 @@ export interface FormSignature {
  */
 export interface FormPayment {
   /** Whether payment is required. Defaults to false. */
-  required?: boolean;
+  required?: boolean
   /**
    * The amount owed: a fixed `Money` value, or a `MoneyExpression` resolved
    * from filled data at request time.
    */
-  amount: Money | MoneyExpression;
+  amount: Money | MoneyExpression
 }
 
 /**
@@ -49,19 +49,19 @@ export interface FormPayment {
  */
 export interface FormParty {
   /** Human-readable role name. */
-  label: string;
+  label: string
   /** Description of this role. */
-  description?: string;
+  description?: string
   /** Constraint on party type (person, organization, or any). */
-  partyType?: "person" | "organization" | "any";
+  partyType?: 'person' | 'organization' | 'any'
   /** Minimum parties required (0 or more). Defaults to 1. */
-  min?: number;
+  min?: number
   /** Maximum parties allowed. Defaults to 1. */
-  max?: number;
+  max?: number
   /** Whether this role is required. Can be boolean or expression. */
-  required?: CondExpr;
+  required?: CondExpr
   /** Signature requirements for this role. */
-  signature?: FormSignature;
+  signature?: FormSignature
   /** Payment requirement for this role. */
-  payment?: FormPayment;
+  payment?: FormPayment
 }

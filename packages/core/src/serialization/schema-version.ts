@@ -18,12 +18,12 @@ import { LoadError } from './load-error'
  *   artifact declares to the next one.
  */
 export type SchemaVersionErrorCode =
-	| 'missing-version'
-	| 'outdated-version'
-	| 'newer-version'
-	| 'unknown-version'
-	| 'not-upgradable'
-	| 'no-migration-path'
+  | 'missing-version'
+  | 'outdated-version'
+  | 'newer-version'
+  | 'unknown-version'
+  | 'not-upgradable'
+  | 'no-migration-path'
 
 /**
  * An artifact's schema version cannot be read or upgraded.
@@ -33,19 +33,19 @@ export type SchemaVersionErrorCode =
  * the file.
  */
 export class SchemaVersionError extends LoadError {
-	readonly current = SCHEMA_VERSION
+  readonly current = SCHEMA_VERSION
 
-	constructor(
-		readonly code: SchemaVersionErrorCode,
-		/** The `$schema` value found, when there was one. */
-		readonly found: unknown,
-		message: string,
-		/** Where the offending `$schema` sits: `['$schema']` on the root, deeper for an inline bundle part. */
-		readonly path: readonly (string | number)[] = ['$schema'],
-	) {
-		super(message)
-		this.name = 'SchemaVersionError'
-	}
+  constructor(
+    readonly code: SchemaVersionErrorCode,
+    /** The `$schema` value found, when there was one. */
+    readonly found: unknown,
+    message: string,
+    /** Where the offending `$schema` sits: `['$schema']` on the root, deeper for an inline bundle part. */
+    readonly path: readonly (string | number)[] = ['$schema'],
+  ) {
+    super(message)
+    this.name = 'SchemaVersionError'
+  }
 }
 
 const CURRENT = `the current schema version is ${SCHEMA_VERSION} (${ASTERDOC_SCHEMA_URL})`
@@ -66,10 +66,10 @@ type ArtifactShape = { $schema?: unknown; kind?: unknown; contents?: unknown }
  * be current.
  */
 export function findSchemaVersionError(
-	artifact: unknown,
-	options: { required: boolean },
+  artifact: unknown,
+  options: { required: boolean },
 ): SchemaVersionError | undefined {
-	return findSchemaVersionErrors(artifact, options)[0]
+  return findSchemaVersionErrors(artifact, options)[0]
 }
 
 /**
@@ -77,9 +77,9 @@ export function findSchemaVersionError(
  * root first. The rules are those of {@link findSchemaVersionError}.
  */
 export function findSchemaVersionErrors(artifact: unknown, options: { required: boolean }): SchemaVersionError[] {
-	const errors: SchemaVersionError[] = []
-	checkArtifact(artifact, options.required, [], undefined, errors)
-	return errors
+  const errors: SchemaVersionError[] = []
+  checkArtifact(artifact, options.required, [], undefined, errors)
+  return errors
 }
 
 /**
@@ -88,88 +88,88 @@ export function findSchemaVersionErrors(artifact: unknown, options: { required: 
  * {@link findSchemaVersionError}.
  */
 export function assertCurrentSchemaVersion(artifact: unknown, options: { required: boolean }): void {
-	const error = findSchemaVersionError(artifact, options)
-	if (error) throw error
+  const error = findSchemaVersionError(artifact, options)
+  if (error) throw error
 }
 
 function checkArtifact(
-	artifact: unknown,
-	required: boolean,
-	at: readonly (string | number)[],
-	inlineKey: string | undefined,
-	errors: SchemaVersionError[],
+  artifact: unknown,
+  required: boolean,
+  at: readonly (string | number)[],
+  inlineKey: string | undefined,
+  errors: SchemaVersionError[],
 ): void {
-	if (typeof artifact !== 'object' || artifact === null) return
-	const { $schema: address, kind, contents } = artifact as ArtifactShape
-	const own = checkAddress(address, required, [...at, '$schema'], inlineKey)
-	if (own) errors.push(own)
-	if (kind !== 'bundle' || !Array.isArray(contents)) return
-	for (const [index, item] of contents.entries()) {
-		if (typeof item !== 'object' || item === null) continue
-		const { type, key, artifact: part } = item as { type?: unknown; key?: unknown; artifact?: unknown }
-		if (type !== 'inline') continue
-		const partKey = typeof key === 'string' ? key : String(index)
-		checkArtifact(part, false, [...at, 'contents', index, 'artifact'], partKey, errors)
-	}
+  if (typeof artifact !== 'object' || artifact === null) return
+  const { $schema: address, kind, contents } = artifact as ArtifactShape
+  const own = checkAddress(address, required, [...at, '$schema'], inlineKey)
+  if (own) errors.push(own)
+  if (kind !== 'bundle' || !Array.isArray(contents)) return
+  for (const [index, item] of contents.entries()) {
+    if (typeof item !== 'object' || item === null) continue
+    const { type, key, artifact: part } = item as { type?: unknown; key?: unknown; artifact?: unknown }
+    if (type !== 'inline') continue
+    const partKey = typeof key === 'string' ? key : String(index)
+    checkArtifact(part, false, [...at, 'contents', index, 'artifact'], partKey, errors)
+  }
 }
 
 function checkAddress(
-	address: unknown,
-	required: boolean,
-	path: readonly (string | number)[],
-	inlineKey: string | undefined,
+  address: unknown,
+  required: boolean,
+  path: readonly (string | number)[],
+  inlineKey: string | undefined,
 ): SchemaVersionError | undefined {
-	const subject = inlineKey === undefined ? 'The artifact' : `The inline artifact "${inlineKey}"`
-	const where = inlineKey === undefined ? '' : `${subject}: `
-	if (address === undefined) {
-		if (!required) return undefined
-		return new SchemaVersionError(
-			'missing-version',
-			undefined,
-			`${subject} has no $schema; ${CURRENT}. Run asterdoc migrate <file> --from <version> to add it.`,
-			path,
-		)
-	}
-	const read = typeof address === 'string' ? readSchemaAddress(address) : ({ kind: 'foreign' } as const)
-	switch (read.kind) {
-		case 'known': {
-			const version: string = read.version
-			if (version === SCHEMA_VERSION) return undefined
-			return new SchemaVersionError(
-				'outdated-version',
-				address,
-				`${subject} was written for schema version ${version}; ${CURRENT}. Run asterdoc migrate <file> to upgrade it.`,
-				path,
-			)
-		}
-		case 'undated':
-			return new SchemaVersionError(
-				'unknown-version',
-				address,
-				`${where}$schema ${String(address)} names no schema version; ${CURRENT}. Run asterdoc migrate <file> --from <version> to name it.`,
-				path,
-			)
-		case 'unknown-version':
-			if (read.version > SCHEMA_VERSION) {
-				return new SchemaVersionError(
-					'newer-version',
-					address,
-					`${where}$schema names schema version ${read.version}, newer than this SDK knows; update @asterdoc/core. This SDK reads schema versions up to ${SCHEMA_VERSION}.`,
-					path,
-				)
-			}
-			return new SchemaVersionError(
-				'unknown-version',
-				address,
-				`${where}$schema names schema version ${read.version}, which does not exist; ${CURRENT}. Run asterdoc migrate <file> --from <version> once you know its version.`,
-				path,
-			)
-		case 'foreign':
-			return new SchemaVersionError(
-				'unknown-version',
-				address,
-				`${where}$schema ${JSON.stringify(address)} is not an Asterdoc schema address; ${CURRENT}. Run asterdoc migrate <file> --from <version> once you know its version.`,
-				path,
-			)
-	}
+  const subject = inlineKey === undefined ? 'The artifact' : `The inline artifact "${inlineKey}"`
+  const where = inlineKey === undefined ? '' : `${subject}: `
+  if (address === undefined) {
+    if (!required) return undefined
+    return new SchemaVersionError(
+      'missing-version',
+      undefined,
+      `${subject} has no $schema; ${CURRENT}. Run asterdoc migrate <file> --from <version> to add it.`,
+      path,
+    )
+  }
+  const read = typeof address === 'string' ? readSchemaAddress(address) : ({ kind: 'foreign' } as const)
+  switch (read.kind) {
+    case 'known': {
+      const version: string = read.version
+      if (version === SCHEMA_VERSION) return undefined
+      return new SchemaVersionError(
+        'outdated-version',
+        address,
+        `${subject} was written for schema version ${version}; ${CURRENT}. Run asterdoc migrate <file> to upgrade it.`,
+        path,
+      )
+    }
+    case 'undated':
+      return new SchemaVersionError(
+        'unknown-version',
+        address,
+        `${where}$schema ${String(address)} names no schema version; ${CURRENT}. Run asterdoc migrate <file> --from <version> to name it.`,
+        path,
+      )
+    case 'unknown-version':
+      if (read.version > SCHEMA_VERSION) {
+        return new SchemaVersionError(
+          'newer-version',
+          address,
+          `${where}$schema names schema version ${read.version}, newer than this SDK knows; update @asterdoc/core. This SDK reads schema versions up to ${SCHEMA_VERSION}.`,
+          path,
+        )
+      }
+      return new SchemaVersionError(
+        'unknown-version',
+        address,
+        `${where}$schema names schema version ${read.version}, which does not exist; ${CURRENT}. Run asterdoc migrate <file> --from <version> once you know its version.`,
+        path,
+      )
+    case 'foreign':
+      return new SchemaVersionError(
+        'unknown-version',
+        address,
+        `${where}$schema ${JSON.stringify(address)} is not an Asterdoc schema address; ${CURRENT}. Run asterdoc migrate <file> --from <version> once you know its version.`,
+        path,
+      )
+  }
 }

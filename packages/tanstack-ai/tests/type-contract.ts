@@ -1,20 +1,15 @@
 import type { InferToolInput, InferToolOutput } from '@tanstack/ai'
-import {
-	getRegistry,
-	asterdocTools,
-	validateArtifact,
-	validateInput,
-} from '../src/index'
+import { getRegistry, asterdocTools, validateArtifact, validateInput } from '../src/index'
 
 const registryInput: InferToolInput<ReturnType<typeof getRegistry>> = {}
 void registryInput
 
 const validateInputValue: InferToolInput<ReturnType<typeof validateInput>> = {
-	source: 'artifact',
-	artifact: {},
-	target: 'field',
-	field_path: 'name',
-	value: 'Ada',
+  source: 'artifact',
+  artifact: {},
+  target: 'field',
+  field_path: 'name',
+  value: 'Ada',
 }
 void validateInputValue
 
@@ -23,12 +18,12 @@ const validationResult: ValidationResult = { valid: true }
 void validationResult
 
 async function assertPreciseExecutionResult() {
-	const result = await validateArtifact().execute!({ source: 'artifact', artifact: {} })
-	const isValid: boolean = result.valid
-	void isValid
-	// @ts-expect-error Tool output must reject properties outside the shared result schema.
-	const invalidContentLength = result.content_length
-	void invalidContentLength
+  const result = await validateArtifact().execute!({ source: 'artifact', artifact: {} })
+  const isValid: boolean = result.valid
+  void isValid
+  // @ts-expect-error Tool output must reject properties outside the shared result schema.
+  const invalidContentLength = result.content_length
+  void invalidContentLength
 }
 
 const tools = asterdocTools()

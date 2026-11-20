@@ -52,7 +52,18 @@
  */
 
 import { COUNTRY_CODES, countryName, displayRegion, parseMask, subdivisionsOf, type MaskSlot } from '@asterdoc/format'
-import type { BindingValue, Bindings, EnumOption, Form, FormField, Formatter, LayerFormat, StandardPdfFont, ValueFormat, ValuePart } from '@asterdoc/types'
+import type {
+  BindingValue,
+  Bindings,
+  EnumOption,
+  Form,
+  FormField,
+  Formatter,
+  LayerFormat,
+  StandardPdfFont,
+  ValueFormat,
+  ValuePart,
+} from '@asterdoc/types'
 import { acroFields, textFieldDrawing, widgetLayout, type AcroField } from './acroform'
 import { PdfFontSet, type PdfFont } from './drawing-fonts'
 import { layoutFieldText, MIN_FONT_SIZE, PdfFieldFillError, type FieldLayout } from './field-appearance'
@@ -160,11 +171,14 @@ const displayPath = (path: string) => `fields.${path}`
 
 function widestCharacter(font: MeasuringFont, sets: CharSet[]): string {
   const pool = sets.some((item) => item.any)
-    ? [...new Set([...REFERENCE_REPERTOIRE, ...sets.flatMap((item) => item.any ? [] : item.chars)])]
-    : [...new Set(sets.flatMap((item) => item.any ? [] : item.chars))]
+    ? [...new Set([...REFERENCE_REPERTOIRE, ...sets.flatMap((item) => (item.any ? [] : item.chars))])]
+    : [...new Set(sets.flatMap((item) => (item.any ? [] : item.chars)))]
   const drawable = pool.filter((character) => font.covers(character))
   const candidates = drawable.length > 0 ? drawable : pool
-  return candidates.reduce((best, character) => measure(font, character) > measure(font, best) ? character : best, candidates[0] ?? 'W')
+  return candidates.reduce(
+    (best, character) => (measure(font, character) > measure(font, best) ? character : best),
+    candidates[0] ?? 'W',
+  )
 }
 
 /** The allowed character nearest the allowed characters' mean width, or the typical text's character when it is allowed. */
@@ -174,8 +188,11 @@ function typicalCharacter(font: MeasuringFont, set: CharSet, position: number): 
   const drawable = set.chars.filter((character) => font.covers(character))
   const pool = drawable.length > 0 ? drawable : set.chars
   const mean = pool.reduce((total, character) => total + measure(font, character), 0) / pool.length
-  return pool.reduce((best, character) =>
-    Math.abs(measure(font, character) - mean) < Math.abs(measure(font, best) - mean) ? character : best, pool[0]!)
+  return pool.reduce(
+    (best, character) =>
+      Math.abs(measure(font, character) - mean) < Math.abs(measure(font, best) - mean) ? character : best,
+    pool[0]!,
+  )
 }
 
 /** How a source's text prints after case: unchanged, or upper-cased in the effective locale. */
@@ -192,7 +209,11 @@ function shownSet(set: CharSet, shown: Shown): CharSet {
  * The character a position takes, picked among the characters as they print
  * after case, so a character case lengthens (ß as SS) is measured as printed.
  */
-function picker(font: MeasuringFont, kind: ValueKind, shown: Shown = unchanged): (set: CharSet, position: number) => string {
+function picker(
+  font: MeasuringFont,
+  kind: ValueKind,
+  shown: Shown = unchanged,
+): (set: CharSet, position: number) => string {
   return kind === 'widest'
     ? (set) => shown(widestCharacter(font, [shownSet(set, shown)]))
     : (set, position) => shown(typicalCharacter(font, shownSet(set, shown), position))
@@ -200,7 +221,9 @@ function picker(font: MeasuringFont, kind: ValueKind, shown: Shown = unchanged):
 
 /** One set holding every character any of `sets` allows. */
 function unionSet(sets: CharSet[]): CharSet {
-  return sets.some((item) => item.any) ? ANY : { any: false, chars: [...new Set(sets.flatMap((item) => item.any ? [] : item.chars))] }
+  return sets.some((item) => item.any)
+    ? ANY
+    : { any: false, chars: [...new Set(sets.flatMap((item) => (item.any ? [] : item.chars)))] }
 }
 
 function measure(font: MeasuringFont, text: string): number {
@@ -208,11 +231,16 @@ function measure(font: MeasuringFont, text: string): number {
 }
 
 function probeOf(sets: CharSet[]): string {
-  const chars = new Set(sets.flatMap((item) => item.any ? REFERENCE_REPERTOIRE : item.chars))
+  const chars = new Set(sets.flatMap((item) => (item.any ? REFERENCE_REPERTOIRE : item.chars)))
   return [...chars].join('')
 }
 
-function textSource(path: string, field: FormField & { maxLength?: number; pattern?: string }, shown: Shown, part?: number): SourceAnalysis {
+function textSource(
+  path: string,
+  field: FormField & { maxLength?: number; pattern?: string },
+  shown: Shown,
+  part?: number,
+): SourceAnalysis {
   const declared = field.pattern ?? (field.type === 'uuid' ? UUID_PATTERN : undefined)
   const analysis = declared === undefined ? undefined : analyzePattern(declared)
   const shapeFor = (font: MeasuringFont, kind: ValueKind) => {
@@ -225,7 +253,10 @@ function textSource(path: string, field: FormField & { maxLength?: number; patte
   const maxLength = Math.min(field.maxLength ?? Infinity, shape?.maxLength ?? Infinity)
   if (maxLength === Infinity) return { kind: 'unbounded', path }
   const sets = shape?.sets ?? analysis?.sets() ?? [ANY]
-  const byPattern = shape !== undefined && shape.value !== undefined && (field.maxLength === undefined || shape.maxLength <= field.maxLength)
+  const byPattern =
+    shape !== undefined &&
+    shape.value !== undefined &&
+    (field.maxLength === undefined || shape.maxLength <= field.maxLength)
   const partLabel = part === undefined ? '' : ` (part ${part + 1})`
   const basis = byPattern ? `pattern ${declared}${partLabel}` : `maxLength ${field.maxLength}${partLabel}`
   return {
@@ -250,18 +281,30 @@ const DIGITS: CharSet = { any: false, chars: [...'0123456789'] }
 
 /** Every candidate is printed in full, so the widest is checked exactly. */
 function widest(font: MeasuringFont, candidates: readonly string[]): string {
-  return candidates.reduce((best, candidate) => measure(font, candidate) > measure(font, best) ? candidate : best, candidates[0] ?? '')
+  return candidates.reduce(
+    (best, candidate) => (measure(font, candidate) > measure(font, best) ? candidate : best),
+    candidates[0] ?? '',
+  )
 }
 
 function longestOf(candidates: readonly string[]): string {
-  return candidates.reduce((best, candidate) => [...candidate].length > [...best].length ? candidate : best, candidates[0] ?? '')
+  return candidates.reduce(
+    (best, candidate) => ([...candidate].length > [...best].length ? candidate : best),
+    candidates[0] ?? '',
+  )
 }
 
 /**
  * Every printed value is known: the widest of `printedFor(font)` by glyph
  * width, and the longest by characters, are each checked.
  */
-function listedSource(path: string, probe: readonly string[], basis: string, printedFor: (font: MeasuringFont) => readonly string[], shown: Shown): SourceAnalysis {
+function listedSource(
+  path: string,
+  probe: readonly string[],
+  basis: string,
+  printedFor: (font: MeasuringFont) => readonly string[],
+  shown: Shown,
+): SourceAnalysis {
   if (probe.length === 0) return { kind: 'other' }
   const candidates = (font: MeasuringFont) => printedFor(font).map(shown)
   return {
@@ -282,7 +325,13 @@ function listedSource(path: string, probe: readonly string[], basis: string, pri
  * each size, the options widest by glyph width and the options longest by
  * characters, each printed as `join` prints them.
  */
-function selections<T>(options: readonly T[], count: number, text: (option: T) => string, font: MeasuringFont, join: (chosen: T[]) => string): string[] {
+function selections<T>(
+  options: readonly T[],
+  count: number,
+  text: (option: T) => string,
+  font: MeasuringFont,
+  join: (chosen: T[]) => string,
+): string[] {
   const byWidth = [...options].sort((left, right) => measure(font, text(right)) - measure(font, text(left)))
   const byLength = [...options].sort((left, right) => [...text(right)].length - [...text(left)].length)
   const printed: string[] = []
@@ -294,22 +343,48 @@ function printed(result: ReturnType<Formatter['safeFormatEnum']>): string | unde
   return result.success ? result.value : undefined
 }
 
-function labelSource(path: string, field: FormField & { enum: readonly EnumOption[] }, formatter: Formatter, shown: Shown): SourceAnalysis {
+function labelSource(
+  path: string,
+  field: FormField & { enum: readonly EnumOption[] },
+  formatter: Formatter,
+  shown: Shown,
+): SourceAnalysis {
   const options = field.enum
   const labels = options.map((option) => printed(formatter.safeFormatEnum(option.value, { options })))
   if (labels.some((label) => label === undefined)) return { kind: 'other' }
   const byValue = new Map(options.map((option, index) => [option.value, labels[index]!]))
-  if (field.type === 'enum') return listedSource(path, labels as string[], 'its option labels', () => labels as string[], shown)
-  const count = Math.min(field.type === 'multiselect' ? field.max ?? options.length : 1, options.length)
+  if (field.type === 'enum')
+    return listedSource(path, labels as string[], 'its option labels', () => labels as string[], shown)
+  const count = Math.min(field.type === 'multiselect' ? (field.max ?? options.length) : 1, options.length)
   const join = (chosen: EnumOption[]) => {
     const values = chosen.map((option) => option.value)
-    return printed(formatter.safeFormatMultiselect(values, { options })) ?? values.map((value) => byValue.get(value)!).join(', ')
+    return (
+      printed(formatter.safeFormatMultiselect(values, { options })) ??
+      values.map((value) => byValue.get(value)!).join(', ')
+    )
   }
-  return listedSource(path, labels as string[], count === options.length ? 'all its option labels' : `up to ${count} of its option labels`, (font) =>
-    selections(options, count, (option) => shown(byValue.get(option.value)!), font, (chosen) => shown(join(chosen))), shown)
+  return listedSource(
+    path,
+    labels as string[],
+    count === options.length ? 'all its option labels' : `up to ${count} of its option labels`,
+    (font) =>
+      selections(
+        options,
+        count,
+        (option) => shown(byValue.get(option.value)!),
+        font,
+        (chosen) => shown(join(chosen)),
+      ),
+    shown,
+  )
 }
 
-function booleanSource(path: string, format: ValueFormat | undefined, formatter: Formatter, shown: Shown): SourceAnalysis {
+function booleanSource(
+  path: string,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+  shown: Shown,
+): SourceAnalysis {
   if (format?.boolean?.trueLabel === undefined && format?.boolean?.falseLabel === undefined) return { kind: 'other' }
   const labels = [true, false].map((value) => printed(formatter.safeFormatBoolean(value, format.boolean)))
   if (labels.some((label) => label === undefined)) return { kind: 'other' }
@@ -321,7 +396,10 @@ const EXTENSION_MAX_LENGTH = 20
 /** What a whole phone prints after its number at most: the formatter's extension label and the longest extension, every digit written 0. */
 function extensionShape(formatter: Formatter): string | undefined {
   const sample = '+12025550123'
-  const result = formatter.safeFormatPhone({ number: sample, extension: '0'.repeat(EXTENSION_MAX_LENGTH) }, { style: 'e164' })
+  const result = formatter.safeFormatPhone(
+    { number: sample, extension: '0'.repeat(EXTENSION_MAX_LENGTH) },
+    { style: 'e164' },
+  )
   return result.success ? result.value.slice(sample.length).replace(/\d/g, '0') : undefined
 }
 
@@ -331,7 +409,13 @@ function extensionShape(formatter: Formatter): string | undefined {
  * any plan under `international` and `e164`, which print one. A whole phone
  * adds its extension; a `number` member does not.
  */
-function phoneSource(path: string, format: ValueFormat | undefined, formatter: Formatter, withExtension: boolean, shown: Shown): SourceAnalysis {
+function phoneSource(
+  path: string,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+  withExtension: boolean,
+  shown: Shown,
+): SourceAnalysis {
   const style = format?.phone?.style
   if (style === undefined) return { kind: 'other' }
   const region = style === 'national' || style === 'digits' ? format?.phone?.region : undefined
@@ -339,7 +423,8 @@ function phoneSource(path: string, format: ValueFormat | undefined, formatter: F
   const extension = withExtension ? extensionShape(formatter) : ''
   if (!number || extension === undefined) return { kind: 'other' }
   const shape = `${number}${extension}`
-  const plan = style === 'e164' ? 'any E.164 number' : region === undefined ? 'any numbering plan' : `the ${region} numbering plan`
+  const plan =
+    style === 'e164' ? 'any E.164 number' : region === undefined ? 'any numbering plan' : `the ${region} numbering plan`
   return {
     kind: 'bounded',
     source: {
@@ -373,36 +458,71 @@ function amountCandidates(min: number, max: number, fraction: number): number[] 
 
 function widenDigits(font: MeasuringFont, text: string): string {
   const wide = widestCharacter(font, [DIGITS])
-  return text.replace(/\d/g, (digit) => measure(font, digit) < measure(font, wide) ? wide : digit)
+  return text.replace(/\d/g, (digit) => (measure(font, digit) < measure(font, wide) ? wide : digit))
 }
 
-function amountSource(path: string, field: FormField, format: ValueFormat | undefined, formatter: Formatter, shown: Shown): SourceAnalysis {
+function amountSource(
+  path: string,
+  field: FormField,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+  shown: Shown,
+): SourceAnalysis {
   if (field.type !== 'number' && field.type !== 'money') return { kind: 'other' }
   if (field.type === 'money' && field.currency === undefined) return { kind: 'other' }
   const { min, max } = field
   if (min === undefined || max === undefined) {
-    return { kind: 'unbounded', path, bound: min === undefined && max === undefined ? 'min or max' : min === undefined ? 'min' : 'max' }
+    return {
+      kind: 'unbounded',
+      path,
+      bound: min === undefined && max === undefined ? 'min or max' : min === undefined ? 'min' : 'max',
+    }
   }
   if (min > max) return { kind: 'other' }
   const fraction = field.type === 'number' && field.step !== undefined ? stepDecimals(field.step) : FRACTION_PROBE
-  const results = amountCandidates(min, max, fraction).map((amount) => field.type === 'money'
-    ? formatter.safeFormatMoney({ amount, currency: field.currency! }, format?.money)
-    : formatter.safeFormatNumber(amount))
+  const results = amountCandidates(min, max, fraction).map((amount) =>
+    field.type === 'money'
+      ? formatter.safeFormatMoney({ amount, currency: field.currency! }, format?.money)
+      : formatter.safeFormatNumber(amount),
+  )
   const texts = results.map(printed)
   if (texts.some((text) => text === undefined)) return { kind: 'other' }
   const values = [...new Set(texts as string[])]
-  return listedSource(path, values, `min ${min} and max ${max}`, (font) => values.map((text) => widenDigits(font, text)), shown)
+  return listedSource(
+    path,
+    values,
+    `min ${min} and max ${max}`,
+    (font) => values.map((text) => widenDigits(font, text)),
+    shown,
+  )
 }
 
-function choiceSource(path: string, field: FormField, format: ValueFormat | undefined, formatter: Formatter, shown: Shown): SourceAnalysis {
+function choiceSource(
+  path: string,
+  field: FormField,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+  shown: Shown,
+): SourceAnalysis {
   if (field.type === 'boolean') return booleanSource(path, format, formatter, shown)
   if (field.type === 'phone') return phoneSource(path, format, formatter, true, shown)
   if (field.type !== 'enum' && field.type !== 'multiselect') return { kind: 'other' }
   if (format?.choice?.display === 'label') return labelSource(path, field, formatter, shown)
   const values = field.enum.map((option) => String(option.value))
   const count = field.type === 'multiselect' ? Math.min(field.max ?? values.length, values.length) : 1
-  const basis = field.type === 'enum' ? 'its widest option value' : count === values.length ? 'all its option values' : `its ${count} widest option values`
-  return listedSource(path, values, basis, (font) => selections(values, count, shown, font, (chosen) => chosen.map(shown).join(', ')), shown)
+  const basis =
+    field.type === 'enum'
+      ? 'its widest option value'
+      : count === values.length
+        ? 'all its option values'
+        : `its ${count} widest option values`
+  return listedSource(
+    path,
+    values,
+    basis,
+    (font) => selections(values, count, shown, font, (chosen) => chosen.map(shown).join(', ')),
+    shown,
+  )
 }
 
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz']
@@ -411,7 +531,10 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz']
 function slotSet(slot: MaskSlot, shown: Shown): CharSet {
   if (slot.kind === 'literal') return { any: false, chars: [shown(slot.char)] }
   const digits = DIGITS.any ? [] : DIGITS.chars
-  return shownSet({ any: false, chars: slot.token === '#' ? digits : slot.token === '@' ? LETTERS : [...digits, ...LETTERS] }, shown)
+  return shownSet(
+    { any: false, chars: slot.token === '#' ? digits : slot.token === '@' ? LETTERS : [...digits, ...LETTERS] },
+    shown,
+  )
 }
 
 function maskSource(path: string, mask: string, printed: boolean, shown: Shown, part?: number): SourceAnalysis {
@@ -477,39 +600,59 @@ function unitDigits(field: FormField | undefined): number | undefined {
  * `phone.region`'s plan, else of the field's `countryCode` plan, else of any
  * plan, for `nationalNumber`; the field's `max` for money `units`.
  */
-function partDigits(form: Form, path: string, part: ValuePart, format: ValueFormat | undefined, formatter: Formatter): { digits: number; basis: string } | 'unbounded' | undefined {
+function partDigits(
+  form: Form,
+  path: string,
+  part: ValuePart,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+): { digits: number; basis: string } | 'unbounded' | undefined {
   switch (part) {
-    case 'year': return { digits: 4, basis: 'its four-digit year' }
+    case 'year':
+      return { digits: 4, basis: 'its four-digit year' }
     case 'month':
-    case 'day': return { digits: 2, basis: `its two-digit ${part}` }
-    case 'cents': return { digits: 2, basis: 'its two-digit cents' }
-    case 'areaCode': return { digits: 3, basis: 'its three-digit area code' }
-    case 'subscriberNumber': return { digits: 7, basis: 'its seven-digit subscriber number' }
+    case 'day':
+      return { digits: 2, basis: `its two-digit ${part}` }
+    case 'cents':
+      return { digits: 2, basis: 'its two-digit cents' }
+    case 'areaCode':
+      return { digits: 3, basis: 'its three-digit area code' }
+    case 'subscriberNumber':
+      return { digits: 7, basis: 'its seven-digit subscriber number' }
     case 'countryCode': {
       const region = format?.phone?.region
       const code = region === undefined ? undefined : formatter.providers.phone?.callingCode(region)
-      if (code !== undefined) return { digits: code.length, basis: `the country calling code of the ${region} numbering plan` }
+      if (code !== undefined)
+        return { digits: code.length, basis: `the country calling code of the ${region} numbering plan` }
       const fieldCode = phoneCountryCode(form, path)
       return fieldCode === undefined
         ? { digits: 3, basis: 'a country calling code of up to three digits' }
         : { digits: fieldCode.length, basis: `its countryCode ${fieldCode}` }
     }
-    case 'extension': return { digits: EXTENSION_MAX_LENGTH, basis: `an extension of ${EXTENSION_MAX_LENGTH} digits` }
+    case 'extension':
+      return { digits: EXTENSION_MAX_LENGTH, basis: `an extension of ${EXTENSION_MAX_LENGTH} digits` }
     case 'nationalNumber': {
       const phone = formatter.providers.phone
       const region = format?.phone?.region
       if (region !== undefined) {
         const longest = phone?.longest('digits', region)
-        return longest ? { digits: longest.length, basis: `the longest national number of the ${region} numbering plan` } : undefined
+        return longest
+          ? { digits: longest.length, basis: `the longest national number of the ${region} numbering plan` }
+          : undefined
       }
       const code = phoneCountryCode(form, path)
-      const plan = code === undefined ? [] : Object.keys(COUNTRY_CODES).filter((candidate) => phone?.callingCode(candidate) === code)
+      const plan =
+        code === undefined
+          ? []
+          : Object.keys(COUNTRY_CODES).filter((candidate) => phone?.callingCode(candidate) === code)
       if (plan.length > 0) {
         const digits = Math.max(...plan.map((candidate) => phone?.longest('digits', candidate).length ?? 0))
         if (digits > 0) return { digits, basis: `the longest national number of the +${code} numbering plan` }
       }
       const longest = phone?.longest('digits')
-      return longest ? { digits: longest.length, basis: 'the longest national number of any numbering plan' } : undefined
+      return longest
+        ? { digits: longest.length, basis: 'the longest national number of any numbering plan' }
+        : undefined
     }
     case 'units': {
       const digits = unitDigits(fieldDefinition(form, path))
@@ -524,7 +667,13 @@ function phoneCountryCode(form: Form, path: string): string | undefined {
 }
 
 /** A part prints plain digits: as many as the part holds at most, each the widest digit. */
-function partSource(form: Form, path: string, part: ValuePart, format: ValueFormat | undefined, formatter: Formatter): SourceAnalysis {
+function partSource(
+  form: Form,
+  path: string,
+  part: ValuePart,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+): SourceAnalysis {
   const bound = partDigits(form, path, part, format, formatter)
   if (bound === undefined) return { kind: 'other' }
   if (bound === 'unbounded') return { kind: 'unbounded', path, bound: 'max' }
@@ -550,38 +699,73 @@ function phoneNumberMember(form: Form, path: string): FormField | undefined {
 function countrySource(path: string, display: 'code' | 'name', formatter: Formatter, shown: Shown): SourceAnalysis {
   const codes = Object.keys(COUNTRY_CODES)
   const printed = display === 'name' ? codes.map((code) => countryName(code, formatter.locale)) : codes
-  return listedSource(path, printed, display === 'name' ? `every country name in ${formatter.locale}` : 'every country code', () => printed, shown)
+  return listedSource(
+    path,
+    printed,
+    display === 'name' ? `every country name in ${formatter.locale}` : 'every country code',
+    () => printed,
+    shown,
+  )
 }
 
-function regionSource(path: string, country: string | undefined, display: 'code' | 'name' | 'full', formatter: Formatter, shown: Shown): SourceAnalysis {
+function regionSource(
+  path: string,
+  country: string | undefined,
+  display: 'code' | 'name' | 'full',
+  formatter: Formatter,
+  shown: Shown,
+): SourceAnalysis {
   const regions = formatter.providers.regions
   if (!regions) return { kind: 'other' }
   const pool = country === undefined ? regions.subdivisions : subdivisionsOf(country, regions)
   const printed = pool.map((subdivision) => displayRegion(subdivision.code, display, regions))
   const noun = { code: 'code', name: 'name', full: 'full code' }[display]
-  return listedSource(path, printed, `every subdivision ${noun}${country === undefined ? '' : ` of ${country}`}`, () => printed, shown)
+  return listedSource(
+    path,
+    printed,
+    `every subdivision ${noun}${country === undefined ? '' : ` of ${country}`}`,
+    () => printed,
+    shown,
+  )
 }
 
-function addressMemberSource(form: Form, path: string, format: ValueFormat | undefined, formatter: Formatter, shown: Shown): SourceAnalysis {
+function addressMemberSource(
+  form: Form,
+  path: string,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+  shown: Shown,
+): SourceAnalysis {
   const segments = pathSegments(path)
   const member = segments.at(-1)
   if (fieldDefinition(form, segments.slice(0, -1).join('.'))?.type !== 'address') return { kind: 'other' }
   if (member === 'country' && format?.country) return countrySource(path, format.country.display, formatter, shown)
-  if (member === 'region' && format?.region) return regionSource(path, undefined, format.region.display, formatter, shown)
+  if (member === 'region' && format?.region)
+    return regionSource(path, undefined, format.region.display, formatter, shown)
   return { kind: 'other' }
 }
 
 /** What one binding path fills a text field with. */
-function analyzeSource(form: Form, { path, qualifier }: PdfBindingPart, format: ValueFormat | undefined, formatter: Formatter, casing: BindingCase): SourceAnalysis {
+function analyzeSource(
+  form: Form,
+  { path, qualifier }: PdfBindingPart,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+  casing: BindingCase,
+): SourceAnalysis {
   const field = fieldDefinition(form, path)
   if (!field) {
     if (qualifier !== undefined) return { kind: 'other' }
     const phone = phoneNumberMember(form, path)
-    return phone ? phoneSource(path, format, formatter, false, shownFor(casing, 'phone')) : addressMemberSource(form, path, format, formatter, shownFor(casing, 'address'))
+    return phone
+      ? phoneSource(path, format, formatter, false, shownFor(casing, 'phone'))
+      : addressMemberSource(form, path, format, formatter, shownFor(casing, 'address'))
   }
   const shown = shownFor(casing, field.type)
-  if (qualifier === undefined && field.type === 'country') return countrySource(path, format?.country?.display ?? 'code', formatter, shown)
-  if (qualifier === undefined && field.type === 'region') return regionSource(path, field.country, format?.region?.display ?? 'full', formatter, shown)
+  if (qualifier === undefined && field.type === 'country')
+    return countrySource(path, format?.country?.display ?? 'code', formatter, shown)
+  if (qualifier === undefined && field.type === 'region')
+    return regionSource(path, field.country, format?.region?.display ?? 'full', formatter, shown)
   if (qualifier !== undefined) {
     // A qualifier on a boolean, choice, or list field tests a value, which fills a checkbox.
     if (!TEXT_TYPES.has(field.type)) return { kind: 'other' }
@@ -599,7 +783,12 @@ function analyzeSource(form: Form, { path, qualifier }: PdfBindingPart, format: 
 }
 
 /** The binding's text and each text it can print, or undefined when it is not checked. */
-function analyzeBinding(form: Form, value: BindingValue, format: LayerFormat | undefined, formatter: Formatter): { binding: string; prints: BindingPrint[] } | undefined {
+function analyzeBinding(
+  form: Form,
+  value: BindingValue,
+  format: LayerFormat | undefined,
+  formatter: Formatter,
+): { binding: string; prints: BindingPrint[] } | undefined {
   const parsed = parseBinding(value)
   const effective = mergeFormats(format, parsed.format)
   const localized = formatterFor(formatter, effective)
@@ -609,9 +798,16 @@ function analyzeBinding(form: Form, value: BindingValue, format: LayerFormat | u
     layer: !bindingSets && format?.case === 'upper',
     binding: bindingSets && parsed.format?.case === 'upper',
   }
-  const partOrValue = (source: PdfBindingPart, part: ValuePart | undefined, sourceFormat: ValueFormat | undefined, sourceFormatter: Formatter): SourceAnalysis => {
+  const partOrValue = (
+    source: PdfBindingPart,
+    part: ValuePart | undefined,
+    sourceFormat: ValueFormat | undefined,
+    sourceFormatter: Formatter,
+  ): SourceAnalysis => {
     if (part === undefined) return analyzeSource(form, source, sourceFormat, sourceFormatter, casing)
-    return bindingDeclaration(form, source.source) ? partSource(form, source.path, part, sourceFormat, sourceFormatter) : { kind: 'other' }
+    return bindingDeclaration(form, source.source)
+      ? partSource(form, source.path, part, sourceFormat, sourceFormatter)
+      : { kind: 'other' }
   }
   let prints: BindingPrint[]
   if (parsed.template) {
@@ -631,12 +827,18 @@ function analyzeBinding(form: Form, value: BindingValue, format: LayerFormat | u
         template: true,
         text: (values) => {
           let next = 0
-          return pieces.map((piece) => 'text' in piece ? own(piece.text) : values[next++]).join('')
+          return pieces.map((piece) => ('text' in piece ? own(piece.text) : values[next++])).join('')
         },
       }
     })
   } else {
-    prints = [{ sources: parsed.parts.map((source) => partOrValue(source, parsed.part, effective, localized)), template: false, text: (values) => values.join('') }]
+    prints = [
+      {
+        sources: parsed.parts.map((source) => partOrValue(source, parsed.part, effective, localized)),
+        template: false,
+        text: (values) => values.join(''),
+      },
+    ]
   }
   if (prints.some((print) => print.sources.some((source) => source.kind === 'other'))) return undefined
   return { binding: parsed.path, prints }
@@ -657,15 +859,24 @@ function printedValue(print: BindingPrint<BoundSource>, text: string, kind: Valu
     : `the ${chosen} value ${paths[0]} accepts under ${sources[0]!.basis} (${length} characters${shown})`
 }
 
-function fitFailure(field: AcroField, binding: string, print: BindingPrint<BoundSource>, layout: FieldLayout, text: string, kind: ValueKind, error: PdfFieldFillError): PdfBindingFitIssue | undefined {
+function fitFailure(
+  field: AcroField,
+  binding: string,
+  print: BindingPrint<BoundSource>,
+  layout: FieldLayout,
+  text: string,
+  kind: ValueKind,
+  error: PdfFieldFillError,
+): PdfBindingFitIssue | undefined {
   if (error.reason !== 'overflow' && error.reason !== 'comb-length') return undefined
   const length = [...text].length
   const paths = print.sources.map((source) => displayPath(source.path))
   const what = printedValue(print, text, kind, error.reason === 'comb-length' ? 'longest' : undefined)
-  const message = error.reason === 'comb-length'
-    ? `${what} has more characters than the field's ${error.limit} comb boxes`
-    : `${what} does not fit the ${describe(layout)} at the minimum size of ${format(error.limit ?? MIN_FONT_SIZE)} pt` +
-      (kind === 'widest' ? '; a typical value fits, but one made mostly of wide letters such as W does not' : '')
+  const message =
+    error.reason === 'comb-length'
+      ? `${what} has more characters than the field's ${error.limit} comb boxes`
+      : `${what} does not fit the ${describe(layout)} at the minimum size of ${format(error.limit ?? MIN_FONT_SIZE)} pt` +
+        (kind === 'widest' ? '; a typical value fits, but one made mostly of wide letters such as W does not' : '')
   return {
     field: field.name,
     binding,
@@ -679,7 +890,14 @@ function fitFailure(field: AcroField, binding: string, print: BindingPrint<Bound
   }
 }
 
-function maxLengthFailure(field: AcroField, binding: string, print: BindingPrint<BoundSource>, text: string, kind: ValueKind, maxLength: number): PdfBindingFitIssue {
+function maxLengthFailure(
+  field: AcroField,
+  binding: string,
+  print: BindingPrint<BoundSource>,
+  text: string,
+  kind: ValueKind,
+  maxLength: number,
+): PdfBindingFitIssue {
   const length = [...text].length
   return {
     field: field.name,
@@ -704,15 +922,29 @@ function maxLengthFailure(field: AcroField, binding: string, print: BindingPrint
  * @throws {PdfFontError} when the layer's font cannot be read.
  * @throws {PdfBindingSyntaxError} when a binding cannot be parsed.
  */
-export async function checkPdfBindingFit({ template, form, bindings, layerFont, standardFont, format, formatter = defaultFormatter }: CheckPdfBindingFitOptions): Promise<PdfBindingFitIssue[]> {
+export async function checkPdfBindingFit({
+  template,
+  form,
+  bindings,
+  layerFont,
+  standardFont,
+  format,
+  formatter = defaultFormatter,
+}: CheckPdfBindingFitOptions): Promise<PdfBindingFitIssue[]> {
   const model = await PdfModel.load(template)
   const acro = acroFields(model)
   if (!acro) return []
-  const fonts = PdfFontSet.create(model, { layerFont, ...(standardFont && { standard: standardFont }), fieldFonts: bindingFonts(bindings) })
+  const fonts = PdfFontSet.create(model, {
+    layerFont,
+    ...(standardFont && { standard: standardFont }),
+    fieldFonts: bindingFonts(bindings),
+  })
   const byName = new Map(acro.fields.map((field) => [field.name, field]))
   const entries: [string, BindingValue][] = bindings
     ? Object.entries(bindings)
-    : Object.entries(form.fields ?? {}).filter(([, field]) => field.type !== 'fieldset').map(([name]) => [name, name])
+    : Object.entries(form.fields ?? {})
+        .filter(([, field]) => field.type !== 'fieldset')
+        .map(([name]) => [name, name])
 
   const issues: PdfBindingFitIssue[] = []
   for (const [name, value] of entries) {
@@ -727,7 +959,9 @@ export async function checkPdfBindingFit({ template, form, bindings, layerFont, 
       .filter((layout): layout is NonNullable<typeof layout> => layout !== undefined)
     if (layouts.length === 0) continue
 
-    const unbounded = prints.flatMap((print) => print.sources).filter((source): source is Extract<SourceAnalysis, { kind: 'unbounded' }> => source.kind === 'unbounded')
+    const unbounded = prints
+      .flatMap((print) => print.sources)
+      .filter((source): source is Extract<SourceAnalysis, { kind: 'unbounded' }> => source.kind === 'unbounded')
     if (unbounded.length > 0) {
       const paths = [...new Set(unbounded.map((source) => displayPath(source.path)))]
       issues.push({
@@ -741,10 +975,12 @@ export async function checkPdfBindingFit({ template, form, bindings, layerFont, 
       continue
     }
 
-    const bounded = prints.map((print): BindingPrint<BoundSource> => ({
-      ...print,
-      sources: print.sources.map((source) => (source as Extract<SourceAnalysis, { kind: 'bounded' }>).source),
-    }))
+    const bounded = prints.map(
+      (print): BindingPrint<BoundSource> => ({
+        ...print,
+        sources: print.sources.map((source) => (source as Extract<SourceAnalysis, { kind: 'bounded' }>).source),
+      }),
+    )
     const failed = (): PdfBindingFitIssue | undefined => {
       for (const print of bounded) {
         for (const layout of layouts) {
@@ -760,7 +996,13 @@ export async function checkPdfBindingFit({ template, form, bindings, layerFont, 
   return issues
 }
 
-function checkLayout(fonts: PdfFontSet, field: AcroField, binding: string, print: BindingPrint<BoundSource>, layout: FieldLayout & { appearance: { fontName?: string } }): PdfBindingFitIssue | undefined {
+function checkLayout(
+  fonts: PdfFontSet,
+  field: AcroField,
+  binding: string,
+  print: BindingPrint<BoundSource>,
+  layout: FieldLayout & { appearance: { fontName?: string } },
+): PdfBindingFitIssue | undefined {
   const { sources } = print
   let chosen: MeasuringFont
   try {
@@ -774,10 +1016,15 @@ function checkLayout(fonts: PdfFontSet, field: AcroField, binding: string, print
   const exact = sources.every((source) => source.exact)
   const checks: { kind: ValueKind; text: string }[] = [
     { kind: 'typical', text: printedText(print, (source) => source.value(chosen, 'typical')) },
-    ...(exact ? [] : [{ kind: 'widest' as const, text: printedText(print, (source) => source.value(chosen, 'widest')) }]),
+    ...(exact
+      ? []
+      : [{ kind: 'widest' as const, text: printedText(print, (source) => source.value(chosen, 'widest')) }]),
   ]
   if (sources.some((source) => source.longest)) {
-    checks.push({ kind: exact ? 'typical' : 'widest', text: printedText(print, (source) => source.longest?.(chosen) ?? source.value(chosen, 'widest')) })
+    checks.push({
+      kind: exact ? 'typical' : 'widest',
+      text: printedText(print, (source) => source.longest?.(chosen) ?? source.value(chosen, 'widest')),
+    })
   }
   for (const { kind, text } of checks) {
     try {
@@ -789,6 +1036,11 @@ function checkLayout(fonts: PdfFontSet, field: AcroField, binding: string, print
   }
   const maxLength = field.maxLength
   if (layout.comb !== undefined || maxLength === undefined || maxLength <= 0) return undefined
-  const longest = checks.reduce((best, check) => [...check.text].length > [...best.text].length ? check : best, checks[0]!)
-  return [...longest.text].length > maxLength ? maxLengthFailure(field, binding, print, longest.text, longest.kind, maxLength) : undefined
+  const longest = checks.reduce(
+    (best, check) => ([...check.text].length > [...best.text].length ? check : best),
+    checks[0]!,
+  )
+  return [...longest.text].length > maxLength
+    ? maxLengthFailure(field, binding, print, longest.text, longest.kind, maxLength)
+    : undefined
 }

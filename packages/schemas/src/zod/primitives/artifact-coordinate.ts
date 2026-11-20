@@ -1,4 +1,4 @@
-import { ARTIFACT_VERSION_PATTERN } from './version';
+import { ARTIFACT_VERSION_PATTERN } from './version'
 
 /**
  * Artifact coordinates
@@ -31,20 +31,20 @@ import { ARTIFACT_VERSION_PATTERN } from './version';
  * Lowercase letters and digits with single hyphens between them, the
  * platform's slug rule.
  */
-export const SEGMENT_SOURCE = '[a-z0-9](?:[a-z0-9]|-[a-z0-9])*';
+export const SEGMENT_SOURCE = '[a-z0-9](?:[a-z0-9]|-[a-z0-9])*'
 
 /**
  * A whole string that is one coordinate segment. It is the rule for an org, a
  * repo, and an artifact name in a registry: a platform coordinate and a file
  * registry manifest both name an artifact with it.
  */
-export const COORDINATE_SEGMENT_PATTERN = new RegExp(`^${SEGMENT_SOURCE}$`);
+export const COORDINATE_SEGMENT_PATTERN = new RegExp(`^${SEGMENT_SOURCE}$`)
 
 /** The edition selector for the artifact's current edition. */
-export const CURRENT_EDITION = 'current';
+export const CURRENT_EDITION = 'current'
 
 /** The version selector for an edition's latest version. */
-export const LATEST_VERSION = 'latest';
+export const LATEST_VERSION = 'latest'
 
 /**
  * Words an edition key may not be. `current` and `latest` are selectors;
@@ -52,11 +52,11 @@ export const LATEST_VERSION = 'latest';
  * coordinate or URL (`@org/repo/w-9/editions`), so a key equal to one of
  * them could not be told apart from it.
  */
-export const RESERVED_EDITION_KEYS = ['current', 'latest', 'editions', 'tags', 'diff'] as const;
+export const RESERVED_EDITION_KEYS = ['current', 'latest', 'editions', 'tags', 'diff'] as const
 
 /** Whether a string is one of the reserved words an edition key may not be. */
 export function isReservedEditionKey(value: string): boolean {
-	return (RESERVED_EDITION_KEYS as readonly string[]).includes(value);
+  return (RESERVED_EDITION_KEYS as readonly string[]).includes(value)
 }
 
 /**
@@ -68,28 +68,28 @@ export function isReservedEditionKey(value: string): boolean {
  * `RESERVED_EDITION_KEYS`. It never contains a dot, so it can never be
  * mistaken for a version.
  */
-export const EDITION_KEY_PATTERN = /^[a-z0-9]([a-z0-9]|-[a-z0-9])*$/;
+export const EDITION_KEY_PATTERN = /^[a-z0-9]([a-z0-9]|-[a-z0-9])*$/
 
 /** The longest edition key. */
-export const EDITION_KEY_MAX_LENGTH = 64;
+export const EDITION_KEY_MAX_LENGTH = 64
 
 /**
  * Edition key pattern for schemas: `EDITION_KEY_PATTERN` that also refuses
  * the reserved words, so exported JSON Schema enforces them too.
  */
 export const EDITION_KEY_SCHEMA_PATTERN = new RegExp(
-	`^(?!(?:${RESERVED_EDITION_KEYS.join('|')})$)${EDITION_KEY_PATTERN.source.slice(1)}`,
-);
+  `^(?!(?:${RESERVED_EDITION_KEYS.join('|')})$)${EDITION_KEY_PATTERN.source.slice(1)}`,
+)
 
-const unanchored = (pattern: RegExp) => pattern.source.slice(1, -1);
+const unanchored = (pattern: RegExp) => pattern.source.slice(1, -1)
 
-const ADDRESS_SOURCE = `@?${SEGMENT_SOURCE}/${SEGMENT_SOURCE}/${SEGMENT_SOURCE}`;
+const ADDRESS_SOURCE = `@?${SEGMENT_SOURCE}/${SEGMENT_SOURCE}/${SEGMENT_SOURCE}`
 
 /**
  * The version position of a coordinate: a SemVer version, or the selector
  * `latest`. It follows the `@` that ends the address or the edition.
  */
-export const VERSION_SOURCE = `${LATEST_VERSION}|${unanchored(ARTIFACT_VERSION_PATTERN)}`;
+export const VERSION_SOURCE = `${LATEST_VERSION}|${unanchored(ARTIFACT_VERSION_PATTERN)}`
 
 /**
  * The edition position of a coordinate: an edition key of at most
@@ -98,17 +98,17 @@ export const VERSION_SOURCE = `${LATEST_VERSION}|${unanchored(ARTIFACT_VERSION_P
  * end of the coordinate.
  */
 export const EDITION_SOURCE = [
-	`(?!(?:${RESERVED_EDITION_KEYS.filter((key) => key !== CURRENT_EDITION).join('|')})(?:@|$))`,
-	`(?=[a-z0-9-]{1,${EDITION_KEY_MAX_LENGTH}}(?:@|$))`,
-	unanchored(EDITION_KEY_PATTERN),
-].join('');
+  `(?!(?:${RESERVED_EDITION_KEYS.filter((key) => key !== CURRENT_EDITION).join('|')})(?:@|$))`,
+  `(?=[a-z0-9-]{1,${EDITION_KEY_MAX_LENGTH}}(?:@|$))`,
+  unanchored(EDITION_KEY_PATTERN),
+].join('')
 
 /**
  * An artifact address with no edition and no version: `@org/repo/name`. The
  * exported patterns use no named groups, so JSON Schema validators in other
  * languages accept them.
  */
-export const ARTIFACT_ADDRESS_PATTERN = new RegExp(`^${ADDRESS_SOURCE}$`);
+export const ARTIFACT_ADDRESS_PATTERN = new RegExp(`^${ADDRESS_SOURCE}$`)
 
 /**
  * A full coordinate: `@org/repo/name`, an optional `/edition` (a key or
@@ -116,23 +116,23 @@ export const ARTIFACT_ADDRESS_PATTERN = new RegExp(`^${ADDRESS_SOURCE}$`);
  * accepts exactly the strings `parseArtifactCoordinate` parses.
  */
 export const ARTIFACT_COORDINATE_PATTERN = new RegExp(
-	`^${ADDRESS_SOURCE}(?:/(?:${EDITION_SOURCE}))?(?:@(?:${VERSION_SOURCE}))?$`,
-);
+  `^${ADDRESS_SOURCE}(?:/(?:${EDITION_SOURCE}))?(?:@(?:${VERSION_SOURCE}))?$`,
+)
 
 /** The coordinate pattern with named parts, for parsing only. */
 const COORDINATE_PARTS = new RegExp(
-	`^@?(?<org>${SEGMENT_SOURCE})/(?<repo>${SEGMENT_SOURCE})/(?<name>${SEGMENT_SOURCE})(?:/(?<edition>${EDITION_SOURCE}))?(?:@(?<version>${VERSION_SOURCE}))?$`,
-);
+  `^@?(?<org>${SEGMENT_SOURCE})/(?<repo>${SEGMENT_SOURCE})/(?<name>${SEGMENT_SOURCE})(?:/(?<edition>${EDITION_SOURCE}))?(?:@(?<version>${VERSION_SOURCE}))?$`,
+)
 
 /** The parts of an artifact coordinate. */
 export interface ArtifactCoordinate {
-	readonly org: string;
-	readonly repo: string;
-	readonly name: string;
-	/** An edition key. Omitted: the artifact's current edition. */
-	readonly edition?: string;
-	/** A SemVer version. Omitted: the latest version of the edition. */
-	readonly version?: string;
+  readonly org: string
+  readonly repo: string
+  readonly name: string
+  /** An edition key. Omitted: the artifact's current edition. */
+  readonly edition?: string
+  /** A SemVer version. Omitted: the latest version of the edition. */
+  readonly version?: string
 }
 
 /**
@@ -142,24 +142,24 @@ export interface ArtifactCoordinate {
  * coordinate.
  */
 export function parseArtifactCoordinate(value: string): ArtifactCoordinate | undefined {
-	const match = COORDINATE_PARTS.exec(value);
-	if (!match) return undefined;
-	const { org, repo, name, edition, version } = match.groups as {
-		org: string;
-		repo: string;
-		name: string;
-		edition?: string;
-		version?: string;
-	};
-	if (edition !== undefined && edition !== CURRENT_EDITION && isReservedEditionKey(edition)) return undefined;
-	if (edition !== undefined && edition.length > EDITION_KEY_MAX_LENGTH) return undefined;
-	return {
-		org,
-		repo,
-		name,
-		...(edition !== undefined && edition !== CURRENT_EDITION && { edition }),
-		...(version !== undefined && version !== LATEST_VERSION && { version }),
-	};
+  const match = COORDINATE_PARTS.exec(value)
+  if (!match) return undefined
+  const { org, repo, name, edition, version } = match.groups as {
+    org: string
+    repo: string
+    name: string
+    edition?: string
+    version?: string
+  }
+  if (edition !== undefined && edition !== CURRENT_EDITION && isReservedEditionKey(edition)) return undefined
+  if (edition !== undefined && edition.length > EDITION_KEY_MAX_LENGTH) return undefined
+  return {
+    org,
+    repo,
+    name,
+    ...(edition !== undefined && edition !== CURRENT_EDITION && { edition }),
+    ...(version !== undefined && version !== LATEST_VERSION && { version }),
+  }
 }
 
 /**
@@ -168,9 +168,9 @@ export function parseArtifactCoordinate(value: string): ArtifactCoordinate | und
  * written, so a formatted coordinate names only what it was given.
  */
 export function formatArtifactCoordinate(coordinate: ArtifactCoordinate): string {
-	const edition = coordinate.edition === undefined ? '' : `/${coordinate.edition}`;
-	const version = coordinate.version === undefined ? '' : `@${coordinate.version}`;
-	return `@${coordinate.org}/${coordinate.repo}/${coordinate.name}${edition}${version}`;
+  const edition = coordinate.edition === undefined ? '' : `/${coordinate.edition}`
+  const version = coordinate.version === undefined ? '' : `@${coordinate.version}`
+  return `@${coordinate.org}/${coordinate.repo}/${coordinate.name}${edition}${version}`
 }
 
 /**
@@ -178,10 +178,10 @@ export function formatArtifactCoordinate(coordinate: ArtifactCoordinate): string
  * registry path: an edition key, or the selector `current`.
  */
 export function isEditionSelector(value: string): boolean {
-	return (
-		value === CURRENT_EDITION ||
-		(value.length <= EDITION_KEY_MAX_LENGTH && EDITION_KEY_PATTERN.test(value) && !isReservedEditionKey(value))
-	);
+  return (
+    value === CURRENT_EDITION ||
+    (value.length <= EDITION_KEY_MAX_LENGTH && EDITION_KEY_PATTERN.test(value) && !isReservedEditionKey(value))
+  )
 }
 
 /**
@@ -189,5 +189,5 @@ export function isEditionSelector(value: string): boolean {
  * version, or the selector `latest`.
  */
 export function isVersionSelector(value: string): boolean {
-	return value === LATEST_VERSION || ARTIFACT_VERSION_PATTERN.test(value);
+  return value === LATEST_VERSION || ARTIFACT_VERSION_PATTERN.test(value)
 }

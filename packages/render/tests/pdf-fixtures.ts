@@ -32,9 +32,8 @@ export function assemblePdf(objects: FixtureObject[], trailerEntries = ''): Uint
   let xref = `xref\n0 ${size}\n0000000000 65535 f \n`
   for (let id = 1; id < size; id += 1) {
     const objectOffset = offsets.get(id)
-    xref += objectOffset === undefined
-      ? '0000000000 00000 f \n'
-      : `${String(objectOffset).padStart(10, '0')} 00000 n \n`
+    xref +=
+      objectOffset === undefined ? '0000000000 00000 f \n' : `${String(objectOffset).padStart(10, '0')} 00000 n \n`
   }
   xref += `trailer\n<< /Size ${size} /Root 1 0 R${trailerEntries} >>\nstartxref\n${xrefOffset}\n%%EOF\n`
   chunks.push(encoder.encode(xref))
@@ -73,12 +72,15 @@ export function compressedCheckboxPdf(names: string[]): Uint8Array {
   })
   const bodies: string[] = []
   let bodyOffset = 0
-  const header = fieldObjects.map(({ id, body }) => {
-    const pair = `${id} ${bodyOffset}`
-    bodies.push(body)
-    bodyOffset += encoder.encode(`${body} `).length
-    return pair
-  }).join(' ') + ' '
+  const header =
+    fieldObjects
+      .map(({ id, body }) => {
+        const pair = `${id} ${bodyOffset}`
+        bodies.push(body)
+        bodyOffset += encoder.encode(`${body} `).length
+        return pair
+      })
+      .join(' ') + ' '
   const objectStream = encoder.encode(header + bodies.join(' ') + ' ')
   const compressedObjectStream = deflateSync(objectStream)
   const fields = fieldObjects.map(({ id }) => `${id} 0 R`).join(' ')
@@ -160,9 +162,11 @@ export function acroFieldsPdf(fields: FixtureField[], form: FixtureForm = {}): U
       field.maxLen === undefined ? '' : `/MaxLen ${field.maxLen}`,
       field.options === undefined
         ? ''
-        : `/Opt [${field.options.map((option) => Array.isArray(option)
-          ? `[${literal(option[0])} ${literal(option[1])}]`
-          : literal(option)).join(' ')}]`,
+        : `/Opt [${field.options
+            .map((option) =>
+              Array.isArray(option) ? `[${literal(option[0])} ${literal(option[1])}]` : literal(option),
+            )
+            .join(' ')}]`,
     ].filter(Boolean)
     return { id: index + 4, body: `<< ${entries.join(' ')} >>` }
   })
@@ -170,21 +174,35 @@ export function acroFieldsPdf(fields: FixtureField[], form: FixtureForm = {}): U
   const acroFormId = fieldObjects.length + 4
   // Each form font is three objects: the simple TrueType font, its
   // descriptor, and the embedded program.
-  const fontObjects: Array<{ id: number; body: string; name?: string; stream?: Uint8Array }> = Object.entries(form.fonts ?? {}).flatMap(([name, program], index) => {
+  const fontObjects: Array<{ id: number; body: string; name?: string; stream?: Uint8Array }> = Object.entries(
+    form.fonts ?? {},
+  ).flatMap(([name, program], index) => {
     const id = acroFormId + 1 + index * 3
     return [
-      { id, name, body: `<< /Type /Font /Subtype /TrueType /BaseFont /${name} /FontDescriptor ${id + 1} 0 R /Encoding /WinAnsiEncoding >>` },
-      { id: id + 1, body: `<< /Type /FontDescriptor /FontName /${name} /Flags 32 /FontBBox [0 -200 1000 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 ${id + 2} 0 R >>` },
+      {
+        id,
+        name,
+        body: `<< /Type /Font /Subtype /TrueType /BaseFont /${name} /FontDescriptor ${id + 1} 0 R /Encoding /WinAnsiEncoding >>`,
+      },
+      {
+        id: id + 1,
+        body: `<< /Type /FontDescriptor /FontName /${name} /Flags 32 /FontBBox [0 -200 1000 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 ${id + 2} 0 R >>`,
+      },
       { id: id + 2, body: `<< /Length ${program.length} /Length1 ${program.length} >>\nstream\n`, stream: program },
     ]
   })
   const standardStart = acroFormId + 1 + fontObjects.length
-  fontObjects.push(...Object.entries(form.standardFonts ?? {}).map(([name, base], index) => ({
-    id: standardStart + index,
-    name,
-    body: `<< /Type /Font /Subtype /Type1 /BaseFont /${base} /Encoding /WinAnsiEncoding >>`,
-  })))
-  const resources = fontObjects.filter((object) => object.name).map((object) => `/${object.name} ${object.id} 0 R`).join(' ')
+  fontObjects.push(
+    ...Object.entries(form.standardFonts ?? {}).map(([name, base], index) => ({
+      id: standardStart + index,
+      name,
+      body: `<< /Type /Font /Subtype /Type1 /BaseFont /${base} /Encoding /WinAnsiEncoding >>`,
+    })),
+  )
+  const resources = fontObjects
+    .filter((object) => object.name)
+    .map((object) => `/${object.name} ${object.id} 0 R`)
+    .join(' ')
   return assemblePdf([
     { id: 1, body: `<< /Type /Catalog /Pages 2 0 R /AcroForm ${acroFormId} 0 R >>` },
     { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
@@ -249,15 +267,23 @@ export function acroFormPdf(fields: AcroFormFixtureField[], options: AcroFormFix
       const id = next++
       const value = field.valueBytes
         ? ` /V <${field.valueBytes.map((byte) => byte.toString(16).padStart(2, '0')).join('')}>`
-        : field.value === undefined ? '' : ` /V ${textToken(field.value)}`
-      objects.push({ id, body: `<< /FT /Tx /T ${textToken(field.name)} /Subtype /Widget /Rect ${rect()} /P 3 0 R${value} >>` })
+        : field.value === undefined
+          ? ''
+          : ` /V ${textToken(field.value)}`
+      objects.push({
+        id,
+        body: `<< /FT /Tx /T ${textToken(field.name)} /Subtype /Widget /Rect ${rect()} /P 3 0 R${value} >>`,
+      })
       roots.push(id)
       widgets.push(id)
     } else if (field.kind === 'checkbox') {
       const id = next++
       const on = field.onState ?? 'Yes'
       const state = field.checked ? on : 'Off'
-      objects.push({ id, body: `<< /FT /Btn /T ${textToken(field.name)} /Subtype /Widget /Rect ${rect()} /P 3 0 R /V /${state} /AS /${state} /AP << /N << /Off null /${on} null >> >> >>` })
+      objects.push({
+        id,
+        body: `<< /FT /Btn /T ${textToken(field.name)} /Subtype /Widget /Rect ${rect()} /P 3 0 R /V /${state} /AS /${state} /AP << /N << /Off null /${on} null >> >> >>`,
+      })
       roots.push(id)
       widgets.push(id)
     } else if (field.kind === 'radio') {
@@ -265,17 +291,30 @@ export function acroFormPdf(fields: AcroFormFixtureField[], options: AcroFormFix
       const kids = field.states.map((state) => {
         const id = next++
         const current = field.selected === state ? state : 'Off'
-        objects.push({ id, body: `<< /Subtype /Widget /Parent ${parent} 0 R /Rect ${rect()} /P 3 0 R /AS /${current} /AP << /N << /Off null /${state} null >> >> >>` })
+        objects.push({
+          id,
+          body: `<< /Subtype /Widget /Parent ${parent} 0 R /Rect ${rect()} /P 3 0 R /AS /${current} /AP << /N << /Off null /${state} null >> >> >>`,
+        })
         widgets.push(id)
         return id
       })
-      objects.push({ id: parent, body: `<< /FT /Btn /Ff 49152 /T ${textToken(field.name)} /V /${field.selected ?? 'Off'} /Kids [${kids.map((kid) => `${kid} 0 R`).join(' ')}] >>` })
+      objects.push({
+        id: parent,
+        body: `<< /FT /Btn /Ff 49152 /T ${textToken(field.name)} /V /${field.selected ?? 'Off'} /Kids [${kids.map((kid) => `${kid} 0 R`).join(' ')}] >>`,
+      })
       roots.push(parent)
     } else {
       const id = next++
       const value = field.value === undefined ? '' : ` /V ${textToken(field.value)}`
-      const opts = field.options.map((option) => typeof option === 'string' ? textToken(option) : `[${textToken(option[0])} ${textToken(option[1])}]`).join(' ')
-      objects.push({ id, body: `<< /FT /Ch /Ff 131072 /T ${textToken(field.name)} /Subtype /Widget /Rect ${rect()} /P 3 0 R /Opt [${opts}]${value} >>` })
+      const opts = field.options
+        .map((option) =>
+          typeof option === 'string' ? textToken(option) : `[${textToken(option[0])} ${textToken(option[1])}]`,
+        )
+        .join(' ')
+      objects.push({
+        id,
+        body: `<< /FT /Ch /Ff 131072 /T ${textToken(field.name)} /Subtype /Widget /Rect ${rect()} /P 3 0 R /Opt [${opts}]${value} >>`,
+      })
       roots.push(id)
       widgets.push(id)
     }
@@ -285,15 +324,26 @@ export function acroFormPdf(fields: AcroFormFixtureField[], options: AcroFormFix
   const encryptId = next++
   const xfaId = next++
   const refs = (ids: number[]) => ids.map((id) => `${id} 0 R`).join(' ')
-  return assemblePdf([
-    { id: 1, body: `<< /Type /Catalog /Pages 2 0 R /AcroForm ${acroFormId} 0 R${options.xfa ? ' /NeedsRendering true' : ''} >>` },
-    { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
-    { id: 3, body: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [${refs(widgets)}] >>` },
-    ...objects,
-    { id: acroFormId, body: `<< /Fields [${refs(roots)}]${options.xfa ? ` /XFA ${xfaId} 0 R` : ''} >>` },
-    ...(options.xfa ? [{ id: xfaId, body: `<< /Length ${XFA_PACKET.length} >>\nstream\n`, stream: encoder.encode(XFA_PACKET) }] : []),
-    ...(options.encrypted ? [{ id: encryptId, body: '<< /Filter /Standard /V 2 /R 3 /Length 128 /P -44 >>' }] : []),
-  ].sort((left, right) => left.id - right.id), options.encrypted ? ` /Encrypt ${encryptId} 0 R` : '')
+  return assemblePdf(
+    [
+      {
+        id: 1,
+        body: `<< /Type /Catalog /Pages 2 0 R /AcroForm ${acroFormId} 0 R${options.xfa ? ' /NeedsRendering true' : ''} >>`,
+      },
+      { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+      {
+        id: 3,
+        body: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [${refs(widgets)}] >>`,
+      },
+      ...objects,
+      { id: acroFormId, body: `<< /Fields [${refs(roots)}]${options.xfa ? ` /XFA ${xfaId} 0 R` : ''} >>` },
+      ...(options.xfa
+        ? [{ id: xfaId, body: `<< /Length ${XFA_PACKET.length} >>\nstream\n`, stream: encoder.encode(XFA_PACKET) }]
+        : []),
+      ...(options.encrypted ? [{ id: encryptId, body: '<< /Filter /Standard /V 2 /R 3 /Length 128 /P -44 >>' }] : []),
+    ].sort((left, right) => left.id - right.id),
+    options.encrypted ? ` /Encrypt ${encryptId} 0 R` : '',
+  )
 }
 
 /** One marker line for {@link markerPdf}: a planted encoding followed by an underscore placeholder. */

@@ -12,5 +12,5 @@ export const SCALAR_EXPRESSION_TYPES: ReadonlySet<string> = new Set(SCHEMA_SCALA
 
 /** Whether an expression type's value is a scalar (not an object of nested expressions). */
 export function isScalarExpressionType(type: string): type is ScalarExpressionType {
-	return SCALAR_EXPRESSION_TYPES.has(type)
+  return SCALAR_EXPRESSION_TYPES.has(type)
 }

@@ -6,55 +6,55 @@
  */
 
 import {
-	FormSchema,
-	DocumentSchema,
-	BundleSchema,
-	ChecklistSchema,
-	BundleContentItemSchema,
-	ChecklistItemSchema,
-	FormFieldSchema,
-	FormAnnexSchema,
-	FormPartySchema,
-	LayerSchema,
-	SignatureSchema,
-	AttachmentSchema,
-	AddressSchema,
-	BboxSchema,
-	CoordinateSchema,
-	DurationSchema,
-	IdentificationSchema,
-	MetadataSchema,
-	MoneySchema,
-	OrganizationSchema,
-	PersonSchema,
-	PhoneSchema,
-	RuntimeOrganizationSchema,
-	RuntimePersonSchema,
+  FormSchema,
+  DocumentSchema,
+  BundleSchema,
+  ChecklistSchema,
+  BundleContentItemSchema,
+  ChecklistItemSchema,
+  FormFieldSchema,
+  FormAnnexSchema,
+  FormPartySchema,
+  LayerSchema,
+  SignatureSchema,
+  AttachmentSchema,
+  AddressSchema,
+  BboxSchema,
+  CoordinateSchema,
+  DurationSchema,
+  IdentificationSchema,
+  MetadataSchema,
+  MoneySchema,
+  OrganizationSchema,
+  PersonSchema,
+  PhoneSchema,
+  RuntimeOrganizationSchema,
+  RuntimePersonSchema,
 } from '@asterdoc/schemas'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type {
-	Address,
-	Attachment,
-	Bbox,
-	Bundle,
-	BundleContentItem,
-	Checklist,
-	ChecklistItem,
-	Coordinate,
-	Document,
-	Duration,
-	Form,
-	FormAnnex,
-	FormField,
-	FormParty,
-	Identification,
-	Layer,
-	Metadata,
-	Money,
-	Organization,
-	Person,
-	Phone,
-	Signature,
+  Address,
+  Attachment,
+  Bbox,
+  Bundle,
+  BundleContentItem,
+  Checklist,
+  ChecklistItem,
+  Coordinate,
+  Document,
+  Duration,
+  Form,
+  FormAnnex,
+  FormField,
+  FormParty,
+  Identification,
+  Layer,
+  Metadata,
+  Money,
+  Organization,
+  Person,
+  Phone,
+  Signature,
 } from '@asterdoc/types'
 import type { ZodType } from 'zod'
 import { SchemaVersionError } from '@/serialization/schema-version'
@@ -65,10 +65,10 @@ import { zodIssues } from './zod-parser'
 export type Validator<T> = (data: unknown) => StandardSchemaV1.Result<T>
 
 function createValidator<T>(schema: ZodType): Validator<T> {
-	return (data) => {
-		const result = schema.safeParse(data)
-		return result.success ? { value: result.data as T } : { issues: zodIssues(result.error) }
-	}
+  return (data) => {
+    const result = schema.safeParse(data)
+    return result.success ? { value: result.data as T } : { issues: zodIssues(result.error) }
+  }
 }
 
 /**
@@ -78,11 +78,11 @@ function createValidator<T>(schema: ZodType): Validator<T> {
  * earlier version, and the upgraded artifact is checked.
  */
 function createArtifactValidator<T>(schema: ZodType): Validator<T> {
-	const validateStructure = createValidator<T>(schema)
-	return (data) => {
-		const upgraded = upgradeForValidation(data, {})
-		return 'issues' in upgraded ? upgraded : validateStructure(upgraded.artifact)
-	}
+  const validateStructure = createValidator<T>(schema)
+  return (data) => {
+    const upgraded = upgradeForValidation(data, {})
+    return 'issues' in upgraded ? upgraded : validateStructure(upgraded.artifact)
+  }
 }
 
 /**
@@ -90,15 +90,15 @@ function createArtifactValidator<T>(schema: ZodType): Validator<T> {
  * report why it cannot be read as an issue at its `$schema`.
  */
 export function upgradeForValidation(
-	data: unknown,
-	options: { strictSchema?: boolean },
+  data: unknown,
+  options: { strictSchema?: boolean },
 ): { artifact: unknown } | { issues: StandardSchemaV1.Issue[] } {
-	try {
-		return { artifact: upgradeArtifact(data, options).artifact }
-	} catch (error) {
-		if (!(error instanceof SchemaVersionError)) throw error
-		return { issues: [{ message: error.message, path: [...error.path] }] }
-	}
+  try {
+    return { artifact: upgradeArtifact(data, options).artifact }
+  } catch (error) {
+    if (!(error instanceof SchemaVersionError)) throw error
+    return { issues: [{ message: error.message, path: [...error.path] }] }
+  }
 }
 
 // Artifacts

@@ -28,16 +28,25 @@ beforeAll(async () => {
   server = http.createServer((req, res) => {
     if (req.url === '/registry.json') {
       res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({
-        name: 'val',
-        items: [{
-          name: 'lease',
-          kind: 'document',
-          title: 'Lease',
-          latestVersion: '1.0.0',
-          versions: { '1.0.0': { path: 'lease/1.0.0/lease.yaml', sha256: createHash('sha256').update(ITEM_YAML).digest('hex') } },
-        }],
-      }))
+      res.end(
+        JSON.stringify({
+          name: 'val',
+          items: [
+            {
+              name: 'lease',
+              kind: 'document',
+              title: 'Lease',
+              latestVersion: '1.0.0',
+              versions: {
+                '1.0.0': {
+                  path: 'lease/1.0.0/lease.yaml',
+                  sha256: createHash('sha256').update(ITEM_YAML).digest('hex'),
+                },
+              },
+            },
+          ],
+        }),
+      )
       return
     }
     if (req.url === '/lease/1.0.0/lease.yaml') {
@@ -75,12 +84,15 @@ describe('add installs an item the registry serves as application/yaml', () => {
     writeFileSync(path.join(home, '.asterdoc', 'config.json'), JSON.stringify({ registries: { '@val': url } }))
 
     mkdirSync(path.join(cwd, '.asterdoc'), { recursive: true })
-    writeFileSync(path.join(cwd, 'asterdoc.json'), JSON.stringify({
-      $schema: 'https://schema.asterdoc.com/manifest.json',
-      name: '@test/test-project',
-      title: 'Test Project',
-      visibility: 'private',
-    }))
+    writeFileSync(
+      path.join(cwd, 'asterdoc.json'),
+      JSON.stringify({
+        $schema: 'https://schema.asterdoc.com/manifest.json',
+        name: '@test/test-project',
+        title: 'Test Project',
+        visibility: 'private',
+      }),
+    )
 
     const r = await run(['add', '@val/lease'], home, cwd)
     expect(r.out).not.toMatch(/Unexpected token|is not valid JSON|SyntaxError/)

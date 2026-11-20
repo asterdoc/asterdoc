@@ -25,12 +25,12 @@
  * sitting slightly lower.
  */
 
-import type { Browser, Page } from "puppeteer";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import type { PageDimensions } from "@asterdoc/react";
+import type { Browser, Page } from 'puppeteer'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import type { PageDimensions } from '@asterdoc/react'
 
-const require = createRequire(import.meta.url);
+const require = createRequire(import.meta.url)
 
 /**
  * How far a grayscale value may move before the pixel counts as different, out
@@ -38,10 +38,10 @@ const require = createRequire(import.meta.url);
  * a pixel that moved by less than an eighth of the range has not changed what
  * the page looks like.
  */
-export const DIFFERENCE_TOLERANCE = 32;
+export const DIFFERENCE_TOLERANCE = 32
 
 /** Height of the bands the alignment pass slides, in pixels. */
-const BAND_HEIGHT = 48;
+const BAND_HEIGHT = 48
 
 /**
  * How far a band may slide when the alignment pass looks for its counterpart.
@@ -51,7 +51,7 @@ const BAND_HEIGHT = 48;
  * a table row's 36 pixel pitch, or a band could match the wrong row and report
  * a small drift for a page that is a whole row out.
  */
-const MAX_DRIFT = 12;
+const MAX_DRIFT = 12
 
 /**
  * How far a furniture band may slide, either way on either axis, to find its
@@ -62,83 +62,83 @@ const MAX_DRIFT = 12;
  * pixels covers that; a band drawn at the wrong edge or in the wrong words is
  * much further out than three pixels from anything that matches it.
  */
-const BAND_SHIFT = 3;
+const BAND_SHIFT = 3
 
 /** One margin band of a page pair: the furniture's own strip, compared on its own. */
 export interface BandDifference {
   /** Preview pixels in the strip that are not blank. */
-  previewInkPixels: number;
+  previewInkPixels: number
   /** PDF pixels in the strip that are not blank. */
-  pdfInkPixels: number;
+  pdfInkPixels: number
   /** Pixels still differing once the strip is allowed to slide by up to `BAND_SHIFT`. */
-  alignedPixels: number;
+  alignedPixels: number
 }
 
 /** The two margin strips of a page pair. */
 export interface FurnitureDifference {
   /** The strip from the paper's top edge to the content box. */
-  header: BandDifference;
+  header: BandDifference
   /** The strip from the content box to the paper's bottom edge. */
-  footer: BandDifference;
+  footer: BandDifference
 }
 
 /** Everything measured about one page pair. */
 export interface PageDifference {
   /** 1-based page number. */
-  number: number;
+  number: number
   /** Pixels compared. */
-  totalPixels: number;
+  totalPixels: number
   /** Preview pixels that are not blank. */
-  inkPixels: number;
+  inkPixels: number
   /** Pixels differing by more than the tolerance. */
-  differingPixels: number;
+  differingPixels: number
   /** Differing pixels whose ink has no counterpart within one CSS pixel. */
-  geometryDifferingPixels: number;
+  geometryDifferingPixels: number
   /** Locally coincident difference attributable to paint and rasterization. */
-  rasterDifferingPixels: number;
+  rasterDifferingPixels: number
   /** Pixels differing at all, before the tolerance. */
-  strictDifferingPixels: number;
+  strictDifferingPixels: number
   /** What one pixel of vertical drift costs, measured on the preview alone. */
-  shiftFloorPixels: number;
+  shiftFloorPixels: number
   /** Pixels still differing once each band is allowed to slide vertically. */
-  alignedPixels: number;
+  alignedPixels: number
   /** The largest vertical slide any band needed, in pixels. */
-  driftPixels: number;
+  driftPixels: number
   /** The largest horizontal slide any inked band needed, in pixels. */
-  horizontalDriftPixels: number;
+  horizontalDriftPixels: number
   /**
    * True when an inked band's best match sat at the very edge of the search.
    * The reported drift is then a floor, not a measurement: the real offset is
    * at least that and the search could not see how much more.
    */
-  driftSaturated: boolean;
+  driftSaturated: boolean
   /**
    * The margin strips compared on their own, when the comparison was told the
    * margin. The whole-page residual counts a band as a few hundred pixels of a
    * page; this is what can say the band itself is wrong.
    */
-  furniture?: FurnitureDifference;
+  furniture?: FurnitureDifference
   /** A picture of the difference: the preview in gray, differing pixels in red. */
-  image: string;
+  image: string
 }
 
 /** A page pair the PDF has and the preview does not, or the other way round. */
 export interface MissingPage {
-  number: number;
-  side: "preview" | "pdf";
+  number: number
+  side: 'preview' | 'pdf'
 }
 
 /** The comparison of one PDF against one set of preview captures. */
 export interface Difference {
-  pdfPageCount: number;
-  previewPageCount: number;
-  pages: PageDifference[];
-  missing: MissingPage[];
+  pdfPageCount: number
+  previewPageCount: number
+  pages: PageDifference[]
+  missing: MissingPage[]
 }
 
 /** The rasterizer page, and what it can be asked. */
 export interface Rasterizer {
-  page: Page;
+  page: Page
   /**
    * Rasterizes every page of `pdf` and measures it against the preview captures.
    *
@@ -150,13 +150,13 @@ export interface Rasterizer {
     pdf: Uint8Array,
     previews: readonly string[],
     paper: PageDimensions,
-    marginPx?: number
-  ) => Promise<Difference>;
+    marginPx?: number,
+  ) => Promise<Difference>
 }
 
 /** Base64 for bytes, without going through a Buffer in the page. */
 function encode(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString("base64");
+  return Buffer.from(bytes).toString('base64')
 }
 
 /**
@@ -166,40 +166,39 @@ function encode(bytes: Uint8Array): string {
  * one; nothing about the lab's application is used here.
  */
 export async function openRasterizer(browser: Browser, labUrl: string): Promise<Rasterizer> {
-  const page = await browser.newPage();
-  await page.setViewport({ width: 800, height: 600, deviceScaleFactor: 1 });
-  await page.goto(labUrl, { waitUntil: "domcontentloaded" });
+  const page = await browser.newPage()
+  await page.setViewport({ width: 800, height: 600, deviceScaleFactor: 1 })
+  await page.goto(labUrl, { waitUntil: 'domcontentloaded' })
 
-  const library = readFileSync(require.resolve("pdfjs-dist/build/pdf.min.mjs"), "utf8");
-  const worker = readFileSync(require.resolve("pdfjs-dist/build/pdf.worker.min.mjs"), "utf8");
+  const library = readFileSync(require.resolve('pdfjs-dist/build/pdf.min.mjs'), 'utf8')
+  const worker = readFileSync(require.resolve('pdfjs-dist/build/pdf.worker.min.mjs'), 'utf8')
 
   await page.evaluate(
     async (librarySource: string, workerSource: string) => {
-      const script = (source: string) =>
-        URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      const script = (source: string) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
       // The import is built rather than written. This function's source is
       // handed to the page as text, and the bundler that reads it on the way
       // out rewrites a literal `import()` into a call only it can resolve.
-      const load = new Function("url", "return import(url)") as (
-        url: string
-      ) => Promise<{ GlobalWorkerOptions: { workerSrc: string } }>;
-      const pdfjs = await load(script(librarySource));
-      pdfjs.GlobalWorkerOptions.workerSrc = script(workerSource);
-      (globalThis as unknown as { pdfjs: unknown }).pdfjs = pdfjs;
+      const load = new Function('url', 'return import(url)') as (
+        url: string,
+      ) => Promise<{ GlobalWorkerOptions: { workerSrc: string } }>
+      const pdfjs = await load(script(librarySource))
+      pdfjs.GlobalWorkerOptions.workerSrc = script(workerSource)
+      ;(globalThis as unknown as { pdfjs: unknown }).pdfjs = pdfjs
     },
     library,
-    worker
-  );
+    worker,
+  )
 
   const compare = async (
     pdf: Uint8Array,
     previews: readonly string[],
     paper: PageDimensions,
-    marginPx?: number
+    marginPx?: number,
   ): Promise<Difference> => {
     // Shown, because a browser gives a hidden tab no frames and rendering a PDF
     // page into a canvas is rendering.
-    await page.bringToFront();
+    await page.bringToFront()
     return page.evaluate(measureInPage, encode(pdf), [...previews], {
       width: paper.widthPx,
       height: paper.heightPx,
@@ -208,22 +207,22 @@ export async function openRasterizer(browser: Browser, labUrl: string): Promise<
       maxDrift: MAX_DRIFT,
       marginPx: marginPx ?? null,
       bandShift: BAND_SHIFT,
-    });
-  };
+    })
+  }
 
-  return { page, compare };
+  return { page, compare }
 }
 
 /** Geometry and thresholds the in-page pass needs, since it shares no scope. */
 interface MeasureSettings {
-  width: number;
-  height: number;
-  tolerance: number;
-  band: number;
-  maxDrift: number;
+  width: number
+  height: number
+  tolerance: number
+  band: number
+  maxDrift: number
   /** The document's margin, when the margin strips are to be compared on their own. */
-  marginPx: number | null;
-  bandShift: number;
+  marginPx: number | null
+  bandShift: number
 }
 
 /**
@@ -234,84 +233,75 @@ interface MeasureSettings {
  * drawn at the capture's own device resolution and averaged down to the paper
  * size, which is where the comparison is defined.
  */
-async function measureInPage(
-  pdfBase64: string,
-  previews: string[],
-  settings: MeasureSettings
-): Promise<Difference> {
-  const { width, height, tolerance, band, maxDrift, marginPx, bandShift } = settings;
+async function measureInPage(pdfBase64: string, previews: string[], settings: MeasureSettings): Promise<Difference> {
+  const { width, height, tolerance, band, maxDrift, marginPx, bandShift } = settings
   /** Ink a band needs before its best offset is treated as a measurement. */
-  const INK_BAND_MINIMUM = 50;
-  const pdfjs = (globalThis as unknown as { pdfjs: PdfjsLike }).pdfjs;
+  const INK_BAND_MINIMUM = 50
+  const pdfjs = (globalThis as unknown as { pdfjs: PdfjsLike }).pdfjs
 
   /** A white canvas, because a PDF page paints on paper and a canvas starts clear. */
   const sheet = (w: number, h: number): CanvasRenderingContext2D => {
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (context === null) throw new Error("no 2d context");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, w, h);
-    return context;
-  };
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (context === null) throw new Error('no 2d context')
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, w, h)
+    return context
+  }
 
   /** Grayscale at the paper size, averaging each `factor` square down to one pixel. */
-  const grayscale = (
-    data: Uint8ClampedArray,
-    w: number,
-    h: number,
-    factor: number
-  ): Uint8ClampedArray => {
-    const out = new Float64Array(width * height);
+  const grayscale = (data: Uint8ClampedArray, w: number, h: number, factor: number): Uint8ClampedArray => {
+    const out = new Float64Array(width * height)
     for (let y = 0; y < h; y++) {
-      const row = Math.floor(y / factor) * width;
+      const row = Math.floor(y / factor) * width
       for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        const cell = row + Math.floor(x / factor);
-        out[cell] = out[cell]! + data[i]! * 0.299 + data[i + 1]! * 0.587 + data[i + 2]! * 0.114;
+        const i = (y * w + x) * 4
+        const cell = row + Math.floor(x / factor)
+        out[cell] = out[cell]! + data[i]! * 0.299 + data[i + 1]! * 0.587 + data[i + 2]! * 0.114
       }
     }
-    const per = factor * factor;
-    const flat = new Uint8ClampedArray(width * height);
-    for (let i = 0; i < out.length; i++) flat[i] = Math.round(out[i]! / per);
-    return flat;
-  };
+    const per = factor * factor
+    const flat = new Uint8ClampedArray(width * height)
+    for (let i = 0; i < out.length; i++) flat[i] = Math.round(out[i]! / per)
+    return flat
+  }
 
   const loadImage = (png: string): Promise<HTMLImageElement> =>
     new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error("a preview capture did not decode"));
-      image.src = `data:image/png;base64,${png}`;
-    });
+      const image = new Image()
+      image.onload = () => resolve(image)
+      image.onerror = () => reject(new Error('a preview capture did not decode'))
+      image.src = `data:image/png;base64,${png}`
+    })
 
   const document_ = await pdfjs.getDocument({
     data: Uint8Array.from(atob(pdfBase64), (c) => c.charCodeAt(0)),
     isEvalSupported: false,
-  }).promise;
+  }).promise
 
-  const pages: PageDifference[] = [];
-  const missing: MissingPage[] = [];
-  const pdfPageCount = document_.numPages;
+  const pages: PageDifference[] = []
+  const missing: MissingPage[] = []
+  const pdfPageCount = document_.numPages
 
   try {
     for (let number = 1; number <= Math.max(pdfPageCount, previews.length); number++) {
       if (number > pdfPageCount) {
-        missing.push({ number, side: "pdf" });
-        continue;
+        missing.push({ number, side: 'pdf' })
+        continue
       }
       if (number > previews.length) {
-        missing.push({ number, side: "preview" });
-        continue;
+        missing.push({ number, side: 'preview' })
+        continue
       }
 
       // The preview capture fixes the resolution both sides are drawn at: it was
       // taken at some device scale factor, and the PDF is rasterized to match.
-      const image = await loadImage(previews[number - 1]!);
-      const factor = Math.round(image.width / width);
-      const deviceWidth = width * factor;
-      const deviceHeight = height * factor;
+      const image = await loadImage(previews[number - 1]!)
+      const factor = Math.round(image.width / width)
+      const deviceWidth = width * factor
+      const deviceHeight = height * factor
 
       // A capture that is not a whole multiple of the paper would be resampled
       // by the draw below, and a resample on one side only is a blur the
@@ -319,13 +309,13 @@ async function measureInPage(
       if (image.width !== deviceWidth || image.height !== deviceHeight) {
         throw new Error(
           `page ${number}: the preview capture is ${image.width}x${image.height}, ` +
-            `not ${deviceWidth}x${deviceHeight}`
-        );
+            `not ${deviceWidth}x${deviceHeight}`,
+        )
       }
 
-      const pdfPage = await document_.getPage(number);
-      const unit = pdfPage.getViewport({ scale: 1 });
-      const viewport = pdfPage.getViewport({ scale: deviceWidth / unit.width });
+      const pdfPage = await document_.getPage(number)
+      const unit = pdfPage.getViewport({ scale: 1 })
+      const viewport = pdfPage.getViewport({ scale: deviceWidth / unit.width })
       // The PDF page is scaled to the capture's width. If its height does not
       // land on the capture's height, the two sheets are not the same shape and
       // nothing below this line means anything.
@@ -333,35 +323,35 @@ async function measureInPage(
         throw new Error(
           `page ${number}: the PDF page is ${unit.width}x${unit.height} pt, which scales to ` +
             `${deviceWidth}x${Math.round(viewport.height)} against the preview's ` +
-            `${deviceWidth}x${deviceHeight}`
-        );
+            `${deviceWidth}x${deviceHeight}`,
+        )
       }
-      const pdfContext = sheet(deviceWidth, deviceHeight);
-      await pdfPage.render({ canvasContext: pdfContext, viewport }).promise;
+      const pdfContext = sheet(deviceWidth, deviceHeight)
+      await pdfPage.render({ canvasContext: pdfContext, viewport }).promise
       const pdf = grayscale(
         pdfContext.getImageData(0, 0, deviceWidth, deviceHeight).data,
         deviceWidth,
         deviceHeight,
-        factor
-      );
+        factor,
+      )
 
-      const previewContext = sheet(deviceWidth, deviceHeight);
-      previewContext.drawImage(image, 0, 0, deviceWidth, deviceHeight);
+      const previewContext = sheet(deviceWidth, deviceHeight)
+      previewContext.drawImage(image, 0, 0, deviceWidth, deviceHeight)
       const preview = grayscale(
         previewContext.getImageData(0, 0, deviceWidth, deviceHeight).data,
         deviceWidth,
         deviceHeight,
-        factor
-      );
+        factor,
+      )
 
-      let inkPixels = 0;
-      let differingPixels = 0;
-      let strictDifferingPixels = 0;
+      let inkPixels = 0
+      let differingPixels = 0
+      let strictDifferingPixels = 0
       for (let i = 0; i < preview.length; i++) {
-        if (preview[i]! < 250) inkPixels++;
-        const delta = Math.abs(pdf[i]! - preview[i]!);
-        if (delta > 0) strictDifferingPixels++;
-        if (delta > tolerance) differingPixels++;
+        if (preview[i]! < 250) inkPixels++
+        const delta = Math.abs(pdf[i]! - preview[i]!)
+        if (delta > 0) strictDifferingPixels++
+        if (delta > tolerance) differingPixels++
       }
 
       // Classify only pixels already counted by the visual metric. A pixel is
@@ -371,100 +361,92 @@ async function measureInPage(
       const hasNearbyInk = (pixels: Uint8ClampedArray, x: number, y: number): boolean => {
         for (let dy = -1; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
-            const atX = x + dx;
-            const atY = y + dy;
-            if (
-              atX >= 0 && atX < width && atY >= 0 && atY < height &&
-              pixels[atY * width + atX]! < 250
-            ) return true;
+            const atX = x + dx
+            const atY = y + dy
+            if (atX >= 0 && atX < width && atY >= 0 && atY < height && pixels[atY * width + atX]! < 250) return true
           }
         }
-        return false;
-      };
-      let geometryDifferingPixels = 0;
+        return false
+      }
+      let geometryDifferingPixels = 0
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-          const at = y * width + x;
-          if (Math.abs(pdf[at]! - preview[at]!) <= tolerance) continue;
-          const previewInk = preview[at]! < 250;
-          const pdfInk = pdf[at]! < 250;
-          if (
-            (previewInk && !hasNearbyInk(pdf, x, y)) ||
-            (pdfInk && !hasNearbyInk(preview, x, y))
-          ) {
-            geometryDifferingPixels++;
+          const at = y * width + x
+          if (Math.abs(pdf[at]! - preview[at]!) <= tolerance) continue
+          const previewInk = preview[at]! < 250
+          const pdfInk = pdf[at]! < 250
+          if ((previewInk && !hasNearbyInk(pdf, x, y)) || (pdfInk && !hasNearbyInk(preview, x, y))) {
+            geometryDifferingPixels++
           }
         }
       }
 
       // What one pixel of drift costs, measured on the preview against itself.
-      let shiftFloorPixels = 0;
+      let shiftFloorPixels = 0
       for (let y = 1; y < height; y++) {
         for (let x = 0; x < width; x++) {
           if (Math.abs(preview[(y - 1) * width + x]! - preview[y * width + x]!) > tolerance) {
-            shiftFloorPixels++;
+            shiftFloorPixels++
           }
         }
       }
 
       // Let each band slide vertically and keep its best match. What survives is
       // the two layouts disagreeing; what it removes is one of them sitting low.
-      let alignedPixels = 0;
-      let driftPixels = 0;
-      let horizontalDriftPixels = 0;
-      let driftSaturated = false;
+      let alignedPixels = 0
+      let driftPixels = 0
+      let horizontalDriftPixels = 0
+      let driftSaturated = false
       for (let top = 0; top < height; top += band) {
-        const bottom = Math.min(height, top + band);
-        let bandInk = 0;
+        const bottom = Math.min(height, top + band)
+        let bandInk = 0
         for (let y = top; y < bottom; y++) {
-          for (let x = 0; x < width; x++) if (preview[y * width + x]! < 250) bandInk++;
+          for (let x = 0; x < width; x++) if (preview[y * width + x]! < 250) bandInk++
         }
-        let best = Number.POSITIVE_INFINITY;
-        let bestDrift = 0;
+        let best = Number.POSITIVE_INFINITY
+        let bestDrift = 0
         for (let drift = -maxDrift; drift <= maxDrift; drift++) {
-          let count = 0;
+          let count = 0
           for (let y = top; y < bottom; y++) {
-            const from = y + drift;
+            const from = y + drift
             if (from < 0 || from >= height) {
-              count += width;
-              continue;
+              count += width
+              continue
             }
             for (let x = 0; x < width; x++) {
-              if (Math.abs(pdf[from * width + x]! - preview[y * width + x]!) > tolerance) count++;
+              if (Math.abs(pdf[from * width + x]! - preview[y * width + x]!) > tolerance) count++
             }
           }
           if (count < best) {
-            best = count;
-            bestDrift = drift;
+            best = count
+            bestDrift = drift
           }
         }
-        alignedPixels += best;
+        alignedPixels += best
         // A band with no ink matches at any offset, so its drift says nothing.
         if (bandInk > INK_BAND_MINIMUM) {
-          driftPixels = Math.max(driftPixels, Math.abs(bestDrift));
+          driftPixels = Math.max(driftPixels, Math.abs(bestDrift))
           // The best match sat on the edge of the search, so the band may be
           // further out than this and the number is a floor.
-          if (Math.abs(bestDrift) === maxDrift) driftSaturated = true;
+          if (Math.abs(bestDrift) === maxDrift) driftSaturated = true
 
-          let bestHorizontal = Number.POSITIVE_INFINITY;
-          let bestHorizontalDrift = 0;
+          let bestHorizontal = Number.POSITIVE_INFINITY
+          let bestHorizontalDrift = 0
           for (let drift = -maxDrift; drift <= maxDrift; drift++) {
-            let count = 0;
+            let count = 0
             for (let y = top; y < bottom; y++) {
               for (let x = 0; x < width; x++) {
-                const from = x + drift;
-                if (
-                  from < 0 || from >= width ||
-                  Math.abs(pdf[y * width + from]! - preview[y * width + x]!) > tolerance
-                ) count++;
+                const from = x + drift
+                if (from < 0 || from >= width || Math.abs(pdf[y * width + from]! - preview[y * width + x]!) > tolerance)
+                  count++
               }
             }
             if (count < bestHorizontal) {
-              bestHorizontal = count;
-              bestHorizontalDrift = drift;
+              bestHorizontal = count
+              bestHorizontalDrift = drift
             }
           }
-          horizontalDriftPixels = Math.max(horizontalDriftPixels, Math.abs(bestHorizontalDrift));
+          horizontalDriftPixels = Math.max(horizontalDriftPixels, Math.abs(bestHorizontalDrift))
         }
       }
 
@@ -472,47 +454,45 @@ async function measureInPage(
       // strip's own edge, so content below the margin cannot stand in for a
       // band that is missing.
       const strip = (top: number, bottom: number) => {
-        let previewInkPixels = 0;
-        let pdfInkPixels = 0;
+        let previewInkPixels = 0
+        let pdfInkPixels = 0
         for (let y = top; y < bottom; y++) {
           for (let x = 0; x < width; x++) {
-            if (preview[y * width + x]! < 250) previewInkPixels++;
-            if (pdf[y * width + x]! < 250) pdfInkPixels++;
+            if (preview[y * width + x]! < 250) previewInkPixels++
+            if (pdf[y * width + x]! < 250) pdfInkPixels++
           }
         }
-        let alignedPixels = Number.POSITIVE_INFINITY;
+        let alignedPixels = Number.POSITIVE_INFINITY
         for (let dy = -bandShift; dy <= bandShift; dy++) {
           for (let dx = -bandShift; dx <= bandShift; dx++) {
-            let count = 0;
+            let count = 0
             for (let y = top; y < bottom; y++) {
-              const fromY = Math.min(bottom - 1, Math.max(top, y + dy));
+              const fromY = Math.min(bottom - 1, Math.max(top, y + dy))
               for (let x = 0; x < width; x++) {
-                const fromX = Math.min(width - 1, Math.max(0, x + dx));
-                if (Math.abs(pdf[fromY * width + fromX]! - preview[y * width + x]!) > tolerance) count++;
+                const fromX = Math.min(width - 1, Math.max(0, x + dx))
+                if (Math.abs(pdf[fromY * width + fromX]! - preview[y * width + x]!) > tolerance) count++
               }
             }
-            alignedPixels = Math.min(alignedPixels, count);
+            alignedPixels = Math.min(alignedPixels, count)
           }
         }
-        return { previewInkPixels, pdfInkPixels, alignedPixels };
-      };
+        return { previewInkPixels, pdfInkPixels, alignedPixels }
+      }
       const furniture =
-        marginPx === null
-          ? undefined
-          : { header: strip(0, marginPx), footer: strip(height - marginPx, height) };
+        marginPx === null ? undefined : { header: strip(0, marginPx), footer: strip(height - marginPx, height) }
 
       // The picture: the preview faded to gray, every differing pixel in red.
-      const diffContext = sheet(width, height);
-      const picture = diffContext.createImageData(width, height);
+      const diffContext = sheet(width, height)
+      const picture = diffContext.createImageData(width, height)
       for (let i = 0; i < preview.length; i++) {
-        const faded = 255 - Math.round((255 - preview[i]!) * 0.25);
-        const differs = Math.abs(pdf[i]! - preview[i]!) > tolerance;
-        picture.data[i * 4] = differs ? 220 : faded;
-        picture.data[i * 4 + 1] = differs ? 38 : faded;
-        picture.data[i * 4 + 2] = differs ? 38 : faded;
-        picture.data[i * 4 + 3] = 255;
+        const faded = 255 - Math.round((255 - preview[i]!) * 0.25)
+        const differs = Math.abs(pdf[i]! - preview[i]!) > tolerance
+        picture.data[i * 4] = differs ? 220 : faded
+        picture.data[i * 4 + 1] = differs ? 38 : faded
+        picture.data[i * 4 + 2] = differs ? 38 : faded
+        picture.data[i * 4 + 3] = 255
       }
-      diffContext.putImageData(picture, 0, 0);
+      diffContext.putImageData(picture, 0, 0)
 
       pages.push({
         number,
@@ -528,29 +508,28 @@ async function measureInPage(
         horizontalDriftPixels,
         driftSaturated,
         furniture,
-        image: diffContext.canvas.toDataURL("image/png"),
-      });
+        image: diffContext.canvas.toDataURL('image/png'),
+      })
     }
   } finally {
-    await document_.destroy();
+    await document_.destroy()
   }
 
-  return { pdfPageCount, previewPageCount: previews.length, pages, missing };
+  return { pdfPageCount, previewPageCount: previews.length, pages, missing }
 }
 
 /** The little of pdf.js the in-page pass uses. */
 interface PdfjsLike {
   getDocument: (options: { data: Uint8Array; isEvalSupported: boolean }) => {
     promise: Promise<{
-      numPages: number;
+      numPages: number
       getPage: (n: number) => Promise<{
-        getViewport: (options: { scale: number }) => { width: number; height: number };
-        render: (options: {
-          canvasContext: CanvasRenderingContext2D;
-          viewport: { width: number; height: number };
-        }) => { promise: Promise<void> };
-      }>;
-      destroy: () => Promise<void>;
-    }>;
-  };
+        getViewport: (options: { scale: number }) => { width: number; height: number }
+        render: (options: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => {
+          promise: Promise<void>
+        }
+      }>
+      destroy: () => Promise<void>
+    }>
+  }
 }

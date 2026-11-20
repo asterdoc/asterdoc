@@ -8,11 +8,11 @@
  *
  *   pnpm --filter @asterdoc/components regenerate:annex
  */
-import { writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { insuranceCertificatePdf } from "../src/examples/pdf";
+import { writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { insuranceCertificatePdf } from '../src/examples/pdf'
 
-const target = fileURLToPath(new URL("../src/examples/certificate-of-insurance.pdf", import.meta.url));
-const bytes = await insuranceCertificatePdf();
-await writeFile(target, bytes);
-console.log(`Wrote ${bytes.length} bytes to ${target}`);
+const target = fileURLToPath(new URL('../src/examples/certificate-of-insurance.pdf', import.meta.url))
+const bytes = await insuranceCertificatePdf()
+await writeFile(target, bytes)
+console.log(`Wrote ${bytes.length} bytes to ${target}`)

@@ -59,48 +59,48 @@
  * Tailwind v4's open spacing scale, shared by padding, margin, gap, sizing and
  * numeric line heights. Probed at `p-0.5`, `p-2.5`, `p-13`, `p-104` and `w-px`.
  */
-const SPACING = String.raw`px|\d{1,3}(?:\.5)?`;
+const SPACING = String.raw`px|\d{1,3}(?:\.5)?`
 
 /** Fractional sizes, as `Table` uses for its column basis. */
-const FRACTION = String.raw`\d{1,2}\/(?:2|3|4|5|6|12)`;
+const FRACTION = String.raw`\d{1,2}\/(?:2|3|4|5|6|12)`
 
 /** Everything `w-`, `h-`, `size-` and `basis-` accept. */
-const SIZE = `${SPACING}|${FRACTION}|full|auto|screen`;
+const SIZE = `${SPACING}|${FRACTION}|full|auto|screen`
 
 /**
  * Colour families the engine's palette carries. `taupe`, `mauve`, `mist` and
  * `olive` are takumi's own additions; the rest are Tailwind's.
  */
 const PALETTE = [
-  "slate",
-  "gray",
-  "zinc",
-  "neutral",
-  "stone",
-  "taupe",
-  "mauve",
-  "mist",
-  "olive",
-  "red",
-  "orange",
-  "amber",
-  "yellow",
-  "lime",
-  "green",
-  "emerald",
-  "teal",
-  "cyan",
-  "sky",
-  "blue",
-  "indigo",
-  "violet",
-  "purple",
-  "fuchsia",
-  "pink",
-  "rose",
-].join("|");
+  'slate',
+  'gray',
+  'zinc',
+  'neutral',
+  'stone',
+  'taupe',
+  'mauve',
+  'mist',
+  'olive',
+  'red',
+  'orange',
+  'amber',
+  'yellow',
+  'lime',
+  'green',
+  'emerald',
+  'teal',
+  'cyan',
+  'sky',
+  'blue',
+  'indigo',
+  'violet',
+  'purple',
+  'fuchsia',
+  'pink',
+  'rose',
+].join('|')
 
-const COLOR = `black|white|transparent|(?:${PALETTE})-(?:50|100|200|300|400|500|600|700|800|900|950)`;
+const COLOR = `black|white|transparent|(?:${PALETTE})-(?:50|100|200|300|400|500|600|700|800|900|950)`
 
 /**
  * Classes that are not Tailwind utilities and carry no layout of their own.
@@ -108,7 +108,7 @@ const COLOR = `black|white|transparent|(?:${PALETTE})-(?:50|100|200|300|400|500|
  * same family through the renderer's font stack, so it is a no-op here rather
  * than a silent loss.
  */
-const NON_UTILITY_CLASSES = new Set(["asterdoc-document", "asterdoc-ltr-isolate"]);
+const NON_UTILITY_CLASSES = new Set(['asterdoc-document', 'asterdoc-ltr-isolate'])
 
 /**
  * Which fragment makes a family's effect visible. `inline` is distinct from
@@ -120,190 +120,188 @@ const NON_UTILITY_CLASSES = new Set(["asterdoc-document", "asterdoc-ltr-isolate"
  * element instead. `stamp` is a page stamp: a line of large text centred on a
  * layer, with the class on the text.
  */
-export type ProbeHarness = "layout" | "narrow" | "text" | "inline" | "stamp";
+export type ProbeHarness = 'layout' | 'narrow' | 'text' | 'inline' | 'stamp'
 
 /** One verified family of utilities. */
 export interface ClassFamily {
   /** What the family covers, for error messages and the README. */
-  name: string;
+  name: string
   /** Which classes the family admits. */
-  pattern: RegExp;
+  pattern: RegExp
   /** A class from this family the support test renders with and without. */
-  probe: string;
+  probe: string
   /** The fragment that makes `probe` observable. */
-  harness: ProbeHarness;
+  harness: ProbeHarness
 }
 
 /** The verified vocabulary, by family. */
 export const SUPPORTED_CLASS_FAMILIES: readonly ClassFamily[] = [
   {
-    name: "display",
+    name: 'display',
     pattern: /^(?:block|inline-block|inline|flex|hidden)$/,
-    probe: "block",
-    harness: "layout",
+    probe: 'block',
+    harness: 'layout',
   },
   {
-    name: "overflow",
+    name: 'overflow',
     pattern: /^overflow(?:-[xy])?-(?:hidden|clip)$/,
-    probe: "overflow-hidden",
-    harness: "layout",
+    probe: 'overflow-hidden',
+    harness: 'layout',
   },
-  { name: "absolute positioning", pattern: /^absolute$/, probe: "absolute", harness: "layout" },
+  { name: 'absolute positioning', pattern: /^absolute$/, probe: 'absolute', harness: 'layout' },
 
   {
-    name: "flex direction",
+    name: 'flex direction',
     pattern: /^flex-(?:row|col)(?:-reverse)?$/,
-    probe: "flex-col",
-    harness: "layout",
+    probe: 'flex-col',
+    harness: 'layout',
   },
   {
-    name: "flex wrapping",
+    name: 'flex wrapping',
     pattern: /^flex-(?:wrap|wrap-reverse|nowrap)$/,
-    probe: "flex-wrap",
-    harness: "narrow",
+    probe: 'flex-wrap',
+    harness: 'narrow',
   },
   {
-    name: "flex sizing",
+    name: 'flex sizing',
     pattern: new RegExp(`^flex-(?:1|auto)$|^grow$|^basis-(?:${SIZE})$`),
-    probe: "basis-1/2",
-    harness: "layout",
+    probe: 'basis-1/2',
+    harness: 'layout',
   },
   {
-    name: "alignment",
+    name: 'alignment',
     pattern:
       /^items-(?:start|end|center|baseline|stretch)$|^self-(?:auto|start|end|center|baseline|stretch)$|^justify-(?:start|end|center|between|around|evenly)$/,
-    probe: "items-center",
-    harness: "layout",
+    probe: 'items-center',
+    harness: 'layout',
   },
   {
-    name: "gap",
+    name: 'gap',
     pattern: new RegExp(`^gap(?:-[xy])?-(?:${SPACING})$`),
-    probe: "gap-4",
-    harness: "layout",
+    probe: 'gap-4',
+    harness: 'layout',
   },
 
   {
-    name: "padding",
+    name: 'padding',
     pattern: new RegExp(`^p[xytrbl]?-(?:${SPACING})$`),
-    probe: "p-4",
-    harness: "layout",
+    probe: 'p-4',
+    harness: 'layout',
   },
   {
-    name: "margin",
+    name: 'margin',
     pattern: new RegExp(`^-?m[xytrbl]?-(?:${SPACING}|auto)$`),
-    probe: "m-4",
-    harness: "layout",
+    probe: 'm-4',
+    harness: 'layout',
   },
   {
-    name: "sizing",
+    name: 'sizing',
     pattern: new RegExp(`^(?:w|h|size)-(?:${SIZE})$|^(?:min|max)-[wh]-(?:${SIZE}|none)$`),
-    probe: "w-1/2",
-    harness: "layout",
+    probe: 'w-1/2',
+    harness: 'layout',
   },
 
   {
-    name: "border width",
+    name: 'border width',
     pattern: /^border(?:-[xytrbl])?(?:-\d{1,2})?$/,
-    probe: "border-4",
-    harness: "layout",
+    probe: 'border-4',
+    harness: 'layout',
   },
   {
-    name: "border colour",
+    name: 'border colour',
     pattern: new RegExp(`^border(?:-[xytrbl])?-(?:${COLOR})$`),
-    probe: "border-neutral-800",
-    harness: "layout",
+    probe: 'border-neutral-800',
+    harness: 'layout',
   },
   {
-    name: "border radius",
-    pattern:
-      /^rounded(?:-(?:[trbl]|tl|tr|br|bl))?(?:-(?:none|xs|sm|md|lg|xl|2xl|3xl|4xl|full))?$/,
-    probe: "rounded-lg",
-    harness: "layout",
+    name: 'border radius',
+    pattern: /^rounded(?:-(?:[trbl]|tl|tr|br|bl))?(?:-(?:none|xs|sm|md|lg|xl|2xl|3xl|4xl|full))?$/,
+    probe: 'rounded-lg',
+    harness: 'layout',
   },
 
   {
-    name: "font size",
+    name: 'font size',
     pattern: /^text-(?:xs|sm|base|lg|xl|[2-9]xl)$/,
-    probe: "text-lg",
-    harness: "text",
+    probe: 'text-lg',
+    harness: 'text',
   },
   {
-    name: "font weight and style",
-    pattern:
-      /^font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$|^(?:italic|not-italic)$/,
-    probe: "font-semibold",
-    harness: "text",
+    name: 'font weight and style',
+    pattern: /^font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$|^(?:italic|not-italic)$/,
+    probe: 'font-semibold',
+    harness: 'text',
   },
   {
-    name: "line height",
+    name: 'line height',
     pattern: new RegExp(`^leading-(?:none|tight|snug|relaxed|loose|${SPACING})$`),
-    probe: "leading-loose",
-    harness: "text",
+    probe: 'leading-loose',
+    harness: 'text',
   },
   {
-    name: "letter spacing",
+    name: 'letter spacing',
     pattern: /^tracking-(?:tighter|tight|normal|wide|wider|widest)$/,
-    probe: "tracking-wider",
-    harness: "text",
+    probe: 'tracking-wider',
+    harness: 'text',
   },
   {
-    name: "text transform",
+    name: 'text transform',
     pattern: /^(?:uppercase|lowercase|capitalize|normal-case)$/,
-    probe: "uppercase",
-    harness: "text",
+    probe: 'uppercase',
+    harness: 'text',
   },
   {
-    name: "text alignment",
+    name: 'text alignment',
     pattern: /^text-(?:left|center|right|justify|start|end)$/,
-    probe: "text-right",
-    harness: "text",
+    probe: 'text-right',
+    harness: 'text',
   },
-  { name: "text truncation", pattern: /^truncate$/, probe: "truncate", harness: "text" },
+  { name: 'text truncation', pattern: /^truncate$/, probe: 'truncate', harness: 'text' },
   {
-    name: "text decoration",
+    name: 'text decoration',
     pattern: /^(?:underline|line-through|overline|no-underline)$/,
-    probe: "underline",
-    harness: "inline",
+    probe: 'underline',
+    harness: 'inline',
   },
   {
-    name: "rotation",
+    name: 'rotation',
     pattern: /^-?rotate-(?:0|1|2|3|6|12|45|90|180)$/,
-    probe: "-rotate-45",
-    harness: "stamp",
+    probe: '-rotate-45',
+    harness: 'stamp',
   },
   {
-    name: "text colour",
+    name: 'text colour',
     pattern: new RegExp(`^text-(?:${COLOR})$`),
-    probe: "text-neutral-500",
-    harness: "text",
+    probe: 'text-neutral-500',
+    harness: 'text',
   },
   {
-    name: "background colour",
+    name: 'background colour',
     pattern: new RegExp(`^bg-(?:${COLOR})$`),
-    probe: "bg-white",
-    harness: "layout",
+    probe: 'bg-white',
+    harness: 'layout',
   },
-  { name: "opacity", pattern: /^opacity-(?:100|\d{1,2})$/, probe: "opacity-50", harness: "layout" },
+  { name: 'opacity', pattern: /^opacity-(?:100|\d{1,2})$/, probe: 'opacity-50', harness: 'layout' },
   {
-    name: "shadow",
+    name: 'shadow',
     pattern: /^shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|none))?$/,
-    probe: "shadow-md",
-    harness: "layout",
+    probe: 'shadow-md',
+    harness: 'layout',
   },
 
   {
-    name: "whitespace",
+    name: 'whitespace',
     pattern: /^whitespace-(?:normal|pre|pre-line|pre-wrap|nowrap)$/,
-    probe: "whitespace-pre-line",
-    harness: "text",
+    probe: 'whitespace-pre-line',
+    harness: 'text',
   },
   {
-    name: "text wrapping",
+    name: 'text wrapping',
     pattern: /^text-(?:wrap|nowrap|balance)$/,
-    probe: "text-balance",
-    harness: "text",
+    probe: 'text-balance',
+    harness: 'text',
   },
-];
+]
 
 /**
  * Classes whose value is the one the engine already applies, so the probe
@@ -312,42 +310,42 @@ export const SUPPORTED_CLASS_FAMILIES: readonly ClassFamily[] = [
  * by requiring each to render byte-identical.
  */
 export const INITIAL_VALUE_CLASSES: readonly string[] = [
-  "flex-row",
-  "flex-nowrap",
-  "items-stretch",
-  "self-auto",
-  "self-stretch",
-  "justify-start",
-  "gap-0",
-  "p-0",
-  "m-0",
-  "max-w-none",
-  "max-h-none",
-  "rounded-none",
-  "font-normal",
-  "not-italic",
-  "tracking-normal",
-  "normal-case",
-  "text-left",
-  "text-start",
-  "whitespace-normal",
-  "text-wrap",
-  "opacity-100",
-  "shadow-none",
-];
+  'flex-row',
+  'flex-nowrap',
+  'items-stretch',
+  'self-auto',
+  'self-stretch',
+  'justify-start',
+  'gap-0',
+  'p-0',
+  'm-0',
+  'max-w-none',
+  'max-h-none',
+  'rounded-none',
+  'font-normal',
+  'not-italic',
+  'tracking-normal',
+  'normal-case',
+  'text-left',
+  'text-start',
+  'whitespace-normal',
+  'text-wrap',
+  'opacity-100',
+  'shadow-none',
+]
 
 /** Splits a `className` or `tw` value into classes, dropping the whitespace. */
 export function splitClasses(className: string): string[] {
-  return className.split(/\s+/).filter((value) => value.length > 0);
+  return className.split(/\s+/).filter((value) => value.length > 0)
 }
 
 /** True when the PDF path has verified this class against the engine. */
 export function isSupportedClass(name: string): boolean {
-  if (NON_UTILITY_CLASSES.has(name)) return true;
-  return SUPPORTED_CLASS_FAMILIES.some((family) => family.pattern.test(name));
+  if (NON_UTILITY_CLASSES.has(name)) return true
+  return SUPPORTED_CLASS_FAMILIES.some((family) => family.pattern.test(name))
 }
 
 /** Every class in `className` the PDF path has not verified, in the order given. */
 export function unsupportedClasses(className: string): string[] {
-  return splitClasses(className).filter((name) => !isSupportedClass(name));
+  return splitClasses(className).filter((name) => !isSupportedClass(name))
 }

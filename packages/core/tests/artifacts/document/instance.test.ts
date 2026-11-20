@@ -12,11 +12,7 @@ describe('DocumentInstance', () => {
   // ============================================================================
 
   const createMinimalDocument = () =>
-    document()
-      .name('minimal-document')
-      .version('1.0.0')
-      .title('Minimal Document')
-      .build()
+    document().name('minimal-document').version('1.0.0').title('Minimal Document').build()
 
   const createDocumentWithLayers = () =>
     document()
@@ -289,16 +285,12 @@ describe('DocumentInstance', () => {
 
     test('throws error when document has no layers', async () => {
       const instance = createMinimalDocument()
-      await expect(instance.render()).rejects.toThrow(
-        'No layers defined'
-      )
+      await expect(instance.render()).rejects.toThrow('No layers defined')
     })
 
     test('throws error when specified layer not found', async () => {
       const instance = createDocumentWithLayers()
-      await expect(instance.render({ layer: 'nonexistent' })).rejects.toThrow(
-        'Layer "nonexistent" not found'
-      )
+      await expect(instance.render({ layer: 'nonexistent' })).rejects.toThrow('Layer "nonexistent" not found')
     })
 
     test('uses first available layer when no defaultLayer set', async () => {

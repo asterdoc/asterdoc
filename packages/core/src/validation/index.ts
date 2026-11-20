@@ -75,7 +75,12 @@ export { validateFormData } from './data'
 
 export { canonicalizeFieldValue, placeDisplayNames } from './canonicalize'
 export { fieldInputGuidance } from './input-guidance'
-export type { CanonicalizationIssue, CanonicalizationMode, CanonicalizeOptions, CanonicalizeResult } from './canonicalize'
+export type {
+  CanonicalizationIssue,
+  CanonicalizationMode,
+  CanonicalizeOptions,
+  CanonicalizeResult,
+} from './canonicalize'
 
 // Progressive validation
 export {

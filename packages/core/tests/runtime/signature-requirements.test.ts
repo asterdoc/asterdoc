@@ -1,21 +1,25 @@
 import { describe, expect, test } from 'vitest'
 import { form } from '@/artifacts'
 
-const make = async () => await form.load({
-  name: 'affidavit',
-  parties: { affiant: { label: 'Affiant', partyType: 'person', signature: { required: true, witnesses: 1, notarized: true } } },
-  layers: { md: { kind: 'inline', mimeType: 'text/markdown', text: 'x' } },
-  defaultLayer: 'md',
-})
+const make = async () =>
+  await form.load({
+    name: 'affidavit',
+    parties: {
+      affiant: { label: 'Affiant', partyType: 'person', signature: { required: true, witnesses: 1, notarized: true } },
+    },
+    layers: { md: { kind: 'inline', mimeType: 'text/markdown', text: 'x' } },
+    defaultLayer: 'md',
+  })
 
 const signer = { person: { name: 'Jane Doe' }, adopted: { signature: { image: 'data:...', method: 'drawn' } } } as never
 
-const captured = async () => (await make())
-  .fill({ parties: { affiant: { id: 'affiant-0', name: 'Jane Doe' } } } as never)
-  .addSigner('jane', signer)
-  .addSignatory('affiant', 'affiant-0', { signerId: 'jane' })
-  .prepareForSigning()
-  .captureSignature('affiant', 'affiant-0', 'jane', 'final-sig')
+const captured = async () =>
+  (await make())
+    .fill({ parties: { affiant: { id: 'affiant-0', name: 'Jane Doe' } } } as never)
+    .addSigner('jane', signer)
+    .addSignatory('affiant', 'affiant-0', { signerId: 'jane' })
+    .prepareForSigning()
+    .captureSignature('affiant', 'affiant-0', 'jane', 'final-sig')
 
 describe('signature ceremony requirements', () => {
   test('requires the declared witness count and a notary attestation', async () => {
@@ -34,7 +38,9 @@ describe('signature ceremony requirements', () => {
   })
 
   test('informal finalize rejects a missing required capture', async () => {
-    const signable = (await make()).fill({ parties: { affiant: { id: 'affiant-0', name: 'Jane Doe' } } } as never).prepareForSigning()
+    const signable = (await make())
+      .fill({ parties: { affiant: { id: 'affiant-0', name: 'Jane Doe' } } } as never)
+      .prepareForSigning()
     expect(() => signable.finalize()).toThrow(/signatures/)
   })
 })

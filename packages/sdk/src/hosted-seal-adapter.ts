@@ -60,16 +60,19 @@ export function decodeBase64(value: string): Uint8Array {
 export function hostedSealAdapter(options: HostedSealAdapterOptions): SealAdapter {
   if (!options.apiKey) throw new Error('hostedSealAdapter requires an API key.')
   if (options.timeoutMs !== undefined && !(Number.isFinite(options.timeoutMs) && options.timeoutMs > 0)) {
-    throw new RangeError(`hostedSealAdapter timeoutMs must be a positive number of milliseconds, got ${options.timeoutMs}.`)
+    throw new RangeError(
+      `hostedSealAdapter timeoutMs must be a positive number of milliseconds, got ${options.timeoutMs}.`,
+    )
   }
   const baseUrl = (options.baseUrl ?? 'https://api.asterdoc.com').replace(/\/$/, '')
   const request = options.fetch ?? globalThis.fetch
 
   return {
     async convert(input) {
-      const content = typeof input.document.content === 'string'
-        ? new TextEncoder().encode(input.document.content)
-        : input.document.content
+      const content =
+        typeof input.document.content === 'string'
+          ? new TextEncoder().encode(input.document.content)
+          : input.document.content
       const response = await request(`${baseUrl}${HOSTED_CONVERT_PATH}`, {
         method: 'POST',
         headers: {
@@ -91,7 +94,11 @@ export function hostedSealAdapter(options: HostedSealAdapterOptions): SealAdapte
       try {
         result = JSON.parse(text) as ConvertResponse
       } catch {
-        throw new HostedConversionError('Asterdoc conversion returned a response that is not JSON', response.status, text)
+        throw new HostedConversionError(
+          'Asterdoc conversion returned a response that is not JSON',
+          response.status,
+          text,
+        )
       }
       const document = result?.document
       if (document?.mime_type !== 'application/pdf' || !document.content_base64) {
@@ -100,7 +107,11 @@ export function hostedSealAdapter(options: HostedSealAdapterOptions): SealAdapte
       try {
         return { pdf: decodeBase64(document.content_base64) }
       } catch {
-        throw new HostedConversionError('Asterdoc conversion returned a PDF that is not valid base64', response.status, text)
+        throw new HostedConversionError(
+          'Asterdoc conversion returned a PDF that is not valid base64',
+          response.status,
+          text,
+        )
       }
     },
   }

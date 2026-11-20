@@ -43,8 +43,18 @@ describe('parseArtifactRef', () => {
       edition: '2024-03',
       version: '1.0.0',
     })
-    expect(parseArtifactRef('@acme/w-9/2024-03')).toEqual({ namespace: '@acme', name: 'w-9', full: '@acme/w-9', edition: '2024-03' })
-    expect(parseArtifactRef('@acme/w-9@1.0.0')).toEqual({ namespace: '@acme', name: 'w-9', full: '@acme/w-9', version: '1.0.0' })
+    expect(parseArtifactRef('@acme/w-9/2024-03')).toEqual({
+      namespace: '@acme',
+      name: 'w-9',
+      full: '@acme/w-9',
+      edition: '2024-03',
+    })
+    expect(parseArtifactRef('@acme/w-9@1.0.0')).toEqual({
+      namespace: '@acme',
+      name: 'w-9',
+      full: '@acme/w-9',
+      version: '1.0.0',
+    })
   })
 
   it('reads current and latest as the default, the same as leaving them out', () => {
@@ -127,8 +137,6 @@ describe('parseArtifactArg with a direct URL', () => {
   )
 })
 
-
-
 describe('buildRegistryIndexUrl', () => {
   it('builds correct URL for registry index', () => {
     const registry: ResolvedRegistry = {
@@ -151,14 +159,14 @@ describe('buildReleaseUrl', () => {
   it('resolves a manifest path under the registry base address', () => {
     const registry: ResolvedRegistry = { namespace: '@acme', baseUrl: 'https://registry.acme.com' }
     expect(buildReleaseUrl(registry, 'w-9/2024-03/1.0.0/w-9.json')).toBe(
-      'https://registry.acme.com/w-9/2024-03/1.0.0/w-9.json'
+      'https://registry.acme.com/w-9/2024-03/1.0.0/w-9.json',
     )
   })
 
   it('keeps a base address that is a folder, with or without its trailing slash', () => {
     for (const baseUrl of ['https://acme.com/forms/registry', 'https://acme.com/forms/registry/']) {
       expect(buildReleaseUrl({ namespace: '@acme', baseUrl }, 'pet-addendum/1.1.0/pet-addendum.json')).toBe(
-        'https://acme.com/forms/registry/pet-addendum/1.1.0/pet-addendum.json'
+        'https://acme.com/forms/registry/pet-addendum/1.1.0/pet-addendum.json',
       )
     }
   })
@@ -170,9 +178,7 @@ describe('buildLayerFileUrl', () => {
       namespace: '@acme',
       baseUrl: 'https://registry.acme.com',
     }
-    expect(buildLayerFileUrl(registry, 'layers/template.txt')).toBe(
-      'https://registry.acme.com/layers/template.txt'
-    )
+    expect(buildLayerFileUrl(registry, 'layers/template.txt')).toBe('https://registry.acme.com/layers/template.txt')
   })
 
   it('handles file path with leading slash', () => {
@@ -180,8 +186,6 @@ describe('buildLayerFileUrl', () => {
       namespace: '@acme',
       baseUrl: 'https://registry.acme.com',
     }
-    expect(buildLayerFileUrl(registry, '/layers/template.txt')).toBe(
-      'https://registry.acme.com/layers/template.txt'
-    )
+    expect(buildLayerFileUrl(registry, '/layers/template.txt')).toBe('https://registry.acme.com/layers/template.txt')
   })
 })

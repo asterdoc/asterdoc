@@ -38,7 +38,9 @@ describe('filling a PDF that carries an XFA form', () => {
 
     expect(after.acroForm.entries.has('XFA')).toBe(false)
     expect(after.catalog.entries.has('NeedsRendering')).toBe(false)
-    expect((await inspectAcroFormFields(filled)).find((field) => field.name === 'full_name')?.value).toBe('Ada Lovelace')
+    expect((await inspectAcroFormFields(filled)).find((field) => field.name === 'full_name')?.value).toBe(
+      'Ada Lovelace',
+    )
   })
 
   it('writes the file whole, so no XFA bytes and no earlier revision stay in it', async () => {
@@ -62,6 +64,8 @@ describe('filling a PDF that carries an XFA form', () => {
     expect(filled.slice(0, template.length)).toEqual(template)
     expect(after.acroForm.entries.has('XFA')).toBe(false)
     expect(after.acroForm.entries.get('Fields')).toBeDefined()
-    expect((await inspectAcroFormFields(filled)).find((field) => field.name === 'full_name')?.value).toBe('Ada Lovelace')
+    expect((await inspectAcroFormFields(filled)).find((field) => field.name === 'full_name')?.value).toBe(
+      'Ada Lovelace',
+    )
   })
 })

@@ -9,15 +9,17 @@ import { describe, expect, it } from 'vitest'
 import { FormFieldSchema, FormPartySchema } from '../src/zod'
 
 describe('Length and count properties accept only non-negative integers', () => {
-	it.each([
-		['text length', { type: 'text', minLength: -3, maxLength: 2.5 }],
-		['percentage precision', { type: 'percentage', precision: -1 }],
-		['multiselect count', { type: 'multiselect', enum: [{ value: 'a' }], min: -1, max: 0.5 }],
-	])('rejects negative or fractional %s', (_name, field) => {
-		expect(FormFieldSchema.safeParse(field).success).toBe(false)
-	})
+  it.each([
+    ['text length', { type: 'text', minLength: -3, maxLength: 2.5 }],
+    ['percentage precision', { type: 'percentage', precision: -1 }],
+    ['multiselect count', { type: 'multiselect', enum: [{ value: 'a' }], min: -1, max: 0.5 }],
+  ])('rejects negative or fractional %s', (_name, field) => {
+    expect(FormFieldSchema.safeParse(field).success).toBe(false)
+  })
 
-	it('rejects fractional party counts', () => {
-		expect(FormPartySchema.safeParse({ label: 'x', min: 1.5, max: 2.5, signature: { witnesses: 1.5 } }).success).toBe(false)
-	})
+  it('rejects fractional party counts', () => {
+    expect(FormPartySchema.safeParse({ label: 'x', min: 1.5, max: 2.5, signature: { witnesses: 1.5 } }).success).toBe(
+      false,
+    )
+  })
 })

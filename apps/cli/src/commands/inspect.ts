@@ -141,7 +141,8 @@ function optionLines(fields: PdfFieldInfo[]): string[] {
     }
     first.set(key, field.name)
     lines.push(`  ${field.name}:`)
-    for (const { value, label } of options) lines.push(`    ${JSON.stringify(value)}${label === value ? '' : ` = ${label}`}`)
+    for (const { value, label } of options)
+      lines.push(`    ${JSON.stringify(value)}${label === value ? '' : ` = ${label}`}`)
   }
   return lines
 }

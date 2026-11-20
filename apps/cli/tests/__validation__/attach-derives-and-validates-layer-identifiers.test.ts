@@ -10,13 +10,20 @@ describe('attach derives and validates layer identifiers', () => {
     const root = await mkdtemp(path.join(tmpdir(), 'cli-seam-002-'))
     const artifactPath = path.join(root, 'form.json')
     try {
-      await writeFile(artifactPath, `${JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'attach-names',
-        version: '1.0.0',
-        fields: {},
-      }, null, 2)}\n`)
+      await writeFile(
+        artifactPath,
+        `${JSON.stringify(
+          {
+            $schema: ASTERDOC_SCHEMA_URL,
+            kind: 'form',
+            name: 'attach-names',
+            version: '1.0.0',
+            fields: {},
+          },
+          null,
+          2,
+        )}\n`,
+      )
       await writeFile(path.join(root, 'client-copy.tsx'), 'export default null\n')
 
       const derived = await runCli(['attach', 'form.json', 'client-copy.tsx', '-y'], { cwd: root })
@@ -24,7 +31,9 @@ describe('attach derives and validates layer identifiers', () => {
       expect(JSON.parse(await readFile(artifactPath, 'utf8')).layers.clientCopy).toMatchObject({ mimeType: 'text/tsx' })
 
       const before = await readFile(artifactPath, 'utf8')
-      const invalid = await runCli(['attach', 'form.json', 'client-copy.tsx', '-y', '--name', 'Not-valid'], { cwd: root })
+      const invalid = await runCli(['attach', 'form.json', 'client-copy.tsx', '-y', '--name', 'Not-valid'], {
+        cwd: root,
+      })
       expect(invalid.exitCode).toBe(1)
       expect(invalid.stderr).toContain('camelCase')
       expect(await readFile(artifactPath, 'utf8')).toBe(before)

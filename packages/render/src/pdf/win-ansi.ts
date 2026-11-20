@@ -8,18 +8,23 @@ export function winAnsiCodes(value: string): number[] {
     if (code >= 0x20 && code <= 0x7e) return code
     const extension = EXTENSIONS.indexOf(char)
     const byte = code >= 0xa0 && code <= 0xff ? code : extension >= 0 && code > 0xff ? extension + 0x80 : undefined
-    if (byte === undefined) throw new Error(`Native PDF font cannot render U+${code.toString(16).toUpperCase()}; use a renderer with the required font and script support`)
+    if (byte === undefined)
+      throw new Error(
+        `Native PDF font cannot render U+${code.toString(16).toUpperCase()}; use a renderer with the required font and script support`,
+      )
     return byte
   })
 }
 
 /** Encode text as the body of a PDF literal string in the WinAnsi standard font. */
 export function winAnsiText(value: string): string {
-  return winAnsiCodes(value).map((code) => {
-    if (code >= 0x20 && code <= 0x7e) {
-      const char = String.fromCharCode(code)
-      return /[\\()]/.test(char) ? `\\${char}` : char
-    }
-    return `\\${code.toString(8).padStart(3, '0')}`
-  }).join('')
+  return winAnsiCodes(value)
+    .map((code) => {
+      if (code >= 0x20 && code <= 0x7e) {
+        const char = String.fromCharCode(code)
+        return /[\\()]/.test(char) ? `\\${char}` : char
+      }
+      return `\\${code.toString(8).padStart(3, '0')}`
+    })
+    .join('')
 }

@@ -11,13 +11,9 @@ import * as essentials from '../src/index.js'
 
 type Manifest = { description: string; keywords: string[] }
 
-const manifest = JSON.parse(
-  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
-) as Manifest
+const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as Manifest
 
-const exportedCodes = Object.values(essentials).map(
-  (form) => (form.spec as { code: string }).code,
-)
+const exportedCodes = Object.values(essentials).map((form) => (form.spec as { code: string }).code)
 const governmentCodes = Object.values(essentials)
   .map((form) => form.spec as { code: string; issuer?: string })
   .filter((spec) => spec.issuer)

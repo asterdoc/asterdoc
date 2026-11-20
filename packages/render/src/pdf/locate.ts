@@ -103,7 +103,11 @@ function findAnchorMatches(pagesRuns: TextRun[][], text: string): AnchorMatch[] 
 export async function locate(pdf: Uint8Array, queries: LocateQuery[]): Promise<LocateHit[]> {
   if (queries.length === 0) return []
   for (const query of queries) {
-    if (query.kind === 'anchor' && query.occurrence !== undefined && !(Number.isInteger(query.occurrence) && query.occurrence >= 1)) {
+    if (
+      query.kind === 'anchor' &&
+      query.occurrence !== undefined &&
+      !(Number.isInteger(query.occurrence) && query.occurrence >= 1)
+    ) {
       throw new RangeError(`Placement "${query.id}": occurrence must be a positive integer, got ${query.occurrence}`)
     }
   }
@@ -114,9 +118,7 @@ export async function locate(pdf: Uint8Array, queries: LocateQuery[]): Promise<L
   const pageOrigins = pages.map((page) => ({ x: page.mediaBox[0], y: page.mediaBox[1] }))
   const pagesRuns: TextRun[][] = pages.map((page) => page.runs)
 
-  const markerFields = queries.some((query) => query.kind === 'marker')
-    ? fieldsFromPageRuns(pages)
-    : []
+  const markerFields = queries.some((query) => query.kind === 'marker') ? fieldsFromPageRuns(pages) : []
 
   const hits: LocateHit[] = []
   const failures: { id: string; reason: 'missing' | 'ambiguous'; matches?: number }[] = []
@@ -124,9 +126,7 @@ export async function locate(pdf: Uint8Array, queries: LocateQuery[]): Promise<L
   for (const query of queries) {
     if (query.kind === 'marker') {
       const matches = markerFields.filter(
-        (field) =>
-          field.signerIndex === query.signerIndex &&
-          field.fieldType === fieldTypeToString(query.fieldType),
+        (field) => field.signerIndex === query.signerIndex && field.fieldType === fieldTypeToString(query.fieldType),
       )
       if (matches.length === 0) {
         failures.push({ id: query.id, reason: 'missing' })

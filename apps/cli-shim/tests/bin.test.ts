@@ -6,7 +6,8 @@ import { runCli } from '../../cli/tests/setup/spawn-cli'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cliRoot = path.resolve(packageRoot, '../cli')
-const packageVersion = (JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as { version: string }).version
+const packageVersion = (JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as { version: string })
+  .version
 
 describe('asterdoc shim', () => {
   it('runs the built CLI and reports its version', async () => {
@@ -17,9 +18,11 @@ describe('asterdoc shim', () => {
   })
 
   it('imports the dist entry published by @asterdoc/cli', () => {
-    const manifest = JSON.parse(readFileSync(path.join(cliRoot, 'package.json'), 'utf8')) as { bin?: { asterdoc?: string } }
+    const manifest = JSON.parse(readFileSync(path.join(cliRoot, 'package.json'), 'utf8')) as {
+      bin?: { asterdoc?: string }
+    }
     expect(manifest.bin?.asterdoc).toBe('./dist/index.js')
-    expect(readFileSync(path.join(packageRoot, 'bin.js'), 'utf8')).toContain("@asterdoc/cli/dist/index.js")
+    expect(readFileSync(path.join(packageRoot, 'bin.js'), 'utf8')).toContain('@asterdoc/cli/dist/index.js')
     expect(existsSync(path.join(cliRoot, 'dist/index.js'))).toBe(true)
   })
 

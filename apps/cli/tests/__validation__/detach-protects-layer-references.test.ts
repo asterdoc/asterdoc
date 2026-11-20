@@ -10,17 +10,21 @@ describe('detach protects layer references', () => {
     const root = await mkdtemp(path.join(tmpdir(), 'cli-012-'))
     const artifactPath = path.join(root, 'form.json')
     try {
-      const source = `${JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'binding-layers',
-        version: '1.0.0',
-        fields: {},
-        layers: {
-          source: { kind: 'file', mimeType: 'application/pdf', path: 'source.pdf', bindings: {} },
-          copy: { kind: 'file', mimeType: 'application/pdf', path: 'copy.pdf', bindingsFrom: 'source' },
+      const source = `${JSON.stringify(
+        {
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'binding-layers',
+          version: '1.0.0',
+          fields: {},
+          layers: {
+            source: { kind: 'file', mimeType: 'application/pdf', path: 'source.pdf', bindings: {} },
+            copy: { kind: 'file', mimeType: 'application/pdf', path: 'copy.pdf', bindingsFrom: 'source' },
+          },
         },
-      }, null, 2)}\n`
+        null,
+        2,
+      )}\n`
       await writeFile(artifactPath, source)
 
       const result = await runCli(['detach', 'form.json', 'source', '-y'], { cwd: root })

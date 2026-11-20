@@ -31,7 +31,8 @@ const NO_PLAN = { fields: { phone: { number: '+447700900123' } } }
 const PLAN = { fields: { phone: { number: '+12125551234' } } }
 const PROBLEM = {
   path: 'fields.phone',
-  message: 'The "pdf" layer prints the part "nationalNumber" of this value in PDF field "telephone". +447700900123 is not a valid phone number in any numbering plan, so its part "nationalNumber" cannot be printed. Give a number that is valid in the numbering plan of its country, with the country calling code.',
+  message:
+    'The "pdf" layer prints the part "nationalNumber" of this value in PDF field "telephone". +447700900123 is not a valid phone number in any numbering plan, so its part "nationalNumber" cannot be printed. Give a number that is valid in the numbering plan of its country, with the country calling code.',
 }
 
 describe('asterdoc data validate and data next, on a PDF layer that prints a part of a phone', () => {
@@ -42,9 +43,23 @@ describe('asterdoc data validate and data next, on a PDF layer that prints a par
     await fs.writeFile(file, JSON.stringify(data))
     return file
   }
-  const validate = async (binding: unknown, data: unknown) => runCli(['data', 'validate', await write('contact.json', contact(binding)), await write('data.json', data), '--json'])
+  const validate = async (binding: unknown, data: unknown) =>
+    runCli([
+      'data',
+      'validate',
+      await write('contact.json', contact(binding)),
+      await write('data.json', data),
+      '--json',
+    ])
   const next = async (binding: unknown, data: unknown) => {
-    const result = await runCli(['data', 'next', await write('contact.json', contact(binding)), '--data', await write('data.json', data), '--json'])
+    const result = await runCli([
+      'data',
+      'next',
+      await write('contact.json', contact(binding)),
+      '--data',
+      await write('data.json', data),
+      '--json',
+    ])
     expect(result.exitCode, result.stderr).toBe(0)
     return JSON.parse(result.stdout) as { complete: boolean; problems: Array<{ path: string; message: string }> }
   }

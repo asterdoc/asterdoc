@@ -7,17 +7,21 @@ import { describe, expect, it } from 'vitest'
 import { createFormatter } from '../../src/index'
 
 describe('Bad options report an invalid status', () => {
-	const formatter = createFormatter()
-	it('control: number option out of range is invalid', () => {
-		expect(formatter.safeFormatNumber(1, { maximumFractionDigits: 200 } as never)).toMatchObject({ status: 'invalid' })
-	})
-	it('coordinate option out of range is invalid', () => {
-		expect(formatter.safeFormatCoordinate({ lat: 1, lon: 2 }, { maximumFractionDigits: 200 } as never)).toMatchObject({ status: 'invalid' })
-	})
-	it('malformed per-call locale is invalid', () => {
-		expect(formatter.safeFormatNumber(1, { locale: '!!' } as never)).toMatchObject({ status: 'invalid' })
-	})
-	it('mistyped timeZone is invalid', () => {
-		expect(formatter.safeFormatDate('2026-01-01T00:00:00Z', { timeZone: 'Nope/Zone' } as never)).toMatchObject({ status: 'invalid' })
-	})
+  const formatter = createFormatter()
+  it('control: number option out of range is invalid', () => {
+    expect(formatter.safeFormatNumber(1, { maximumFractionDigits: 200 } as never)).toMatchObject({ status: 'invalid' })
+  })
+  it('coordinate option out of range is invalid', () => {
+    expect(formatter.safeFormatCoordinate({ lat: 1, lon: 2 }, { maximumFractionDigits: 200 } as never)).toMatchObject({
+      status: 'invalid',
+    })
+  })
+  it('malformed per-call locale is invalid', () => {
+    expect(formatter.safeFormatNumber(1, { locale: '!!' } as never)).toMatchObject({ status: 'invalid' })
+  })
+  it('mistyped timeZone is invalid', () => {
+    expect(formatter.safeFormatDate('2026-01-01T00:00:00Z', { timeZone: 'Nope/Zone' } as never)).toMatchObject({
+      status: 'invalid',
+    })
+  })
 })

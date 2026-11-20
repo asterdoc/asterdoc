@@ -90,7 +90,9 @@ describe('asterdoc migrate', () => {
     expect(result.stdout).toMatch(/failed {4}broken\.json: The file is not valid JSON/)
     expect(result.stdout).not.toContain('package.json')
     expect(result.stdout).toContain('1 migrated, 1 current, 1 failed')
-    expect(await readFile(path.join(dir, 'forms', 'notice.yaml'), 'utf-8')).toBe(noticeYaml.replace(UNDATED, ASTERDOC_SCHEMA_URL))
+    expect(await readFile(path.join(dir, 'forms', 'notice.yaml'), 'utf-8')).toBe(
+      noticeYaml.replace(UNDATED, ASTERDOC_SCHEMA_URL),
+    )
   })
 
   it('prints a diff on --dry-run and writes nothing', async () => {
@@ -107,15 +109,20 @@ describe('asterdoc migrate', () => {
   })
 
   it('rewrites a comma-joined PDF binding of 2026-11-10 as the template that prints the same text', async () => {
-    const lease = (bindings: Record<string, unknown>) => JSON.stringify({
-      $schema: 'https://schema.asterdoc.com/2026-11-10.json',
-      kind: 'form',
-      name: 'lease',
-      version: '1.0.0',
-      title: 'Lease',
-      fields: { city: { type: 'text', label: 'City' }, state: { type: 'text', label: 'State' } },
-      layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: './lease.pdf', bindings } },
-    }, null, 2) + '\n'
+    const lease = (bindings: Record<string, unknown>) =>
+      JSON.stringify(
+        {
+          $schema: 'https://schema.asterdoc.com/2026-11-10.json',
+          kind: 'form',
+          name: 'lease',
+          version: '1.0.0',
+          title: 'Lease',
+          fields: { city: { type: 'text', label: 'City' }, state: { type: 'text', label: 'State' } },
+          layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: './lease.pdf', bindings } },
+        },
+        null,
+        2,
+      ) + '\n'
     const file = path.join(dir, 'lease.json')
     await writeFile(file, lease({ place: 'city, state', city: 'city' }))
 
@@ -125,7 +132,10 @@ describe('asterdoc migrate', () => {
     const migrated = JSON.parse(await readFile(file, 'utf8'))
     expect(migrated.$schema).toBe(ASTERDOC_SCHEMA_URL)
     expect(migrated.layers.pdf.bindings).toEqual({
-      place: { template: '{{fields.city}}{{#if isNotEmpty(fields.state)}}{{#if isNotEmpty(fields.city)}}, {{/if}}{{fields.state}}{{/if}}' },
+      place: {
+        template:
+          '{{fields.city}}{{#if isNotEmpty(fields.state)}}{{#if isNotEmpty(fields.city)}}, {{/if}}{{fields.state}}{{/if}}',
+      },
       city: 'city',
     })
 
@@ -141,15 +151,30 @@ describe('asterdoc migrate', () => {
   it('moves a 2026-11-12 form whose PDF layer declares its TrueType font as an object to 2026-11-17, font unchanged', async () => {
     const font = { path: 'fonts/body.ttf', checksum: `sha256:${'a'.repeat(64)}` }
     const file = path.join(dir, 'lettered.json')
-    await writeFile(file, JSON.stringify({
-      $schema: 'https://schema.asterdoc.com/2026-11-12.json',
-      kind: 'form',
-      name: 'lettered',
-      version: '1.0.0',
-      title: 'Lettered',
-      fields: { name: { type: 'text', label: 'Name' } },
-      layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: './lettered.pdf', font, bindings: { name: 'name' } } },
-    }, null, 2) + '\n')
+    await writeFile(
+      file,
+      JSON.stringify(
+        {
+          $schema: 'https://schema.asterdoc.com/2026-11-12.json',
+          kind: 'form',
+          name: 'lettered',
+          version: '1.0.0',
+          title: 'Lettered',
+          fields: { name: { type: 'text', label: 'Name' } },
+          layers: {
+            pdf: {
+              kind: 'file',
+              mimeType: 'application/pdf',
+              path: './lettered.pdf',
+              font,
+              bindings: { name: 'name' },
+            },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+    )
 
     const result = await run(['migrate', file], dir)
 
@@ -160,15 +185,20 @@ describe('asterdoc migrate', () => {
   })
 
   it('moves a 2026-11-12 form to 2026-11-17, and refuses one that binds a phone areaCode with no countryCode', async () => {
-    const contact = (bindings: Record<string, unknown>) => JSON.stringify({
-      $schema: 'https://schema.asterdoc.com/2026-11-12.json',
-      kind: 'form',
-      name: 'contact',
-      version: '1.0.0',
-      title: 'Contact',
-      fields: { phone: { type: 'phone', label: 'Phone' } },
-      layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: './contact.pdf', bindings } },
-    }, null, 2) + '\n'
+    const contact = (bindings: Record<string, unknown>) =>
+      JSON.stringify(
+        {
+          $schema: 'https://schema.asterdoc.com/2026-11-12.json',
+          kind: 'form',
+          name: 'contact',
+          version: '1.0.0',
+          title: 'Contact',
+          fields: { phone: { type: 'phone', label: 'Phone' } },
+          layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: './contact.pdf', bindings } },
+        },
+        null,
+        2,
+      ) + '\n'
     const file = path.join(dir, 'contact.json')
     await writeFile(file, contact({ phone: 'phone' }))
 
@@ -182,7 +212,9 @@ describe('asterdoc migrate', () => {
     await writeFile(refused, before)
     const failure = await run(['migrate', refused], dir)
     expect(failure.exitCode).not.toBe(0)
-    expect(failure.stdout + failure.stderr).toContain('Layer "pdf", binding "area": prints phone, but the part "areaCode" exists only for +1 numbers, and fields.phone accepts numbers of every plan; give the field "countryCode": "1".')
+    expect(failure.stdout + failure.stderr).toContain(
+      'Layer "pdf", binding "area": prints phone, but the part "areaCode" exists only for +1 numbers, and fields.phone accepts numbers of every plan; give the field "countryCode": "1".',
+    )
     expect(await readFile(refused, 'utf8')).toBe(before)
   })
 

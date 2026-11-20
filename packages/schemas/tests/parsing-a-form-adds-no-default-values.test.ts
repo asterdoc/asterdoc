@@ -10,13 +10,13 @@ import { describe, expect, it } from 'vitest'
 import { FormSchema } from '../src/zod'
 
 describe('Parsing a form adds no default values', () => {
-	it('does not add default values to a parsed form', () => {
-		const input = {
-			kind: 'form',
-			name: 'x',
-			parties: { buyer: { label: 'B', signature: {} } },
-			rules: { r1: { expr: 'true', message: 'm' } },
-		}
-		expect(FormSchema.parse(input)).toEqual(input)
-	})
+  it('does not add default values to a parsed form', () => {
+    const input = {
+      kind: 'form',
+      name: 'x',
+      parties: { buyer: { label: 'B', signature: {} } },
+      rules: { r1: { expr: 'true', message: 'm' } },
+    }
+    expect(FormSchema.parse(input)).toEqual(input)
+  })
 })

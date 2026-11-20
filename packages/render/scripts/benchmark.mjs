@@ -21,19 +21,29 @@ async function measureAsync(iterations, operation) {
   return (performance.now() - started) / iterations
 }
 
-console.log(JSON.stringify({
-  iterations: { text: textIterations, binary: binaryIterations },
-  text_render_ms: measure(textIterations, () => {
-    renderText({ template: 'Hello {{fields.person.name}}', data: { person: { name: 'Ada' } } })
-  }),
-  pdf_inspect_ms: await measureAsync(binaryIterations, () => inspectAcroFormFields(pdf)),
-  pdf_render_ms: await measureAsync(binaryIterations, () => renderPdf({
-    template: pdf,
-    data: { name: 'Ada' },
-    bindings: { pet_name: 'name' },
-  })),
-  docx_render_ms: await measureAsync(binaryIterations, () => renderDocx({
-    template: docx,
-    data: { tenantName: 'Ada' },
-  })),
-}, null, 2))
+console.log(
+  JSON.stringify(
+    {
+      iterations: { text: textIterations, binary: binaryIterations },
+      text_render_ms: measure(textIterations, () => {
+        renderText({ template: 'Hello {{fields.person.name}}', data: { person: { name: 'Ada' } } })
+      }),
+      pdf_inspect_ms: await measureAsync(binaryIterations, () => inspectAcroFormFields(pdf)),
+      pdf_render_ms: await measureAsync(binaryIterations, () =>
+        renderPdf({
+          template: pdf,
+          data: { name: 'Ada' },
+          bindings: { pet_name: 'name' },
+        }),
+      ),
+      docx_render_ms: await measureAsync(binaryIterations, () =>
+        renderDocx({
+          template: docx,
+          data: { tenantName: 'Ada' },
+        }),
+      ),
+    },
+    null,
+    2,
+  ),
+)

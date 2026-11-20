@@ -189,17 +189,17 @@ export function createAttachCommand(): Command {
         let layerDescription = options.description
 
         // Get existing layers
-        const existingLayers = ('layers' in artifact && artifact.layers)
-          ? Object.keys(artifact.layers as Record<string, Layer>)
-          : []
+        const existingLayers =
+          'layers' in artifact && artifact.layers ? Object.keys(artifact.layers as Record<string, Layer>) : []
 
         // Default layer name from filename (without extension)
         const baseName = storage.basename(fileTarget)
         const nameWithoutExt = ext ? baseName.slice(0, -ext.length) : baseName
-        const defaultName = nameWithoutExt
-          .replace(/[^a-zA-Z0-9]+(.)/g, (_, character: string) => character.toUpperCase())
-          .replace(/^[^a-z]+/i, '')
-          .replace(/^./, (character) => character.toLowerCase()) || 'layer'
+        const defaultName =
+          nameWithoutExt
+            .replace(/[^a-zA-Z0-9]+(.)/g, (_, character: string) => character.toUpperCase())
+            .replace(/^[^a-z]+/i, '')
+            .replace(/^./, (character) => character.toLowerCase()) || 'layer'
 
         if (!options.yes) {
           // Interactive mode
@@ -299,7 +299,7 @@ export function createAttachCommand(): Command {
 
         // Add layer to artifact
         if (!('layers' in artifact) || !artifact.layers) {
-          (artifact as unknown as Record<string, unknown>).layers = {}
+          ;(artifact as unknown as Record<string, unknown>).layers = {}
         }
         const layers = (artifact as unknown as { layers: Record<string, Layer> }).layers
         layers[layerName!] = newLayer

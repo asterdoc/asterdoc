@@ -11,18 +11,18 @@ import type { FormPhase, ValuePart } from '@asterdoc/types'
 
 /** Options for form fill operations. */
 export interface FillOptions {
-	/** Fixed context captured by the new runtime instance. */
-	context?: import('@/artifacts/shared/runtime-context').RuntimeContextOptions
+  /** Fixed context captured by the new runtime instance. */
+  context?: import('@/artifacts/shared/runtime-context').RuntimeContextOptions
 }
 
 /**
  * Options for getFillState / getAvailableFillTargets.
  */
 export interface FillTargetOptions {
-	/** Sort required targets before optional. Default: true */
-	requiredFirst?: boolean
-	/** Include optional (non-required) targets in candidates. Default: false */
-	includeOptional?: boolean
+  /** Sort required targets before optional. Default: true */
+  requiredFirst?: boolean
+  /** Include optional (non-required) targets in candidates. Default: false */
+  includeOptional?: boolean
 }
 
 /**
@@ -34,14 +34,14 @@ export type FillTargetKind = 'field' | 'party' | 'annex'
  * A candidate target that can be filled next.
  */
 export interface FillTarget {
-	/** Whether this is a field, party role, or annex */
-	kind: FillTargetKind
-	/** Field id, role id, or annex id */
-	key: string
-	/** Whether this target is required */
-	required: boolean
-	/** Stable declaration order used to break ties within a dependency rank */
-	order: number
+  /** Whether this is a field, party role, or annex */
+  kind: FillTargetKind
+  /** Field id, role id, or annex id */
+  key: string
+  /** Whether this target is required */
+  required: boolean
+  /** Stable declaration order used to break ties within a dependency rank */
+  order: number
 }
 
 /**
@@ -55,14 +55,14 @@ export type FillItemStatus = 'hidden' | 'optional' | 'required'
  * Extended fill target with runtime state information.
  */
 export interface FillItemState extends FillTarget {
-	/** Whether this item is currently visible */
-	visible: boolean
-	/** Effective status: hidden | optional | required (required implies visible) */
-	status: FillItemStatus
-	/** Whether this item has been filled (has a non-null value) */
-	filled: boolean
-	/** Transitive unfilled fillable prerequisites gating this item's visibility */
-	blockedBy: string[]
+  /** Whether this item is currently visible */
+  visible: boolean
+  /** Effective status: hidden | optional | required (required implies visible) */
+  status: FillItemStatus
+  /** Whether this item has been filled (has a non-null value) */
+  filled: boolean
+  /** Transitive unfilled fillable prerequisites gating this item's visibility */
+  blockedBy: string[]
 }
 
 /**
@@ -70,8 +70,8 @@ export interface FillItemState extends FillTarget {
  * `visible` of a field above it, is not met.
  */
 export interface InapplicableFillItem extends FillItemState {
-	/** The condition that hides the item */
-	condition: string
+  /** The condition that hides the item */
+  condition: string
 }
 
 /**
@@ -79,26 +79,26 @@ export interface InapplicableFillItem extends FillItemState {
  * from members of the party, and the party gives none of those members.
  */
 export interface UnprintedPartyName {
-	/** The party role */
-	role: string
-	/** The position of the party in its role, from 0 */
-	index: number
-	/** Whether the role holds a list of parties */
-	listed: boolean
-	/** The key of the PDF layer */
-	layer: string
-	/** The name members the layer prints for this party */
-	members: string[]
+  /** The party role */
+  role: string
+  /** The position of the party in its role, from 0 */
+  index: number
+  /** Whether the role holds a list of parties */
+  listed: boolean
+  /** The key of the PDF layer */
+  layer: string
+  /** The name members the layer prints for this party */
+  members: string[]
 }
 
 /** A person or organization field value whose name a PDF layer of the form does not print. */
 export interface UnprintedFieldName {
-	/** The path of the value in the fields, such as `spouse` or `workers[0].contact` */
-	path: string
-	/** The key of the PDF layer */
-	layer: string
-	/** The name members the layer prints for this value */
-	members: string[]
+  /** The path of the value in the fields, such as `spouse` or `workers[0].contact` */
+  path: string
+  /** The key of the PDF layer */
+  layer: string
+  /** The name members the layer prints for this value */
+  members: string[]
 }
 
 /**
@@ -107,91 +107,91 @@ export interface UnprintedFieldName {
  * prints its national number.
  */
 export interface UnprintedValuePart {
-	/** The artifact path of the value, such as `fields.phone` */
-	path: string
-	/** The key of the PDF layer */
-	layer: string
-	/** The AcroForm field the part fills */
-	field: string
-	/** The part the layer prints, such as `nationalNumber` */
-	part: ValuePart
-	/** Why the part cannot be printed, such as `invalid_phone` */
-	code: string
-	/** What fails, as the render says it */
-	message: string
+  /** The artifact path of the value, such as `fields.phone` */
+  path: string
+  /** The key of the PDF layer */
+  layer: string
+  /** The AcroForm field the part fills */
+  field: string
+  /** The part the layer prints, such as `nationalNumber` */
+  part: ValuePart
+  /** Why the part cannot be printed, such as `invalid_phone` */
+  code: string
+  /** What fails, as the render says it */
+  message: string
 }
 
 /**
  * Complete fill state for a draft form.
  */
 export interface FillState {
-	/** Current form phase */
-	phase: FormPhase
-	/** Progress summary */
-	summary: {
-		requiredTotal: number
-		requiredDone: number
-		requiredRemaining: number
-		completionPercent: number
-	}
-	/** Evaluated defs values */
-	defsValues: Record<string, unknown>
-	/**
-	 * Rule results, the same objects `validateRules()` returns. `valid` is true when
-	 * every error-severity rule passed. It is false when the form's logic could not
-	 * be resolved, because the rules were not run; `issues` then says why.
-	 */
-	rules: {
-		valid: boolean
-		/** Failed rules with severity `error` */
-		errors: RuleValidationResult[]
-		/** Failed rules with severity `warning` */
-		warnings: RuleValidationResult[]
-	}
-	/** Logic evaluation failures: failed conditions and failed computed values. */
-	issues: EvaluationIssue[]
-	/** Visible, unfilled, required items */
-	openRequired: FillItemState[]
-	/** Visible, unfilled, optional items */
-	openOptional: FillItemState[]
-	/** Not visible but could become visible if dependencies are filled */
-	blocked: FillItemState[]
-	/** Already filled items */
-	done: FillItemState[]
-	/**
-	 * Values given for items that do not apply: filled, and hidden by a condition
-	 * that is not met. The outermost item is listed, not the items inside it. An
-	 * item whose `visible` is the literal `false` is never listed, and a value of
-	 * `false` or an empty value does not count.
-	 */
-	notApplicable: InapplicableFillItem[]
-	/**
-	 * Parties whose name a PDF layer of the form does not print. A layer that
-	 * binds `firstName` and `lastName` prints nothing for a party that gives only
-	 * `name`.
-	 */
-	unprintedNames: UnprintedPartyName[]
-	/**
-	 * Person and organization field values whose name a PDF layer of the form
-	 * does not print, as {@link unprintedNames} lists parties.
-	 */
-	unprintedFieldNames: UnprintedFieldName[]
-	/**
-	 * Values whose part a PDF layer of the form prints, and that part cannot be
-	 * printed from the value. A layer that prints the national number of a
-	 * phone cannot print it for a number no numbering plan accepts.
-	 */
-	unprintedParts: UnprintedValuePart[]
-	/** Available fill targets in dependency order, required before optional by default */
-	candidates: FillTarget[]
-	/** First candidate (convenience) */
-	next: FillTarget | null
+  /** Current form phase */
+  phase: FormPhase
+  /** Progress summary */
+  summary: {
+    requiredTotal: number
+    requiredDone: number
+    requiredRemaining: number
+    completionPercent: number
+  }
+  /** Evaluated defs values */
+  defsValues: Record<string, unknown>
+  /**
+   * Rule results, the same objects `validateRules()` returns. `valid` is true when
+   * every error-severity rule passed. It is false when the form's logic could not
+   * be resolved, because the rules were not run; `issues` then says why.
+   */
+  rules: {
+    valid: boolean
+    /** Failed rules with severity `error` */
+    errors: RuleValidationResult[]
+    /** Failed rules with severity `warning` */
+    warnings: RuleValidationResult[]
+  }
+  /** Logic evaluation failures: failed conditions and failed computed values. */
+  issues: EvaluationIssue[]
+  /** Visible, unfilled, required items */
+  openRequired: FillItemState[]
+  /** Visible, unfilled, optional items */
+  openOptional: FillItemState[]
+  /** Not visible but could become visible if dependencies are filled */
+  blocked: FillItemState[]
+  /** Already filled items */
+  done: FillItemState[]
+  /**
+   * Values given for items that do not apply: filled, and hidden by a condition
+   * that is not met. The outermost item is listed, not the items inside it. An
+   * item whose `visible` is the literal `false` is never listed, and a value of
+   * `false` or an empty value does not count.
+   */
+  notApplicable: InapplicableFillItem[]
+  /**
+   * Parties whose name a PDF layer of the form does not print. A layer that
+   * binds `firstName` and `lastName` prints nothing for a party that gives only
+   * `name`.
+   */
+  unprintedNames: UnprintedPartyName[]
+  /**
+   * Person and organization field values whose name a PDF layer of the form
+   * does not print, as {@link unprintedNames} lists parties.
+   */
+  unprintedFieldNames: UnprintedFieldName[]
+  /**
+   * Values whose part a PDF layer of the form prints, and that part cannot be
+   * printed from the value. A layer that prints the national number of a
+   * phone cannot print it for a number no numbering plan accepts.
+   */
+  unprintedParts: UnprintedValuePart[]
+  /** Available fill targets in dependency order, required before optional by default */
+  candidates: FillTarget[]
+  /** First candidate (convenience) */
+  next: FillTarget | null
 }
 
 /** One option of an enum or multiselect target. */
 export interface FillBatchOption {
-	value: string | number | boolean
-	label?: string
+  value: string | number | boolean
+  label?: string
 }
 
 /**
@@ -199,45 +199,45 @@ export interface FillBatchOption {
  * write its value.
  */
 export interface FillBatchTarget {
-	kind: FillTargetKind
-	/** Field path, party role, or annex id */
-	key: string
-	required: boolean
-	label?: string
-	description?: string
-	/** Field type, or the party type for a party */
-	type?: string
-	/** The object shape of a composite value, such as an address or a person */
-	shape?: string
-	/** How to enter the value, when the type needs a note (place codes, masks) */
-	input?: string
-	/** The allowed values of an enum or multiselect */
-	options?: FillBatchOption[]
-	/** The value format of a date, datetime or time */
-	format?: string
-	/** The limits the value must keep: min, max, step, precision, minLength, maxLength, pattern, mask, minItems, maxItems, currency, country */
-	constraints?: Record<string, string | number | boolean>
-	/** The type of each row of a list, or of each party of a role that takes more than one party */
-	item?: string
-	/** The fields of each row of a list whose rows are objects, each keyed by its name in the row */
-	rows?: FillBatchTarget[]
-	/** The members of a party that a PDF layer of the form prints, such as `firstName` and `lastName` */
-	prints?: string[]
-	/** The target is open because of a condition on other answers: it, or a field above it, has a `visible` condition */
-	conditional?: boolean
+  kind: FillTargetKind
+  /** Field path, party role, or annex id */
+  key: string
+  required: boolean
+  label?: string
+  description?: string
+  /** Field type, or the party type for a party */
+  type?: string
+  /** The object shape of a composite value, such as an address or a person */
+  shape?: string
+  /** How to enter the value, when the type needs a note (place codes, masks) */
+  input?: string
+  /** The allowed values of an enum or multiselect */
+  options?: FillBatchOption[]
+  /** The value format of a date, datetime or time */
+  format?: string
+  /** The limits the value must keep: min, max, step, precision, minLength, maxLength, pattern, mask, minItems, maxItems, currency, country */
+  constraints?: Record<string, string | number | boolean>
+  /** The type of each row of a list, or of each party of a role that takes more than one party */
+  item?: string
+  /** The fields of each row of a list whose rows are objects, each keyed by its name in the row */
+  rows?: FillBatchTarget[]
+  /** The members of a party that a PDF layer of the form prints, such as `firstName` and `lastName` */
+  prints?: string[]
+  /** The target is open because of a condition on other answers: it, or a field above it, has a `visible` condition */
+  conditional?: boolean
 }
 
 /** A problem in the data given, at the path of the value. */
 export interface FillBatchProblem {
-	path: string
-	message: string
+  path: string
+  message: string
 }
 
 /** A failed rule as a filler sees it. */
 export interface FillBatchRule {
-	ruleId: string
-	message: string
-	paths?: string[]
+  ruleId: string
+  message: string
+  paths?: string[]
 }
 
 /**
@@ -245,20 +245,20 @@ export interface FillBatchRule {
  * wait behind unfilled answers, and what the data already given breaks.
  */
 export interface FillBatch {
-	/** No required target is open, every rule passes, every value given applies, every party's name prints and every part a layer binds prints */
-	complete: boolean
-	summary: FillState['summary']
-	/** Visible, unfilled targets: required first, in dependency order */
-	open: FillBatchTarget[]
-	/** Hidden targets that can still open, and the open targets they wait on */
-	waiting: { count: number; on: string[] }
-	rules: { errors: FillBatchRule[]; warnings: FillBatchRule[] }
-	/** Conditions or computed values that could not be evaluated */
-	issues: FillBatchProblem[]
-	/** Values given for targets that do not apply, each with the condition that hides it */
-	notApplicable: FillBatchProblem[]
-	/** Parties whose name a PDF layer does not print, each with the members the layer prints */
-	unprintedNames: FillBatchProblem[]
-	/** Values whose part a PDF layer prints and cannot print from the value, each with what to give */
-	unprintedParts: FillBatchProblem[]
+  /** No required target is open, every rule passes, every value given applies, every party's name prints and every part a layer binds prints */
+  complete: boolean
+  summary: FillState['summary']
+  /** Visible, unfilled targets: required first, in dependency order */
+  open: FillBatchTarget[]
+  /** Hidden targets that can still open, and the open targets they wait on */
+  waiting: { count: number; on: string[] }
+  rules: { errors: FillBatchRule[]; warnings: FillBatchRule[] }
+  /** Conditions or computed values that could not be evaluated */
+  issues: FillBatchProblem[]
+  /** Values given for targets that do not apply, each with the condition that hides it */
+  notApplicable: FillBatchProblem[]
+  /** Parties whose name a PDF layer does not print, each with the members the layer prints */
+  unprintedNames: FillBatchProblem[]
+  /** Values whose part a PDF layer prints and cannot print from the value, each with what to give */
+  unprintedParts: FillBatchProblem[]
 }

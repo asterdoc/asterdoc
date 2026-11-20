@@ -96,7 +96,9 @@ function report(outcome: FileOutcome, dryRun: boolean): void {
   switch (outcome.status) {
     case 'migrated':
       if (dryRun) printDiff(file, outcome.before, outcome.after)
-      console.log(`${kleur.green(dryRun ? 'would migrate' : 'migrated')}  ${file}  ${kleur.gray(`${outcome.from} → ${outcome.to}`)}`)
+      console.log(
+        `${kleur.green(dryRun ? 'would migrate' : 'migrated')}  ${file}  ${kleur.gray(`${outcome.from} → ${outcome.to}`)}`,
+      )
       break
     case 'current':
       console.log(`${kleur.gray('current')}   ${file}`)
@@ -120,7 +122,10 @@ export function createMigrateCommand(): Command {
     .argument('<path>', 'Artifact file, or a directory of artifact files')
     .description(`Migrate artifact files to the current schema version (${SCHEMA_VERSION})`)
     .option('--dry-run', 'Print the diff for each file and change nothing')
-    .option('--from <version>', 'Schema version of a file whose $schema is missing, undated (schema.json), an unpublished version, or not an Asterdoc address')
+    .option(
+      '--from <version>',
+      'Schema version of a file whose $schema is missing, undated (schema.json), an unpublished version, or not an Asterdoc address',
+    )
     .action(async (target: string, options: MigrateCommandOptions) => {
       try {
         if (options.from !== undefined && !isSchemaVersion(options.from)) {

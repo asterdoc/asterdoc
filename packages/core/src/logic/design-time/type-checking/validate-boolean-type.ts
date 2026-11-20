@@ -4,7 +4,16 @@
  * definition or payment value via its declared type.
  */
 
-import { check, checkBooleanGate, formatType, typesEqual, T, type Diagnostic, type ExprType, type TypeEnv } from '@asterdoc/expr'
+import {
+  check,
+  checkBooleanGate,
+  formatType,
+  typesEqual,
+  T,
+  type Diagnostic,
+  type ExprType,
+  type TypeEnv,
+} from '@asterdoc/expr'
 
 /** The result of type-checking one expression. Types are `formatType` names. */
 export type TypeValidationResult =
@@ -49,7 +58,7 @@ export function validateBooleanType(expression: string, environment: TypeEnv): T
 export function validateExpressionType(
   expression: string,
   environment: TypeEnv,
-  expected: ExprType
+  expected: ExprType,
 ): TypeValidationResult {
   const { type, diagnostics } = check(expression, environment)
   const diagnostic = typeDiagnostic(diagnostics)

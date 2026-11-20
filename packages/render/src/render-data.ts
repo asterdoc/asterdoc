@@ -12,11 +12,7 @@ const SPREAD_ROOTS: Record<Exclude<keyof FormData, 'fields' | 'signers' | 'captu
 }
 
 /** Keys of flattened render data that are not field values. */
-export const RENDER_DATA_ROOTS: ReadonlySet<string> = new Set([
-  ...Object.keys(SPREAD_ROOTS),
-  '_signers',
-  '_captures',
-])
+export const RENDER_DATA_ROOTS: ReadonlySet<string> = new Set([...Object.keys(SPREAD_ROOTS), '_signers', '_captures'])
 
 /**
  * The record a template renders against, built from a render request's
@@ -43,7 +39,10 @@ export function flattenRenderData(data: FormData): Record<string, unknown> {
  * their field types. A checklist or document template has no field values:
  * it reads its artifact through the expression context alone.
  */
-export function requestRenderData(request: RenderRequest<RendererLayer>): { data: Record<string, unknown>; form?: Form } {
+export function requestRenderData(request: RenderRequest<RendererLayer>): {
+  data: Record<string, unknown>
+  form?: Form
+} {
   if (request.kind !== 'form') return { data: {} }
   const fields: unknown = (request.data as Partial<FormData> | undefined)?.fields
   if (fields === null || typeof fields !== 'object' || Array.isArray(fields)) {

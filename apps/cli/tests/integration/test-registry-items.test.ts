@@ -21,10 +21,13 @@ const readJson = (file: string): Record<string, unknown> => JSON.parse(fs.readFi
 
 /** Every file under a folder, as sorted paths relative to it. */
 function filesUnder(dir: string, prefix = ''): string[] {
-  return fs.readdirSync(path.join(dir, prefix), { withFileTypes: true }).flatMap((entry) => {
-    const relative = path.posix.join(prefix, entry.name)
-    return entry.isDirectory() ? filesUnder(dir, relative) : [relative]
-  }).sort()
+  return fs
+    .readdirSync(path.join(dir, prefix), { withFileTypes: true })
+    .flatMap((entry) => {
+      const relative = path.posix.join(prefix, entry.name)
+      return entry.isDirectory() ? filesUnder(dir, relative) : [relative]
+    })
+    .sort()
 }
 
 const manifest = RegistryIndexSchema.parse(readJson(path.join(servedDir, 'registry.json')))
@@ -38,7 +41,10 @@ describe('test registry', () => {
   it('matches fresh registry compile output', async () => {
     const output = fs.mkdtempSync(path.join(os.tmpdir(), 'asterdoc-test-registry-'))
     try {
-      const result = await runCli(['registry', 'compile', '--config', path.join(root, 'registry.config.json'), '--output', output], { cwd: root })
+      const result = await runCli(
+        ['registry', 'compile', '--config', path.join(root, 'registry.config.json'), '--output', output],
+        { cwd: root },
+      )
       expect(result.exitCode).toBe(0)
       const committed = filesUnder(servedDir)
       expect(filesUnder(output)).toEqual(committed)
@@ -54,10 +60,19 @@ describe('test registry', () => {
     const bytes = fs.readFileSync(path.join(servedDir, release.path))
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(release.sha256)
 
-    const artifact = JSON.parse(bytes.toString()) as { name: string; kind: string; version: string; edition?: { key: string } }
+    const artifact = JSON.parse(bytes.toString()) as {
+      name: string
+      kind: string
+      version: string
+      edition?: { key: string }
+    }
     expect(validate(artifact).issues ?? []).toEqual([])
-    expect({ name: artifact.name, kind: artifact.kind, version: artifact.version, edition: artifact.edition?.key })
-      .toEqual({ name: release.name, kind: release.kind, version: release.version, edition: release.edition })
+    expect({
+      name: artifact.name,
+      kind: artifact.kind,
+      version: artifact.version,
+      edition: artifact.edition?.key,
+    }).toEqual({ name: release.name, kind: release.kind, version: release.version, edition: release.edition })
   })
 
   it('refuses an artifact whose shape does not match its kind', () => {

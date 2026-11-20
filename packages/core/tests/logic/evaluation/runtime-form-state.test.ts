@@ -13,43 +13,47 @@ describe('RuntimeForm runtime state', () => {
   // treats string expressions as truthy (required: true). Runtime evaluation
   // tests the required expression separately via isFieldRequired().
   const createFormWithDefs = async () =>
-    await form.load(form()
-      .name('test-form')
-      .version('1.0.0')
-      .title('Test Form')
-      .defs({
-        isAdult: { type: 'boolean', value: 'fields.age >= 18' },
-        canDrive: { type: 'boolean', value: 'isAdult and fields.hasLicense' },
-      })
-      .field('age', { type: 'number' })
-      .field('hasLicense', { type: 'boolean' })
-      .field('drivingLicense', {
-        type: 'text',
-        visible: 'isAdult',
-      })
-      .field('parentConsent', {
-        type: 'boolean',
-        visible: 'not isAdult',
-      })
-      .build())
+    await form.load(
+      form()
+        .name('test-form')
+        .version('1.0.0')
+        .title('Test Form')
+        .defs({
+          isAdult: { type: 'boolean', value: 'fields.age >= 18' },
+          canDrive: { type: 'boolean', value: 'isAdult and fields.hasLicense' },
+        })
+        .field('age', { type: 'number' })
+        .field('hasLicense', { type: 'boolean' })
+        .field('drivingLicense', {
+          type: 'text',
+          visible: 'isAdult',
+        })
+        .field('parentConsent', {
+          type: 'boolean',
+          visible: 'not isAdult',
+        })
+        .build(),
+    )
 
   // Note: Don't use required: true for annexes in tests because schema validation
   // will fail. The runtime evaluation of annex visibility is separate.
   const createFormWithAnnexes = async () =>
-    await form.load(form()
-      .name('annex-form')
-      .version('1.0.0')
-      .title('Annex Form')
-      .defs({ isAdult: { type: 'boolean', value: 'fields.age >= 18' } })
-      .field('age', { type: 'number' })
-      .annex('idProof', {
-        title: 'ID Proof',
-      })
-      .annex('driversLicense', {
-        title: 'Drivers License',
-        visible: 'isAdult',
-      })
-      .build())
+    await form.load(
+      form()
+        .name('annex-form')
+        .version('1.0.0')
+        .title('Annex Form')
+        .defs({ isAdult: { type: 'boolean', value: 'fields.age >= 18' } })
+        .field('age', { type: 'number' })
+        .annex('idProof', {
+          title: 'ID Proof',
+        })
+        .annex('driversLicense', {
+          title: 'Drivers License',
+          visible: 'isAdult',
+        })
+        .build(),
+    )
 
   const createFormWithPartyAndWitnessExpressions = async () =>
     await form.load({
@@ -77,7 +81,7 @@ describe('RuntimeForm runtime state', () => {
   describe('runtimeState', () => {
     test('returns FormRuntimeState object', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       const state = filled.runtimeState
 
@@ -89,7 +93,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('caches runtime state', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       const state1 = filled.runtimeState
       const state2 = filled.runtimeState
@@ -115,7 +119,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('new RuntimeForm has fresh cache', async () => {
       const formInstance = await createFormWithDefs()
-      const filled1 = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled1 = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
       const filled2 = filled1.update({ fields: { age: 16 } } as any)
 
       const state1 = filled1.runtimeState
@@ -134,7 +138,7 @@ describe('RuntimeForm runtime state', () => {
   describe('getFieldState', () => {
     test('returns state for existing field', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       const state = filled.getFieldState('age')
 
@@ -145,7 +149,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns undefined for nonexistent field', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       const state = filled.getFieldState('nonexistent')
 
@@ -156,7 +160,7 @@ describe('RuntimeForm runtime state', () => {
   describe('isFieldVisible', () => {
     test('returns true for visible field (adult)', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       expect(filled.isFieldVisible('drivingLicense')).toBe(true)
       expect(filled.isFieldVisible('parentConsent')).toBe(false)
@@ -164,7 +168,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns true for visible field (minor)', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 16, hasLicense: false } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 16, hasLicense: false } } as any)
 
       expect(filled.isFieldVisible('drivingLicense')).toBe(false)
       expect(filled.isFieldVisible('parentConsent')).toBe(true)
@@ -172,7 +176,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns true for nonexistent field (default)', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       expect(filled.isFieldVisible('nonexistent')).toBe(true)
     })
@@ -181,7 +185,7 @@ describe('RuntimeForm runtime state', () => {
   describe('isFieldRequired', () => {
     test('returns false for field without required expression', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       // These fields don't have required expressions, so they're not required
       expect(filled.isFieldRequired('drivingLicense')).toBe(false)
@@ -190,7 +194,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns false for nonexistent field (default)', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       expect(filled.isFieldRequired('nonexistent')).toBe(false)
     })
@@ -202,7 +206,7 @@ describe('RuntimeForm runtime state', () => {
   describe('isFieldDisabled', () => {
     test('returns false for fields without disabled expression', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       // Fields don't have disabled expressions
       expect(filled.isFieldDisabled('age')).toBe(false)
@@ -211,7 +215,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns false for nonexistent field (default)', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       expect(filled.isFieldDisabled('nonexistent')).toBe(false)
     })
@@ -224,7 +228,7 @@ describe('RuntimeForm runtime state', () => {
   describe('getVisibleFields', () => {
     test('returns only visible fields (adult)', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       const visibleFields = filled.getVisibleFields()
       const visibleIds = visibleFields.map((f) => f.fieldId)
@@ -237,7 +241,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns only visible fields (minor)', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 16, hasLicense: false } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 16, hasLicense: false } } as any)
 
       const visibleFields = filled.getVisibleFields()
       const visibleIds = visibleFields.map((f) => f.fieldId)
@@ -252,7 +256,7 @@ describe('RuntimeForm runtime state', () => {
   describe('getRequiredVisibleFields', () => {
     test('returns empty for form without required fields', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       const requiredVisibleFields = filled.getRequiredVisibleFields()
       const ids = requiredVisibleFields.map((f) => f.fieldId)
@@ -270,7 +274,7 @@ describe('RuntimeForm runtime state', () => {
   describe('getAnnexState', () => {
     test('returns state for existing annex', async () => {
       const formInstance = await createFormWithAnnexes()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       const state = filled.getAnnexState('idProof')
 
@@ -282,7 +286,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns undefined for nonexistent annex', async () => {
       const formInstance = await createFormWithAnnexes()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       const state = filled.getAnnexState('nonexistent')
 
@@ -293,7 +297,7 @@ describe('RuntimeForm runtime state', () => {
   describe('isAnnexVisible', () => {
     test('returns true for visible annex (adult)', async () => {
       const formInstance = await createFormWithAnnexes()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       expect(filled.isAnnexVisible('idProof')).toBe(true)
       expect(filled.isAnnexVisible('driversLicense')).toBe(true)
@@ -301,14 +305,14 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns false for hidden annex (minor)', async () => {
       const formInstance = await createFormWithAnnexes()
-      const filled = (await formInstance).fill({ fields:  { age: 16 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 16 } } as any)
 
       expect(filled.isAnnexVisible('driversLicense')).toBe(false)
     })
 
     test('returns true for nonexistent annex (default)', async () => {
       const formInstance = await createFormWithAnnexes()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       expect(filled.isAnnexVisible('nonexistent')).toBe(true)
     })
@@ -317,7 +321,7 @@ describe('RuntimeForm runtime state', () => {
   describe('isAnnexRequired', () => {
     test('returns false for annexes without required expression', async () => {
       const formInstance = await createFormWithAnnexes()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       // Neither annex has required expression in test fixture
       expect(filled.isAnnexRequired('idProof')).toBe(false)
@@ -326,7 +330,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns false for nonexistent annex (default)', async () => {
       const formInstance = await createFormWithAnnexes()
-      const filled = (await formInstance).fill({ fields:  { age: 25 } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25 } } as any)
 
       expect(filled.isAnnexRequired('nonexistent')).toBe(false)
     })
@@ -364,7 +368,7 @@ describe('RuntimeForm runtime state', () => {
   describe('getLogicValue', () => {
     test('returns evaluated logic value', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       expect(filled.getLogicValue('isAdult')).toBe(true)
       expect(filled.getLogicValue('canDrive')).toBe(true)
@@ -372,7 +376,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns false for minor', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 16, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 16, hasLicense: true } } as any)
 
       expect(filled.getLogicValue('isAdult')).toBe(false)
       expect(filled.getLogicValue('canDrive')).toBe(false) // false AND true = false
@@ -380,7 +384,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('returns undefined for nonexistent logic key', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: false } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: false } } as any)
 
       expect(filled.getLogicValue('nonexistent')).toBeUndefined()
     })
@@ -393,7 +397,7 @@ describe('RuntimeForm runtime state', () => {
   describe('cache invalidation', () => {
     test('update() of one field creates new RuntimeForm with fresh state', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 16, hasLicense: false } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 16, hasLicense: false } } as any)
 
       expect(filled.getLogicValue('isAdult')).toBe(false)
       expect(filled.isFieldVisible('drivingLicense')).toBe(false)
@@ -409,7 +413,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('update() of multiple fields creates new RuntimeForm with fresh state', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 16, hasLicense: false } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 16, hasLicense: false } } as any)
 
       expect(filled.getLogicValue('canDrive')).toBe(false)
 
@@ -423,7 +427,7 @@ describe('RuntimeForm runtime state', () => {
 
     test('clone() creates new RuntimeForm with fresh cache', async () => {
       const formInstance = await createFormWithDefs()
-      const filled = (await formInstance).fill({ fields:  { age: 25, hasLicense: true } } as any)
+      const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       // Access state to cache it
       const _ = filled.runtimeState

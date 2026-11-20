@@ -14,12 +14,12 @@
  * points at a browser, the suite says so rather than failing obscurely.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
-import { createServer } from "node:net";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import puppeteer, { type Browser } from "puppeteer";
+import { spawn, type ChildProcess } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import puppeteer, { type Browser } from 'puppeteer'
 
 /**
  * A port nothing on the loopback interface is listening on.
@@ -31,25 +31,25 @@ import puppeteer, { type Browser } from "puppeteer";
  */
 export async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      if (address === null || typeof address === "string") {
-        server.close();
-        reject(new Error("The loopback interface gave no TCP port to bind the lab on."));
-        return;
+    const server = createServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      if (address === null || typeof address === 'string') {
+        server.close()
+        reject(new Error('The loopback interface gave no TCP port to bind the lab on.'))
+        return
       }
-      server.close(() => resolve(address.port));
-    });
-  });
+      server.close(() => resolve(address.port))
+    })
+  })
 }
 
 /** The workspace package this suite drives. */
-const LAB_PACKAGE = "@tools/react-lab";
+const LAB_PACKAGE = '@tools/react-lab'
 
 /** Where that package sits, relative to the workspace root. */
-const LAB_DIRECTORY = "tools/react-lab";
+const LAB_DIRECTORY = 'tools/react-lab'
 
 /**
  * The workspace root the lab is a package of.
@@ -66,51 +66,51 @@ const LAB_DIRECTORY = "tools/react-lab";
  * dev server that never answers.
  */
 export function workspaceRoot(): string {
-  const start = dirname(fileURLToPath(import.meta.url));
-  let directory = start;
-  let outermost: string | undefined;
+  const start = dirname(fileURLToPath(import.meta.url))
+  let directory = start
+  let outermost: string | undefined
   for (;;) {
-    if (existsSync(join(directory, "pnpm-workspace.yaml"))) outermost = directory;
+    if (existsSync(join(directory, 'pnpm-workspace.yaml'))) outermost = directory
     // The work tree bounds the walk: `.git` is a directory in a checkout and a
     // file in a linked worktree, so its presence is the test rather than its kind.
-    if (existsSync(join(directory, ".git"))) break;
-    const parent = dirname(directory);
-    if (parent === directory) break;
-    directory = parent;
+    if (existsSync(join(directory, '.git'))) break
+    const parent = dirname(directory)
+    if (parent === directory) break
+    directory = parent
   }
   if (outermost === undefined) {
-    throw new Error(`No pnpm-workspace.yaml between ${start} and the Git work tree above it.`);
+    throw new Error(`No pnpm-workspace.yaml between ${start} and the Git work tree above it.`)
   }
   if (!existsSync(join(outermost, LAB_DIRECTORY))) {
     throw new Error(
       `The parity suite drives ${LAB_PACKAGE}, and the workspace at ${outermost} does not ` +
         `contain it at ${LAB_DIRECTORY}. The lab lives in the private monorepo beside the ` +
-        "public projection, so this suite cannot run from the projected repository alone."
-    );
+        'public projection, so this suite cannot run from the projected repository alone.',
+    )
   }
-  return outermost;
+  return outermost
 }
 
 /** A Chrome to drive: the one the workspace names, or one the machine already has. */
 function browserExecutable(): string {
-  const named = process.env.PUPPETEER_EXECUTABLE_PATH;
-  if (named !== undefined && named.length > 0) return named;
+  const named = process.env.PUPPETEER_EXECUTABLE_PATH
+  if (named !== undefined && named.length > 0) return named
 
   const known = [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ];
-  const found = known.find((path) => existsSync(path));
-  if (found !== undefined) return found;
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ]
+  const found = known.find((path) => existsSync(path))
+  if (found !== undefined) return found
 
   throw new Error(
-    "The parity suite needs a Chrome. None of the well-known install paths exists; " +
-      "set PUPPETEER_EXECUTABLE_PATH to one."
-  );
+    'The parity suite needs a Chrome. None of the well-known install paths exists; ' +
+      'set PUPPETEER_EXECUTABLE_PATH to one.',
+  )
 }
 
 /**
@@ -127,29 +127,29 @@ export async function launchBrowser(): Promise<Browser> {
     headless: true,
     protocolTimeout: 600_000,
     args: [
-      "--font-render-hinting=none",
-      "--disable-lcd-text",
-      "--hide-scrollbars",
+      '--font-render-hinting=none',
+      '--disable-lcd-text',
+      '--hide-scrollbars',
       // GitHub's Ubuntu runners restrict user namespaces, which the sandbox
       // needs; unsandboxed only in CI, never on a developer's machine.
-      ...(process.env.CI ? ["--no-sandbox", "--disable-setuid-sandbox"] : []),
+      ...(process.env.CI ? ['--no-sandbox', '--disable-setuid-sandbox'] : []),
     ],
-  });
+  })
 }
 
 /** A running lab, and the way to stop it. */
 export interface Lab {
-  url: string;
-  stop: () => Promise<void>;
+  url: string
+  stop: () => Promise<void>
 }
 
 /** True once the dev server answers on `url`. */
 async function answering(url: string): Promise<boolean> {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(2_000) });
-    return response.ok;
+    const response = await fetch(url, { signal: AbortSignal.timeout(2_000) })
+    return response.ok
   } catch {
-    return false;
+    return false
   }
 }
 
@@ -162,70 +162,60 @@ async function answering(url: string): Promise<boolean> {
  * report whatever that server happened to be serving.
  */
 export async function startLab(options: { port?: number; workspace?: string } = {}): Promise<Lab> {
-  const port = options.port ?? (await freePort());
-  const url = `http://127.0.0.1:${port}`;
+  const port = options.port ?? (await freePort())
+  const url = `http://127.0.0.1:${port}`
   if (await answering(url)) {
-    throw new Error(`Something is already listening on ${url}. Stop it and run the suite again.`);
+    throw new Error(`Something is already listening on ${url}. Stop it and run the suite again.`)
   }
 
   const child: ChildProcess = spawn(
-    "pnpm",
-    [
-      "--filter",
-      LAB_PACKAGE,
-      "exec",
-      "vite",
-      "--port",
-      String(port),
-      "--strictPort",
-      "--host",
-      "127.0.0.1",
-    ],
+    'pnpm',
+    ['--filter', LAB_PACKAGE, 'exec', 'vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
     // Inherited output, so a dev server that will not start says why in the
     // test run rather than in a buffer nobody reads.
-    { cwd: options.workspace ?? workspaceRoot(), detached: true, stdio: ["ignore", "inherit", "inherit"] }
-  );
+    { cwd: options.workspace ?? workspaceRoot(), detached: true, stdio: ['ignore', 'inherit', 'inherit'] },
+  )
 
   /** True once the process is gone, without needing an event listener. */
-  const exited = () => child.exitCode !== null || child.signalCode !== null;
+  const exited = () => child.exitCode !== null || child.signalCode !== null
 
   const stop = async () => {
-    if (exited() || child.pid === undefined) return;
+    if (exited() || child.pid === undefined) return
 
     // The dev server is a child of pnpm, so signalling the process alone leaves
     // Vite holding the port. `detached` put both in one group; kill the group.
-    const signal = (name: "SIGTERM" | "SIGKILL") => {
+    const signal = (name: 'SIGTERM' | 'SIGKILL') => {
       try {
-        process.kill(-child.pid!, name);
+        process.kill(-child.pid!, name)
       } catch {
-        child.kill(name);
+        child.kill(name)
       }
-    };
+    }
     const settle = async (attempts: number) => {
       for (let attempt = 0; attempt < attempts && !exited(); attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await new Promise((resolve) => setTimeout(resolve, 100))
       }
-    };
+    }
 
-    signal("SIGTERM");
-    await settle(50);
+    signal('SIGTERM')
+    await settle(50)
     // A dev server that ignored the polite signal still holds its port and
     // keeps a dev server running that no run owns. Leaving one behind would
     // cost a later run for a reason belonging to this one, so the wait is
     // followed through rather than given up on.
     if (!exited()) {
-      signal("SIGKILL");
-      await settle(50);
+      signal('SIGKILL')
+      await settle(50)
     }
-  };
-
-  const deadline = Date.now() + 90_000;
-  while (Date.now() < deadline) {
-    if (exited()) throw new Error("The lab exited before it answered. Its output is above.");
-    if (await answering(url)) return { url, stop };
-    await new Promise((resolve) => setTimeout(resolve, 250));
   }
 
-  await stop();
-  throw new Error(`The lab did not answer on ${url} within 90 seconds. Its output is above.`);
+  const deadline = Date.now() + 90_000
+  while (Date.now() < deadline) {
+    if (exited()) throw new Error('The lab exited before it answered. Its output is above.')
+    if (await answering(url)) return { url, stop }
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+
+  await stop()
+  throw new Error(`The lab did not answer on ${url} within 90 seconds. Its output is above.`)
 }

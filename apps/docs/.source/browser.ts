@@ -1,23 +1,29 @@
 // @ts-nocheck
 /// <reference types="vite/client" />
-import { browser } from 'fumadocs-mdx/runtime/browser';
-import type * as Config from '../source.config';
+import { browser } from 'fumadocs-mdx/runtime/browser'
+import type * as Config from '../source.config'
 
-const create = browser<typeof Config, import("fumadocs-mdx/runtime/types").InternalTypeConfig & {
-  DocData: {
-    docs: {
-      /**
-       * Last modified date of document file, obtained from version control.
-       */
-      lastModified?: Date;
-    },
+const create = browser<
+  typeof Config,
+  import('fumadocs-mdx/runtime/types').InternalTypeConfig & {
+    DocData: {
+      docs: {
+        /**
+         * Last modified date of document file, obtained from version control.
+         */
+        lastModified?: Date
+      }
+    }
   }
-}>();
+>()
 const browserCollections = {
-  docs: create.doc("docs", import.meta.glob(["./**/!(hosted-sealing-and-conversion|platform-access|registry-versions).{md,mdx}"], {
-    "base": "./../content/docs",
-    "query": "?collection=docs",
-    "eager": false
-  })),
-};
-export default browserCollections;
+  docs: create.doc(
+    'docs',
+    import.meta.glob(['./**/!(hosted-sealing-and-conversion|platform-access|registry-versions).{md,mdx}'], {
+      base: './../content/docs',
+      query: '?collection=docs',
+      eager: false,
+    }),
+  ),
+}
+export default browserCollections

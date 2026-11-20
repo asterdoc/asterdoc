@@ -174,10 +174,7 @@ export interface AddComponentOptions {
  *
  * Returns the process exit code so the caller decides how to end.
  */
-export async function addComponents(
-  names: string[],
-  options: AddComponentOptions = {},
-): Promise<number> {
+export async function addComponents(names: string[], options: AddComponentOptions = {}): Promise<number> {
   const cwd = options.cwd ?? process.cwd()
   const registryUrl = options.registry ?? COMPONENT_REGISTRY_URL
 
@@ -192,21 +189,15 @@ export async function addComponents(
   if (!configPath) {
     console.error(kleur.red('No components.json found.'))
     console.error(
-      kleur.gray(
-        'The document components install through the shadcn CLI. Run `npx shadcn@latest init` first.',
-      ),
+      kleur.gray('The document components install through the shadcn CLI. Run `npx shadcn@latest init` first.'),
     )
     return 1
   }
 
   const namespace = await ensureNamespace(configPath, registryUrl, options.dryRun)
   if (namespace === 'conflict') {
-    console.error(
-      kleur.red(`components.json already maps ${COMPONENT_NAMESPACE} to a different registry.`),
-    )
-    console.error(
-      kleur.gray(`Point it at ${registryUrl}, or install with the full URL instead.`),
-    )
+    console.error(kleur.red(`components.json already maps ${COMPONENT_NAMESPACE} to a different registry.`))
+    console.error(kleur.gray(`Point it at ${registryUrl}, or install with the full URL instead.`))
     return 1
   }
   if (namespace === 'added' && !options.dryRun) {

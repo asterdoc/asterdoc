@@ -43,7 +43,7 @@ export function createFixCommand(): Command {
         const storage = new LocalFileSystem(baseDir)
         const potentialChanges: PotentialChange[] = []
 
-        potentialChanges.push(...await detectFileChanges(artifact, storage))
+        potentialChanges.push(...(await detectFileChanges(artifact, storage)))
 
         if (potentialChanges.length === 0) {
           console.log(kleur.green('✓ No changes needed. All checksums are valid.'))
@@ -54,9 +54,7 @@ export function createFixCommand(): Command {
         console.log(kleur.cyan('\nChanges detected:'))
         for (const change of potentialChanges) {
           const location = change.path.join('.')
-          console.log(
-            `  ${location}: ${kleur.red(String(change.from))} → ${kleur.green(String(change.to))}`
-          )
+          console.log(`  ${location}: ${kleur.red(String(change.from))} → ${kleur.green(String(change.to))}`)
         }
 
         if (options.dryRun) {
@@ -82,9 +80,7 @@ export function createFixCommand(): Command {
           console.log(kleur.green('\nWill change:'))
           for (const change of willChange) {
             const location = change.path.join('.')
-            console.log(
-              `  ${location}: ${kleur.red(String(change.from))} → ${kleur.green(String(change.to))}`
-            )
+            console.log(`  ${location}: ${kleur.red(String(change.from))} → ${kleur.green(String(change.to))}`)
           }
         }
 
@@ -216,7 +212,7 @@ function applyChanges(artifact: Artifact, changes: PotentialChange[]): void {
       target = (target as Record<string, unknown>)[segment]
     }
     if (target && typeof target === 'object') {
-      (target as Record<string, unknown>).checksum = change.to
+      ;(target as Record<string, unknown>).checksum = change.to
     }
   }
 }

@@ -25,7 +25,16 @@ function listen(server: Server): Promise<number> {
 
 function runChild(env: Record<string, string>): Promise<{ ok: boolean; stdout: string }> {
   const base = { ...process.env }
-  for (const key of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'NO_PROXY', 'no_proxy', 'NODE_USE_ENV_PROXY', 'NODE_OPTIONS']) {
+  for (const key of [
+    'HTTPS_PROXY',
+    'https_proxy',
+    'HTTP_PROXY',
+    'http_proxy',
+    'NO_PROXY',
+    'no_proxy',
+    'NODE_USE_ENV_PROXY',
+    'NODE_OPTIONS',
+  ]) {
     delete base[key]
   }
   return new Promise((resolve) => {

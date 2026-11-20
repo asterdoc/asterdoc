@@ -15,10 +15,29 @@ const proxied: string[] = []
 beforeAll(async () => {
   registry = http.createServer((_req, res) => {
     res.setHeader('content-type', 'application/json')
-    res.end(JSON.stringify({ name: 'test', items: [{ name: 'direct-item', kind: 'form', latestVersion: '1.0.0', versions: { '1.0.0': { path: 'direct-item/1.0.0/direct-item.json', sha256: 'a'.repeat(64) } } }] }))
+    res.end(
+      JSON.stringify({
+        name: 'test',
+        items: [
+          {
+            name: 'direct-item',
+            kind: 'form',
+            latestVersion: '1.0.0',
+            versions: { '1.0.0': { path: 'direct-item/1.0.0/direct-item.json', sha256: 'a'.repeat(64) } },
+          },
+        ],
+      }),
+    )
   })
-  proxy = http.createServer((req, res) => { proxied.push(req.url ?? ''); res.writeHead(502); res.end() })
-  proxy.on('connect', (req, socket) => { proxied.push(`CONNECT ${req.url}`); socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n') })
+  proxy = http.createServer((req, res) => {
+    proxied.push(req.url ?? '')
+    res.writeHead(502)
+    res.end()
+  })
+  proxy.on('connect', (req, socket) => {
+    proxied.push(`CONNECT ${req.url}`)
+    socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+  })
   await new Promise<void>((resolve) => registry.listen(0, '127.0.0.1', resolve))
   await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve))
   registryUrl = `http://localhost:${(registry.address() as AddressInfo).port}`
@@ -34,7 +53,9 @@ async function search(noProxy: string) {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), 'asterdoc-019-'))
   await fs.mkdir(path.join(home, '.asterdoc'))
   await fs.writeFile(path.join(home, '.asterdoc/config.json'), JSON.stringify({ registries: { '@test': registryUrl } }))
-  return runCli(['search', '--registry', '@test', '--json'], { env: { HOME: home, HTTPS_PROXY: proxyUrl, HTTP_PROXY: proxyUrl, NO_PROXY: noProxy, no_proxy: '' } })
+  return runCli(['search', '--registry', '@test', '--json'], {
+    env: { HOME: home, HTTPS_PROXY: proxyUrl, HTTP_PROXY: proxyUrl, NO_PROXY: noProxy, no_proxy: '' },
+  })
 }
 
 describe('registry requests honor configured proxies and NO_PROXY', () => {

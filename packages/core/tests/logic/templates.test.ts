@@ -21,9 +21,15 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 function docx(paragraphs: string[]): Uint8Array {
   const body = paragraphs.map((text) => `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`).join('')
   return zipSync({
-    '[Content_Types].xml': encoder.encode('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
-    '_rels/.rels': encoder.encode('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
-    'word/document.xml': encoder.encode(`<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`),
+    '[Content_Types].xml': encoder.encode(
+      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    ),
+    '_rels/.rels': encoder.encode(
+      '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    ),
+    'word/document.xml': encoder.encode(
+      `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`,
+    ),
   })
 }
 
@@ -52,8 +58,19 @@ const fields = {
   due: { type: 'date', label: 'Due' },
   approved: { type: 'boolean', label: 'Approved' },
   note: { type: 'text', label: 'Note' },
-  tags: { type: 'multiselect', label: 'Tags', enum: [{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }] },
-  lines: { type: 'list', label: 'Lines', item: { type: 'fieldset', label: 'Line', fields: { amount: { type: 'number', label: 'Amount' } } } },
+  tags: {
+    type: 'multiselect',
+    label: 'Tags',
+    enum: [
+      { value: 'a', label: 'Alpha' },
+      { value: 'b', label: 'Beta' },
+    ],
+  },
+  lines: {
+    type: 'list',
+    label: 'Lines',
+    item: { type: 'fieldset', label: 'Line', fields: { amount: { type: 'number', label: 'Amount' } } },
+  },
 } as const
 
 const parties = {
@@ -83,37 +100,53 @@ const seed = {
 describe('one condition language through an artifact', () => {
   it('answers each condition the same as field logic, in Markdown, and in DOCX', async () => {
     const resolver = createMemoryResolver({
-      contents: { 'conditions.docx': docx(conditions.flatMap((condition) => [`{{IF ${condition}}}`, 'T', '{{ELSE}}', 'F', '{{END-IF}}'])) },
-    })
-    const artifact = await form.load({
-      kind: 'form',
-      name: 'conditions',
-      fields,
-      parties,
-      defs: Object.fromEntries(conditions.map((condition, index) => [`c${index}`, { type: 'boolean', value: condition }])),
-      layers: {
-        md: { kind: 'inline', mimeType: 'text/markdown', text: conditions.map((condition) => `{{#if ${condition}}}T{{else}}F{{/if}}`).join('') },
-        word: { kind: 'file', mimeType: DOCX, path: 'conditions.docx' },
+      contents: {
+        'conditions.docx': docx(
+          conditions.flatMap((condition) => [`{{IF ${condition}}}`, 'T', '{{ELSE}}', 'F', '{{END-IF}}']),
+        ),
       },
-      defaultLayer: 'md',
-    } as never, { resolver })
+    })
+    const artifact = await form.load(
+      {
+        kind: 'form',
+        name: 'conditions',
+        fields,
+        parties,
+        defs: Object.fromEntries(
+          conditions.map((condition, index) => [`c${index}`, { type: 'boolean', value: condition }]),
+        ),
+        layers: {
+          md: {
+            kind: 'inline',
+            mimeType: 'text/markdown',
+            text: conditions.map((condition) => `{{#if ${condition}}}T{{else}}F{{/if}}`).join(''),
+          },
+          word: { kind: 'file', mimeType: DOCX, path: 'conditions.docx' },
+        },
+        defaultLayer: 'md',
+      } as never,
+      { resolver },
+    )
     const draft = artifact.fill(seed as never)
     const logic = conditions.map((_, index) => (draft.getLogicValue(`c${index}`) ? 'T' : 'F')).join('')
 
     expect(logic).toBe('TTTTTTTTTT')
     expect(await draft.render({ layer: 'md', renderer: createLayerRenderer() })).toBe(logic)
-    expect(wordText(await draft.render({ layer: 'word', renderer: createLayerRenderer() }) as Uint8Array)).toBe(logic)
+    expect(wordText((await draft.render({ layer: 'word', renderer: createLayerRenderer() })) as Uint8Array)).toBe(logic)
 
     const other = artifact.fill({ ...seed, fields: { ...seed.fields, qty: 1, approved: false, note: 'x' } } as never)
-    expect(await other.render({ layer: 'md', renderer: createLayerRenderer() }))
-      .toBe(conditions.map((_, index) => (other.getLogicValue(`c${index}`) ? 'T' : 'F')).join(''))
+    expect(await other.render({ layer: 'md', renderer: createLayerRenderer() })).toBe(
+      conditions.map((_, index) => (other.getLogicValue(`c${index}`) ? 'T' : 'F')).join(''),
+    )
   })
 
   it('reads typed parties in field logic and templates, and places signing marks by party', async () => {
     const artifact = await form.load({
       kind: 'form',
       name: 'parties',
-      fields: { memo: { type: 'text', label: 'Memo', visible: 'parties.buyer.name == "Ada" and count(parties.tenants) > 1' } },
+      fields: {
+        memo: { type: 'text', label: 'Memo', visible: 'parties.buyer.name == "Ada" and count(parties.tenants) > 1' },
+      },
       parties,
       layers: {
         md: {
@@ -127,7 +160,9 @@ describe('one condition language through an artifact', () => {
     const draft = artifact.fill({ parties: seed.parties } as never)
 
     expect(draft.isFieldVisible('memo')).toBe(true)
-    expect(await draft.render({ renderer: createLayerRenderer() })).toBe('Buyer Ada _[SIGNATURE]_\n1. Bo _[SIGNATURE]_\n2. Cy _[SIGNATURE]_\n')
+    expect(await draft.render({ renderer: createLayerRenderer() })).toBe(
+      'Buyer Ada _[SIGNATURE]_\n1. Bo _[SIGNATURE]_\n2. Cy _[SIGNATURE]_\n',
+    )
     expect(artifact.fill({ parties: { buyer: seed.parties.buyer } } as never).isFieldVisible('memo')).toBe(false)
   })
 
@@ -139,16 +174,38 @@ describe('one condition language through an artifact', () => {
       title: 'Onboarding',
       items: [
         { id: 'reviewed', title: 'Reviewed', status: { kind: 'boolean' } },
-        { id: 'approval', title: 'Approval', status: { kind: 'enum', options: [{ value: 'pending', label: 'Pending' }, { value: 'approved', label: 'Approved' }] } },
+        {
+          id: 'approval',
+          title: 'Approval',
+          status: {
+            kind: 'enum',
+            options: [
+              { value: 'pending', label: 'Pending' },
+              { value: 'approved', label: 'Approved' },
+            ],
+          },
+        },
       ],
-      layers: { md: { kind: 'inline', mimeType: 'text/markdown', text: '[{{#if items.reviewed}}x{{else}} {{/if}}] Reviewed / {{items.approval}}' } },
+      layers: {
+        md: {
+          kind: 'inline',
+          mimeType: 'text/markdown',
+          text: '[{{#if items.reviewed}}x{{else}} {{/if}}] Reviewed / {{items.approval}}',
+        },
+      },
       defaultLayer: 'md',
     }
     expect(validate(definition).issues).toBeUndefined()
     const list = checklist.from(definition as never)
-    expect(await list.fill({ reviewed: true, approval: 'approved' } as never).render({ renderer: createLayerRenderer() })).toBe('[x] Reviewed / approved')
-    expect(validate({ ...definition, layers: { md: { kind: 'inline', mimeType: 'text/markdown', text: '{{items.missing}}' } } }).issues)
-      .toEqual([expect.objectContaining({ message: expect.stringContaining('Unknown reference: items.missing') })])
+    expect(
+      await list.fill({ reviewed: true, approval: 'approved' } as never).render({ renderer: createLayerRenderer() }),
+    ).toBe('[x] Reviewed / approved')
+    expect(
+      validate({
+        ...definition,
+        layers: { md: { kind: 'inline', mimeType: 'text/markdown', text: '{{items.missing}}' } },
+      }).issues,
+    ).toEqual([expect.objectContaining({ message: expect.stringContaining('Unknown reference: items.missing') })])
   })
 })
 
@@ -162,19 +219,31 @@ describe('authoring validation of template expressions', () => {
   })
 
   it('accepts valid inline templates, including typed parties and loops', () => {
-    expect(validate(artifact('{{#each fields.lines}}{{item.amount}}{{/each}} {{parties.buyer.name}} {{#each parties.tenants}}{{item.lastName}}{{/each}}')).issues).toBeUndefined()
+    expect(
+      validate(
+        artifact(
+          '{{#each fields.lines}}{{item.amount}}{{/each}} {{parties.buyer.name}} {{#each parties.tenants}}{{item.lastName}}{{/each}}',
+        ),
+      ).issues,
+    ).toBeUndefined()
   })
 
   it('reports removed syntax in an inline layer with the layer, position, and replacement', () => {
     const result = validate(artifact('Line one\n  {{#if (eq fields.qty 1)}}x{{/if}}'))
-    expect(result.issues).toEqual([{
-      message: expect.stringMatching(/^Template error at layer "md", line 2, column 9 in \{\{\(eq fields\.qty 1\)\}\}: The "eq" helper is removed; compare with the == operator/),
-      path: ['layers', 'md'],
-    }])
+    expect(result.issues).toEqual([
+      {
+        message: expect.stringMatching(
+          /^Template error at layer "md", line 2, column 9 in \{\{\(eq fields\.qty 1\)\}\}: The "eq" helper is removed; compare with the == operator/,
+        ),
+        path: ['layers', 'md'],
+      },
+    ])
   })
 
   it('reports a non-boolean condition, an unknown party member, and a loop-only function outside a loop', () => {
-    const messages = validate(artifact('{{#if fields.note}}x{{/if}}{{parties.buyer.nope}}{{index(item)}}')).issues?.map((issue) => issue.message)
+    const messages = validate(artifact('{{#if fields.note}}x{{/if}}{{parties.buyer.nope}}{{index(item)}}')).issues?.map(
+      (issue) => issue.message,
+    )
     expect(messages).toEqual([
       expect.stringContaining('A condition must be boolean, got string'),
       expect.stringContaining('Unknown reference: parties.buyer.nope'),
@@ -183,12 +252,21 @@ describe('authoring validation of template expressions', () => {
     ])
   })
 
-  it('checks format modifiers against each path\'s field type, inline and in file layers', async () => {
-    expect(validate(artifact('{{ fields.due | date.pattern="MM/DD/YYYY" }} {{#each fields.lines}}{{ item.amount | locale="de-DE" }}{{/each}}')).issues).toBeUndefined()
-    expect(validate(artifact('{{ fields.note | date.pattern="MM/DD/YYYY" }}')).issues).toEqual([{
-      message: 'Template error at layer "md", line 1, column 18 in {{fields.note | date.pattern="MM/DD/YYYY"}}: date.pattern applies to dates, not to fields.note, a text value.',
-      path: ['layers', 'md'],
-    }])
+  it("checks format modifiers against each path's field type, inline and in file layers", async () => {
+    expect(
+      validate(
+        artifact(
+          '{{ fields.due | date.pattern="MM/DD/YYYY" }} {{#each fields.lines}}{{ item.amount | locale="de-DE" }}{{/each}}',
+        ),
+      ).issues,
+    ).toBeUndefined()
+    expect(validate(artifact('{{ fields.note | date.pattern="MM/DD/YYYY" }}')).issues).toEqual([
+      {
+        message:
+          'Template error at layer "md", line 1, column 18 in {{fields.note | date.pattern="MM/DD/YYYY"}}: date.pattern applies to dates, not to fields.note, a text value.',
+        path: ['layers', 'md'],
+      },
+    ])
     const resolver = createMemoryResolver({
       contents: {
         'wrong.md': '{{ fields.price | date.pattern="MM/DD/YYYY" }}',
@@ -209,10 +287,14 @@ describe('authoring validation of template expressions', () => {
   })
 
   it('renders format modifiers through an artifact, with its field metadata', async () => {
-    const draft = (await form.load({
-      ...artifact('{{ fields.due | date.pattern="MM/DD/YYYY" }} {{ fields.price | money.currencyDisplay="none" }} {{ fields.due }}'),
-      defaultLayer: 'md',
-    } as never)).fill(seed as never)
+    const draft = (
+      await form.load({
+        ...artifact(
+          '{{ fields.due | date.pattern="MM/DD/YYYY" }} {{ fields.price | money.currencyDisplay="none" }} {{ fields.due }}',
+        ),
+        defaultLayer: 'md',
+      } as never)
+    ).fill(seed as never)
     expect(await draft.render({ renderer: createLayerRenderer() })).toBe('03/05/2024 19.95 Mar 5, 2024')
   })
 

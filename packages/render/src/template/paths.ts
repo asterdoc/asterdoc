@@ -7,7 +7,10 @@ export function referenceSegments(node: Expr): string[] | undefined {
     const base = referenceSegments(node.object)
     return base ? [...base, node.property] : undefined
   }
-  if (node.kind === 'Index' && ((node.index.kind === 'NumberLiteral' && /^\d+$/.test(node.index.value)) || node.index.kind === 'StringLiteral')) {
+  if (
+    node.kind === 'Index' &&
+    ((node.index.kind === 'NumberLiteral' && /^\d+$/.test(node.index.value)) || node.index.kind === 'StringLiteral')
+  ) {
     const base = referenceSegments(node.object)
     return base ? [...base, node.index.value] : undefined
   }

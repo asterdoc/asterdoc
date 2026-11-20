@@ -30,10 +30,7 @@ export type PdfTextOverlay = PdfOverlayBase & {
    * one render can draw text in more than one font (a bold heading, say).
    */
   font?: PdfFont
-} & (
-  | { text: string | number | boolean; field?: never }
-  | { field: string; text?: never }
-)
+} & ({ text: string | number | boolean; field?: never } | { field: string; text?: never })
 
 export type PdfImageOverlay = PdfOverlayBase & {
   image: Uint8Array
@@ -44,7 +41,6 @@ export type PdfImageOverlay = PdfOverlayBase & {
 }
 
 export type PdfOverlay = PdfTextOverlay | PdfImageOverlay
-
 
 interface EmbeddedImage {
   ref: PdfRef
@@ -72,7 +68,12 @@ function fittedFontSize(text: string, overlay: PdfTextOverlay, font: DrawingFont
   if (unitWidth * size <= width) return size
   size = width / unitWidth
   if (size < floor) {
-    throw new PdfFieldFillError(subject, 'overflow', { limit: floor }, `the text does not fit its ${width} pt width at the minimum size of ${floor} pt`)
+    throw new PdfFieldFillError(
+      subject,
+      'overflow',
+      { limit: floor },
+      `the text does not fit its ${width} pt width at the minimum size of ${floor} pt`,
+    )
   }
   return size
 }
@@ -82,13 +83,14 @@ function fittedFont(fonts: PdfFontSet, overlay: PdfTextOverlay, text: string, su
     const font = fonts.select(subject, text, overlay.font)
     return { font, size: fittedFontSize(text, overlay, font, subject) }
   } catch (error) {
-    if (error instanceof PdfFieldFillError && 'field' in overlay && overlay.field) throw error.withPaths([artifactPath(overlay.field)])
+    if (error instanceof PdfFieldFillError && 'field' in overlay && overlay.field)
+      throw error.withPaths([artifactPath(overlay.field)])
     throw error
   }
 }
 
 function readUint32(bytes: Uint8Array, offset: number): number {
-  return (((bytes[offset]! << 24) | (bytes[offset + 1]! << 16) | (bytes[offset + 2]! << 8) | bytes[offset + 3]!) >>> 0)
+  return ((bytes[offset]! << 24) | (bytes[offset + 1]! << 16) | (bytes[offset + 2]! << 8) | bytes[offset + 3]!) >>> 0
 }
 
 function concatBytes(chunks: Uint8Array[]): Uint8Array {
@@ -125,7 +127,7 @@ function decodePng(bytes: Uint8Array): {
   let colorType = 0
   let interlace = 0
   const idat: Uint8Array[] = []
-  for (let offset = 8; offset + 12 <= bytes.length;) {
+  for (let offset = 8; offset + 12 <= bytes.length; ) {
     const length = readUint32(bytes, offset)
     const type = String.fromCharCode(...bytes.slice(offset + 4, offset + 8))
     const data = bytes.slice(offset + 8, offset + 8 + length)
@@ -156,12 +158,18 @@ function decodePng(bytes: Uint8Array): {
       const left = column >= channels ? decoded[rowOffset + column - channels]! : 0
       const above = row > 0 ? decoded[rowOffset + column - rowLength]! : 0
       const upperLeft = row > 0 && column >= channels ? decoded[rowOffset + column - rowLength - channels]! : 0
-      const predictor = filter === 0 ? 0
-        : filter === 1 ? left
-          : filter === 2 ? above
-            : filter === 3 ? Math.floor((left + above) / 2)
-              : filter === 4 ? paeth(left, above, upperLeft)
-                : Number.NaN
+      const predictor =
+        filter === 0
+          ? 0
+          : filter === 1
+            ? left
+            : filter === 2
+              ? above
+              : filter === 3
+                ? Math.floor((left + above) / 2)
+                : filter === 4
+                  ? paeth(left, above, upperLeft)
+                  : Number.NaN
       if (Number.isNaN(predictor)) throw new Error(`Unsupported PNG filter ${filter}`)
       decoded[rowOffset + column] = (raw + predictor) & 0xff
     }
@@ -182,18 +190,21 @@ function decodePng(bytes: Uint8Array): {
 function embedPng(model: PdfModel, bytes: Uint8Array): EmbeddedImage {
   const png = decodePng(bytes)
   const alphaRef = png.alpha
-    ? model.addObject({
-        kind: 'dict',
-        entries: new Map<string, PdfValue>([
-          ['Type', { kind: 'name', value: 'XObject' }],
-          ['Subtype', { kind: 'name', value: 'Image' }],
-          ['Width', png.width],
-          ['Height', png.height],
-          ['ColorSpace', { kind: 'name', value: 'DeviceGray' }],
-          ['BitsPerComponent', 8],
-          ['Filter', { kind: 'name', value: 'FlateDecode' }],
-        ]),
-      }, zlibSync(png.alpha))
+    ? model.addObject(
+        {
+          kind: 'dict',
+          entries: new Map<string, PdfValue>([
+            ['Type', { kind: 'name', value: 'XObject' }],
+            ['Subtype', { kind: 'name', value: 'Image' }],
+            ['Width', png.width],
+            ['Height', png.height],
+            ['ColorSpace', { kind: 'name', value: 'DeviceGray' }],
+            ['BitsPerComponent', 8],
+            ['Filter', { kind: 'name', value: 'FlateDecode' }],
+          ]),
+        },
+        zlibSync(png.alpha),
+      )
     : undefined
   const entries = new Map<string, PdfValue>([
     ['Type', { kind: 'name', value: 'XObject' }],
@@ -212,7 +223,10 @@ function embedJpeg(model: PdfModel, bytes: Uint8Array): EmbeddedImage {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error('Invalid JPEG image')
   let offset = 2
   while (offset + 9 < bytes.length) {
-    if (bytes[offset] !== 0xff) { offset++; continue }
+    if (bytes[offset] !== 0xff) {
+      offset++
+      continue
+    }
     const marker = bytes[offset + 1]!
     offset += 2
     if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue
@@ -222,18 +236,21 @@ function embedJpeg(model: PdfModel, bytes: Uint8Array): EmbeddedImage {
       const width = (bytes[offset + 5]! << 8) | bytes[offset + 6]!
       const components = bytes[offset + 7]!
       const colorSpace = components === 1 ? 'DeviceGray' : components === 4 ? 'DeviceCMYK' : 'DeviceRGB'
-      const ref = model.addObject({
-        kind: 'dict',
-        entries: new Map<string, PdfValue>([
-          ['Type', { kind: 'name', value: 'XObject' }],
-          ['Subtype', { kind: 'name', value: 'Image' }],
-          ['Width', width],
-          ['Height', height],
-          ['ColorSpace', { kind: 'name', value: colorSpace }],
-          ['BitsPerComponent', 8],
-          ['Filter', { kind: 'name', value: 'DCTDecode' }],
-        ]),
-      }, bytes)
+      const ref = model.addObject(
+        {
+          kind: 'dict',
+          entries: new Map<string, PdfValue>([
+            ['Type', { kind: 'name', value: 'XObject' }],
+            ['Subtype', { kind: 'name', value: 'Image' }],
+            ['Width', width],
+            ['Height', height],
+            ['ColorSpace', { kind: 'name', value: colorSpace }],
+            ['BitsPerComponent', 8],
+            ['Filter', { kind: 'name', value: 'DCTDecode' }],
+          ]),
+        },
+        bytes,
+      )
       return { ref, width, height }
     }
     if (length < 2) break
@@ -267,13 +284,13 @@ export function applyPdfOverlays(
     const pageFonts = new Map<string, string>()
     for (const overlay of items) {
       if ('image' in overlay) {
-        const embedded = overlay.mediaType === 'image/png'
-          ? embedPng(model, overlay.image)
-          : embedJpeg(model, overlay.image)
+        const embedded =
+          overlay.mediaType === 'image/png' ? embedPng(model, overlay.image) : embedJpeg(model, overlay.image)
         const name = addPageResource(model, page, 'XObject', `PdrI${imageIndex++}`, embedded.ref)
-        const scale = overlay.fit === 'fill'
-          ? undefined
-          : Math.min(overlay.width / embedded.width, overlay.height / embedded.height)
+        const scale =
+          overlay.fit === 'fill'
+            ? undefined
+            : Math.min(overlay.width / embedded.width, overlay.height / embedded.height)
         const width = scale === undefined ? overlay.width : embedded.width * scale
         const height = scale === undefined ? overlay.height : embedded.height * scale
         commands.push(`q\n${width} 0 0 ${height} ${overlay.x} ${overlay.y} cm\n/${name} Do\nQ`)
@@ -283,7 +300,8 @@ export function applyPdfOverlays(
       const subject = overlaySubject(overlay, overlays.indexOf(overlay))
       const { font, size } = fittedFont(fonts, overlay, text, subject)
       for (const [resourceName, reference] of font.resources(text)) {
-        if (!pageFonts.has(resourceName)) pageFonts.set(resourceName, addPageResource(model, page, 'Font', resourceName, reference))
+        if (!pageFonts.has(resourceName))
+          pageFonts.set(resourceName, addPageResource(model, page, 'Font', resourceName, reference))
       }
       const shown = font.show(text, String(size), pageFonts)
       const x = overlay.x + (overlay.width === undefined ? 0 : 1)
@@ -291,7 +309,10 @@ export function applyPdfOverlays(
       const [red, green, blue] = (overlay.color ?? [0, 0, 0]).map(component)
       commands.push(`BT\n${red} ${green} ${blue} rg\n${x} ${y} Td\n${shown}\nET`)
     }
-    const stream = model.addObject({ kind: 'dict', entries: new Map() }, new TextEncoder().encode(`q\n${commands.join('\n')}\nQ`))
+    const stream = model.addObject(
+      { kind: 'dict', entries: new Map() },
+      new TextEncoder().encode(`q\n${commands.join('\n')}\nQ`),
+    )
     appendPageContent(model, page, stream)
   }
 }

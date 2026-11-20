@@ -10,17 +10,17 @@
  * so `resolveField` throws rather than letting a typo render as an em dash.
  */
 
-import type { Attachment, Form, FormAnnex, FormField } from "@asterdoc/types";
-import { pathSegments as parsePathSegments } from "@asterdoc/render";
+import type { Attachment, Form, FormAnnex, FormField } from '@asterdoc/types'
+import { pathSegments as parsePathSegments } from '@asterdoc/render'
 
 /** Raised when a component names a path the artifact does not declare. */
 export class UnknownFieldPathError extends Error {
   constructor(
     readonly path: string,
-    readonly formName: string
+    readonly formName: string,
   ) {
-    super(`The form "${formName}" declares no field at path "${path}".`);
-    this.name = "UnknownFieldPathError";
+    super(`The form "${formName}" declares no field at path "${path}".`)
+    this.name = 'UnknownFieldPathError'
   }
 }
 
@@ -32,63 +32,63 @@ export class UnknownFieldPathError extends Error {
 export class CompositeFieldPathError extends Error {
   constructor(
     readonly path: string,
-    readonly fieldType: "fieldset" | "list"
+    readonly fieldType: 'fieldset' | 'list',
   ) {
     super(
       `The field at path "${path}" is a ${fieldType}, which has no single value to print. ` +
-        `Use useList()/<Table> for a list and useParty()/<Signature> for a party, or name a field inside it.`
-    );
-    this.name = "CompositeFieldPathError";
+        `Use useList()/<Table> for a list and useParty()/<Signature> for a party, or name a field inside it.`,
+    )
+    this.name = 'CompositeFieldPathError'
   }
 }
 
 /** Raised when a path does not use Asterdoc's explicit dot-path grammar. */
 export class InvalidFieldPathError extends Error {
   constructor(readonly path: string) {
-    super(`Invalid field path "${path}". Use non-empty dot-separated own-property names and numeric list indexes.`);
-    this.name = "InvalidFieldPathError";
+    super(`Invalid field path "${path}". Use non-empty dot-separated own-property names and numeric list indexes.`)
+    this.name = 'InvalidFieldPathError'
   }
 }
 
-const FORBIDDEN_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
+const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
 
 /** Splits and validates an Asterdoc field path. */
 export function pathSegments(path: string): string[] {
-  const segments = parsePathSegments(path);
+  const segments = parsePathSegments(path)
   if (segments.length === 0 || segments.some((segment) => FORBIDDEN_SEGMENTS.has(segment))) {
-    throw new InvalidFieldPathError(path);
+    throw new InvalidFieldPathError(path)
   }
-  return segments;
+  return segments
 }
 
 function isIndex(segment: string): boolean {
-  return /^\d+$/.test(segment);
+  return /^\d+$/.test(segment)
 }
 
 function walk(form: Form, path: string): FormField | undefined {
-  const segments = pathSegments(path);
-  if (segments.length === 0) return undefined;
+  const segments = pathSegments(path)
+  if (segments.length === 0) return undefined
 
   let field: FormField | undefined = Object.hasOwn(form.fields ?? {}, segments[0]!)
     ? form.fields?.[segments[0]!]
-    : undefined;
+    : undefined
 
   for (const segment of segments.slice(1)) {
-    if (!field) return undefined;
-    if (field.type === "list") {
+    if (!field) return undefined
+    if (field.type === 'list') {
       // A numeric segment selects a row; every row shares the list's item definition.
-      if (!isIndex(segment)) return undefined;
-      field = field.item;
-      continue;
+      if (!isIndex(segment)) return undefined
+      field = field.item
+      continue
     }
-    if (field.type === "fieldset") {
-      field = Object.hasOwn(field.fields, segment) ? field.fields[segment] : undefined;
-      continue;
+    if (field.type === 'fieldset') {
+      field = Object.hasOwn(field.fields, segment) ? field.fields[segment] : undefined
+      continue
     }
-    return undefined;
+    return undefined
   }
 
-  return field;
+  return field
 }
 
 /**
@@ -96,36 +96,36 @@ function walk(form: Form, path: string): FormField | undefined {
  * Throws `UnknownFieldPathError` when the path names nothing.
  */
 export function resolveField(form: Form, path: string): FormField {
-  const field = walk(form, path);
-  if (!field) throw new UnknownFieldPathError(path, form.name);
-  return field;
+  const field = walk(form, path)
+  if (!field) throw new UnknownFieldPathError(path, form.name)
+  return field
 }
 
 /** The item definition of a list field, for reading an item's labels. */
 export function itemField(form: Form, path: string): FormField {
-  const list = resolveField(form, path);
-  if (list.type !== "list") {
-    throw new Error(`The field at path "${path}" is a ${list.type}, not a list.`);
+  const list = resolveField(form, path)
+  if (list.type !== 'list') {
+    throw new Error(`The field at path "${path}" is a ${list.type}, not a list.`)
   }
-  return list.item;
+  return list.item
 }
 
 /** Reads the value a path names out of a field data record. */
 export function readValue(fields: Record<string, unknown>, path: string): unknown {
-  let current: unknown = fields;
+  let current: unknown = fields
   for (const segment of pathSegments(path)) {
-    if (current === null || current === undefined) return undefined;
+    if (current === null || current === undefined) return undefined
     if (Array.isArray(current)) {
-      if (!isIndex(segment)) return undefined;
-      current = current[Number(segment)];
-      continue;
+      if (!isIndex(segment)) return undefined
+      current = current[Number(segment)]
+      continue
     }
-    if (typeof current !== "object") return undefined;
-    const record = current as Record<string, unknown>;
-    if (!Object.hasOwn(record, segment)) return undefined;
-    current = record[segment];
+    if (typeof current !== 'object') return undefined
+    const record = current as Record<string, unknown>
+    if (!Object.hasOwn(record, segment)) return undefined
+    current = record[segment]
   }
-  return current;
+  return current
 }
 
 /**
@@ -136,19 +136,19 @@ export function readValue(fields: Record<string, unknown>, path: string): unknow
  * addresses them as `annexes.<slot>`, so a composition names them the same way
  * rather than inventing a second grammar for the same value.
  */
-const ANNEX_ROOT = "annexes";
+const ANNEX_ROOT = 'annexes'
 
 /** Raised when a component names an annex slot the artifact does not declare. */
 export class UnknownAnnexError extends Error {
   constructor(
     readonly path: string,
-    readonly formName: string
+    readonly formName: string,
   ) {
     super(
       `The form "${formName}" declares no annex at path "${path}". An attachment is carried ` +
-        `by an annex slot, so its path is "${ANNEX_ROOT}.<slot>".`
-    );
-    this.name = "UnknownAnnexError";
+        `by an annex slot, so its path is "${ANNEX_ROOT}.<slot>".`,
+    )
+    this.name = 'UnknownAnnexError'
   }
 }
 
@@ -156,13 +156,13 @@ export class UnknownAnnexError extends Error {
  * The slot a form admits but never declared, shared so two reads of one ad-hoc
  * annex are the same value and a binding that compares by identity is stable.
  */
-const AD_HOC_ANNEX: FormAnnex = Object.freeze({});
+const AD_HOC_ANNEX: FormAnnex = Object.freeze({})
 
 /** The slot an `annexes.<slot>` path names, or `undefined` for any other path. */
 export function annexSlot(path: string): string | undefined {
-  const segments = pathSegments(path);
-  if (segments.length !== 2 || segments[0] !== ANNEX_ROOT) return undefined;
-  return segments[1];
+  const segments = pathSegments(path)
+  if (segments.length !== 2 || segments[0] !== ANNEX_ROOT) return undefined
+  return segments[1]
 }
 
 /**
@@ -175,21 +175,18 @@ export function annexSlot(path: string): string | undefined {
  * slot this form neither declares nor admits.
  */
 export function resolveAnnex(form: Form, path: string): FormAnnex {
-  const slot = annexSlot(path);
-  if (slot === undefined) throw new UnknownAnnexError(path, form.name);
-  const declared = Object.hasOwn(form.annexes ?? {}, slot) ? form.annexes?.[slot] : undefined;
+  const slot = annexSlot(path)
+  if (slot === undefined) throw new UnknownAnnexError(path, form.name)
+  const declared = Object.hasOwn(form.annexes ?? {}, slot) ? form.annexes?.[slot] : undefined
   if (declared === undefined && form.allowAdditionalAnnexes !== true) {
-    throw new UnknownAnnexError(path, form.name);
+    throw new UnknownAnnexError(path, form.name)
   }
-  return declared ?? AD_HOC_ANNEX;
+  return declared ?? AD_HOC_ANNEX
 }
 
 /** Reads the attachment an `annexes.<slot>` path names out of a document's annexes. */
-export function readAnnex(
-  annexes: Record<string, Attachment> | undefined,
-  path: string
-): Attachment | undefined {
-  const slot = annexSlot(path);
-  if (slot === undefined || annexes === undefined) return undefined;
-  return Object.hasOwn(annexes, slot) ? annexes[slot] : undefined;
+export function readAnnex(annexes: Record<string, Attachment> | undefined, path: string): Attachment | undefined {
+  const slot = annexSlot(path)
+  if (slot === undefined || annexes === undefined) return undefined
+  return Object.hasOwn(annexes, slot) ? annexes[slot] : undefined
 }

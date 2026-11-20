@@ -12,71 +12,185 @@ const SPECIES = ['bird', 'dog', 'cat', 'fish', 'turtle'].map((value) => ({ value
 
 const expectedFields = {
   'pet-addendum.pdf': [
-    { name: 'name', type: 'text', value: '', required: false, page: 1, rect: [72, 648, 288, 668], maxLen: 100, multiline: false, widgets: [{ page: 1, rect: [72, 648, 288, 668] }] },
-    { name: 'weight', type: 'text', value: '', required: false, page: 1, rect: [72, 612, 288, 632], maxLen: 100, multiline: false, widgets: [{ page: 1, rect: [72, 612, 288, 632] }] },
-    { name: 'species', type: 'dropdown', value: ['fish'], options: SPECIES, required: false, page: 1, rect: [72, 576, 288, 596], widgets: [{ page: 1, rect: [72, 576, 288, 596] }] },
-    { name: 'hasVaccination', type: 'checkbox', value: false, required: false, page: 1, rect: [72, 540, 92, 560], widgets: [{ page: 1, rect: [72, 540, 92, 560] }] },
+    {
+      name: 'name',
+      type: 'text',
+      value: '',
+      required: false,
+      page: 1,
+      rect: [72, 648, 288, 668],
+      maxLen: 100,
+      multiline: false,
+      widgets: [{ page: 1, rect: [72, 648, 288, 668] }],
+    },
+    {
+      name: 'weight',
+      type: 'text',
+      value: '',
+      required: false,
+      page: 1,
+      rect: [72, 612, 288, 632],
+      maxLen: 100,
+      multiline: false,
+      widgets: [{ page: 1, rect: [72, 612, 288, 632] }],
+    },
+    {
+      name: 'species',
+      type: 'dropdown',
+      value: ['fish'],
+      options: SPECIES,
+      required: false,
+      page: 1,
+      rect: [72, 576, 288, 596],
+      widgets: [{ page: 1, rect: [72, 576, 288, 596] }],
+    },
+    {
+      name: 'hasVaccination',
+      type: 'checkbox',
+      value: false,
+      required: false,
+      page: 1,
+      rect: [72, 540, 92, 560],
+      widgets: [{ page: 1, rect: [72, 540, 92, 560] }],
+    },
   ],
   'pet-addendum-2.pdf': [
-    { name: 'pet_name', type: 'text', value: '', required: false, page: 1, rect: [72, 648, 288, 668], maxLen: 100, multiline: false, widgets: [{ page: 1, rect: [72, 648, 288, 668] }] },
-    { name: 'petWeight', type: 'text', value: '', required: false, page: 1, rect: [72, 612, 288, 632], maxLen: 100, multiline: false, widgets: [{ page: 1, rect: [72, 612, 288, 632] }] },
-    { name: 'SPECIES', type: 'dropdown', value: ['dog'], options: SPECIES, required: false, page: 1, rect: [72, 576, 288, 596], widgets: [{ page: 1, rect: [72, 576, 288, 596] }] },
-    { name: 'is_vaccinated', type: 'checkbox', value: false, required: true, page: 1, rect: [72, 540, 92, 560], widgets: [{ page: 1, rect: [72, 540, 92, 560] }] },
+    {
+      name: 'pet_name',
+      type: 'text',
+      value: '',
+      required: false,
+      page: 1,
+      rect: [72, 648, 288, 668],
+      maxLen: 100,
+      multiline: false,
+      widgets: [{ page: 1, rect: [72, 648, 288, 668] }],
+    },
+    {
+      name: 'petWeight',
+      type: 'text',
+      value: '',
+      required: false,
+      page: 1,
+      rect: [72, 612, 288, 632],
+      maxLen: 100,
+      multiline: false,
+      widgets: [{ page: 1, rect: [72, 612, 288, 632] }],
+    },
+    {
+      name: 'SPECIES',
+      type: 'dropdown',
+      value: ['dog'],
+      options: SPECIES,
+      required: false,
+      page: 1,
+      rect: [72, 576, 288, 596],
+      widgets: [{ page: 1, rect: [72, 576, 288, 596] }],
+    },
+    {
+      name: 'is_vaccinated',
+      type: 'checkbox',
+      value: false,
+      required: true,
+      page: 1,
+      rect: [72, 540, 92, 560],
+      widgets: [{ page: 1, rect: [72, 540, 92, 560] }],
+    },
   ],
 }
 
 describe('PDF renderer behavior', () => {
-	it('fills fixed AcroForm slots from lists and lists of lists using bracket bindings', async () => {
-		const template = textFieldsPdf(['item_1', 'item_2', 'matrix_1_1', 'matrix_1_2', 'matrix_2_1', 'matrix_2_2'])
-		const form = {
-			kind: 'form', name: 'repeated-data', fields: {
-				items: { type: 'list', maxItems: 2, item: { type: 'text' } },
-				matrix: { type: 'list', maxItems: 2, item: { type: 'list', maxItems: 2, item: { type: 'text' } } },
-			},
-		} as unknown as Form
-		const output = await renderPdf({
-			template,
-			form,
-			data: { items: ['Labor', 'Parts'], matrix: [['a', 'b'], ['c']] },
-			bindings: {
-				item_1: 'items[0]', item_2: 'items[1]',
-				matrix_1_1: 'matrix[0][0]', matrix_1_2: 'matrix[0][1]', matrix_2_1: 'matrix[1][0]', matrix_2_2: 'matrix[1][1]',
-			},
-		})
-		const values = Object.fromEntries((await inspectAcroFormFields(output)).map((field) => [field.name, field.value]))
-		expect(values).toMatchObject({ item_1: 'Labor', item_2: 'Parts', matrix_1_1: 'a', matrix_1_2: 'b', matrix_2_1: 'c' })
-	})
+  it('fills fixed AcroForm slots from lists and lists of lists using bracket bindings', async () => {
+    const template = textFieldsPdf(['item_1', 'item_2', 'matrix_1_1', 'matrix_1_2', 'matrix_2_1', 'matrix_2_2'])
+    const form = {
+      kind: 'form',
+      name: 'repeated-data',
+      fields: {
+        items: { type: 'list', maxItems: 2, item: { type: 'text' } },
+        matrix: { type: 'list', maxItems: 2, item: { type: 'list', maxItems: 2, item: { type: 'text' } } },
+      },
+    } as unknown as Form
+    const output = await renderPdf({
+      template,
+      form,
+      data: { items: ['Labor', 'Parts'], matrix: [['a', 'b'], ['c']] },
+      bindings: {
+        item_1: 'items[0]',
+        item_2: 'items[1]',
+        matrix_1_1: 'matrix[0][0]',
+        matrix_1_2: 'matrix[0][1]',
+        matrix_2_1: 'matrix[1][0]',
+        matrix_2_2: 'matrix[1][1]',
+      },
+    })
+    const values = Object.fromEntries((await inspectAcroFormFields(output)).map((field) => [field.name, field.value]))
+    expect(values).toMatchObject({
+      item_1: 'Labor',
+      item_2: 'Parts',
+      matrix_1_1: 'a',
+      matrix_1_2: 'b',
+      matrix_2_1: 'c',
+    })
+  })
 
-	it('refuses a list that can hold more items than the bound rows, before any value', async () => {
-		const form = {
-			kind: 'form', name: 'invoice', fields: { items: { type: 'list', item: { type: 'text' } } },
-		} as unknown as Form
-		await expect(renderPdf({
-			template: textFieldsPdf(['item_1', 'item_2']),
-			form,
-			data: { items: ['one'] },
-			bindings: { item_1: 'items[0]', item_2: 'items[1]' },
-		})).rejects.toThrow('The PDF layer binds 2 rows of fields.items, and the field accepts any number of items; give it "maxItems": 2, or bind more rows.')
-	})
+  it('refuses a list that can hold more items than the bound rows, before any value', async () => {
+    const form = {
+      kind: 'form',
+      name: 'invoice',
+      fields: { items: { type: 'list', item: { type: 'text' } } },
+    } as unknown as Form
+    await expect(
+      renderPdf({
+        template: textFieldsPdf(['item_1', 'item_2']),
+        form,
+        data: { items: ['one'] },
+        bindings: { item_1: 'items[0]', item_2: 'items[1]' },
+      }),
+    ).rejects.toThrow(
+      'The PDF layer binds 2 rows of fields.items, and the field accepts any number of items; give it "maxItems": 2, or bind more rows.',
+    )
+  })
 
-	it('refuses a gap in the bound rows, a later row that binds fewer members, and a nested list beyond its fewest inner rows', () => {
-		const form = {
-			kind: 'form', name: 'rows', fields: {
-				lines: { type: 'list', maxItems: 3, item: { type: 'fieldset', fields: { a: { type: 'text' }, b: { type: 'text' } } } },
-				grid: { type: 'list', maxItems: 2, item: { type: 'list', maxItems: 2, item: { type: 'text' } } },
-			},
-		} as unknown as Form
-		expect(layerPrintProblems(form, { x: 'lines[0].a', y: 'lines[2].a' }, undefined).map((found) => found.problem))
-			.toContain('binds rows of fields.lines up to row 3, but not row 2; bind every row from the first')
-		expect(layerPrintProblems(form, { x: 'lines[0].a', x2: 'lines[0].b', y: 'lines[1].a' }, undefined).map((found) => found.problem))
-			.toContain('binds b in row 1 of fields.lines but not in row 2; bind the same members in every row')
-		expect(layerPrintProblems(form, { p: 'grid[0][0]', q: 'grid[0][1]', r: 'grid[1][0]' }, undefined).map((found) => found.problem))
-			.toEqual(['binds 1 row of fields.grid[], and the field accepts 2 items; give it "maxItems": 1, or bind more rows'])
-		expect(layerPrintProblems(form, { p: 'grid[0][0]', q: 'grid[0][1]', r: 'grid[1][0]', s: 'grid[1][1]' }, undefined)).toEqual([])
-	})
+  it('refuses a gap in the bound rows, a later row that binds fewer members, and a nested list beyond its fewest inner rows', () => {
+    const form = {
+      kind: 'form',
+      name: 'rows',
+      fields: {
+        lines: {
+          type: 'list',
+          maxItems: 3,
+          item: { type: 'fieldset', fields: { a: { type: 'text' }, b: { type: 'text' } } },
+        },
+        grid: { type: 'list', maxItems: 2, item: { type: 'list', maxItems: 2, item: { type: 'text' } } },
+      },
+    } as unknown as Form
+    expect(
+      layerPrintProblems(form, { x: 'lines[0].a', y: 'lines[2].a' }, undefined).map((found) => found.problem),
+    ).toContain('binds rows of fields.lines up to row 3, but not row 2; bind every row from the first')
+    expect(
+      layerPrintProblems(form, { x: 'lines[0].a', x2: 'lines[0].b', y: 'lines[1].a' }, undefined).map(
+        (found) => found.problem,
+      ),
+    ).toContain('binds b in row 1 of fields.lines but not in row 2; bind the same members in every row')
+    expect(
+      layerPrintProblems(form, { p: 'grid[0][0]', q: 'grid[0][1]', r: 'grid[1][0]' }, undefined).map(
+        (found) => found.problem,
+      ),
+    ).toEqual(['binds 1 row of fields.grid[], and the field accepts 2 items; give it "maxItems": 1, or bind more rows'])
+    expect(
+      layerPrintProblems(form, { p: 'grid[0][0]', q: 'grid[0][1]', r: 'grid[1][0]', s: 'grid[1][1]' }, undefined),
+    ).toEqual([])
+  })
 
   it('inspects page count and dimensions for downstream placement', async () => {
-    expect(await inspectPdf(pagePdf([[300, 400], [612, 792]]))).toEqual({
+    expect(
+      await inspectPdf(
+        pagePdf([
+          [300, 400],
+          [612, 792],
+        ]),
+      ),
+    ).toEqual({
       pageCount: 2,
       pages: [
         { page: 1, width: 300, height: 400 },
@@ -86,7 +200,14 @@ describe('PDF renderer behavior', () => {
   })
 
   it('selects requested PDF pages in source order without a heavyweight PDF dependency', async () => {
-    const selected = await selectPdfPages(pagePdf([[100, 200], [300, 400], [500, 600]]), [3, 1])
+    const selected = await selectPdfPages(
+      pagePdf([
+        [100, 200],
+        [300, 400],
+        [500, 600],
+      ]),
+      [3, 1],
+    )
 
     expect(await inspectPdf(selected)).toEqual({
       pageCount: 2,
@@ -98,7 +219,10 @@ describe('PDF renderer behavior', () => {
   })
 
   it('returns a byte-identical PDF when every page is selected', async () => {
-    const template = pagePdf([[100, 200], [300, 400]])
+    const template = pagePdf([
+      [100, 200],
+      [300, 400],
+    ])
     expect(await selectPdfPages(template, [1, 2])).toEqual(template)
   })
 
@@ -118,7 +242,10 @@ describe('PDF renderer behavior', () => {
   it('fills the real PDF fixture through an incremental update', async () => {
     const template = new Uint8Array(await readFile(new URL('./fixtures/pet-addendum-2.pdf', import.meta.url)))
     const form = {
-      kind: 'form', name: 'pet', version: '1.0.0', title: 'Pet',
+      kind: 'form',
+      name: 'pet',
+      version: '1.0.0',
+      title: 'Pet',
       fields: {
         name: { type: 'text' },
         species: { type: 'enum', enum: [{ value: 'dog' }, { value: 'cat' }] },
@@ -131,7 +258,10 @@ describe('PDF renderer behavior', () => {
       form,
       data: { name: 'Pixel', species: 'cat', weight: 12, hasVaccination: true },
       bindings: {
-        pet_name: 'name', SPECIES: 'species', petWeight: 'weight', is_vaccinated: 'hasVaccination',
+        pet_name: 'name',
+        SPECIES: 'species',
+        petWeight: 'weight',
+        is_vaccinated: 'hasVaccination',
       },
       overlays: [{ page: 1, x: 40, y: 40, field: 'name', fontSize: 10 }],
     })
@@ -191,10 +321,12 @@ describe('PDF renderer behavior', () => {
   })
 
   it('renders a transparent PNG image overlay with the native PDF writer', async () => {
-    const image = Uint8Array.from(Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-      'base64',
-    ))
+    const image = Uint8Array.from(
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    )
     const output = await renderPdf({
       template: pagePdf([[300, 300]]),
       data: {},
@@ -207,7 +339,10 @@ describe('PDF renderer behavior', () => {
   it('fills checkboxes stored in compressed object streams', async () => {
     const template = compressedCheckboxPdf(['choices:a', 'choices:b', 'choices:c'])
     const definition = {
-      kind: 'form', name: 'choices', version: '1.0.0', title: 'Choices',
+      kind: 'form',
+      name: 'choices',
+      version: '1.0.0',
+      title: 'Choices',
       fields: { choices: { type: 'multiselect', enum: [{ value: 'a' }, { value: 'b' }, { value: 'c' }] } },
     } as unknown as Form
     const output = await renderPdf({
@@ -215,7 +350,9 @@ describe('PDF renderer behavior', () => {
       form: definition,
       data: { choices: ['b', 'c'] },
       bindings: {
-        'choices:a': 'choices:a', 'choices:b': 'choices:b', 'choices:c': 'choices:c',
+        'choices:a': 'choices:a',
+        'choices:b': 'choices:b',
+        'choices:c': 'choices:c',
       },
     })
     const fields = await inspectAcroFormFields(output)
@@ -229,7 +366,11 @@ describe('PDF renderer behavior', () => {
   it('matches the Asterdoc renderer adapter data shape', async () => {
     const template = new Uint8Array(await readFile(new URL('./fixtures/pet-addendum-2.pdf', import.meta.url)))
     const form = {
-      kind: 'form', name: 'pet', version: '1.0.0', title: 'Pet', fields: { name: { type: 'text' } },
+      kind: 'form',
+      name: 'pet',
+      version: '1.0.0',
+      title: 'Pet',
+      fields: { name: { type: 'text' } },
     } as unknown as Form
     const request = {
       kind: 'form',
@@ -243,13 +384,21 @@ describe('PDF renderer behavior', () => {
 
   describe('binds an annex the render request carries beside fields', () => {
     const form = {
-      kind: 'form', name: 'pet', version: '1.0.0', title: 'Pet',
-      fields: { name: { type: 'text' } }, annexes: { photo: { title: 'Photo' } },
+      kind: 'form',
+      name: 'pet',
+      version: '1.0.0',
+      title: 'Pet',
+      fields: { name: { type: 'text' } },
+      annexes: { photo: { title: 'Photo' } },
     } as unknown as Form
     const render = async (data: Record<string, unknown>) => {
       const bytes = await pdfRenderer().render({
         kind: 'form',
-        template: { type: 'pdf', content: textFieldsPdf(['name', 'photo']), bindings: { name: 'name', photo: 'annexes.photo.name' } },
+        template: {
+          type: 'pdf',
+          content: textFieldsPdf(['name', 'photo']),
+          bindings: { name: 'name', photo: 'annexes.photo.name' },
+        },
         artifact: form,
         data,
       } as never)
@@ -257,8 +406,9 @@ describe('PDF renderer behavior', () => {
     }
 
     it('fills the annex binding', async () => {
-      expect(await render({ fields: { name: 'Pixel' }, annexes: { photo: { name: 'pixel.png', mimeType: 'image/png' } } }))
-        .toEqual({ name: 'Pixel', photo: 'pixel.png' })
+      expect(
+        await render({ fields: { name: 'Pixel' }, annexes: { photo: { name: 'pixel.png', mimeType: 'image/png' } } }),
+      ).toEqual({ name: 'Pixel', photo: 'pixel.png' })
     })
 
     it('leaves the annex binding empty when the request carries no annexes', async () => {
@@ -267,35 +417,74 @@ describe('PDF renderer behavior', () => {
   })
 })
 
-
 describe('PDF artifact formatting', () => {
   const form = {
     fields: {
-      count: { type: 'number' }, enabled: { type: 'boolean' },
-      rows: { type: 'list', maxItems: 1, item: { type: 'fieldset', fields: { amount: { type: 'money' }, choice: { type: 'enum', enum: [{ value: '1', label: 'One' }] } } } },
+      count: { type: 'number' },
+      enabled: { type: 'boolean' },
+      rows: {
+        type: 'list',
+        maxItems: 1,
+        item: {
+          type: 'fieldset',
+          fields: { amount: { type: 'money' }, choice: { type: 'enum', enum: [{ value: '1', label: 'One' }] } },
+        },
+      },
     },
     defs: { total: { type: 'money', value: {} } },
     parties: { owner: { label: 'Owner', partyType: 'person' } },
   } as unknown as Form
-  const data = { count: 0, enabled: false, rows: [{ amount: { amount: 1234.5, currency: 'EUR' }, choice: '1' }],
-    defs: { total: { amount: 1234.5, currency: 'EUR' } }, parties: { owner: { name: 'Ada' } } }
+  const data = {
+    count: 0,
+    enabled: false,
+    rows: [{ amount: { amount: 1234.5, currency: 'EUR' }, choice: '1' }],
+    defs: { total: { amount: 1234.5, currency: 'EUR' } },
+    parties: { owner: { name: 'Ada' } },
+  }
 
   it('applies artifact context to indexed values, computed values and parties', async () => {
     const formatter = createFormatter({ locale: 'de-DE' })
     const template = textFieldsPdf(['amount', 'total', 'owner', 'combined'])
-    const bindings = { amount: 'rows[0].amount', total: 'defs.total', owner: 'parties.owner', combined: { template: '{{fields.count}}, {{fields.enabled}}' } }
+    const bindings = {
+      amount: 'rows[0].amount',
+      total: 'defs.total',
+      owner: 'parties.owner',
+      combined: { template: '{{fields.count}}, {{fields.enabled}}' },
+    }
     const direct = await renderPdf({ template, form, formatter, data, bindings })
     const { parties, defs, ...fields } = data
-    const adapted = await pdfRenderer().render({ kind: 'form', template: { type: 'pdf', content: template, bindings }, artifact: form,
-      data: { fields, parties, defs }, ctx: { formatter } } as never)
-    const values = async (bytes: Uint8Array) => Object.fromEntries((await inspectAcroFormFields(bytes)).map((field) => [field.name, field.value]))
+    const adapted = await pdfRenderer().render({
+      kind: 'form',
+      template: { type: 'pdf', content: template, bindings },
+      artifact: form,
+      data: { fields, parties, defs },
+      ctx: { formatter },
+    } as never)
+    const values = async (bytes: Uint8Array) =>
+      Object.fromEntries((await inspectAcroFormFields(bytes)).map((field) => [field.name, field.value]))
     expect(await values(direct)).toEqual(await values(adapted))
-    expect(await values(direct)).toMatchObject({ amount: '1.234,50\u00a0€', total: '1.234,50\u00a0€', owner: 'Ada', combined: '0, Nein' })
+    expect(await values(direct)).toMatchObject({
+      amount: '1.234,50\u00a0€',
+      total: '1.234,50\u00a0€',
+      owner: 'Ada',
+      combined: '0, Nein',
+    })
   })
 
   it('renders amount-only beside a preprinted symbol and retains it after flattening', async () => {
-    const template = await renderPdf({ template: textFieldsPdf(['amount']), data: {}, overlays: [{ page: 1, x: 10, y: 20, text: '$' }] })
-    const filled = await renderPdf({ template, form, data, format: { money: { currencyDisplay: 'none' } }, bindings: { amount: 'rows[0].amount' }, overlays: [{ page: 1, x: 30, y: 20, field: 'defs.total' }] })
+    const template = await renderPdf({
+      template: textFieldsPdf(['amount']),
+      data: {},
+      overlays: [{ page: 1, x: 10, y: 20, text: '$' }],
+    })
+    const filled = await renderPdf({
+      template,
+      form,
+      data,
+      format: { money: { currencyDisplay: 'none' } },
+      bindings: { amount: 'rows[0].amount' },
+      overlays: [{ page: 1, x: 30, y: 20, field: 'defs.total' }],
+    })
     expect((await inspectAcroFormFields(filled))[0]?.value).toBe('1,234.50')
     const flattened = await flattenPdf(filled)
     expect(await inspectAcroFormFields(flattened)).toEqual([])
@@ -309,41 +498,72 @@ describe('PDF artifact formatting', () => {
     const template = textFieldsPdf(['amount', 'total'])
     const bindings = { amount: 'rows[0].amount', total: 'defs.total' }
     const { parties, defs, ...fields } = data
-    const values = async (bytes: Uint8Array) => Object.fromEntries((await inspectAcroFormFields(bytes)).map((field) => [field.name, field.value]))
+    const values = async (bytes: Uint8Array) =>
+      Object.fromEntries((await inspectAcroFormFields(bytes)).map((field) => [field.name, field.value]))
     const render = (format?: { money: { currencyDisplay: 'none' } }, formatter?: ReturnType<typeof createFormatter>) =>
-      pdfRenderer({ formatter }).render({ kind: 'form', template: { type: 'pdf', content: template, bindings, ...(format && { format }) }, artifact: form,
-        data: { fields, parties, defs } } as never)
+      pdfRenderer({ formatter }).render({
+        kind: 'form',
+        template: { type: 'pdf', content: template, bindings, ...(format && { format }) },
+        artifact: form,
+        data: { fields, parties, defs },
+      } as never)
     const amountOnly = { money: { currencyDisplay: 'none' as const } }
 
     // The default formatter prints the symbol; the layer's format drops it.
     expect(await values(await render())).toEqual({ amount: '€1,234.50', total: '€1,234.50' })
     expect(await values(await render(amountOnly))).toEqual({ amount: '1,234.50', total: '1,234.50' })
     // Locale and digits stay the caller's: only the symbol goes.
-    expect(await values(await render(amountOnly, createFormatter({ locale: 'de-DE' }))))
-      .toEqual({ amount: '1.234,50', total: '1.234,50' })
-    expect(await values(await render(amountOnly, createFormatter({ money: { maximumFractionDigits: 0 } }))))
-      .toEqual({ amount: '1,235', total: '1,235' })
+    expect(await values(await render(amountOnly, createFormatter({ locale: 'de-DE' })))).toEqual({
+      amount: '1.234,50',
+      total: '1.234,50',
+    })
+    expect(await values(await render(amountOnly, createFormatter({ money: { maximumFractionDigits: 0 } })))).toEqual({
+      amount: '1,235',
+      total: '1,235',
+    })
 
-    const overlaid = await renderPdf({ template: pagePdf([[300, 300]]), form, data, format: amountOnly,
-      overlays: [{ page: 1, x: 30, y: 20, field: 'defs.total' }] })
+    const overlaid = await renderPdf({
+      template: pagePdf([[300, 300]]),
+      form,
+      data,
+      format: amountOnly,
+      overlays: [{ page: 1, x: 30, y: 20, field: 'defs.total' }],
+    })
     const source = new TextDecoder('latin1').decode(overlaid)
     expect(source).toContain('(1,234.50) Tj')
     expect(source).not.toContain('\\200')
   })
 
   it('preserves false checkbox identity and indexed numeric enum selections', async () => {
-    const output = await renderPdf({ template: compressedCheckboxPdf(['enabled', 'choice']), form, data,
-      bindings: { enabled: 'enabled', choice: 'rows[0].choice:1' } })
-    expect(Object.fromEntries((await inspectAcroFormFields(output)).map((field) => [field.name, field.value])))
-      .toMatchObject({ enabled: false, choice: true })
+    const output = await renderPdf({
+      template: compressedCheckboxPdf(['enabled', 'choice']),
+      form,
+      data,
+      bindings: { enabled: 'enabled', choice: 'rows[0].choice:1' },
+    })
+    expect(
+      Object.fromEntries((await inspectAcroFormFields(output)).map((field) => [field.name, field.value])),
+    ).toMatchObject({ enabled: false, choice: true })
   })
 
   it('rejects malformed values, unknown overlay paths and unsupported script', async () => {
-    await expect(renderPdf({ template: textFieldsPdf(['amount']), form, data: { ...data, rows: [{ amount: { amount: 'bad', currency: 'EUR' } }] } }))
-      .rejects.toMatchObject({ path: 'fields.rows[0].amount', status: 'invalid' })
-    await expect(renderPdf({ template: pagePdf([[300, 300]]), form, data, overlays: [{ page: 1, x: 1, y: 1, field: 'rows[0].amount.unknown' }] }))
-      .rejects.toMatchObject({ status: 'invalid' })
-    await expect(renderPdf({ template: pagePdf([[300, 300]]), data: {}, overlays: [{ page: 1, x: 1, y: 1, text: 'مرحبا' }] }))
-      .rejects.toMatchObject({ name: 'PdfFieldFillError', reason: 'unsupported-script', script: 'Arabic' })
+    await expect(
+      renderPdf({
+        template: textFieldsPdf(['amount']),
+        form,
+        data: { ...data, rows: [{ amount: { amount: 'bad', currency: 'EUR' } }] },
+      }),
+    ).rejects.toMatchObject({ path: 'fields.rows[0].amount', status: 'invalid' })
+    await expect(
+      renderPdf({
+        template: pagePdf([[300, 300]]),
+        form,
+        data,
+        overlays: [{ page: 1, x: 1, y: 1, field: 'rows[0].amount.unknown' }],
+      }),
+    ).rejects.toMatchObject({ status: 'invalid' })
+    await expect(
+      renderPdf({ template: pagePdf([[300, 300]]), data: {}, overlays: [{ page: 1, x: 1, y: 1, text: 'مرحبا' }] }),
+    ).rejects.toMatchObject({ name: 'PdfFieldFillError', reason: 'unsupported-script', script: 'Arabic' })
   })
 })

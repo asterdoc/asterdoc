@@ -8,8 +8,8 @@ import { isScalarExpressionType } from './expression-types'
 
 /** One expression string of an object definition and its path inside the value. */
 export interface DefinitionExpressionLeaf {
-	readonly path: readonly string[]
-	readonly expression: string
+  readonly path: readonly string[]
+  readonly expression: string
 }
 
 /**
@@ -18,9 +18,9 @@ export interface DefinitionExpressionLeaf {
  * optional member is skipped.
  */
 export function definitionExpressionLeaves(value: unknown, path: readonly string[] = []): DefinitionExpressionLeaf[] {
-	if (typeof value === 'string') return [{ path, expression: value }]
-	if (typeof value !== 'object' || value === null) return []
-	return Object.entries(value).flatMap(([key, member]) => definitionExpressionLeaves(member, [...path, key]))
+  if (typeof value === 'string') return [{ path, expression: value }]
+  if (typeof value !== 'object' || value === null) return []
+  return Object.entries(value).flatMap(([key, member]) => definitionExpressionLeaves(member, [...path, key]))
 }
 
 /**
@@ -31,13 +31,15 @@ export function definitionExpressionLeaves(value: unknown, path: readonly string
  * joined in when `fields` is given.
  */
 export function defsDependencyExpressions(defs: DefsSection, fields?: Form['fields']): Record<string, string> {
-	const result: Record<string, string> = {}
-	for (const [key, expr] of Object.entries(defs)) {
-		const expressions = isScalarExpressionType(expr.type)
-			? [expr.value as string]
-			: definitionExpressionLeaves(expr.value).map((leaf) => leaf.expression)
-		const rowConditions = fields ? expressions.flatMap((expression) => rowConditionsOfExpression(fields, expression)) : []
-		result[key] = [...expressions, ...rowConditions].map((expression) => `(${expression})`).join(' and ')
-	}
-	return result
+  const result: Record<string, string> = {}
+  for (const [key, expr] of Object.entries(defs)) {
+    const expressions = isScalarExpressionType(expr.type)
+      ? [expr.value as string]
+      : definitionExpressionLeaves(expr.value).map((leaf) => leaf.expression)
+    const rowConditions = fields
+      ? expressions.flatMap((expression) => rowConditionsOfExpression(fields, expression))
+      : []
+    result[key] = [...expressions, ...rowConditions].map((expression) => `(${expression})`).join(' and ')
+  }
+  return result
 }

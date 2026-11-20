@@ -9,13 +9,7 @@ import { LockFileSchema, SCHEMA_BASE } from '@asterdoc/schemas'
 import { LocalFileSystem } from './local-fs.js'
 import { formatConfigIssues, isMissingFileError } from './config.js'
 
-import type {
-  ArtifactKind,
-  LockFile,
-  LockedArtifact,
-  LockedLayer,
-  OutputFormat,
-} from '../types.js'
+import type { ArtifactKind, LockFile, LockedArtifact, LockedLayer, OutputFormat } from '../types.js'
 
 // Lock file path within project
 const LOCK_FILE_DIR = '.asterdoc'
@@ -66,9 +60,7 @@ export class LockFileManager {
     try {
       data = JSON.parse(content)
     } catch (error) {
-      throw new Error(
-        `Invalid JSON in ${lockPath}: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      throw new Error(`Invalid JSON in ${lockPath}: ${error instanceof Error ? error.message : String(error)}`)
     }
 
     const result = LockFileSchema.safeParse(data)
@@ -189,9 +181,7 @@ export class LockFileManager {
    * @param content - Content to hash
    */
   computeIntegrity(content: string | Buffer): string {
-    const hash = createHash('sha256')
-      .update(content)
-      .digest('base64')
+    const hash = createHash('sha256').update(content).digest('base64')
     return `sha256-${hash}`
   }
 

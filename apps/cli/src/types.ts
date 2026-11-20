@@ -45,8 +45,8 @@ export type { RegistryItemSummary, RegistryIndex, RegistryRelease } from '@aster
  * Parsed artifact reference: `@namespace/name[/edition][@version]`
  */
 export interface ArtifactRef {
-  namespace: string  // e.g., "@acme"
-  name: string       // e.g., "residential-lease"
+  namespace: string // e.g., "@acme"
+  name: string // e.g., "residential-lease"
   /** The artifact without its edition and version, e.g. "@acme/residential-lease". It is the lock file key. */
   full: string
   /** An edition key. Omitted: the artifact's current edition. */

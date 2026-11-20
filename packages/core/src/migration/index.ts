@@ -4,16 +4,16 @@
  */
 
 export {
-	migrateArtifact,
-	migrateArtifactSource,
+  migrateArtifact,
+  migrateArtifactSource,
 } from './migrate'
 
 export type {
-	MigrateOptions,
-	MigrateSourceOptions,
-	ArtifactMigration,
-	ArtifactSourceMigration,
-	ArtifactSourceFormat,
+  MigrateOptions,
+  MigrateSourceOptions,
+  ArtifactMigration,
+  ArtifactSourceMigration,
+  ArtifactSourceFormat,
 } from './migrate'
 
 export { upgradeArtifact } from './upgrade'

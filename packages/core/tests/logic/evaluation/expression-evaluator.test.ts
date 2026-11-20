@@ -1,8 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import {
-  evaluateExpression,
-  evaluateGate,
-} from '@/logic/runtime/evaluation/expression-evaluator'
+import { evaluateExpression, evaluateGate } from '@/logic/runtime/evaluation/expression-evaluator'
 import { FUNCTION_REGISTRY, HOST_FUNCTIONS, type EvaluationContext } from '@/logic/runtime/evaluation/types'
 import { Values, buildRegistry, T } from '@asterdoc/expr'
 import { evaluateMultipleExpressions, isCondExpr } from '../helpers/evaluation-helpers'
@@ -44,54 +41,68 @@ describe('expression-evaluator', () => {
   // evaluateExpression Tests
   // ============================================================================
 
-	describe('evaluateExpression', () => {
-		test('converts a top-level field payload once per expression', () => {
-			let reads = 0
-			const context = {
-				get fields() { reads++; return { age: 25 } },
-			} as EvaluationContext
-			expect(evaluateExpression('fields.age + fields.age + fields.age', context).value).toBe(75)
-			expect(reads).toBe(1)
-		})
-		test('reflects in-place field mutations in caller-owned contexts', () => {
-			const context: EvaluationContext = { fields: { age: 25 } }
-			expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: true })
-			context.fields.age = 12
-			expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: false })
-		})
-		test('reflects mutations to an exported form context after an evaluation', () => {
-			const context = buildFormContext({
-				kind: 'form', name: 'mutable-context', fields: { age: { type: 'number' } },
-			}, { fields: { age: 25 } })
-			expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: true })
-			context.fields.age = 12
-			expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: false })
-		})
-		test('fails a read of a root that holds a value with no expression form', () => {
-			const context: EvaluationContext = { fields: { age: 25, broken: Number.NaN } }
-			expect(evaluateExpression('fields.age >= 18', context)).toMatchObject({
-				success: false,
-				code: 'type-error',
-				error: expect.stringContaining('fields.broken has no expression value'),
-			})
-			expect(evaluateExpression('1 + 1', context)).toEqual({ success: true, value: 2 })
-		})
-		test('treats artifact objects with kind fields as ordinary objects', () => {
-			const context: EvaluationContext = { fields: {}, status: { kind: 'string', value: 'draft' } }
-			expect(evaluateExpression('status.kind', context)).toEqual({ success: true, value: 'string' })
-			expect(evaluateExpression('status.value', context)).toEqual({ success: true, value: 'draft' })
-		})
-		test('uses caller-configured deterministic functions', () => {
-			const context: EvaluationContext = {
-				fields: {},
-				[HOST_FUNCTIONS]: { contractRate: () => Values.num('1.25') },
-				[FUNCTION_REGISTRY]: buildRegistry([{
-					name: 'contractRate', category: 'domain', params: [],
-					returns: { kind: 'fixed', type: T.number }, deterministic: true, hostInjected: true,
-				}]),
-			}
-			expect(evaluateExpression('contractRate() * 4', context)).toEqual({ success: true, value: 5 })
-		})
+  describe('evaluateExpression', () => {
+    test('converts a top-level field payload once per expression', () => {
+      let reads = 0
+      const context = {
+        get fields() {
+          reads++
+          return { age: 25 }
+        },
+      } as EvaluationContext
+      expect(evaluateExpression('fields.age + fields.age + fields.age', context).value).toBe(75)
+      expect(reads).toBe(1)
+    })
+    test('reflects in-place field mutations in caller-owned contexts', () => {
+      const context: EvaluationContext = { fields: { age: 25 } }
+      expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: true })
+      context.fields.age = 12
+      expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: false })
+    })
+    test('reflects mutations to an exported form context after an evaluation', () => {
+      const context = buildFormContext(
+        {
+          kind: 'form',
+          name: 'mutable-context',
+          fields: { age: { type: 'number' } },
+        },
+        { fields: { age: 25 } },
+      )
+      expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: true })
+      context.fields.age = 12
+      expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: false })
+    })
+    test('fails a read of a root that holds a value with no expression form', () => {
+      const context: EvaluationContext = { fields: { age: 25, broken: Number.NaN } }
+      expect(evaluateExpression('fields.age >= 18', context)).toMatchObject({
+        success: false,
+        code: 'type-error',
+        error: expect.stringContaining('fields.broken has no expression value'),
+      })
+      expect(evaluateExpression('1 + 1', context)).toEqual({ success: true, value: 2 })
+    })
+    test('treats artifact objects with kind fields as ordinary objects', () => {
+      const context: EvaluationContext = { fields: {}, status: { kind: 'string', value: 'draft' } }
+      expect(evaluateExpression('status.kind', context)).toEqual({ success: true, value: 'string' })
+      expect(evaluateExpression('status.value', context)).toEqual({ success: true, value: 'draft' })
+    })
+    test('uses caller-configured deterministic functions', () => {
+      const context: EvaluationContext = {
+        fields: {},
+        [HOST_FUNCTIONS]: { contractRate: () => Values.num('1.25') },
+        [FUNCTION_REGISTRY]: buildRegistry([
+          {
+            name: 'contractRate',
+            category: 'domain',
+            params: [],
+            returns: { kind: 'fixed', type: T.number },
+            deterministic: true,
+            hostInjected: true,
+          },
+        ]),
+      }
+      expect(evaluateExpression('contractRate() * 4', context)).toEqual({ success: true, value: 5 })
+    })
     describe('arithmetic operations', () => {
       test('evaluates addition', () => {
         const context = createSimpleContext()
@@ -183,10 +194,7 @@ describe('expression-evaluator', () => {
 
       test('evaluates complex logical expression', () => {
         const context = createSimpleContext()
-        const result = evaluateExpression<boolean>(
-          '(isAdult and fields.agreed) or hasLicense',
-          context
-        )
+        const result = evaluateExpression<boolean>('(isAdult and fields.agreed) or hasLicense', context)
         expect(result.success).toBe(true)
         expect(result.value).toBe(true)
       })
@@ -254,42 +262,42 @@ describe('expression-evaluator', () => {
   // evaluateGate Tests
   // ============================================================================
 
-	describe('evaluateGate', () => {
-		test('uses expression truthiness for empty arrays', () => {
-			const context: EvaluationContext = { fields: { values: [] } }
-			expect(evaluateGate('fields.values', context)).toEqual({ status: 'value', value: false })
-		})
+  describe('evaluateGate', () => {
+    test('uses expression truthiness for empty arrays', () => {
+      const context: EvaluationContext = { fields: { values: [] } }
+      expect(evaluateGate('fields.values', context)).toEqual({ status: 'value', value: false })
+    })
 
-		test('returns a boolean literal as its value', () => {
-			const context = createSimpleContext()
-			expect(evaluateGate(true, context)).toEqual({ status: 'value', value: true })
-			expect(evaluateGate(false, context)).toEqual({ status: 'value', value: false })
-		})
+    test('returns a boolean literal as its value', () => {
+      const context = createSimpleContext()
+      expect(evaluateGate(true, context)).toEqual({ status: 'value', value: true })
+      expect(evaluateGate(false, context)).toEqual({ status: 'value', value: false })
+    })
 
-		test('evaluates field, defs, and compound expressions', () => {
-			const context = createSimpleContext()
-			expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: true })
-			expect(evaluateGate('isAdult', context)).toEqual({ status: 'value', value: true })
-			expect(evaluateGate('isAdult and fields.agreed', context)).toEqual({ status: 'value', value: true })
-		})
+    test('evaluates field, defs, and compound expressions', () => {
+      const context = createSimpleContext()
+      expect(evaluateGate('fields.age >= 18', context)).toEqual({ status: 'value', value: true })
+      expect(evaluateGate('isAdult', context)).toEqual({ status: 'value', value: true })
+      expect(evaluateGate('isAdult and fields.agreed', context)).toEqual({ status: 'value', value: true })
+    })
 
-		test('coerces values with truthy', () => {
-			const context = createSimpleContext()
-			expect(evaluateGate('fields.name', context)).toEqual({ status: 'value', value: true })
-			expect(evaluateGate('fields.age', context)).toEqual({ status: 'value', value: true })
-			expect(evaluateGate('fields.count', { fields: { count: 0 } })).toEqual({ status: 'value', value: false })
-		})
+    test('coerces values with truthy', () => {
+      const context = createSimpleContext()
+      expect(evaluateGate('fields.name', context)).toEqual({ status: 'value', value: true })
+      expect(evaluateGate('fields.age', context)).toEqual({ status: 'value', value: true })
+      expect(evaluateGate('fields.count', { fields: { count: 0 } })).toEqual({ status: 'value', value: false })
+    })
 
-		test('reports a gate whose input has no value as missing', () => {
-			expect(evaluateGate('fields.age * 2 > 1', { fields: {} })).toEqual({ status: 'missing' })
-		})
+    test('reports a gate whose input has no value as missing', () => {
+      expect(evaluateGate('fields.age * 2 > 1', { fields: {} })).toEqual({ status: 'missing' })
+    })
 
-		test('reports a gate that fails with its inputs present as failed', () => {
-			const context = createSimpleContext()
-			expect(evaluateGate('invalid syntax ((', context)).toMatchObject({ status: 'failed', error: expect.any(String) })
-			expect(evaluateGate('fields.age / 0 > 1', context)).toMatchObject({ status: 'failed' })
-		})
-	})
+    test('reports a gate that fails with its inputs present as failed', () => {
+      const context = createSimpleContext()
+      expect(evaluateGate('invalid syntax ((', context)).toMatchObject({ status: 'failed', error: expect.any(String) })
+      expect(evaluateGate('fields.age / 0 > 1', context)).toMatchObject({ status: 'failed' })
+    })
+  })
 
   // ============================================================================
   // evaluateMultipleExpressions Tests
@@ -304,7 +312,7 @@ describe('expression-evaluator', () => {
           hasAgreed: 'fields.agreed',
           combinedScore: 'fields.score + 15',
         },
-        context
+        context,
       )
 
       expect(errors).toHaveLength(0)
@@ -320,7 +328,7 @@ describe('expression-evaluator', () => {
           valid: 'fields.age >= 18',
           invalid: 'syntax error ((',
         },
-        context
+        context,
       )
 
       expect(results.valid).toBe(true)

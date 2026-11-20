@@ -32,7 +32,12 @@ async function pdfjsSignatureFields(bytes: Uint8Array): Promise<string[]> {
 
 describe('preparePdfSignature', () => {
   it('adds a signature field that pdfjs finds, with the widget on the first page', async () => {
-    const { signed } = await sign(pagePdf([[300, 300], [300, 300]]))
+    const { signed } = await sign(
+      pagePdf([
+        [300, 300],
+        [300, 300],
+      ]),
+    )
     expect(await pdfjsSignatureFields(signed)).toEqual(['Signature1'])
 
     const model = await PdfModel.load(signed)
@@ -99,8 +104,12 @@ describe('preparePdfSignature', () => {
   })
 
   it('refuses a reserved size that is not a positive whole number', async () => {
-    await expect(preparePdfSignature(pagePdf([[300, 300]]), { contentsSize: 0, signingTime })).rejects.toThrow(/contentsSize/)
-    await expect(preparePdfSignature(pagePdf([[300, 300]]), { contentsSize: 1.5, signingTime })).rejects.toThrow(/contentsSize/)
+    await expect(preparePdfSignature(pagePdf([[300, 300]]), { contentsSize: 0, signingTime })).rejects.toThrow(
+      /contentsSize/,
+    )
+    await expect(preparePdfSignature(pagePdf([[300, 300]]), { contentsSize: 1.5, signingTime })).rejects.toThrow(
+      /contentsSize/,
+    )
   })
 
   it('refuses a PDF with no page to hold the widget', async () => {
@@ -122,7 +131,11 @@ describe('embedPdfSignature', () => {
 
 describe('readPdfSignature', () => {
   it('reads the signature dictionary and its signed bytes', async () => {
-    const { prepared, signed } = await sign(pagePdf([[300, 300]]), { reason: 'Approved', location: 'Lagos', contactInfo: 'ada@example.com' })
+    const { prepared, signed } = await sign(pagePdf([[300, 300]]), {
+      reason: 'Approved',
+      location: 'Lagos',
+      contactInfo: 'ada@example.com',
+    })
     const record = await readPdfSignature(signed)
     expect(record).toMatchObject({
       name: 'Ada Lovelace',
@@ -139,7 +152,9 @@ describe('readPdfSignature', () => {
 
   it('reports bytes appended after signing', async () => {
     const { signed } = await sign(pagePdf([[300, 300]]))
-    const update = new TextEncoder().encode('\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>\nendobj\n%%EOF\n')
+    const update = new TextEncoder().encode(
+      '\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>\nendobj\n%%EOF\n',
+    )
     const appended = new Uint8Array(signed.length + update.length)
     appended.set(signed)
     appended.set(update, signed.length)
@@ -156,7 +171,7 @@ describe('readPdfSignature', () => {
     expect((await readPdfSignature(changed))?.coversWholeFile).toBe(false)
   })
 
-  it('ignores another object\'s /Contents and /Name', async () => {
+  it("ignores another object's /Contents and /Name", async () => {
     const original = assemblePdf([
       { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
       { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },

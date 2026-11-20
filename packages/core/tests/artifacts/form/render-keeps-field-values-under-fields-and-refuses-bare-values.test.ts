@@ -11,45 +11,47 @@ import { form } from '@/artifacts'
 import type { FormData, AsterdocRenderer, RendererLayer } from '@asterdoc/types'
 
 const definition = async () =>
-	await form.load(form()
-		.name('f')
-		.version('1.0.0')
-		.title('F')
-		.fields({
-			parties: { type: 'text', label: 'Contracting parties' },
-			fields: { type: 'text', label: 'Fields of work' },
-		})
-		.inlineLayer('md', { mimeType: 'text/markdown', text: 'P: {{fields.parties}}' })
-		.defaultLayer('md')
-		.build())
+  await form.load(
+    form()
+      .name('f')
+      .version('1.0.0')
+      .title('F')
+      .fields({
+        parties: { type: 'text', label: 'Contracting parties' },
+        fields: { type: 'text', label: 'Fields of work' },
+      })
+      .inlineLayer('md', { mimeType: 'text/markdown', text: 'P: {{fields.parties}}' })
+      .defaultLayer('md')
+      .build(),
+  )
 
 const recordingRenderer = () => {
-	const seen: FormData[] = []
-	const renderer: AsterdocRenderer<RendererLayer, string> = {
-		id: 'recording',
-		render(request) {
-			if (request.kind !== 'form') throw new Error(`expected a form request, got ${request.kind}`)
-			seen.push(request.data)
-			return 'rendered'
-		},
-	}
-	return { renderer, seen }
+  const seen: FormData[] = []
+  const renderer: AsterdocRenderer<RendererLayer, string> = {
+    id: 'recording',
+    render(request) {
+      if (request.kind !== 'form') throw new Error(`expected a form request, got ${request.kind}`)
+      seen.push(request.data)
+      return 'rendered'
+    },
+  }
+  return { renderer, seen }
 }
 
 test('field values named "parties" and "fields" stay under fields', async () => {
-	const { renderer, seen } = recordingRenderer()
-	const data = { fields: { parties: 'Acme and Bob', fields: 'Plumbing' } }
+  const { renderer, seen } = recordingRenderer()
+  const data = { fields: { parties: 'Acme and Bob', fields: 'Plumbing' } }
 
-	await (await definition()).render({ renderer, data })
+  await (await definition()).render({ renderer, data })
 
-	expect(seen).toEqual([{ fields: { parties: 'Acme and Bob', fields: 'Plumbing' } }])
+  expect(seen).toEqual([{ fields: { parties: 'Acme and Bob', fields: 'Plumbing' } }])
 })
 
 test('bare field values are refused', async () => {
-	const { renderer, seen } = recordingRenderer()
+  const { renderer, seen } = recordingRenderer()
 
-	await expect((async () => (await definition()).render({ renderer, data: { parties: 'Acme and Bob' } } as never))()).rejects.toThrow(
-		/render `data` must be FormData/,
-	)
-	expect(seen).toEqual([])
+  await expect(
+    (async () => (await definition()).render({ renderer, data: { parties: 'Acme and Bob' } } as never))(),
+  ).rejects.toThrow(/render `data` must be FormData/)
+  expect(seen).toEqual([])
 })

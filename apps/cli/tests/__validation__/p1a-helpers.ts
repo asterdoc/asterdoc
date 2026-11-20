@@ -11,9 +11,16 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 export const CLI = path.resolve(here, '../../dist/index.js')
 export const SCRATCH = path.join(process.env.TMPDIR ?? '/tmp', 'asterdoc-cli-p1a')
 
-export interface CliResult { stdout: string; stderr: string; exitCode: number }
+export interface CliResult {
+  stdout: string
+  stderr: string
+  exitCode: number
+}
 
-export function runCli(args: string[], opts: { cwd: string; home?: string; env?: Record<string, string>; input?: string; timeout?: number }): Promise<CliResult> {
+export function runCli(
+  args: string[],
+  opts: { cwd: string; home?: string; env?: Record<string, string>; input?: string; timeout?: number },
+): Promise<CliResult> {
   return new Promise((resolve, reject) => {
     const home = opts.home ?? path.join(opts.cwd, '.home')
     mkdirSync(home, { recursive: true })
@@ -35,11 +42,24 @@ export function runCli(args: string[], opts: { cwd: string; home?: string; env?:
     })
     let stdout = ''
     let stderr = ''
-    const timer = setTimeout(() => { child.kill(); reject(new Error(`timeout: ${args.join(' ')}\n${stdout}\n${stderr}`)) }, opts.timeout ?? 30000)
-    child.stdout.on('data', (d) => { stdout += d })
-    child.stderr.on('data', (d) => { stderr += d })
-    child.on('close', (code) => { clearTimeout(timer); resolve({ stdout, stderr, exitCode: code ?? 0 }) })
-    child.on('error', (e) => { clearTimeout(timer); reject(e) })
+    const timer = setTimeout(() => {
+      child.kill()
+      reject(new Error(`timeout: ${args.join(' ')}\n${stdout}\n${stderr}`))
+    }, opts.timeout ?? 30000)
+    child.stdout.on('data', (d) => {
+      stdout += d
+    })
+    child.stderr.on('data', (d) => {
+      stderr += d
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolve({ stdout, stderr, exitCode: code ?? 0 })
+    })
+    child.on('error', (e) => {
+      clearTimeout(timer)
+      reject(e)
+    })
     if (opts.input !== undefined) child.stdin.end(opts.input)
     else child.stdin.end()
   })
@@ -71,14 +91,40 @@ function cert(): { key: Buffer; cert: Buffer } {
   try {
     return { key: readFileSync(keyPath), cert: readFileSync(certPath) }
   } catch {
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', keyPath, '-out', certPath, '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'], { stdio: 'ignore' })
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-keyout',
+        keyPath,
+        '-out',
+        certPath,
+        '-days',
+        '2',
+        '-subj',
+        '/CN=127.0.0.1',
+        '-addext',
+        'subjectAltName=IP:127.0.0.1',
+      ],
+      { stdio: 'ignore' },
+    )
     return { key: readFileSync(keyPath), cert: readFileSync(certPath) }
   }
 }
 
-export interface HttpsRegistry { url: string; requests: string[]; close: () => Promise<void> }
+export interface HttpsRegistry {
+  url: string
+  requests: string[]
+  close: () => Promise<void>
+}
 
-export async function startHttpsServer(routes: Record<string, { body: string | Buffer; type?: string }>): Promise<HttpsRegistry> {
+export async function startHttpsServer(
+  routes: Record<string, { body: string | Buffer; type?: string }>,
+): Promise<HttpsRegistry> {
   const requests: string[] = []
   const server: HttpsServer = createHttpsServer(cert(), (req: IncomingMessage, res: ServerResponse) => {
     const url = (req.url ?? '/').split('?')[0]!

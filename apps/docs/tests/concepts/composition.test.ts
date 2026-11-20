@@ -29,12 +29,7 @@ describe('Composition Concept', () => {
 
     test('composes fields by spreading shared definitions', () => {
       expect(application.kind).toBe('form')
-      expect(Object.keys(application.fields!)).toEqual([
-        'fullName',
-        'email',
-        'phone',
-        'applicationDate',
-      ])
+      expect(Object.keys(application.fields!)).toEqual(['fullName', 'email', 'phone', 'applicationDate'])
     })
   })
 

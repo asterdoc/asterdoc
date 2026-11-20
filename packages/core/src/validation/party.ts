@@ -11,22 +11,22 @@
  * ID convention: `{role}-{index}` (e.g., "tenant-0", "landlord-1")
  */
 
-import type { FormParty, Party } from '@asterdoc/types';
-import { checkParty, inferPartyType } from '@/primitives/party';
-import { evaluateGate } from '@/logic/runtime/evaluation/expression-evaluator';
-import type { EvaluationContext } from '@/logic/runtime/evaluation/types';
-import { validateRuntimePerson, validateRuntimeOrganization } from './validators';
+import type { FormParty, Party } from '@asterdoc/types'
+import { checkParty, inferPartyType } from '@/primitives/party'
+import { evaluateGate } from '@/logic/runtime/evaluation/expression-evaluator'
+import type { EvaluationContext } from '@/logic/runtime/evaluation/types'
+import { validateRuntimePerson, validateRuntimeOrganization } from './validators'
 
 /**
  * Result of party validation for a form role.
  */
 export interface PartyValidationResult {
   /** Whether the party data is valid for this role. */
-  success: boolean;
+  success: boolean
   /** Error message if validation failed. */
-  error?: string;
+  error?: string
   /** The inferred party type based on shape. */
-  inferredType?: 'person' | 'organization';
+  inferredType?: 'person' | 'organization'
 }
 
 /**
@@ -34,9 +34,9 @@ export interface PartyValidationResult {
  */
 export interface ExtendedValidationResult {
   /** Whether the party data is valid for this role. */
-  success: boolean;
+  success: boolean
   /** Error messages if validation failed. */
-  errors: string[];
+  errors: string[]
 }
 
 /**
@@ -65,30 +65,27 @@ export interface ExtendedValidationResult {
  * // { success: false, error: "Party type 'organization' not allowed...", inferredType: 'organization' }
  * ```
  */
-export function validatePartyForRole(
-  data: unknown,
-  formParty: FormParty
-): PartyValidationResult {
+export function validatePartyForRole(data: unknown, formParty: FormParty): PartyValidationResult {
   const checked = checkParty(data, {
     person: validateRuntimePerson,
     organization: validateRuntimeOrganization,
-  });
+  })
   if (!checked.success) {
-    return { success: false, error: checked.error, inferredType: checked.type };
+    return { success: false, error: checked.error, inferredType: checked.type }
   }
-  const inferredType = checked.type;
+  const inferredType = checked.type
 
   // Check FormParty.partyType constraint
-  const allowed = formParty.partyType ?? 'any';
+  const allowed = formParty.partyType ?? 'any'
   if (allowed !== 'any' && inferredType !== allowed) {
     return {
       success: false,
       error: `Party type '${inferredType}' not allowed for this role. Expected '${allowed}'`,
       inferredType,
-    };
+    }
   }
 
-  return { success: true, inferredType };
+  return { success: true, inferredType }
 }
 
 /**
@@ -99,9 +96,9 @@ export function validatePartyForRole(
  * @returns true if the party type is allowed for this role
  */
 export function isPartyTypeAllowed(party: Party, formParty: FormParty): boolean {
-  const allowed = formParty.partyType ?? 'any';
-  if (allowed === 'any') return true;
-  return inferPartyType(party) === allowed;
+  const allowed = formParty.partyType ?? 'any'
+  if (allowed === 'any') return true
+  return inferPartyType(party) === allowed
 }
 
 /**
@@ -110,10 +107,7 @@ export function isPartyTypeAllowed(party: Party, formParty: FormParty): boolean 
  * A declared expression owns the decision when present. Otherwise, explicit
  * booleans win and an omitted `required` falls back to the declared minimum.
  */
-export function evaluatePartyRequiredness(
-  formParty: FormParty,
-  context: EvaluationContext,
-): boolean {
+export function evaluatePartyRequiredness(formParty: FormParty, context: EvaluationContext): boolean {
   if (typeof formParty.required === 'string') {
     // A condition whose inputs are missing, or that fails, does not require the role.
     const outcome = evaluateGate(formParty.required, context)
@@ -132,9 +126,7 @@ export function evaluatePartyRequiredness(
  */
 export function getEffectivePartyMinimum(formParty: FormParty): number {
   const declaredMinimum = formParty.min ?? 1
-  return formParty.required === true
-    ? Math.max(declaredMinimum, 1)
-    : declaredMinimum
+  return formParty.required === true ? Math.max(declaredMinimum, 1) : declaredMinimum
 }
 
 /**
@@ -145,8 +137,8 @@ export function getEffectivePartyMinimum(formParty: FormParty): number {
  * @returns true if the role expects an array of parties
  */
 export function expectsArrayFormat(formParty: FormParty): boolean {
-  const max = formParty.max ?? 1;
-  return max > 1;
+  const max = formParty.max ?? 1
+  return max > 1
 }
 
 /**
@@ -165,20 +157,18 @@ export function expectsArrayFormat(formParty: FormParty): boolean {
  * ```
  */
 export function validatePartyId(partyId: string, roleId: string): ExtendedValidationResult {
-  const errors: string[] = [];
+  const errors: string[] = []
 
   // Check format: {role}-{index}
-  const pattern = new RegExp(`^${roleId}-\\d+$`);
+  const pattern = new RegExp(`^${roleId}-\\d+$`)
   if (!pattern.test(partyId)) {
-    errors.push(
-      `Party ID "${partyId}" does not match expected format "${roleId}-{index}" (e.g., "${roleId}-0")`
-    );
+    errors.push(`Party ID "${partyId}" does not match expected format "${roleId}-{index}" (e.g., "${roleId}-0")`)
   }
 
   return {
     success: errors.length === 0,
     errors,
-  };
+  }
 }
 
 /**
@@ -210,90 +200,82 @@ export function validatePartyId(partyId: string, roleId: string): ExtendedValida
 export function validatePartiesForRole(
   parties: unknown,
   formParty: FormParty,
-  roleId: string
+  roleId: string,
 ): ExtendedValidationResult {
-  const errors: string[] = [];
-  const min = getEffectivePartyMinimum(formParty);
-  const max = formParty.max ?? 1;
-  const expectsArray = max > 1;
+  const errors: string[] = []
+  const min = getEffectivePartyMinimum(formParty)
+  const max = formParty.max ?? 1
+  const expectsArray = max > 1
 
   // An absent role, and an empty list for a multi-party role, give no parties
   if (parties === undefined || parties === null || (expectsArray && Array.isArray(parties) && parties.length === 0)) {
     if (min > 0 && (formParty.required === true || formParty.required === undefined)) {
-      errors.push(`Role "${roleId}" requires at least ${min} party(ies)`);
+      errors.push(`Role "${roleId}" requires at least ${min} party(ies)`)
     }
-    return { success: errors.length === 0, errors };
+    return { success: errors.length === 0, errors }
   }
 
   // Check format matches expectation
-  const isArray = Array.isArray(parties);
+  const isArray = Array.isArray(parties)
   if (expectsArray && !isArray) {
-    errors.push(
-      `Role "${roleId}" expects an array of parties (max=${max}), but received an object`
-    );
-    return { success: false, errors };
+    errors.push(`Role "${roleId}" expects an array of parties (max=${max}), but received an object`)
+    return { success: false, errors }
   }
   if (!expectsArray && isArray) {
-    errors.push(
-      `Role "${roleId}" expects a single party object (max=${max}), but received an array`
-    );
-    return { success: false, errors };
+    errors.push(`Role "${roleId}" expects a single party object (max=${max}), but received an array`)
+    return { success: false, errors }
   }
 
   // Normalize to array for validation
-  const partyList = isArray ? (parties as unknown[]) : [parties];
+  const partyList = isArray ? (parties as unknown[]) : [parties]
 
   // Check count constraints
   if (partyList.length < min) {
-    errors.push(
-      `Role "${roleId}" requires at least ${min} party(ies), but only ${partyList.length} provided`
-    );
+    errors.push(`Role "${roleId}" requires at least ${min} party(ies), but only ${partyList.length} provided`)
   }
   if (partyList.length > max) {
-    errors.push(
-      `Role "${roleId}" allows at most ${max} party(ies), but ${partyList.length} provided`
-    );
+    errors.push(`Role "${roleId}" allows at most ${max} party(ies), but ${partyList.length} provided`)
   }
 
   // Validate each party
-  const seenIds = new Set<string>();
+  const seenIds = new Set<string>()
   partyList.forEach((party, index) => {
     if (typeof party !== 'object' || party === null) {
-      errors.push(`Party at index ${index} must be an object`);
-      return;
+      errors.push(`Party at index ${index} must be an object`)
+      return
     }
 
-    const p = party as Record<string, unknown>;
+    const p = party as Record<string, unknown>
 
     // Check id field exists
     if (!('id' in p) || typeof p.id !== 'string') {
-      errors.push(`Party at index ${index} is missing required "id" field`);
-      return;
+      errors.push(`Party at index ${index} is missing required "id" field`)
+      return
     }
 
-    const partyId = p.id;
+    const partyId = p.id
 
     // Check ID uniqueness
     if (seenIds.has(partyId)) {
-      errors.push(`Duplicate party ID "${partyId}" at index ${index}`);
+      errors.push(`Duplicate party ID "${partyId}" at index ${index}`)
     }
-    seenIds.add(partyId);
+    seenIds.add(partyId)
 
     // Check ID format
-    const idValidation = validatePartyId(partyId, roleId);
+    const idValidation = validatePartyId(partyId, roleId)
     if (!idValidation.success) {
-      errors.push(...idValidation.errors);
+      errors.push(...idValidation.errors)
     }
 
     // Validate party type
-    const partyValidation = validatePartyForRole(party, formParty);
+    const partyValidation = validatePartyForRole(party, formParty)
     if (!partyValidation.success && partyValidation.error) {
-      errors.push(`Party "${partyId}": ${partyValidation.error}`);
+      errors.push(`Party "${partyId}": ${partyValidation.error}`)
     }
-  });
+  })
 
   return {
     success: errors.length === 0,
     errors,
-  };
+  }
 }

@@ -1,9 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { decodeBase64, encodeBase64, HOSTED_CONVERT_PATH, HostedConversionError, hostedSealAdapter } from '../src/hosted-seal-adapter'
+import {
+  decodeBase64,
+  encodeBase64,
+  HOSTED_CONVERT_PATH,
+  HostedConversionError,
+  hostedSealAdapter,
+} from '../src/hosted-seal-adapter'
 
 const request = {
   form: {} as never,
-  fields: {}, parties: {}, signers: {}, signatories: {}, targetLayer: 'html' as const,
+  fields: {},
+  parties: {},
+  signers: {},
+  signatories: {},
+  targetLayer: 'html' as const,
   document: { content: '<p>Hello</p>', mimeType: 'text/html' },
 }
 
@@ -58,11 +68,17 @@ describe('hostedSealAdapter', () => {
       fetch: async () => new Response('unsupported MIME type', { status: 422 }),
     })
 
-    await expect(adapter.convert({
-      form: {} as never,
-      fields: {}, parties: {}, signers: {}, signatories: {}, targetLayer: 'html',
-      document: { content: '<p>Hello</p>', mimeType: 'text/html' },
-    })).rejects.toThrow('Asterdoc conversion failed (422): unsupported MIME type')
+    await expect(
+      adapter.convert({
+        form: {} as never,
+        fields: {},
+        parties: {},
+        signers: {},
+        signatories: {},
+        targetLayer: 'html',
+        document: { content: '<p>Hello</p>', mimeType: 'text/html' },
+      }),
+    ).rejects.toThrow('Asterdoc conversion failed (422): unsupported MIME type')
   })
 
   it('names the status and body excerpt when a failed response is long', async () => {
@@ -90,8 +106,9 @@ describe('hostedSealAdapter', () => {
     const error = await adapter.convert(request).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(HostedConversionError)
     expect(error).not.toBeInstanceOf(SyntaxError)
-    expect((error as HostedConversionError).message)
-      .toBe(`Asterdoc conversion returned a response that is not JSON (200): ${body || '<empty body>'}`)
+    expect((error as HostedConversionError).message).toBe(
+      `Asterdoc conversion returned a response that is not JSON (200): ${body || '<empty body>'}`,
+    )
     expect(error).toMatchObject({ status: 200, bodyExcerpt: body })
   })
 
@@ -107,9 +124,11 @@ describe('hostedSealAdapter', () => {
   })
 
   it('calls the served conversion route on the default host', async () => {
-    const fetch = vi.fn(async () => Response.json({
-      document: { content_base64: btoa('%PDF'), mime_type: 'application/pdf' },
-    }))
+    const fetch = vi.fn(async () =>
+      Response.json({
+        document: { content_base64: btoa('%PDF'), mime_type: 'application/pdf' },
+      }),
+    )
 
     await hostedSealAdapter({ apiKey: 'test-key', fetch }).convert(request)
 
@@ -120,7 +139,9 @@ describe('hostedSealAdapter', () => {
   it.each([undefined, ''])('refuses a missing API key (%j) before any request', (apiKey) => {
     const fetch = vi.fn()
 
-    expect(() => hostedSealAdapter({ apiKey: apiKey as never, fetch })).toThrow('hostedSealAdapter requires an API key.')
+    expect(() => hostedSealAdapter({ apiKey: apiKey as never, fetch })).toThrow(
+      'hostedSealAdapter requires an API key.',
+    )
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -150,9 +171,10 @@ describe('hostedSealAdapter', () => {
     const adapter = hostedSealAdapter({
       apiKey: 'test-key',
       timeoutMs: 10,
-      fetch: (_url, init) => new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
-      }),
+      fetch: (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        }),
     })
 
     await expect(adapter.convert(request)).rejects.toMatchObject({ name: 'TimeoutError' })
@@ -174,8 +196,9 @@ describe('hostedSealAdapter', () => {
 
     const error = await adapter.convert(request).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(HostedConversionError)
-    expect((error as HostedConversionError).message)
-      .toMatch(/^Asterdoc conversion returned a PDF that is not valid base64 \(200\)/)
+    expect((error as HostedConversionError).message).toMatch(
+      /^Asterdoc conversion returned a PDF that is not valid base64 \(200\)/,
+    )
   })
 })
 
@@ -222,17 +245,29 @@ describe('encodeBase64', () => {
     expect(chunk % 3).toBe(0)
   })
 
-  it.each([0, 1, 2, 3, chunk - 1, chunk, chunk + 1, chunk + 2, 2 * chunk - 1, 2 * chunk, 2 * chunk + 1, 0x8000, 0x8000 + 1, 100_003])(
-    'round-trips %i bytes through the chunked fallback',
-    (length) => {
-      const bytes = bytesOfLength(length)
-      const encoded = encodeBase64(withoutNativeBase64(bytesOfLength(length)))
+  it.each([
+    0,
+    1,
+    2,
+    3,
+    chunk - 1,
+    chunk,
+    chunk + 1,
+    chunk + 2,
+    2 * chunk - 1,
+    2 * chunk,
+    2 * chunk + 1,
+    0x8000,
+    0x8000 + 1,
+    100_003,
+  ])('round-trips %i bytes through the chunked fallback', (length) => {
+    const bytes = bytesOfLength(length)
+    const encoded = encodeBase64(withoutNativeBase64(bytesOfLength(length)))
 
-      expect(encoded).toBe(Buffer.from(bytes).toString('base64'))
-      expect(encoded.slice(0, -2)).not.toContain('=')
-      expect(new Uint8Array(Buffer.from(encoded, 'base64'))).toEqual(bytes)
-    },
-  )
+    expect(encoded).toBe(Buffer.from(bytes).toString('base64'))
+    expect(encoded.slice(0, -2)).not.toContain('=')
+    expect(new Uint8Array(Buffer.from(encoded, 'base64'))).toEqual(bytes)
+  })
 
   it('uses the native toBase64 when the runtime has it', () => {
     const bytes = bytesOfLength(10)
@@ -251,11 +286,16 @@ describe('encodeBase64', () => {
       fetch: async (_url, init) => {
         const body = JSON.parse(String(init?.body)) as { content_base64: string }
         expect(new Uint8Array(Buffer.from(body.content_base64, 'base64'))).toEqual(bytesOfLength(2 * chunk + 1))
-        return Response.json({ document: { content_base64: Buffer.from(pdf).toString('base64'), mime_type: 'application/pdf' } })
+        return Response.json({
+          document: { content_base64: Buffer.from(pdf).toString('base64'), mime_type: 'application/pdf' },
+        })
       },
     })
 
-    const result = await adapter.convert({ ...request, document: { content: source, mimeType: 'application/octet-stream' } })
+    const result = await adapter.convert({
+      ...request,
+      document: { content: source, mimeType: 'application/octet-stream' },
+    })
     expect(result.pdf).toEqual(pdf)
   })
 })

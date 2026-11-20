@@ -72,20 +72,11 @@ export function createVersionCommand(): Command {
           newVersion = bumpType
         } else {
           // User specified bump type (major, minor, patch, etc.)
-          const validBumpTypes = [
-            'major',
-            'minor',
-            'patch',
-            'premajor',
-            'preminor',
-            'prepatch',
-            'prerelease',
-          ]
+          const validBumpTypes = ['major', 'minor', 'patch', 'premajor', 'preminor', 'prepatch', 'prerelease']
 
           if (!validBumpTypes.includes(bumpType)) {
             throw new Error(
-              `Invalid bump type: ${bumpType}\n` +
-                `Valid types: ${validBumpTypes.join(', ')}, or a specific version`
+              `Invalid bump type: ${bumpType}\n` + `Valid types: ${validBumpTypes.join(', ')}, or a specific version`,
             )
           }
 

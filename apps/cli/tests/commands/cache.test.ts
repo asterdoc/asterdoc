@@ -141,7 +141,9 @@ describe('CLI cache command', () => {
       const result = await executeCliCommand(['cache', 'invalidate', '@nonexistent'])
 
       expect(result.exitCode).toBe(1)
-      expect(result.stderr).toContain('No registry is configured for @nonexistent. Run: asterdoc registry add @nonexistent <url>')
+      expect(result.stderr).toContain(
+        'No registry is configured for @nonexistent. Run: asterdoc registry add @nonexistent <url>',
+      )
     })
   })
 })

@@ -31,7 +31,7 @@ describe('asterdoc add', () => {
         name: '@test/test-project',
         title: 'Test Project',
         visibility: 'private',
-      })
+      }),
     )
   })
 
@@ -203,11 +203,20 @@ describe('asterdoc add (files the artifact references)', () => {
       layers: {
         pdf: { kind: 'file', mimeType: 'application/pdf', path: 'packet.pdf', checksum: sha256(layerBytes) },
       },
-      instructions: { kind: 'file', path: 'packet-instructions.md', mimeType: 'text/markdown', checksum: sha256(instructionsBytes) },
+      instructions: {
+        kind: 'file',
+        path: 'packet-instructions.md',
+        mimeType: 'text/markdown',
+        checksum: sha256(instructionsBytes),
+      },
     }
     manifestSha256 = undefined
     serve = {
-      '/packet/1.0.0/packet.json': { status: 200, type: 'application/json', body: Buffer.from(JSON.stringify(artifact)) },
+      '/packet/1.0.0/packet.json': {
+        status: 200,
+        type: 'application/json',
+        body: Buffer.from(JSON.stringify(artifact)),
+      },
       '/packet/1.0.0/packet.pdf': { status: 200, type: 'application/pdf', body: layerBytes },
       '/packet/1.0.0/packet-instructions.md': { status: 200, type: 'text/markdown', body: instructionsBytes },
     }
@@ -216,30 +225,39 @@ describe('asterdoc add (files the artifact references)', () => {
       const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
       // The manifest lists the checksum of the artifact file as it is served
       // now, unless a test pins another one.
-      const file = pathname === '/registry.json'
-        ? {
-            status: 200,
-            type: 'application/json',
-            body: Buffer.from(JSON.stringify({
-              name: 'fixture',
-              items: [{
-                name: 'packet',
-                kind: 'form',
-                latestVersion: '1.0.0',
-                versions: {
-                  '1.0.0': {
-                    path: 'packet/1.0.0/packet.json',
-                    sha256: manifestSha256 ?? createHash('sha256').update(serve['/packet/1.0.0/packet.json']!.body).digest('hex'),
-                  },
-                },
-              }],
-            })),
-          }
-        : serve[pathname]
+      const file =
+        pathname === '/registry.json'
+          ? {
+              status: 200,
+              type: 'application/json',
+              body: Buffer.from(
+                JSON.stringify({
+                  name: 'fixture',
+                  items: [
+                    {
+                      name: 'packet',
+                      kind: 'form',
+                      latestVersion: '1.0.0',
+                      versions: {
+                        '1.0.0': {
+                          path: 'packet/1.0.0/packet.json',
+                          sha256:
+                            manifestSha256 ??
+                            createHash('sha256').update(serve['/packet/1.0.0/packet.json']!.body).digest('hex'),
+                        },
+                      },
+                    },
+                  ],
+                }),
+              ),
+            }
+          : serve[pathname]
       res.writeHead(file?.status ?? 404, { 'Content-Type': file?.type ?? 'application/json' })
       res.end(file?.body ?? '{}')
     })
-    server.on('connection', () => { connections++ })
+    server.on('connection', () => {
+      connections++
+    })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const { port } = server.address() as AddressInfo
     registryUrl = `http://127.0.0.1:${port}`
@@ -258,7 +276,10 @@ describe('asterdoc add (files the artifact references)', () => {
   })
 
   const exists = (file: string): Promise<boolean> =>
-    fs.access(join(tempDir, file)).then(() => true, () => false)
+    fs.access(join(tempDir, file)).then(
+      () => true,
+      () => false,
+    )
 
   const lockedArtifacts = async (): Promise<Record<string, unknown>> => {
     const lock = await fs.readFile(join(tempDir, '.asterdoc', 'lock.json'), 'utf-8').catch(() => '{}')
@@ -266,7 +287,9 @@ describe('asterdoc add (files the artifact references)', () => {
   }
 
   it('installs the artifact with its layer and instructions when every file verifies', async () => {
-    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'all', '--no-cache'], { cwd: tempDir })
+    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'all', '--no-cache'], {
+      cwd: tempDir,
+    })
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('Added')
@@ -279,7 +302,9 @@ describe('asterdoc add (files the artifact references)', () => {
   it('fails and installs nothing when a layer does not match its checksum', async () => {
     serve['/packet/1.0.0/packet.pdf']!.body = Buffer.from('tampered bytes')
 
-    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'all', '--no-cache'], { cwd: tempDir })
+    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'all', '--no-cache'], {
+      cwd: tempDir,
+    })
 
     expect(result.exitCode).not.toBe(0)
     expect(result.stderr).toContain('Could not add @fixture/packet')
@@ -308,7 +333,9 @@ describe('asterdoc add (files the artifact references)', () => {
     serve['/packet/1.0.0/packet.pdf']!.body = Buffer.from('tampered bytes')
     delete serve['/packet/1.0.0/packet-instructions.md']
 
-    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'all', '--no-cache'], { cwd: tempDir })
+    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'all', '--no-cache'], {
+      cwd: tempDir,
+    })
 
     expect(result.exitCode).not.toBe(0)
     expect(result.stderr).toContain('2 files failed to download or verify')
@@ -317,17 +344,23 @@ describe('asterdoc add (files the artifact references)', () => {
   }, 30000)
 
   it('fails when an explicitly requested layer is absent', async () => {
-    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'missing', '--no-cache'], { cwd: tempDir })
+    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'missing', '--no-cache'], {
+      cwd: tempDir,
+    })
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('requested layer is not declared')
     expect(await exists('artifacts/@fixture/packet.json')).toBe(false)
   }, 30000)
 
   it('fails when a requested file layer has no checksum', async () => {
-    const item = JSON.parse(serve['/packet/1.0.0/packet.json']!.body.toString()) as { layers: { pdf: { checksum?: string } } }
+    const item = JSON.parse(serve['/packet/1.0.0/packet.json']!.body.toString()) as {
+      layers: { pdf: { checksum?: string } }
+    }
     delete item.layers.pdf.checksum
     serve['/packet/1.0.0/packet.json']!.body = Buffer.from(JSON.stringify(item))
-    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'pdf', '--no-cache'], { cwd: tempDir })
+    const result = await executeCliCommand(['add', '@fixture/packet', '--layers', 'pdf', '--no-cache'], {
+      cwd: tempDir,
+    })
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('missing required checksum')
     expect(await exists('artifacts/@fixture/packet.json')).toBe(false)
@@ -341,16 +374,30 @@ describe('asterdoc add (files the artifact references)', () => {
   }
 
   it('installs only the artifact, without the registry metadata the item carries', async () => {
-    const item = JSON.parse(serve['/packet/1.0.0/packet.json']!.body.toString()) as Record<string, unknown> & { layers: { pdf: Record<string, unknown> } }
+    const item = JSON.parse(serve['/packet/1.0.0/packet.json']!.body.toString()) as Record<string, unknown> & {
+      layers: { pdf: Record<string, unknown> }
+    }
     item.tags = ['tax']
     item.layers.pdf.url = `${registryUrl}/packet/1.0.0/packet.pdf`
     servePacket(item)
 
-    const result = await executeCliCommand(['add', '@fixture/packet', '--output', 'json', '--layers', 'all', '--no-cache'], { cwd: tempDir })
+    const result = await executeCliCommand(
+      ['add', '@fixture/packet', '--output', 'json', '--layers', 'all', '--no-cache'],
+      { cwd: tempDir },
+    )
 
     expect(result.exitCode).toBe(0)
     const installed = await installedArtifact()
-    expect(Object.keys(installed).sort()).toEqual(['$schema', 'fields', 'instructions', 'kind', 'layers', 'name', 'title', 'version'])
+    expect(Object.keys(installed).sort()).toEqual([
+      '$schema',
+      'fields',
+      'instructions',
+      'kind',
+      'layers',
+      'name',
+      'title',
+      'version',
+    ])
     expect(installed.fields).toEqual({ name: { type: 'text', label: 'Name' } })
     expect((installed.layers as { pdf: Record<string, unknown> }).pdf).not.toHaveProperty('url')
     const validated = await executeCliCommand(['validate', 'artifacts/@fixture/packet.json'], { cwd: tempDir })
@@ -362,7 +409,10 @@ describe('asterdoc add (files the artifact references)', () => {
     const earlier = schemaVersionUrl(SCHEMA_VERSIONS.at(-2) as SchemaVersion)
     servePacket({ ...item, $schema: earlier })
 
-    const result = await executeCliCommand(['add', '@fixture/packet', '--output', 'json', '--layers', 'all', '--no-cache'], { cwd: tempDir })
+    const result = await executeCliCommand(
+      ['add', '@fixture/packet', '--output', 'json', '--layers', 'all', '--no-cache'],
+      { cwd: tempDir },
+    )
 
     expect(result.exitCode).toBe(0)
     expect((await installedArtifact()).$schema).toBe(earlier)
@@ -374,7 +424,10 @@ describe('asterdoc add (files the artifact references)', () => {
     const item = JSON.parse(serve['/packet/1.0.0/packet.json']!.body.toString()) as Record<string, unknown>
     servePacket({ ...item, $schema: 'https://schema.asterdoc.com/2999-01-01.json' })
 
-    const result = await executeCliCommand(['add', '@fixture/packet', '--output', 'json', '--layers', 'all', '--no-cache'], { cwd: tempDir })
+    const result = await executeCliCommand(
+      ['add', '@fixture/packet', '--output', 'json', '--layers', 'all', '--no-cache'],
+      { cwd: tempDir },
+    )
 
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('newer than this SDK knows; update @asterdoc/core')
@@ -410,23 +463,36 @@ describe('asterdoc add (files the artifact references)', () => {
   it.each([
     ['name', { name: 'other-packet' }, 'name "packet" expected, the file has "other-packet"'],
     ['version', { version: '2.0.0' }, 'version "1.0.0" expected, the file has "2.0.0"'],
-  ])('fails and installs nothing when the artifact file states another %s than the release', async (_what, change, message) => {
-    const item = JSON.parse(serve['/packet/1.0.0/packet.json']!.body.toString()) as Record<string, unknown>
-    servePacket({ ...item, ...change })
+  ])(
+    'fails and installs nothing when the artifact file states another %s than the release',
+    async (_what, change, message) => {
+      const item = JSON.parse(serve['/packet/1.0.0/packet.json']!.body.toString()) as Record<string, unknown>
+      servePacket({ ...item, ...change })
 
-    const result = await executeCliCommand(['add', '@fixture/packet', '--no-cache'], { cwd: tempDir })
+      const result = await executeCliCommand(['add', '@fixture/packet', '--no-cache'], { cwd: tempDir })
 
-    expect(result.exitCode).not.toBe(0)
-    expect(result.stderr).toContain('is not the release the registry manifest lists')
-    expect(result.stderr).toContain(message)
-    expect(result.stdout).not.toContain('Added')
-    expect(await exists('artifacts/@fixture/packet.json')).toBe(false)
-    expect(Object.keys(await lockedArtifacts())).not.toContain('@fixture/packet')
-  }, 30000)
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain('is not the release the registry manifest lists')
+      expect(result.stderr).toContain(message)
+      expect(result.stdout).not.toContain('Added')
+      expect(await exists('artifacts/@fixture/packet.json')).toBe(false)
+      expect(Object.keys(await lockedArtifacts())).not.toContain('@fixture/packet')
+    },
+    30000,
+  )
 
   it('fails and installs nothing when the item wraps its artifact in an envelope', async () => {
-    const { $schema, kind, name, version, title, ...definition } = JSON.parse(serve['/packet/1.0.0/packet.json']!.body.toString()) as Record<string, unknown>
-    servePacket({ $schema, kind, name, version, title, artifact: { $schema, kind, name, version, title, ...definition } })
+    const { $schema, kind, name, version, title, ...definition } = JSON.parse(
+      serve['/packet/1.0.0/packet.json']!.body.toString(),
+    ) as Record<string, unknown>
+    servePacket({
+      $schema,
+      kind,
+      name,
+      version,
+      title,
+      artifact: { $schema, kind, name, version, title, ...definition },
+    })
 
     const result = await executeCliCommand(['add', '@fixture/packet', '--no-cache'], { cwd: tempDir })
 
@@ -443,7 +509,9 @@ describe('asterdoc add (files the artifact references)', () => {
   const directUrl = (): string => `${registryUrl.replace('http://', 'https://')}/packet/1.0.0/packet.json`
 
   it('goes on to contact the registry when every --header is well formed', async () => {
-    await executeCliCommand(['add', directUrl(), '--header', 'Authorization: Bearer abc', '--no-cache'], { cwd: tempDir })
+    await executeCliCommand(['add', directUrl(), '--header', 'Authorization: Bearer abc', '--no-cache'], {
+      cwd: tempDir,
+    })
 
     expect(connections).toBeGreaterThan(0)
   }, 30000)
@@ -452,28 +520,41 @@ describe('asterdoc add (files the artifact references)', () => {
     ['no colon', 'Authorization Bearer abc', 'Invalid header "Authorization Bearer abc": expected "Name: Value".'],
     ['an empty name', ': Bearer abc', 'Invalid header ": Bearer abc": the header name is empty.'],
     ['an empty value', 'Authorization: ', 'Invalid header "Authorization": the header value is empty.'],
-  ])('fails by name, without sending a request, on a --header with %s', async (_shape, header, message) => {
-    const result = await executeCliCommand(['add', directUrl(), '--header', header, '--no-cache'], { cwd: tempDir })
+  ])(
+    'fails by name, without sending a request, on a --header with %s',
+    async (_shape, header, message) => {
+      const result = await executeCliCommand(['add', directUrl(), '--header', header, '--no-cache'], { cwd: tempDir })
 
-    expect(result.exitCode).not.toBe(0)
-    expect(result.stderr).toContain(message)
-    expect(connections).toBe(0)
-    expect(await exists('artifacts/@fixture/packet.json')).toBe(false)
-  }, 30000)
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain(message)
+      expect(connections).toBe(0)
+      expect(await exists('artifacts/@fixture/packet.json')).toBe(false)
+    },
+    30000,
+  )
 
   it.each([
     ['no colon', 'Authorization Bearer abc', 'Invalid header "Authorization Bearer abc": expected "Name: Value".'],
     ['an empty name', ': Bearer abc', 'Invalid header ": Bearer abc": the header name is empty.'],
     ['an empty value', 'Authorization: ', 'Invalid header "Authorization": the header value is empty.'],
-  ])('asterdoc registry add fails by name on a --header with %s', async (_shape, header, message) => {
-    const result = await executeCliCommand(['registry', 'add', '@other', registryUrl, '--header', header, '--project', '--yes'], { cwd: tempDir })
+  ])(
+    'asterdoc registry add fails by name on a --header with %s',
+    async (_shape, header, message) => {
+      const result = await executeCliCommand(
+        ['registry', 'add', '@other', registryUrl, '--header', header, '--project', '--yes'],
+        { cwd: tempDir },
+      )
 
-    expect(result.exitCode).not.toBe(0)
-    expect(result.stderr).toContain(message)
-    expect(connections).toBe(0)
-    const manifest = JSON.parse(await fs.readFile(join(tempDir, 'asterdoc.json'), 'utf-8')) as { registries: Record<string, unknown> }
-    expect(manifest.registries).not.toHaveProperty('@other')
-  }, 30000)
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain(message)
+      expect(connections).toBe(0)
+      const manifest = JSON.parse(await fs.readFile(join(tempDir, 'asterdoc.json'), 'utf-8')) as {
+        registries: Record<string, unknown>
+      }
+      expect(manifest.registries).not.toHaveProperty('@other')
+    },
+    30000,
+  )
 })
 
 describe('asterdoc add (namespace resolution with no registries configured)', () => {
@@ -541,7 +622,10 @@ describe('asterdoc add (registry integration)', () => {
 
     // Verify artifact file was created (default format is json)
     const artifactPath = join(tempDir, 'artifacts', '@acme', 'w9.json')
-    const exists = await fs.access(artifactPath).then(() => true).catch(() => false)
+    const exists = await fs
+      .access(artifactPath)
+      .then(() => true)
+      .catch(() => false)
     expect(exists).toBe(true)
 
     // Verify content has expected fields
@@ -555,7 +639,10 @@ describe('asterdoc add (registry integration)', () => {
     expect(result.exitCode).toBe(0)
 
     const artifactPath = join(tempDir, 'artifacts', '@acme', 'residential-lease.json')
-    const exists = await fs.access(artifactPath).then(() => true).catch(() => false)
+    const exists = await fs
+      .access(artifactPath)
+      .then(() => true)
+      .catch(() => false)
     expect(exists).toBe(true)
   }, 30000)
 
@@ -564,29 +651,50 @@ describe('asterdoc add (registry integration)', () => {
     expect(result.exitCode).toBe(0)
 
     const artifactPath = join(tempDir, 'artifacts', '@acme', 'residential-lease.yaml')
-    const exists = await fs.access(artifactPath).then(() => true).catch(() => false)
+    const exists = await fs
+      .access(artifactPath)
+      .then(() => true)
+      .catch(() => false)
     expect(exists).toBe(true)
   }, 30000)
 
-  it.each(['typed', 'ts'] as const)('adds artifact with --output %s and keeps a JSON source', async (format) => {
-    const result = await executeCliCommand(['add', '@acme/residential-lease', '--output', format, '--layers', 'all'], { cwd: tempDir })
-    expect(result.exitCode).toBe(0)
-    const namespaceDir = join(tempDir, 'artifacts', '@acme')
-    await expect(fs.access(join(namespaceDir, 'residential-lease.json'))).resolves.toBeUndefined()
-    if (format === 'typed') await expect(fs.access(join(namespaceDir, 'residential-lease.json.d.ts'))).resolves.toBeUndefined()
-    if (format === 'ts') await expect(fs.access(join(namespaceDir, 'residential-lease.ts'))).resolves.toBeUndefined()
-    const lock = JSON.parse(await fs.readFile(join(tempDir, '.asterdoc', 'lock.json'), 'utf8'))
-    expect(lock.artifacts['@acme/residential-lease'].path).toBe('artifacts/@acme/residential-lease.json')
-    if (format === 'ts') {
-      const source = join(namespaceDir, 'residential-lease.json')
-      expect((await executeCliCommand(['validate', source], { cwd: tempDir })).exitCode).toBe(0)
-      expect((await executeCliCommand(['data', 'template', source, '--json'], { cwd: tempDir })).exitCode).toBe(0)
-      expect((await executeCliCommand(['render', source, '--dry-run'], { cwd: tempDir })).exitCode).toBe(0)
-      await fs.writeFile(join(namespaceDir, 'note.md'), '# Note\n')
-      expect((await executeCliCommand(['attach', source, join(namespaceDir, 'note.md'), '--name', 'note', '--yes', '--dry-run'], { cwd: tempDir })).exitCode).toBe(0)
-      expect((await executeCliCommand(['registry', 'view', '@acme/residential-lease', '--json'], { cwd: tempDir })).exitCode).toBe(0)
-    }
-  }, 30000)
+  it.each(['typed', 'ts'] as const)(
+    'adds artifact with --output %s and keeps a JSON source',
+    async (format) => {
+      const result = await executeCliCommand(
+        ['add', '@acme/residential-lease', '--output', format, '--layers', 'all'],
+        { cwd: tempDir },
+      )
+      expect(result.exitCode).toBe(0)
+      const namespaceDir = join(tempDir, 'artifacts', '@acme')
+      await expect(fs.access(join(namespaceDir, 'residential-lease.json'))).resolves.toBeUndefined()
+      if (format === 'typed')
+        await expect(fs.access(join(namespaceDir, 'residential-lease.json.d.ts'))).resolves.toBeUndefined()
+      if (format === 'ts') await expect(fs.access(join(namespaceDir, 'residential-lease.ts'))).resolves.toBeUndefined()
+      const lock = JSON.parse(await fs.readFile(join(tempDir, '.asterdoc', 'lock.json'), 'utf8'))
+      expect(lock.artifacts['@acme/residential-lease'].path).toBe('artifacts/@acme/residential-lease.json')
+      if (format === 'ts') {
+        const source = join(namespaceDir, 'residential-lease.json')
+        expect((await executeCliCommand(['validate', source], { cwd: tempDir })).exitCode).toBe(0)
+        expect((await executeCliCommand(['data', 'template', source, '--json'], { cwd: tempDir })).exitCode).toBe(0)
+        expect((await executeCliCommand(['render', source, '--dry-run'], { cwd: tempDir })).exitCode).toBe(0)
+        await fs.writeFile(join(namespaceDir, 'note.md'), '# Note\n')
+        expect(
+          (
+            await executeCliCommand(
+              ['attach', source, join(namespaceDir, 'note.md'), '--name', 'note', '--yes', '--dry-run'],
+              { cwd: tempDir },
+            )
+          ).exitCode,
+        ).toBe(0)
+        expect(
+          (await executeCliCommand(['registry', 'view', '@acme/residential-lease', '--json'], { cwd: tempDir }))
+            .exitCode,
+        ).toBe(0)
+      }
+    },
+    30000,
+  )
 
   it('fails with error for nonexistent artifact', async () => {
     const result = await executeCliCommand(['add', '@acme/nonexistent'], { cwd: tempDir })
@@ -616,47 +724,59 @@ describe('asterdoc add (registry integration)', () => {
     ['@acme/w4/2025', '2025', '1.0.0'],
     ['@acme/w4@1.0.0', '2024', '1.0.0'],
     ['@acme/w4/2024@1.0.0', '2024', '1.0.0'],
-  ])('adds %s as edition %s, version %s, and records both in the lock file', async (ref, edition, version) => {
-    const result = await executeCliCommand(['add', ref, '--no-cache'], { cwd: tempDir })
+  ])(
+    'adds %s as edition %s, version %s, and records both in the lock file',
+    async (ref, edition, version) => {
+      const result = await executeCliCommand(['add', ref, '--no-cache'], { cwd: tempDir })
 
-    expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain(`Added @acme/w4 ${edition} v${version}`)
-    expect(await installed('w4')).toMatchObject({ name: 'w4', version, edition: { key: edition } })
-    expect(await locked('@acme/w4')).toMatchObject({
-      edition,
-      version,
-      resolved: `${TEST_REGISTRY_URL}/w4/${edition}/${version}/w4.json`,
-    })
-  }, 30000)
+      expect(result.exitCode).toBe(0)
+      expect(result.stdout).toContain(`Added @acme/w4 ${edition} v${version}`)
+      expect(await installed('w4')).toMatchObject({ name: 'w4', version, edition: { key: edition } })
+      expect(await locked('@acme/w4')).toMatchObject({
+        edition,
+        version,
+        resolved: `${TEST_REGISTRY_URL}/w4/${edition}/${version}/w4.json`,
+      })
+    },
+    30000,
+  )
 
   it.each([
     ['@acme/pet-policy', '1.1.0'],
     ['@acme/pet-policy@1.0.0', '1.0.0'],
     ['@acme/pet-policy@2.0.0-beta.1', '2.0.0-beta.1'],
-  ])('adds %s, an artifact with no editions, as version %s with no edition in the lock file', async (ref, version) => {
-    const result = await executeCliCommand(['add', ref, '--no-cache'], { cwd: tempDir })
+  ])(
+    'adds %s, an artifact with no editions, as version %s with no edition in the lock file',
+    async (ref, version) => {
+      const result = await executeCliCommand(['add', ref, '--no-cache'], { cwd: tempDir })
 
-    expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain(`Added @acme/pet-policy v${version}`)
-    const entry = await locked('@acme/pet-policy')
-    expect(entry).toMatchObject({ version, resolved: `${TEST_REGISTRY_URL}/pet-policy/${version}/pet-policy.json` })
-    expect(entry).not.toHaveProperty('edition')
-  }, 30000)
+      expect(result.exitCode).toBe(0)
+      expect(result.stdout).toContain(`Added @acme/pet-policy v${version}`)
+      const entry = await locked('@acme/pet-policy')
+      expect(entry).toMatchObject({ version, resolved: `${TEST_REGISTRY_URL}/pet-policy/${version}/pet-policy.json` })
+      expect(entry).not.toHaveProperty('edition')
+    },
+    30000,
+  )
 
   it.each([
     ['@acme/w4/2019', 'w4 has no edition 2019. Its editions: 2024, 2025 (current: 2024).'],
     ['@acme/w4@9.9.9', 'Edition 2024 of w4 has no version 9.9.9. Its versions: 1.1.0, 1.0.0 (latest: 1.1.0).'],
     ['@acme/w4/2025@1.1.0', 'Edition 2025 of w4 has no version 1.1.0. Its versions: 1.0.0 (latest: 1.0.0).'],
     ['@acme/pet-policy/2024', 'pet-policy has no editions, so it has no edition 2024.'],
-  ])('refuses %s, says what the registry lists, and installs nothing', async (ref, message) => {
-    const result = await executeCliCommand(['add', ref, '--no-cache'], { cwd: tempDir })
+  ])(
+    'refuses %s, says what the registry lists, and installs nothing',
+    async (ref, message) => {
+      const result = await executeCliCommand(['add', ref, '--no-cache'], { cwd: tempDir })
 
-    expect(result.exitCode).not.toBe(0)
-    expect(result.stderr).toContain(message)
-    expect(result.stdout).not.toContain('Added')
-    await expect(fs.access(join(tempDir, 'artifacts', '@acme'))).rejects.toThrow()
-    await expect(fs.access(join(tempDir, '.asterdoc', 'lock.json'))).rejects.toThrow()
-  }, 30000)
+      expect(result.exitCode).not.toBe(0)
+      expect(result.stderr).toContain(message)
+      expect(result.stdout).not.toContain('Added')
+      await expect(fs.access(join(tempDir, 'artifacts', '@acme'))).rejects.toThrow()
+      await expect(fs.access(join(tempDir, '.asterdoc', 'lock.json'))).rejects.toThrow()
+    },
+    30000,
+  )
 
   it('lists the installed edition beside the version, and carries it in --json', async () => {
     await executeCliCommand(['add', '@acme/w4/2025', '--no-cache'], { cwd: tempDir })
@@ -666,7 +786,9 @@ describe('asterdoc add (registry integration)', () => {
     expect(human.stdout).toContain('w4 2025 v1.0.0')
     expect(human.stdout).toContain('pet-policy v1.1.0')
 
-    const json = JSON.parse((await executeCliCommand(['list', '--json'], { cwd: tempDir })).stdout) as Array<Record<string, unknown>>
+    const json = JSON.parse((await executeCliCommand(['list', '--json'], { cwd: tempDir })).stdout) as Array<
+      Record<string, unknown>
+    >
     expect(json.find((entry) => entry.ref === '@acme/w4')).toMatchObject({ edition: '2025', version: '1.0.0' })
     expect(json.find((entry) => entry.ref === '@acme/pet-policy')).not.toHaveProperty('edition')
 
@@ -755,11 +877,7 @@ describe('asterdoc add (variadic document components)', () => {
 
   beforeEach(async () => {
     project = await fs.mkdtemp(join(tmpdir(), 'asterdoc-add-variadic-'))
-    await fs.writeFile(
-      join(project, 'components.json'),
-      `${JSON.stringify({ style: 'new-york' }, null, 2)}\n`,
-      'utf8',
-    )
+    await fs.writeFile(join(project, 'components.json'), `${JSON.stringify({ style: 'new-york' }, null, 2)}\n`, 'utf8')
   })
 
   afterEach(async () => {

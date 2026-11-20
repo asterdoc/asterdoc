@@ -80,10 +80,10 @@ export type {
   RuleSeverity,
   ValidationRule,
   RulesSection,
-} from "./shared";
+} from './shared'
 
 // Document artifact
-export type { Document } from "./document";
+export type { Document } from './document'
 
 // Checklist artifact
 export type {
@@ -93,7 +93,7 @@ export type {
   StatusSpec,
   ChecklistItem,
   Checklist,
-} from "./checklist";
+} from './checklist'
 
 // Bundle artifact
 export type {
@@ -102,7 +102,7 @@ export type {
   PathBundleItem,
   RegistryBundleItem,
   Bundle,
-} from "./bundle";
+} from './bundle'
 
 // Form artifact and related types
 export type {
@@ -148,7 +148,7 @@ export type {
   FormSignature,
   // Payment
   FormPayment,
-} from "./form";
+} from './form'
 
 // Union types
-export type { Artifact } from "./unions";
+export type { Artifact } from './unions'

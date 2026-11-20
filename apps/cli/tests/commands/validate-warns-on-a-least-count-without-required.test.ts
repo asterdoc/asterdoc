@@ -5,7 +5,10 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 
-const fixture = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/optional-list-and-warning-rule.json')
+const fixture = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../fixtures/optional-list-and-warning-rule.json',
+)
 
 interface ValidateJson {
   ok: boolean
@@ -28,11 +31,18 @@ describe('asterdoc validate on a list with minItems and no required', () => {
     expect(json.exitCode, json.stderr).toBe(0)
     const output = JSON.parse(json.stdout) as ValidateJson
     expect(output.ok).toBe(true)
-    expect(output.warnings).toEqual([expect.objectContaining({ path: ['fields', 'rows', 'required'], message: expect.stringContaining('an absent list passes') })])
+    expect(output.warnings).toEqual([
+      expect.objectContaining({
+        path: ['fields', 'rows', 'required'],
+        message: expect.stringContaining('an absent list passes'),
+      }),
+    ])
 
     const text = await runCli(['validate', fixture])
     expect(text.exitCode).toBe(0)
-    expect(text.stdout).toContain('Fields:\n  ⚠ Field "fields.rows" has minItems: 1 and no required: an absent list passes')
+    expect(text.stdout).toContain(
+      'Fields:\n  ⚠ Field "fields.rows" has minItems: 1 and no required: an absent list passes',
+    )
     expect(text.stdout).toContain('✓ Valid (1 warning)')
   })
 

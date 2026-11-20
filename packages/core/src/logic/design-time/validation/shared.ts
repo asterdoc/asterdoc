@@ -47,7 +47,7 @@ export function validateExpression(
   path: (string | number)[],
   validVariables: Set<string>,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   // Boolean or undefined - nothing to validate
   if (typeof expr !== 'string') return true
@@ -108,17 +108,11 @@ export function validateDefsExpression(
   key: string,
   validVariables: Set<string>,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (isScalarExpressionType(expr.type)) {
     // Scalar type: value is a single expression string
-    return validateExpression(
-      expr.value as string,
-      ['defs', key, 'value'],
-      validVariables,
-      issues,
-      collectAllErrors
-    )
+    return validateExpression(expr.value as string, ['defs', key, 'value'], validVariables, issues, collectAllErrors)
   }
 
   // Object type: value is an object with expression strings for each property
@@ -129,7 +123,7 @@ export function validateDefsExpression(
         ['defs', key, 'value', ...leaf.path],
         validVariables,
         issues,
-        collectAllErrors
+        collectAllErrors,
       )
     ) {
       return false
@@ -174,8 +168,8 @@ export function unknownVariableMessage(variable: string, validVariables: Readonl
  * would replace the root it shadows.
  */
 const RESERVED_DEFINITION_NAMES: ReadonlyMap<string, string> = new Map([
-  ['fields', 'the form\'s field values'],
-  ['parties', 'the form\'s parties'],
+  ['fields', "the form's field values"],
+  ['parties', "the form's parties"],
   ['item', 'list row references'],
   ['parent', 'list row references'],
 ])
@@ -184,7 +178,7 @@ const RESERVED_DEFINITION_NAMES: ReadonlyMap<string, string> = new Map([
 export function validateReservedDefinitionNames(
   defs: DefsSection | undefined,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (!defs) return true
   for (const key of Object.keys(defs)) {
@@ -212,7 +206,7 @@ export function validateDefsSection(
   dependencyExpressions: Record<string, string>,
   validVariables: Set<string>,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   for (const [key, expr] of Object.entries(defs)) {
     if (!validateDefsExpression(expr, key, validVariables, issues, collectAllErrors)) return false
@@ -261,7 +255,7 @@ export function typeCheckExpression(
   expected: ExprType,
   typeEnv: TypeEnv,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (typeof expr !== 'string') return true
 
@@ -291,7 +285,7 @@ export function typeCheckBooleanExpression(
   path: (string | number)[],
   typeEnv: TypeEnv,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (typeof expr !== 'string') return true
 
@@ -319,7 +313,7 @@ export function typeCheckDefsExpressions(
   defs: DefsSection | undefined,
   typeEnv: TypeEnv,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (!defs) return true
 
@@ -332,7 +326,7 @@ export function typeCheckDefsExpressions(
           SCALAR_DEFINITION_TYPES[expr.type],
           typeEnv,
           issues,
-          collectAllErrors
+          collectAllErrors,
         )
       ) {
         return false
@@ -345,8 +339,9 @@ export function typeCheckDefsExpressions(
     for (const [property, propertyType] of Object.entries(propertyTypes)) {
       const propertyPath = property.split('.')
       const value = propertyPath.reduce<unknown>(
-        (member, part) => (typeof member === 'object' && member !== null ? (member as Record<string, unknown>)[part] : undefined),
-        expr.value
+        (member, part) =>
+          typeof member === 'object' && member !== null ? (member as Record<string, unknown>)[part] : undefined,
+        expr.value,
       )
       if (
         !typeCheckExpression(
@@ -355,7 +350,7 @@ export function typeCheckDefsExpressions(
           propertyType,
           typeEnv,
           issues,
-          collectAllErrors
+          collectAllErrors,
         )
       ) {
         return false

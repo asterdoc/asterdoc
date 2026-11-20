@@ -52,10 +52,12 @@ describe('executeGetArtifact instruction resolution', () => {
       },
     }
 
-    const mockFetch = vi.fn(registryFetch('https://public.asterdoc.com', [{ artifact }], {
-      'pet-addendum/1.0.0/instructions.md': '# Instructions',
-      'pet-addendum/1.0.0/agent-instructions.md': '# Agent Instructions',
-    }))
+    const mockFetch = vi.fn(
+      registryFetch('https://public.asterdoc.com', [{ artifact }], {
+        'pet-addendum/1.0.0/instructions.md': '# Instructions',
+        'pet-addendum/1.0.0/agent-instructions.md': '# Agent Instructions',
+      }),
+    )
 
     const result = await executeGetArtifact(
       { registry_url: 'https://public.asterdoc.com', artifact_name: 'pet-addendum' },

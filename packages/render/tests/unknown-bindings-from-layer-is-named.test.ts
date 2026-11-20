@@ -6,11 +6,16 @@ import { selectPdfExtractionLayer } from '../src/pdf'
 
 describe('an unknown bindingsFrom layer is named in the error', () => {
   it('names the unknown bindingsFrom layer', () => {
-    expect(() => selectPdfExtractionLayer({ pdf: { mimeType: 'application/pdf', bindingsFrom: 'missing' } }))
-      .toThrow(expect.objectContaining({ code: 'unknown_bindings_source', message: expect.stringContaining('"missing"') }))
+    expect(() => selectPdfExtractionLayer({ pdf: { mimeType: 'application/pdf', bindingsFrom: 'missing' } })).toThrow(
+      expect.objectContaining({ code: 'unknown_bindings_source', message: expect.stringContaining('"missing"') }),
+    )
   })
   it('still reports a layer that reuses a non-PDF layer as having no bindings', () => {
-    expect(() => selectPdfExtractionLayer({ md: { mimeType: 'text/markdown' }, pdf: { mimeType: 'application/pdf', bindingsFrom: 'md' } }))
-      .toThrow(expect.objectContaining({ code: 'not_matching' }))
+    expect(() =>
+      selectPdfExtractionLayer({
+        md: { mimeType: 'text/markdown' },
+        pdf: { mimeType: 'application/pdf', bindingsFrom: 'md' },
+      }),
+    ).toThrow(expect.objectContaining({ code: 'not_matching' }))
   })
 })

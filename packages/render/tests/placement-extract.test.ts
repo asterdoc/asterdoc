@@ -6,8 +6,7 @@ import { UnknownMarkerError, extractAllText, extractFieldsFromPdf, pdfContainsEn
 import { markerPdf } from './pdf-fixtures'
 import { extractFieldsWithPdfjs } from './pdfjs-reference'
 
-const fixture = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(join(__dirname, 'fixtures', name)))
+const fixture = (name: string): Uint8Array => new Uint8Array(readFileSync(join(__dirname, 'fixtures', name)))
 
 const FIXTURES = ['spike-puppeteer.pdf', 'spike-libreoffice.pdf', 'large-contract.pdf'] as const
 

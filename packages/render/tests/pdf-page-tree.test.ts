@@ -19,7 +19,10 @@ const ref = (object: number): PdfRef => ({ kind: 'ref', object, generation: 0 })
 function nestedTree(): Uint8Array {
   return assemblePdf([
     { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
-    { id: 2, body: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 3 /Resources << /Font << /F1 9 0 R >> >> /MediaBox [0 0 612 792] >>' },
+    {
+      id: 2,
+      body: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 3 /Resources << /Font << /F1 9 0 R >> >> /MediaBox [0 0 612 792] >>',
+    },
     { id: 3, body: '<< /Type /Page /Parent 2 0 R >>' },
     { id: 4, body: '<< /Type /Pages /Parent 2 0 R /Kids [5 0 R 6 0 R] /Count 2 /MediaBox [0 0 300 400] >>' },
     { id: 5, body: '<< /Type /Page /Parent 4 0 R /Resources << /Font << /F2 9 0 R >> >> >>' },
@@ -45,28 +48,38 @@ describe('pageRecords', () => {
     const { model, pages } = await nestedPages()
     expect(pages.map(({ ref }) => ref.object)).toEqual([3, 5, 6])
     const boxes = pages.map(({ inherited }) => model.resolve(inherited.get('MediaBox')))
-    expect(boxes).toEqual([[0, 0, 612, 792], [0, 0, 300, 400], [0, 0, 300, 400]])
-    const fonts = pages.map(({ inherited }) => [...(model.dict(model.dict(inherited.get('Resources'))?.entries.get('Font'))?.entries.keys() ?? [])])
+    expect(boxes).toEqual([
+      [0, 0, 612, 792],
+      [0, 0, 300, 400],
+      [0, 0, 300, 400],
+    ])
+    const fonts = pages.map(({ inherited }) => [
+      ...(model.dict(model.dict(inherited.get('Resources'))?.entries.get('Font'))?.entries.keys() ?? []),
+    ])
     expect(fonts).toEqual([['F1'], ['F2'], ['F1']])
   })
 
   it('reads each node once when the tree lists a node among its own descendants', async () => {
-    const model = await PdfModel.load(assemblePdf([
-      { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
-      { id: 2, body: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>' },
-      { id: 3, body: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>' },
-      { id: 4, body: '<< /Type /Pages /Parent 2 0 R /Kids [2 0 R 3 0 R] /Count 1 >>' },
-    ]))
+    const model = await PdfModel.load(
+      assemblePdf([
+        { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+        { id: 2, body: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>' },
+        { id: 3, body: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>' },
+        { id: 4, body: '<< /Type /Pages /Parent 2 0 R /Kids [2 0 R 3 0 R] /Count 1 >>' },
+      ]),
+    )
     const catalog = model.catalog()
     if (!catalog || !isDict(catalog.value)) throw new Error('catalog missing')
     expect(pageRecords(model, catalog.value).map(({ ref }) => ref.object)).toEqual([3])
   })
 
   it('finds no pages in a file without a catalog', async () => {
-    const model = await PdfModel.load(assemblePdf([
-      { id: 1, body: '<< /Type /Pages /Kids [2 0 R] /Count 1 >>' },
-      { id: 2, body: '<< /Type /Page /Parent 1 0 R >>' },
-    ]))
+    const model = await PdfModel.load(
+      assemblePdf([
+        { id: 1, body: '<< /Type /Pages /Kids [2 0 R] /Count 1 >>' },
+        { id: 2, body: '<< /Type /Page /Parent 1 0 R >>' },
+      ]),
+    )
     expect(model.catalog()).toBeUndefined()
     expect(documentPages(model)).toEqual([])
   })
@@ -113,7 +126,9 @@ describe('PdfModel.catalog', () => {
   })
 
   it('is the first object typed Catalog in a file with no trailer', async () => {
-    const pdf = new TextEncoder().encode('%PDF-1.4\n5 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n7 0 obj\n<< /Type /Catalog /Pages 5 0 R >>\nendobj\n%%EOF\n')
+    const pdf = new TextEncoder().encode(
+      '%PDF-1.4\n5 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n7 0 obj\n<< /Type /Catalog /Pages 5 0 R >>\nendobj\n%%EOF\n',
+    )
     expect((await PdfModel.load(pdf)).catalog()?.object).toBe(7)
   })
 })
@@ -155,7 +170,11 @@ describe('addPageResource', () => {
     expect(addPageResource(model, pages[1]!, 'Font', 'F3', ref(10))).toBe('F3_1')
     expect(addPageResource(model, pages[1]!, 'Font', 'F3', ref(11))).toBe('F3_2')
     const fonts = model.dict(model.dict(page(model, pages[1]!).entries.get('Resources'))?.entries.get('Font'))!
-    expect([fonts.entries.get('F3'), fonts.entries.get('F3_1'), fonts.entries.get('F3_2')]).toEqual([ref(9), ref(10), ref(11)])
+    expect([fonts.entries.get('F3'), fonts.entries.get('F3_1'), fonts.entries.get('F3_2')]).toEqual([
+      ref(9),
+      ref(10),
+      ref(11),
+    ])
   })
 })
 
@@ -211,12 +230,15 @@ function kidsPdf(): Uint8Array {
     { id: 6, body: '<< /Type /Annot /Subtype /Widget /Parent 4 0 R /P 3 0 R /Rect [30 10 40 20] >>' },
     { id: 7, body: '<< /T (address) /Kids [8 0 R 9 0 R] >>' },
     { id: 8, body: '<< /Type /Annot /Subtype /Widget /T (city) /FT /Tx /Parent 7 0 R /P 3 0 R /Rect [10 50 90 60] >>' },
-    { id: 9, body: '<< /Type /Annot /Subtype /Widget /T (state) /FT /Tx /Parent 7 0 R /P 3 0 R /Rect [10 70 90 80] >>' },
+    {
+      id: 9,
+      body: '<< /Type /Annot /Subtype /Widget /T (state) /FT /Tx /Parent 7 0 R /P 3 0 R /Rect [10 70 90 80] >>',
+    },
   ])
 }
 
 describe('isChildField', () => {
-  it('separates a field\'s own widgets from its child fields', async () => {
+  it("separates a field's own widgets from its child fields", async () => {
     const model = await PdfModel.load(kidsPdf())
     expect(isChildField(model, ref(5))).toBe(false)
     expect(isChildField(model, ref(6))).toBe(false)

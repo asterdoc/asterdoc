@@ -1,4 +1,13 @@
-import type { BinaryContent, Bindings, Form, Formatter, LayerFormat, RendererExpressions, StandardPdfFont, ValuePart } from '@asterdoc/types'
+import type {
+  BinaryContent,
+  Bindings,
+  Form,
+  Formatter,
+  LayerFormat,
+  RendererExpressions,
+  StandardPdfFont,
+  ValuePart,
+} from '@asterdoc/types'
 import { defaultFormatter } from '../default-formatter'
 import { requestExpressions } from '../template/context'
 import { ArtifactFieldFormatError, withoutSensitiveValues } from '../text/field-formatter'
@@ -51,7 +60,14 @@ export interface ReadPdfPrintProfileOptions {
  *
  * @throws {PdfFontError} when the layer's font cannot be used, naming its source.
  */
-export async function readPdfPrintProfile({ template, form, bindings, format, layerFont, standardFont }: ReadPdfPrintProfileOptions): Promise<PdfPrintProfile> {
+export async function readPdfPrintProfile({
+  template,
+  form,
+  bindings,
+  format,
+  layerFont,
+  standardFont,
+}: ReadPdfPrintProfileOptions): Promise<PdfPrintProfile> {
   const model = await PdfModel.load(template)
   const acro = acroFields(model)
   const fields = new Map<string, FieldProfile>()
@@ -61,7 +77,11 @@ export async function readPdfPrintProfile({ template, form, bindings, format, la
     const usable = field.widgets.filter((widget) => widgetLayout(model, field, widget, drawing) !== undefined)
     const layouts = usable.map((widget) => {
       const base = widgetLayout(model, field, widget, drawing)!
-      return (value: { multiline: boolean; comb?: number }) => ({ ...base, multiline: value.multiline, comb: value.comb })
+      return (value: { multiline: boolean; comb?: number }) => ({
+        ...base,
+        multiline: value.multiline,
+        comb: value.comb,
+      })
     })
     fields.set(field.name, {
       name: field.name,
@@ -114,7 +134,8 @@ function failureOf(form: Form, raw: unknown, paths: readonly string[], field?: s
     const named = error.withPaths(paths)
     return { field: named.field, paths: named.paths ?? [], message: named.message, error: named }
   }
-  if (error instanceof ArtifactFieldFormatError) return { ...(field && { field }), paths: [error.path], message: error.message, error }
+  if (error instanceof ArtifactFieldFormatError)
+    return { ...(field && { field }), paths: [error.path], message: error.message, error }
   if (error instanceof Error) return { ...(field && { field }), paths, message: error.message, error }
   return undefined
 }
@@ -126,7 +147,10 @@ function failureOf(form: Form, raw: unknown, paths: readonly string[], field?: s
  * more characters than a comb field has boxes. It measures with the code
  * rendering draws with, and reads no file. An empty list means the data prints.
  */
-export function pdfPrintFailures(profile: PdfPrintProfile, { data, expressions, formatter = defaultFormatter }: PdfPrintData): PdfPrintFailure[] {
+export function pdfPrintFailures(
+  profile: PdfPrintProfile,
+  { data, expressions, formatter = defaultFormatter }: PdfPrintData,
+): PdfPrintFailure[] {
   const layer = layerValues({ form: profile.form, bindings: profile.bindings, formatter, format: profile.format })
   let values: ReturnType<typeof layer.of>
   try {
@@ -189,7 +213,13 @@ export interface PdfPartData {
  * check of the artifact refuses give no failure: a render refuses them before
  * it reads a value.
  */
-export function pdfPartFailures({ form, bindings, format, data, formatter = defaultFormatter }: PdfPartData): PdfPartFailure[] {
+export function pdfPartFailures({
+  form,
+  bindings,
+  format,
+  data,
+  formatter = defaultFormatter,
+}: PdfPartData): PdfPartFailure[] {
   const layer = layerValues({ form, bindings, formatter, format })
   const parted = layer.bound.filter((bound) => bound.part !== undefined)
   if (parted.length === 0) return []
@@ -207,7 +237,13 @@ export function pdfPartFailures({ form, bindings, format, data, formatter = defa
       const error = withoutSensitiveValues(form, raw)
       if (!(error instanceof ArtifactFieldFormatError)) throw raw
       const issue = error.issues[0]
-      failures.push({ field: bound.field, path: error.path, part: bound.part!, code: issue?.code ?? error.status, message: issue?.message ?? error.message })
+      failures.push({
+        field: bound.field,
+        path: error.path,
+        part: bound.part!,
+        code: issue?.code ?? error.status,
+        message: issue?.message ?? error.message,
+      })
     }
   }
   return failures

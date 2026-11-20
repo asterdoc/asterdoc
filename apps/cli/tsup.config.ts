@@ -3,7 +3,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { BUILD_INPUTS_FILE, buildInputsFromMetafile, toolchainInputs } from './build-inputs'
 
-const configInputs: string[] = ['package.json', 'tsup.config.ts', 'build-inputs.ts', 'src/utils/tsconfig.ts', ...toolchainInputs(process.cwd())]
+const configInputs: string[] = [
+  'package.json',
+  'tsup.config.ts',
+  'build-inputs.ts',
+  'src/utils/tsconfig.ts',
+  ...toolchainInputs(process.cwd()),
+]
 const readJson = (file: string) => {
   configInputs.push(file)
   return JSON.parse(readFileSync(resolve(file), 'utf-8'))
@@ -35,7 +41,10 @@ const recordBuildInputs: NonNullable<Options['esbuildPlugins']>[number] = {
       const root = process.cwd()
       const file = resolve(root, BUILD_INPUTS_FILE)
       mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, `${JSON.stringify(buildInputsFromMetafile(root, Object.keys(result.metafile.inputs), configInputs), null, 2)}\n`)
+      writeFileSync(
+        file,
+        `${JSON.stringify(buildInputsFromMetafile(root, Object.keys(result.metafile.inputs), configInputs), null, 2)}\n`,
+      )
     })
   },
 }

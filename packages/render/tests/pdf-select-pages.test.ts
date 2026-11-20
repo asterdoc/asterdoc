@@ -16,19 +16,22 @@ const one = encoder.encode('BT /F1 12 Tf 10 10 Td (KEPT-PAGE-ONE) Tj ET')
 const two = encoder.encode('BT /F1 12 Tf 10 10 Td (DROPPED-PAGE-TWO) Tj ET')
 
 /** Two pages, each with its own content stream and one form field. */
-const source = assemblePdf([
-  { id: 1, body: '<< /Type /Catalog /Pages 2 0 R /AcroForm 9 0 R >>' },
-  { id: 2, body: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 300 300] >>' },
-  { id: 3, body: '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 5 0 R /Annots [7 0 R] >>' },
-  { id: 4, body: '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 6 0 R /Annots [10 0 R] >>' },
-  { id: 5, body: `<< /Length ${one.length} >>\nstream\n`, stream: one },
-  { id: 6, body: `<< /Length ${two.length} >>\nstream\n`, stream: two },
-  { id: 7, body: '<< /FT /Tx /T (kept) /Subtype /Widget /Rect [20 20 120 40] /P 3 0 R /V (KEPT-VALUE) >>' },
-  { id: 8, body: '<< /Title (Kept title) >>' },
-  { id: 9, body: '<< /Fields [7 0 R 11 0 R] >>' },
-  { id: 10, body: '<< /Subtype /Widget /Parent 11 0 R /Rect [20 20 120 40] /P 4 0 R >>' },
-  { id: 11, body: '<< /FT /Tx /T (dropped) /V (DROPPED-VALUE) /Kids [10 0 R] >>' },
-], ' /Info 8 0 R /ID [<0123456789abcdef> <0123456789abcdef>]')
+const source = assemblePdf(
+  [
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R /AcroForm 9 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 300 300] >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 5 0 R /Annots [7 0 R] >>' },
+    { id: 4, body: '<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 6 0 R /Annots [10 0 R] >>' },
+    { id: 5, body: `<< /Length ${one.length} >>\nstream\n`, stream: one },
+    { id: 6, body: `<< /Length ${two.length} >>\nstream\n`, stream: two },
+    { id: 7, body: '<< /FT /Tx /T (kept) /Subtype /Widget /Rect [20 20 120 40] /P 3 0 R /V (KEPT-VALUE) >>' },
+    { id: 8, body: '<< /Title (Kept title) >>' },
+    { id: 9, body: '<< /Fields [7 0 R 11 0 R] >>' },
+    { id: 10, body: '<< /Subtype /Widget /Parent 11 0 R /Rect [20 20 120 40] /P 4 0 R >>' },
+    { id: 11, body: '<< /FT /Tx /T (dropped) /V (DROPPED-VALUE) /Kids [10 0 R] >>' },
+  ],
+  ' /Info 8 0 R /ID [<0123456789abcdef> <0123456789abcdef>]',
+)
 
 describe('selectPdfPages', () => {
   it('writes the kept page and none of the dropped one', async () => {

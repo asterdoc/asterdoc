@@ -4,18 +4,10 @@
  * Handles HTTP requests to artifact registries with persistent caching.
  */
 
-import type {
-  RegistryIndex,
-  RegistryItemSummary,
-  ResolvedRegistry,
-} from '../types.js'
+import type { RegistryIndex, RegistryItemSummary, ResolvedRegistry } from '../types.js'
 import type { RegistryRelease } from '../types.js'
 import type { Bindings, LayerFormat } from '@asterdoc/types'
-import {
-  buildRegistryIndexUrl,
-  buildReleaseUrl,
-  buildLayerFileUrl,
-} from './registry.js'
+import { buildRegistryIndexUrl, buildReleaseUrl, buildLayerFileUrl } from './registry.js'
 import {
   SECURITY_LIMITS,
   NETWORK_TIMEOUTS,
@@ -109,7 +101,7 @@ export class RegistryFetchError extends Error {
   constructor(
     message: string,
     public statusCode?: number,
-    public url?: string
+    public url?: string,
   ) {
     super(message)
     this.name = 'RegistryFetchError'
@@ -124,7 +116,7 @@ export class FileSizeExceededError extends Error {
     message: string,
     public url: string,
     public size: number,
-    public limit: number
+    public limit: number,
   ) {
     super(message)
     this.name = 'FileSizeExceededError'
@@ -135,7 +127,10 @@ export class FileSizeExceededError extends Error {
  * Error thrown when request times out
  */
 export class RequestTimeoutError extends Error {
-  constructor(message: string, public url: string) {
+  constructor(
+    message: string,
+    public url: string,
+  ) {
     super(message)
     this.name = 'RequestTimeoutError'
   }
@@ -145,7 +140,10 @@ export class RequestTimeoutError extends Error {
  * Error thrown when URL validation fails (SSRF protection, invalid scheme, etc.)
  */
 export class UrlValidationError extends Error {
-  constructor(message: string, public url: string) {
+  constructor(
+    message: string,
+    public url: string,
+  ) {
     super(message)
     this.name = 'UrlValidationError'
   }
@@ -158,7 +156,7 @@ export class ContentTypeError extends Error {
   constructor(
     message: string,
     public url: string,
-    public contentType: string
+    public contentType: string,
   ) {
     super(message)
     this.name = 'ContentTypeError'
@@ -171,7 +169,10 @@ export class ContentTypeError extends Error {
  * another name, version or edition.
  */
 export class RegistryReleaseMismatchError extends Error {
-  constructor(message: string, public url: string) {
+  constructor(
+    message: string,
+    public url: string,
+  ) {
     super(message)
     this.name = 'RegistryReleaseMismatchError'
   }
@@ -205,7 +206,7 @@ function checkContentLength(response: RegistryResponse, url: string, maxSize: nu
         `File size (${formatBytes(size)}) exceeds limit (${formatBytes(maxSize)})`,
         url,
         size,
-        maxSize
+        maxSize,
       )
     }
   }
@@ -215,7 +216,11 @@ function checkContentLength(response: RegistryResponse, url: string, maxSize: nu
  * Read a response body, refusing it once it grows past maxSize
  * (covers streaming responses without Content-Length)
  */
-async function readBytesWithSizeLimit(response: RegistryResponse, url: string, maxSize: number): Promise<Uint8Array<ArrayBuffer>> {
+async function readBytesWithSizeLimit(
+  response: RegistryResponse,
+  url: string,
+  maxSize: number,
+): Promise<Uint8Array<ArrayBuffer>> {
   const reader = response.body?.getReader()
   if (!reader) {
     return new Uint8Array(await response.arrayBuffer())
@@ -235,7 +240,7 @@ async function readBytesWithSizeLimit(response: RegistryResponse, url: string, m
         `Download size (>${formatBytes(totalSize)}) exceeds limit (${formatBytes(maxSize)})`,
         url,
         totalSize,
-        maxSize
+        maxSize,
       )
     }
     chunks.push(value)
@@ -289,7 +294,7 @@ async function fetchBytesWithLimits(url: string, limits: FetchLimits): Promise<U
       throw new RegistryFetchError(
         `Failed to fetch ${url}: ${response.status} ${response.statusText}`,
         response.status,
-        url
+        url,
       )
     }
 
@@ -323,13 +328,20 @@ function sanitizeRegistryItem(item: RegistryItem): RegistryItem {
     title: item.title === undefined ? undefined : sanitizeForDisplay(item.title),
     description: item.description === undefined ? undefined : sanitizeForDisplay(item.description),
     tags: item.tags?.map(sanitizeForDisplay),
-    ...(item.layers && !Array.isArray(item.layers) ? {
-      layers: Object.fromEntries(Object.entries(item.layers).map(([name, layer]) => [name, {
-        ...layer,
-        title: layer.title === undefined ? undefined : sanitizeForDisplay(layer.title),
-        description: layer.description === undefined ? undefined : sanitizeForDisplay(layer.description),
-      }]))
-    } : {}),
+    ...(item.layers && !Array.isArray(item.layers)
+      ? {
+          layers: Object.fromEntries(
+            Object.entries(item.layers).map(([name, layer]) => [
+              name,
+              {
+                ...layer,
+                title: layer.title === undefined ? undefined : sanitizeForDisplay(layer.title),
+                description: layer.description === undefined ? undefined : sanitizeForDisplay(layer.description),
+              },
+            ]),
+          ),
+        }
+      : {}),
   }
 }
 
@@ -348,10 +360,15 @@ function sanitizeRegistryItemSummary(item: RegistryItemSummary): RegistryItemSum
   return {
     ...item,
     ...text,
-    editions: Object.fromEntries(Object.entries(item.editions).map(([key, edition]) => [key, {
-      ...edition,
-      label: sanitizeForDisplay(edition.label),
-    }])),
+    editions: Object.fromEntries(
+      Object.entries(item.editions).map(([key, edition]) => [
+        key,
+        {
+          ...edition,
+          label: sanitizeForDisplay(edition.label),
+        },
+      ]),
+    ),
   }
 }
 
@@ -369,12 +386,14 @@ function sanitizeRegistryIndex(index: RegistryIndex): RegistryIndex {
  * artifact's own name, version and edition key must be the release's.
  */
 function assertReleaseIdentity(artifact: unknown, name: string, release: RegistryRelease, url: string): void {
-  const record = typeof artifact === 'object' && artifact !== null && !Array.isArray(artifact)
-    ? artifact as Record<string, unknown>
-    : {}
-  const edition = typeof record.edition === 'object' && record.edition !== null
-    ? (record.edition as Record<string, unknown>).key
-    : undefined
+  const record =
+    typeof artifact === 'object' && artifact !== null && !Array.isArray(artifact)
+      ? (artifact as Record<string, unknown>)
+      : {}
+  const edition =
+    typeof record.edition === 'object' && record.edition !== null
+      ? (record.edition as Record<string, unknown>).key
+      : undefined
 
   const mismatches: string[] = []
   const expect = (label: string, expected: string, actual: unknown) => {
@@ -592,9 +611,10 @@ export class RegistryClient {
   async fetchLayerBinary(
     registry: ResolvedRegistry,
     filePath: string,
-    allowedContentTypes: readonly string[] = DEFAULT_ALLOWED_CONTENT_TYPES
+    allowedContentTypes: readonly string[] = DEFAULT_ALLOWED_CONTENT_TYPES,
   ): Promise<ArrayBuffer> {
-    const url = filePath.startsWith('https') || filePath.startsWith('http') ? filePath : buildLayerFileUrl(registry, filePath)
+    const url =
+      filePath.startsWith('https') || filePath.startsWith('http') ? filePath : buildLayerFileUrl(registry, filePath)
     const bytes = await fetchLayerBytes(url, registry.headers, allowedContentTypes)
     return bytes.buffer
   }
@@ -612,7 +632,7 @@ export class RegistryClient {
       kind?: string
       tags?: string[]
     },
-    fetchOptions?: FetchOptions
+    fetchOptions?: FetchOptions,
   ): Promise<RegistryItemSummary[]> {
     // Fetch the full index and filter client-side
     // (In the future, this could use server-side search if available)
@@ -627,7 +647,7 @@ export class RegistryClient {
         (item) =>
           item.name.toLowerCase().includes(queryLower) ||
           item.title?.toLowerCase().includes(queryLower) ||
-          item.description?.toLowerCase().includes(queryLower)
+          item.description?.toLowerCase().includes(queryLower),
       )
     }
 
@@ -638,9 +658,7 @@ export class RegistryClient {
 
     // Filter by tags
     if (options.tags && options.tags.length > 0) {
-      results = results.filter(
-        (item) => item.tags && options.tags!.some((tag) => item.tags!.includes(tag))
-      )
+      results = results.filter((item) => item.tags && options.tags!.some((tag) => item.tags!.includes(tag)))
     }
 
     return results

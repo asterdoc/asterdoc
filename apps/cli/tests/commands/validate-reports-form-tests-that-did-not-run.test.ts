@@ -28,7 +28,7 @@ async function designFolder(): Promise<string> {
 }
 
 describe('asterdoc validate on a form with its own tests', () => {
-  it('runs the tests when it can read the form\'s files', async () => {
+  it("runs the tests when it can read the form's files", async () => {
     const folder = await designFolder()
     const result = await runCli(['validate', path.join(folder, 'pet.json')], { cwd: folder })
 
@@ -39,7 +39,10 @@ describe('asterdoc validate on a form with its own tests', () => {
   it('fails, naming why, when the form cannot load and its tests do not run', async () => {
     const folder = await designFolder()
     const elsewhere = await mkdtemp(path.join(tmpdir(), 'asterdoc-validate-elsewhere-'))
-    const result = await runCli(['validate', '-'], { cwd: elsewhere, input: await readFile(path.join(folder, 'pet.json'), 'utf8') })
+    const result = await runCli(['validate', '-'], {
+      cwd: elsewhere,
+      input: await readFile(path.join(folder, 'pet.json'), 'utf8'),
+    })
 
     expect(result.exitCode).toBe(1)
     expect(`${result.stdout}${result.stderr}`).toContain("The form's test did not run: the form did not load.")

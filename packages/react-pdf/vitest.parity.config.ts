@@ -1,6 +1,6 @@
-import { configDefaults, defineConfig, mergeConfig } from "vitest/config";
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
 
-import base from "./vitest.config";
+import base from './vitest.config'
 
 /**
  * The parity suite, which the package's ordinary tests deliberately exclude.
@@ -18,14 +18,14 @@ const merged = mergeConfig(
   defineConfig({
     test: {
       fileParallelism: false,
-      pool: "forks",
+      pool: 'forks',
       poolOptions: { forks: { singleFork: true } },
       testTimeout: 120_000,
       hookTimeout: 600_000,
       teardownTimeout: 60_000,
     },
-  })
-);
+  }),
+)
 
 // `mergeConfig` concatenates arrays rather than replacing them, which is wrong
 // for both halves of the file selection: the base config's `include` would add
@@ -34,8 +34,8 @@ const merged = mergeConfig(
 // rather than merged; everything else above is inherited.
 merged.test = {
   ...merged.test,
-  include: ["tests/parity/**/*.test.tsx"],
+  include: ['tests/parity/**/*.test.tsx'],
   exclude: [...configDefaults.exclude],
-};
+}
 
-export default merged;
+export default merged

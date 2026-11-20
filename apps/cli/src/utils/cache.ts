@@ -245,7 +245,9 @@ class CacheManager {
                 }
               }
               // Try to remove empty directory
-              await this.storage.deleteDirectory(entryPath, false).catch(() => { /* ignore */ })
+              await this.storage.deleteDirectory(entryPath, false).catch(() => {
+                /* ignore */
+              })
             } catch {
               errors++
             }

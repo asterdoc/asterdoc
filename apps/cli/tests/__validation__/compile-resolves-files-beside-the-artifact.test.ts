@@ -14,6 +14,8 @@ describe('compile resolves files beside the artifact', () => {
       const bytes = await readFile(path.join(root, 'forms/w9.md'))
       expect(artifact.layers.notes.checksum).toBe(`sha256:${createHash('sha256').update(bytes).digest('hex')}`)
       expect(await readFile(path.join(root, 'out/w9/1.0.0/w9.md'), 'utf8')).toBe('# Layer\n')
-    } finally { await rm(root, { recursive: true, force: true }) }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })

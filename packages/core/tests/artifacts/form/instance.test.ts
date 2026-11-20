@@ -17,40 +17,40 @@ describe('FormInstance', () => {
   // ============================================================================
 
   const createMinimalForm = async () =>
-    await form.load(form()
-      .name('minimal-form')
-      .version('1.0.0')
-      .title('Minimal Form')
-      .build())
+    await form.load(form().name('minimal-form').version('1.0.0').title('Minimal Form').build())
 
   const createFormWithFields = async () =>
-    await form.load(form()
-      .name('test-form')
-      .version('1.0.0')
-      .title('Test Form')
-      .description('A test form')
-      .code('TEST-001')
-      .language('en-US')
-      .metadata({ author: 'Test', version: '1.0' })
-      .fields({
-        name: { type: 'text', label: 'Full Name', required: true },
-        email: { type: 'email', label: 'Email', required: true },
-        age: { type: 'number', label: 'Age', min: 0, max: 150 },
-        subscribe: { type: 'boolean', label: 'Subscribe to newsletter' },
-      })
-      .build())
+    await form.load(
+      form()
+        .name('test-form')
+        .version('1.0.0')
+        .title('Test Form')
+        .description('A test form')
+        .code('TEST-001')
+        .language('en-US')
+        .metadata({ author: 'Test', version: '1.0' })
+        .fields({
+          name: { type: 'text', label: 'Full Name', required: true },
+          email: { type: 'email', label: 'Email', required: true },
+          age: { type: 'number', label: 'Age', min: 0, max: 150 },
+          subscribe: { type: 'boolean', label: 'Subscribe to newsletter' },
+        })
+        .build(),
+    )
 
   const createFormWithLayer = async () =>
-    await form.load(form()
-      .name('form-with-layer')
-      .version('1.0.0')
-      .title('Form with Layer')
-      .fields({
-        name: { type: 'text', label: 'Name', required: true },
-      })
-      .inlineLayer('default', { mimeType: 'text/plain', text: 'Hello, {{fields.name}}!' })
-      .defaultLayer('default')
-      .build())
+    await form.load(
+      form()
+        .name('form-with-layer')
+        .version('1.0.0')
+        .title('Form with Layer')
+        .fields({
+          name: { type: 'text', label: 'Name', required: true },
+        })
+        .inlineLayer('default', { mimeType: 'text/plain', text: 'Hello, {{fields.name}}!' })
+        .defaultLayer('default')
+        .build(),
+    )
 
   // ============================================================================
   // Property Getters
@@ -109,13 +109,9 @@ describe('FormInstance', () => {
 
     test('returns issuer and edition when set', async () => {
       const edition = { key: '2024-01', label: 'Rev. January 2024', date: '2024-01', effectiveFrom: '2024-01-15' }
-      const instance = await form.load(form()
-        .name('dated-form')
-        .version('1.0.0')
-        .title('Dated Form')
-        .issuer('Forms Office')
-        .edition(edition)
-        .build())
+      const instance = await form.load(
+        form().name('dated-form').version('1.0.0').title('Dated Form').issuer('Forms Office').edition(edition).build(),
+      )
       expect(instance.issuer).toBe('Forms Office')
       expect(instance.edition).toEqual(edition)
     })
@@ -127,7 +123,12 @@ describe('FormInstance', () => {
     })
 
     test('rejects an edition without a label', async () => {
-      expect(() => form().name('dated-form').edition({ key: '2024-01' } as never).build()).toThrow()
+      expect(() =>
+        form()
+          .name('dated-form')
+          .edition({ key: '2024-01' } as never)
+          .build(),
+      ).toThrow()
     })
 
     test('returns metadata when set', async () => {
@@ -142,12 +143,14 @@ describe('FormInstance', () => {
     })
 
     test('returns inline instructions when set', async () => {
-      const instance = await form.load(form()
-        .name('with-instructions')
-        .version('1.0.0')
-        .title('With Instructions')
-        .instructions({ kind: 'inline', text: 'Follow these steps carefully.' })
-        .build())
+      const instance = await form.load(
+        form()
+          .name('with-instructions')
+          .version('1.0.0')
+          .title('With Instructions')
+          .instructions({ kind: 'inline', text: 'Follow these steps carefully.' })
+          .build(),
+      )
       expect(instance.instructions).toBeDefined()
       expect(instance.instructions?.kind).toBe('inline')
       if (instance.instructions?.kind === 'inline') {
@@ -156,16 +159,18 @@ describe('FormInstance', () => {
     })
 
     test('returns file instructions when set', async () => {
-      const instance = await form.load(form()
-        .name('with-file-instructions')
-        .version('1.0.0')
-        .title('With File Instructions')
-        .instructions({
-          kind: 'file',
-          path: './instructions/guide.pdf',
-          mimeType: 'application/pdf',
-        })
-        .build())
+      const instance = await form.load(
+        form()
+          .name('with-file-instructions')
+          .version('1.0.0')
+          .title('With File Instructions')
+          .instructions({
+            kind: 'file',
+            path: './instructions/guide.pdf',
+            mimeType: 'application/pdf',
+          })
+          .build(),
+      )
       expect(instance.instructions?.kind).toBe('file')
       if (instance.instructions?.kind === 'file') {
         expect(instance.instructions.path).toBe('./instructions/guide.pdf')
@@ -178,12 +183,14 @@ describe('FormInstance', () => {
     })
 
     test('returns inline agentInstructions when set', async () => {
-      const instance = await form.load(form()
-        .name('with-agent-instructions')
-        .version('1.0.0')
-        .title('With Agent Instructions')
-        .agentInstructions({ kind: 'inline', text: 'Use formal tone. Group fields logically.' })
-        .build())
+      const instance = await form.load(
+        form()
+          .name('with-agent-instructions')
+          .version('1.0.0')
+          .title('With Agent Instructions')
+          .agentInstructions({ kind: 'inline', text: 'Use formal tone. Group fields logically.' })
+          .build(),
+      )
       expect(instance.agentInstructions).toBeDefined()
       expect(instance.agentInstructions?.kind).toBe('inline')
       if (instance.agentInstructions?.kind === 'inline') {
@@ -192,17 +199,19 @@ describe('FormInstance', () => {
     })
 
     test('returns file agentInstructions when set', async () => {
-      const instance = await form.load(form()
-        .name('with-file-agent')
-        .version('1.0.0')
-        .title('With File Agent')
-        .agentInstructions({
-          kind: 'file',
-          path: './prompts/agent.md',
-          mimeType: 'text/markdown',
-          title: 'Agent Prompt',
-        })
-        .build())
+      const instance = await form.load(
+        form()
+          .name('with-file-agent')
+          .version('1.0.0')
+          .title('With File Agent')
+          .agentInstructions({
+            kind: 'file',
+            path: './prompts/agent.md',
+            mimeType: 'text/markdown',
+            title: 'Agent Prompt',
+          })
+          .build(),
+      )
       expect(instance.agentInstructions?.kind).toBe('file')
       if (instance.agentInstructions?.kind === 'file') {
         expect(instance.agentInstructions.path).toBe('./prompts/agent.md')
@@ -225,7 +234,6 @@ describe('FormInstance', () => {
       const instance = await createMinimalForm()
       expect((await instance).fields).toBeUndefined()
     })
-
   })
 
   // ============================================================================
@@ -322,7 +330,7 @@ describe('FormInstance', () => {
       const yaml = (await instance).toYAML()
 
       // Parse YAML back to object - use await load() for YAML parsing
-      const parsed = await load(yaml) as Form
+      const parsed = (await load(yaml)) as Form
       expect(parsed.name).toBe((await instance).name)
       expect(parsed.title).toBe((await instance).title)
       expect(parsed.description).toBe((await instance).description)
@@ -391,13 +399,15 @@ describe('FormInstance', () => {
     })
 
     test('throws for wrong kind', async () => {
-      await expect(form.load({
+      await expect(
+        form.load({
           kind: 'bundle',
           name: 'test',
           version: '1.0.0',
           title: 'Test',
           contents: [],
-        })).rejects.toThrow()
+        }),
+      ).rejects.toThrow()
     })
 
     // Note: String parsing (JSON/YAML) should be done via await load() function
@@ -526,7 +536,7 @@ describe('FormInstance', () => {
     test('FormValidationError contains errors', async () => {
       const instance = await createFormWithFields()
       try {
-        (await instance).parseData({ fields: { name: 'John' } }) // missing email
+        ;(await instance).parseData({ fields: { name: 'John' } }) // missing email
         expect.fail('Should have thrown')
       } catch (error) {
         expect(error).toBeInstanceOf(FormValidationError)
@@ -654,5 +664,4 @@ describe('FormInstance', () => {
       if (result.success) expect(result.data.isValid()).toBe(false)
     })
   })
-
 })

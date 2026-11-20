@@ -95,9 +95,9 @@ function resolveContext(value: unknown): ResolvedContext | undefined {
   if (!value || typeof value !== 'object') return undefined
   const context = value as Record<string, unknown>
   if (
-    typeof context._role === 'string'
-    && typeof context._partyId === 'string'
-    && typeof context.signerId === 'string'
+    typeof context._role === 'string' &&
+    typeof context._partyId === 'string' &&
+    typeof context.signerId === 'string'
   ) {
     return {
       role: context._role,
@@ -109,7 +109,7 @@ function resolveContext(value: unknown): ResolvedContext | undefined {
   }
   if (isRenderParty(context) && !context.signerId) {
     const signatory = Array.isArray(context.signatories)
-      ? context.signatories[0] as Record<string, unknown> | undefined
+      ? (context.signatories[0] as Record<string, unknown> | undefined)
       : undefined
     return {
       role: context._role,
@@ -130,12 +130,13 @@ function captureFor(
   type: 'signature' | 'initials' | 'capacity' | 'printed_name',
 ): SignatureCapture | undefined {
   if (!Array.isArray(root._captures)) return undefined
-  return (root._captures as SignatureCapture[]).find((capture) =>
-    capture.role === context.role
-    && capture.partyId === context.partyId
-    && capture.signerId === context.signerId
-    && capture.locationId === locationId
-    && capture.type === type
+  return (root._captures as SignatureCapture[]).find(
+    (capture) =>
+      capture.role === context.role &&
+      capture.partyId === context.partyId &&
+      capture.signerId === context.signerId &&
+      capture.locationId === locationId &&
+      capture.type === type,
   )
 }
 
@@ -191,7 +192,8 @@ function renderMark(
   const captured = capture !== undefined
   const capturedOption = type === 'signature' ? options.captured?.signature : options.captured?.initials
   const placeholderOption = type === 'signature' ? options.placeholder?.signature : options.placeholder?.initials
-  const capturedDefault = type === 'signature' ? signatureDefaults.capturedSignature : signatureDefaults.capturedInitials
+  const capturedDefault =
+    type === 'signature' ? signatureDefaults.capturedSignature : signatureDefaults.capturedInitials
   const placeholderDefault = type === 'signature' ? signatureDefaults.signature : signatureDefaults.initials
   const capturedContext = capture ? { ...context, capture } : undefined
 
@@ -202,7 +204,9 @@ function renderMark(
     if (captured && image) {
       const alt = options.altText ?? (type === 'signature' ? 'Signature' : 'Initials')
       const cssClass = options.cssClass ?? `${type}-image`
-      return new Markup(`<img src="${escapeHtml(image)}" alt="${escapeHtml(alt)}" class="${escapeHtml(cssClass)}" ${attributes} />`)
+      return new Markup(
+        `<img src="${escapeHtml(image)}" alt="${escapeHtml(alt)}" class="${escapeHtml(cssClass)}" ${attributes} />`,
+      )
     }
     const text = capturedContext
       ? resolveValue(capturedOption, capturedContext, capturedDefault)
@@ -228,7 +232,11 @@ function renderMark(
     : resolveValue(placeholderOption, context, placeholderDefault)
 }
 
-function createMarkDirective(type: 'signature' | 'initials', options: TextSignatureOptions, signatureDefaults: SignatureDefaults): SigningDirective {
+function createMarkDirective(
+  type: 'signature' | 'initials',
+  options: TextSignatureOptions,
+  signatureDefaults: SignatureDefaults,
+): SigningDirective {
   return (value, root, args) => {
     const context = resolveContext(value)
     if (!context) return contextError(type === 'signature' ? 'Signature' : 'Initials')
@@ -248,7 +256,9 @@ function createDateDirective(options: TextSignatureOptions, signatureDefaults: S
     if (!capture) {
       const text = resolveValue(options.placeholder?.signatureDate, placeholder, signatureDefaults.date)
       if (options.format !== 'html') return text
-      return new Markup(`<span class="signature-date-placeholder" ${markAttributes(context, locationId)}>${text}</span>`)
+      return new Markup(
+        `<span class="signature-date-placeholder" ${markAttributes(context, locationId)}>${text}</span>`,
+      )
     }
     const captured = { ...placeholder, capture }
     const date = capture.timestamp ? capture.timestamp.slice(0, 10) : signatureDefaults.date
@@ -258,7 +268,10 @@ function createDateDirective(options: TextSignatureOptions, signatureDefaults: S
   }
 }
 
-function createCapacityDirective(options: TextSignatureOptions, signatureDefaults: SignatureDefaults): SigningDirective {
+function createCapacityDirective(
+  options: TextSignatureOptions,
+  signatureDefaults: SignatureDefaults,
+): SigningDirective {
   return (value, root, args) => {
     const context = resolveContext(value)
     if (!context) return contextError('Capacity')
@@ -273,7 +286,10 @@ function createCapacityDirective(options: TextSignatureOptions, signatureDefault
   }
 }
 
-function createPrintedNameDirective(options: TextSignatureOptions, signatureDefaults: SignatureDefaults): SigningDirective {
+function createPrintedNameDirective(
+  options: TextSignatureOptions,
+  signatureDefaults: SignatureDefaults,
+): SigningDirective {
   return (value, root, args) => {
     const context = resolveContext(value)
     if (!context) return contextError('PrintedName')
@@ -284,8 +300,10 @@ function createPrintedNameDirective(options: TextSignatureOptions, signatureDefa
       const fallback = capture.text ?? placeholder.signer?.person.name ?? signatureDefaults.printedName
       return resolveValue(options.captured?.printedName, { ...placeholder, capture }, fallback)
     }
-    return placeholder.signer?.person.name
-      ?? resolveValue(options.placeholder?.printedName, placeholder, signatureDefaults.printedName)
+    return (
+      placeholder.signer?.person.name ??
+      resolveValue(options.placeholder?.printedName, placeholder, signatureDefaults.printedName)
+    )
   }
 }
 
@@ -312,6 +330,9 @@ function formatFor(mimeType: string | undefined): NonNullable<TextSignatureOptio
  * The signing directives a text, Markdown, or HTML template can write. The
  * format follows the layer's MIME type unless the options name one.
  */
-export function createTextSignatureDirectives(options: TextSignatureOptions = {}, mimeType?: string): Record<string, SigningDirective> {
+export function createTextSignatureDirectives(
+  options: TextSignatureOptions = {},
+  mimeType?: string,
+): Record<string, SigningDirective> {
   return createSignatureDirectives({ ...options, format: options.format ?? formatFor(mimeType) })
 }

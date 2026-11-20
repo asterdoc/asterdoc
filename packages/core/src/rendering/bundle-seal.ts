@@ -233,7 +233,10 @@ const encoder = new TextEncoder()
 type DraftEntry = DraftForm<Form> | DraftChecklist<Checklist> | DraftDocument<Document>
 
 /** What the seal records about a part's definition, for the layer it drew and what drew it. */
-async function partIntegrity(entry: DraftEntry, drawing: { renderer: boolean; adapter: boolean }): Promise<SealIntegrity> {
+async function partIntegrity(
+  entry: DraftEntry,
+  drawing: { renderer: boolean; adapter: boolean },
+): Promise<SealIntegrity> {
   const layer = entryArtifact(entry)?.layers?.[entry.targetLayer]
   return sealIntegrity(
     await entry.contentHash(),
@@ -242,7 +245,11 @@ async function partIntegrity(entry: DraftEntry, drawing: { renderer: boolean; ad
   )
 }
 
-async function bundleContentHash(stored: Bundle, bundle: Bundle, migratedFrom: SchemaVersion | undefined): Promise<string> {
+async function bundleContentHash(
+  stored: Bundle,
+  bundle: Bundle,
+  migratedFrom: SchemaVersion | undefined,
+): Promise<string> {
   try {
     return await contentHashOf(storedDefinition(originOf(stored, bundle, migratedFrom), bundle))
   } catch (error) {
@@ -449,7 +456,10 @@ export async function sealBundle(stored: Bundle, options: BundleSealOptions): Pr
       try {
         const preparation = await form.prepareSeal({ renderers, adapter, locate })
         sealedParts.set(key, { pdf: preparation.pdf, map: preparation.signatureMap })
-        integrities.set(key, await partIntegrity(form, sealDrawing(form.form.layers![form.targetLayer]!, { renderers })))
+        integrities.set(
+          key,
+          await partIntegrity(form, sealDrawing(form.form.layers![form.targetLayer]!, { renderers })),
+        )
         warnings.push(...preparation.warnings.map((warning) => `${key}: ${warning}`))
       } catch (error) {
         throw partFailure(key, 'sealing', error)
@@ -461,7 +471,13 @@ export async function sealBundle(stored: Bundle, options: BundleSealOptions): Pr
       renderedParts.set(key, rendered[key]!)
       if (!isAssemblyBytesEntry(entry)) {
         const mimeType = entryArtifact(entry)?.layers?.[entry.targetLayer]?.mimeType
-        integrities.set(key, await partIntegrity(entry, { renderer: findRegisteredRenderer(renderers, mimeType) !== undefined, adapter: false }))
+        integrities.set(
+          key,
+          await partIntegrity(entry, {
+            renderer: findRegisteredRenderer(renderers, mimeType) !== undefined,
+            adapter: false,
+          }),
+        )
       }
     } catch (error) {
       throw partFailure(key, 'rendering', error)
@@ -482,11 +498,7 @@ export async function sealBundle(stored: Bundle, options: BundleSealOptions): Pr
     const content = sealed ? sealed.pdf : output!.content
     const mimeType = sealed ? 'application/pdf' : output!.mimeType
     const filename = sealed ? `${key}.pdf` : output!.filename
-    const kind: PacketPartKind = sealed
-      ? 'sealed'
-      : isAssemblyBytesEntry(contents[key]!)
-        ? 'annex'
-        : 'rendered'
+    const kind: PacketPartKind = sealed ? 'sealed' : isAssemblyBytesEntry(contents[key]!) ? 'annex' : 'rendered'
 
     // A part this package rendered has to be a PDF. An annex may be anything,
     // because an annex is whatever somebody uploaded.

@@ -1,8 +1,8 @@
-import { defineConfig } from "tsup";
+import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: ["src/index.ts", "src/chromium.ts", "src/check.ts", "src/formatter.ts"],
-  format: ["esm"],
+  entry: ['src/index.ts', 'src/chromium.ts', 'src/check.ts', 'src/formatter.ts'],
+  format: ['esm'],
   dts: { resolve: true },
   // Splitting is required: the entries share the adapter seam and the tree
   // walk, so without it every entry carries its own copy.
@@ -10,14 +10,14 @@ export default defineConfig({
   sourcemap: false,
   clean: true,
   external: [
-    "@asterdoc/react",
-    "@asterdoc/render",
-    "@asterdoc/types",
-    "@takumi-rs/helpers",
-    "puppeteer",
-    "react",
-    "react-dom",
-    "tailwindcss",
-    "takumi-pdf",
+    '@asterdoc/react',
+    '@asterdoc/render',
+    '@asterdoc/types',
+    '@takumi-rs/helpers',
+    'puppeteer',
+    'react',
+    'react-dom',
+    'tailwindcss',
+    'takumi-pdf',
   ],
-});
+})

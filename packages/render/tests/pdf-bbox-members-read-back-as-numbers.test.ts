@@ -11,7 +11,10 @@ import { extractPdfData, renderPdf } from '../src/pdf'
 import { acroFormPdf } from './pdf-fixtures'
 
 const form = {
-  kind: 'form', name: 'bbox', version: '1.0.0', title: 'Bbox',
+  kind: 'form',
+  name: 'bbox',
+  version: '1.0.0',
+  title: 'Bbox',
   fields: {
     area: { type: 'bbox', label: 'Area' },
     spot: { type: 'coordinate', label: 'Spot' },
@@ -25,13 +28,28 @@ const data = {
 
 describe('PDF bbox members read back as numbers', () => {
   it('reads a bbox member back as a number, like a coordinate member', async () => {
-    const pdf = await renderPdf({ template: acroFormPdf([{ kind: 'text', name: 'sw_lat' }, { kind: 'text', name: 'spot_lat' }]), form, data, bindings })
+    const pdf = await renderPdf({
+      template: acroFormPdf([
+        { kind: 'text', name: 'sw_lat' },
+        { kind: 'text', name: 'spot_lat' },
+      ]),
+      form,
+      data,
+      bindings,
+    })
     const result = await extractPdfData({ pdf, form, bindings })
     expect((result.data.fields as any).spot?.lat).toBe(40.5)
     expect((result.data.fields as any).area?.southWest?.lat).toBe(12.5)
   })
   it('reports a bbox member that is not a number as unparseable', async () => {
-    const result = await extractPdfData({ pdf: acroFormPdf([{ kind: 'text', name: 'sw_lat', value: 'north' }, { kind: 'text', name: 'spot_lat', value: '1' }]), form, bindings })
+    const result = await extractPdfData({
+      pdf: acroFormPdf([
+        { kind: 'text', name: 'sw_lat', value: 'north' },
+        { kind: 'text', name: 'spot_lat', value: '1' },
+      ]),
+      form,
+      bindings,
+    })
     expect(result.report.entries.find((item) => item.path === 'area.southWest.lat')?.status).toBe('unparseable')
   })
 })

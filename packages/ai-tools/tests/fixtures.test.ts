@@ -89,12 +89,19 @@ describe('pet-addendum fixture (production artifact)', () => {
   })
 
   it('validates with logic checks enabled', async () => {
-    const result = await executeValidateArtifact({ source: 'artifact' as const, artifact, options: { schema: true, logic: true } })
+    const result = await executeValidateArtifact({
+      source: 'artifact' as const,
+      artifact,
+      options: { schema: true, logic: true },
+    })
     expect(result.valid).toBe(true)
   })
 
   it('fills with valid data', async () => {
-    const result = await executeFill({ source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data }, fixtureFiles)
+    const result = await executeFill(
+      { source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.artifact_kind).toBe('form')
     expect(result.data).toBeDefined()
@@ -105,30 +112,36 @@ describe('pet-addendum fixture (production artifact)', () => {
   })
 
   it('fills successfully when party id is omitted (auto-normalized)', async () => {
-    const result = await executeFill({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data: {
-        fields: data.fields,
-        parties: {
-          tenant: { name: 'Alice Tenant' },
-          landlord: { name: 'Bob Landlord', legalName: 'Bob Landlord LLC' },
+    const result = await executeFill(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data: {
+          fields: data.fields,
+          parties: {
+            tenant: { name: 'Alice Tenant' },
+            landlord: { name: 'Bob Landlord', legalName: 'Bob Landlord LLC' },
+          },
         },
       },
-    }, fixtureFiles)
+      fixtureFiles,
+    )
 
     expect(result.accepted).toBe(true)
     expect(result.artifact_kind).toBe('form')
   })
 
   it('accepts a partial draft when required fields are omitted', async () => {
-    const result = await executeFill({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data: { fields: {}, parties: data.parties },
-    }, fixtureFiles)
+    const result = await executeFill(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data: { fields: {}, parties: data.parties },
+      },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.complete).toBe(false)
   })
@@ -140,7 +153,10 @@ describe('pet-addendum fixture (production artifact)', () => {
       data,
     })
     expect(result.success).toBe(false)
-    expect(result.error).toMatchObject({ code: 'layer_files_unreachable', message: expect.stringContaining('Give base_url') })
+    expect(result.error).toMatchObject({
+      code: 'layer_files_unreachable',
+      message: expect.stringContaining('Give base_url'),
+    })
   })
 
   it('renders markdown via public registry', async () => {
@@ -234,7 +250,10 @@ describe('lease-agreement fixture', () => {
   })
 
   it('fills with valid data', async () => {
-    const result = await executeFill({ source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data }, fixtureFiles)
+    const result = await executeFill(
+      { source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.artifact_kind).toBe('form')
     expect(result.data).toBeDefined()
@@ -254,7 +273,10 @@ describe('lease-agreement fixture', () => {
       },
       parties: data.parties,
     }
-    const result = await executeFill({ source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data: partialData }, fixtureFiles)
+    const result = await executeFill(
+      { source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data: partialData },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.values!.fields.petsAllowed).toBe(false)
     expect(result.values!.fields.smokingAllowed).toBe(false)
@@ -262,23 +284,29 @@ describe('lease-agreement fixture', () => {
   })
 
   it('accepts a partial draft when required fields are omitted', async () => {
-    const result = await executeFill({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data: { fields: {}, parties: data.parties },
-    }, fixtureFiles)
+    const result = await executeFill(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data: { fields: {}, parties: data.parties },
+      },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.complete).toBe(false)
   })
 
   it('renders markdown with party names and field values', async () => {
-    const result = await executeRender({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data,
-    }, fixtureFiles)
+    const result = await executeRender(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data,
+      },
+      fixtureFiles,
+    )
 
     expect(result.success).toBe(true)
     expect(result.artifact_kind).toBe('form')
@@ -317,30 +345,39 @@ describe('purchase-agreement fixture', () => {
   })
 
   it('fills with valid data', async () => {
-    const result = await executeFill({ source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data }, fixtureFiles)
+    const result = await executeFill(
+      { source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.artifact_kind).toBe('form')
     expect(result.data).toBeDefined()
   })
 
   it('accepts a partial draft when required fields are omitted', async () => {
-    const result = await executeFill({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data: { fields: { quantity: 10 }, parties: data.parties },
-    }, fixtureFiles)
+    const result = await executeFill(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data: { fields: { quantity: 10 }, parties: data.parties },
+      },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.complete).toBe(false)
   })
 
   it('renders markdown with buyer, seller, and values', async () => {
-    const result = await executeRender({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data,
-    }, fixtureFiles)
+    const result = await executeRender(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data,
+      },
+      fixtureFiles,
+    )
 
     expect(result.success).toBe(true)
     expect(result.encoding).toBe('utf-8')
@@ -370,7 +407,10 @@ describe('w9-tax-form fixture', () => {
   })
 
   it('fills with valid data', async () => {
-    const result = await executeFill({ source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data }, fixtureFiles)
+    const result = await executeFill(
+      { source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.artifact_kind).toBe('form')
     expect(result.data).toBeDefined()
@@ -387,18 +427,24 @@ describe('w9-tax-form fixture', () => {
         ein: '12-3456789',
       },
     }
-    const result = await executeFill({ source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data: fullData }, fixtureFiles)
+    const result = await executeFill(
+      { source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data: fullData },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.data!.fields.businessName).toBe('Smith Consulting LLC')
   })
 
   it('accepts a partial draft when required fields are omitted', async () => {
-    const result = await executeFill({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data: { fields: { businessName: 'Test' } },
-    }, fixtureFiles)
+    const result = await executeFill(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data: { fields: { businessName: 'Test' } },
+      },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.complete).toBe(false)
   })
@@ -411,7 +457,10 @@ describe('w9-tax-form fixture', () => {
     })
 
     expect(result.success).toBe(false)
-    expect(result.error).toMatchObject({ code: 'layer_files_unreachable', message: expect.stringContaining('Give base_url') })
+    expect(result.error).toMatchObject({
+      code: 'layer_files_unreachable',
+      message: expect.stringContaining('Give base_url'),
+    })
   })
 })
 
@@ -429,38 +478,50 @@ describe('onboarding-checklist fixture', () => {
   })
 
   it('fills with boolean values', async () => {
-    const result = await executeFill({ source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data }, fixtureFiles)
+    const result = await executeFill(
+      { source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
     expect(result.artifact_kind).toBe('checklist')
     expect(result.data).toBeDefined()
   })
 
   it('fills with all items false', async () => {
-    const result = await executeFill({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data: {
-        'signed-contract': false,
-        'received-equipment': false,
-        'completed-training': false,
+    const result = await executeFill(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data: {
+          'signed-contract': false,
+          'received-equipment': false,
+          'completed-training': false,
+        },
       },
-    }, fixtureFiles)
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
   })
 
   it('fills with empty data (all defaults)', async () => {
-    const result = await executeFill({ source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data: {} }, fixtureFiles)
+    const result = await executeFill(
+      { source: 'artifact' as const, artifact, base_url: FIXTURES_URL, data: {} },
+      fixtureFiles,
+    )
     expect(result.accepted).toBe(true)
   })
 
   it('reports when a checklist has no renderable layer', async () => {
-    const result = await executeRender({
-      source: 'artifact' as const,
-      artifact,
-      base_url: FIXTURES_URL,
-      data,
-    }, fixtureFiles)
+    const result = await executeRender(
+      {
+        source: 'artifact' as const,
+        artifact,
+        base_url: FIXTURES_URL,
+        data,
+      },
+      fixtureFiles,
+    )
 
     expect(result.success).toBe(false)
     expect(result.artifact_kind).toBe('checklist')
@@ -490,11 +551,14 @@ describe('fixture validation edge cases', () => {
   })
 
   it('validates with schema-only option', async () => {
-    const result = await executeValidateArtifact({
-      source: 'artifact' as const,
-      artifact: petArtifact,
-      options: { schema: true, logic: false },
-    }, fixtureFiles)
+    const result = await executeValidateArtifact(
+      {
+        source: 'artifact' as const,
+        artifact: petArtifact,
+        options: { schema: true, logic: false },
+      },
+      fixtureFiles,
+    )
     expect(result.valid).toBe(true)
   })
 })

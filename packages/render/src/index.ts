@@ -88,7 +88,9 @@ function requireContent(template: RendererLayer): void {
  * The selected renderer is imported only when it is needed. Import a format
  * subpath directly when an application needs format-specific operations.
  */
-export function createLayerRenderer(options: CreateLayerRendererOptions = {}): AsterdocRenderer<RendererLayer, string | Uint8Array> {
+export function createLayerRenderer(
+  options: CreateLayerRendererOptions = {},
+): AsterdocRenderer<RendererLayer, string | Uint8Array> {
   return {
     id: 'render-layer',
     async render(request: RenderRequest<RendererLayer>): Promise<string | Uint8Array> {

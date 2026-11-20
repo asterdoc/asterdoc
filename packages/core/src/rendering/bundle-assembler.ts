@@ -110,10 +110,7 @@ export interface AssembledBundle {
  * }
  * ```
  */
-export async function assembleBundle(
-  bundle: Bundle,
-  options: BundleAssemblyOptions
-): Promise<AssembledBundle> {
+export async function assembleBundle(bundle: Bundle, options: BundleAssemblyOptions): Promise<AssembledBundle> {
   const { renderers, contents } = options
   const inclusionState: BundleInclusionState = evaluateBundleInclusion(
     bundle,
@@ -129,7 +126,7 @@ export async function assembleBundle(
     if (!bundleContent) {
       throw new Error(
         `Content key "${key}" not found in bundle. ` +
-          `Available keys: ${bundle.contents.map((c) => c.key).join(', ')}`
+          `Available keys: ${bundle.contents.map((c) => c.key).join(', ')}`,
       )
     }
   }

@@ -154,7 +154,9 @@ export function parseBindingTemplate(source: string): { template: BindingTemplat
   } catch (error) {
     if (!(error instanceof TemplateError)) throw error
     const where = describeLocation(error.diagnostic)
-    return { problem: `has a template that does not parse${where ? ` at ${where}` : ''}: ${error.diagnostic.message.replace(/\.$/, '')}` }
+    return {
+      problem: `has a template that does not parse${where ? ` at ${where}` : ''}: ${error.diagnostic.message.replace(/\.$/, '')}`,
+    }
   }
   const problem = structureProblem(nodes)
   if (problem) return { problem }
@@ -182,9 +184,14 @@ export function pathExpression(segments: readonly string[]): string {
  */
 export function joinedTemplate(expressions: readonly (readonly string[])[]): string {
   const paths = expressions.map(pathExpression)
-  return paths.map((path, index) => {
-    if (index === 0) return `{{${path}}}`
-    const earlier = paths.slice(0, index).map((other) => `isNotEmpty(${other})`).join(' or ')
-    return `{{#if isNotEmpty(${path})}}{{#if ${earlier}}}, {{/if}}{{${path}}}{{/if}}`
-  }).join('')
+  return paths
+    .map((path, index) => {
+      if (index === 0) return `{{${path}}}`
+      const earlier = paths
+        .slice(0, index)
+        .map((other) => `isNotEmpty(${other})`)
+        .join(' or ')
+      return `{{#if isNotEmpty(${path})}}{{#if ${earlier}}}, {{/if}}{{${path}}}{{/if}}`
+    })
+    .join('')
 }

@@ -1,28 +1,21 @@
-import {
-  API_CATALOG_PATH,
-  DOCS_ORIGIN,
-  MCP_URL,
-  SERVER_CARD_PATH,
-  SKILLS_INDEX_PATH,
-} from "@asterdoc/agent-discovery";
-import { pageMarkdownUrl } from "@/lib/page-actions";
+import { API_CATALOG_PATH, DOCS_ORIGIN, MCP_URL, SERVER_CARD_PATH, SKILLS_INDEX_PATH } from '@asterdoc/agent-discovery'
+import { pageMarkdownUrl } from '@/lib/page-actions'
 
 interface IndexPage {
-  url: string;
-  data: { title: string; description?: string };
+  url: string
+  data: { title: string; description?: string }
 }
 
 export function llmsIndex(pages: readonly IndexPage[], platformApi: boolean): string {
   return [
-    "# Asterdoc documentation",
-    "",
+    '# Asterdoc documentation',
+    '',
     ...pages.map(
-      (page) =>
-        `- [${page.data.title}](${DOCS_ORIGIN}${pageMarkdownUrl(page.url)}): ${page.data.description ?? ""}`,
+      (page) => `- [${page.data.title}](${DOCS_ORIGIN}${pageMarkdownUrl(page.url)}): ${page.data.description ?? ''}`,
     ),
-    "",
-    "## Agent resources",
-    "",
+    '',
+    '## Agent resources',
+    '',
     `- [Agent Skills index](${DOCS_ORIGIN}${SKILLS_INDEX_PATH}): the public Asterdoc skills, with digests`,
     ...(platformApi
       ? [
@@ -30,5 +23,5 @@ export function llmsIndex(pages: readonly IndexPage[], platformApi: boolean): st
           `- [MCP server card](${DOCS_ORIGIN}${SERVER_CARD_PATH}): how to connect to ${MCP_URL}`,
         ]
       : []),
-  ].join("\n");
+  ].join('\n')
 }

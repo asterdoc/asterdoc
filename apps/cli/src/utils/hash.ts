@@ -39,7 +39,7 @@ function parseChecksum(checksum: string): { algorithm: 'sha256'; hash: string } 
  */
 export function verifyChecksum(
   content: string | Buffer,
-  expectedChecksum: string
+  expectedChecksum: string,
 ): { valid: boolean; expected: string; actual: string; algorithm: string } {
   const { algorithm, hash: expectedHash } = parseChecksum(expectedChecksum)
 
@@ -70,10 +70,7 @@ export async function computeHash(filePath: string): Promise<string> {
  * @param expectedChecksum - Expected checksum in format "sha256:hash"
  * @returns Promise that resolves to true if hash matches, false otherwise
  */
-export async function verifyHashFromFile(
-  filePath: string,
-  expectedChecksum: string
-): Promise<boolean> {
+export async function verifyHashFromFile(filePath: string, expectedChecksum: string): Promise<boolean> {
   const { hash: expectedHash } = parseChecksum(expectedChecksum)
 
   const storage = new LocalFileSystem()

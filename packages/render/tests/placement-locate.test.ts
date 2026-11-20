@@ -7,8 +7,7 @@ import { LocateError, locate } from '../src/pdf/locate'
 import { markerPdf } from './pdf-fixtures'
 import { anchorPositionWithPdfjs } from './pdfjs-reference'
 
-const fixture = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(join(__dirname, 'fixtures', name)))
+const fixture = (name: string): Uint8Array => new Uint8Array(readFileSync(join(__dirname, 'fixtures', name)))
 
 describe('locate: marker queries', () => {
   it('resolves markers to the same boxes as field extraction', async () => {
@@ -79,19 +78,15 @@ describe('locate: anchor queries', () => {
     const pdf = fixture('large-contract.pdf')
     // 'Approved by manager' appears in sections 4, 8, and 12: guessing which
     // one gets the signature box would silently misplace a legal signature.
-    await expect(
-      locate(pdf, [{ id: 'approval', kind: 'anchor', text: 'Approved by manager' }]),
-    ).rejects.toThrowError(/ambiguous: 3 matches/)
+    await expect(locate(pdf, [{ id: 'approval', kind: 'anchor', text: 'Approved by manager' }])).rejects.toThrowError(
+      /ambiguous: 3 matches/,
+    )
   })
 
   it('selects a specific occurrence in reading order', async () => {
     const pdf = fixture('large-contract.pdf')
-    const [first] = await locate(pdf, [
-      { id: 'first', kind: 'anchor', text: 'Approved by manager', occurrence: 1 },
-    ])
-    const [last] = await locate(pdf, [
-      { id: 'last', kind: 'anchor', text: 'Approved by manager', occurrence: 3 },
-    ])
+    const [first] = await locate(pdf, [{ id: 'first', kind: 'anchor', text: 'Approved by manager', occurrence: 1 }])
+    const [last] = await locate(pdf, [{ id: 'last', kind: 'anchor', text: 'Approved by manager', occurrence: 3 }])
     expect(first!.page).toBeLessThan(last!.page)
   })
 

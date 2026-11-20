@@ -322,11 +322,7 @@ describe('Bundle', () => {
     describe('fluent builder API', () => {
       describe('success cases', () => {
         test('builds valid bundle with minimal required properties', () => {
-          const result = bundle()
-            .name('rental-package')
-            .version('1.0.0')
-            .title('Rental Package')
-            .build()
+          const result = bundle().name('rental-package').version('1.0.0').title('Rental Package').build()
           expect(result.kind).toBe('bundle')
           expect(result.name).toBe('rental-package')
           expect(result.title).toBe('Rental Package')
@@ -338,14 +334,7 @@ describe('Bundle', () => {
             .name('disclosure-bundle')
             .version('1.0.0')
             .title('Disclosure Bundle')
-            .inline(
-              'privacy',
-              document()
-                .name('privacy-policy')
-                .version('1.0.0')
-                .title('Privacy Policy')
-                .build()
-            )
+            .inline('privacy', document().name('privacy-policy').version('1.0.0').title('Privacy Policy').build())
             .build()
           expect(result.contents).toHaveLength(1)
           expect(result.contents[0]?.type).toBe('inline')
@@ -358,11 +347,7 @@ describe('Bundle', () => {
             .title('Form Bundle')
             .inline(
               'contact',
-              await form.load(form()
-                .name('contact-form')
-                .version('1.0.0')
-                .title('Contact Form')
-                .build())
+              await form.load(form().name('contact-form').version('1.0.0').title('Contact Form').build()),
             )
             .build()
           expect(result.contents).toHaveLength(1)
@@ -450,14 +435,7 @@ describe('Bundle', () => {
             .name('outer')
             .version('1.0.0')
             .title('Outer Bundle')
-            .inline(
-              'inner',
-              bundle()
-                .name('inner')
-                .version('1.0.0')
-                .title('Inner Bundle')
-                .build()
-            )
+            .inline('inner', bundle().name('inner').version('1.0.0').title('Inner Bundle').build())
             .build()
           const item = result.contents[0] as any
           expect(item.artifact.kind).toBe('bundle')
@@ -475,12 +453,7 @@ describe('Bundle', () => {
         })
 
         test('builds bundle with code', () => {
-          const result = bundle()
-            .name('coded-bundle')
-            .version('1.0.0')
-            .title('Coded Bundle')
-            .code('BUN-001')
-            .build()
+          const result = bundle().name('coded-bundle').version('1.0.0').title('Coded Bundle').code('BUN-001').build()
           expect(result.code).toBe('BUN-001')
         })
 
@@ -499,10 +472,7 @@ describe('Bundle', () => {
             .name('mixed-bundle')
             .version('1.0.0')
             .title('Mixed Bundle')
-            .inline(
-              'doc',
-              document().name('doc').version('1.0.0').title('Doc').build()
-            )
+            .inline('doc', document().name('doc').version('1.0.0').title('Doc').build())
             .registry('ext', '@org/forms/form')
             .path('local', '/path/to/artifact.yaml')
             .build()
@@ -518,10 +488,7 @@ describe('Bundle', () => {
             .code('BUN-001')
             .metadata({ author: 'Test' })
             .defs({ isActive: { type: 'boolean', value: 'true' } })
-            .inline(
-              'doc',
-              document().name('doc').version('1.0.0').title('Doc').build()
-            )
+            .inline('doc', document().name('doc').version('1.0.0').title('Doc').build())
             .build()
           expect(result.name).toBe('complete-bundle')
           expect(result.description).toBe('A fully configured bundle')
@@ -545,33 +512,15 @@ describe('Bundle', () => {
 
       describe('validation failures on build()', () => {
         test('throws error when name is empty string', () => {
-          expect(() =>
-            bundle()
-              .name('')
-              .version('1.0.0')
-              .title('Test')
-              .build()
-          ).toThrow()
+          expect(() => bundle().name('').version('1.0.0').title('Test').build()).toThrow()
         })
 
         test('throws error when title is empty string', () => {
-          expect(() =>
-            bundle()
-              .name('test')
-              .version('1.0.0')
-              .title('')
-              .build()
-          ).toThrow()
+          expect(() => bundle().name('test').version('1.0.0').title('').build()).toThrow()
         })
 
         test('throws error when name has invalid pattern', () => {
-          expect(() =>
-            bundle()
-              .name('-invalid')
-              .version('1.0.0')
-              .title('Test')
-              .build()
-          ).toThrow()
+          expect(() => bundle().name('-invalid').version('1.0.0').title('Test').build()).toThrow()
         })
       })
 
@@ -621,7 +570,7 @@ describe('Bundle', () => {
                 .version('1.0.0')
                 .title('Rental Disclosure')
                 .inlineLayer('default', { mimeType: 'text/markdown', text: '# Rental Disclosure' })
-                .build()
+                .build(),
             )
             .registry('lease', '@company/forms/lease-agreement')
             .registry('pet-addendum', '@company/forms/pet-addendum', 'hasPets')
@@ -638,14 +587,8 @@ describe('Bundle', () => {
             .name('disclosures')
             .version('1.0.0')
             .title('Required Disclosures')
-            .inline(
-              'privacy',
-              document().name('privacy').version('1.0.0').title('Privacy Policy').build()
-            )
-            .inline(
-              'terms',
-              document().name('terms').version('1.0.0').title('Terms of Service').build()
-            )
+            .inline('privacy', document().name('privacy').version('1.0.0').title('Privacy Policy').build())
+            .inline('terms', document().name('terms').version('1.0.0').title('Terms of Service').build())
             .build()
 
           const result = bundle()

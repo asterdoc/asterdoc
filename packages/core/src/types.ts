@@ -192,7 +192,6 @@ export interface RenderOptions<Output = string | Uint8Array> {
 
   /** Key of the layer to use. If not provided, uses defaultLayer or first available. */
   layer?: string
-
 }
 
 /**
@@ -231,7 +230,6 @@ export interface RuntimeFormRenderOptions<Output = string | Uint8Array> {
 
   /** Key of the layer to use. If not provided, uses defaultLayer or first available. */
   layer?: string
-
 
   /**
    * `'complete'` refuses to render unless the form passes the check `seal()`

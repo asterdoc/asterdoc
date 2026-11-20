@@ -1,6 +1,14 @@
 import type { Form, LayerFormat } from '@asterdoc/types'
 import { describe, expect, it } from 'vitest'
-import { flattenPdf, PdfFieldFillError, pdfPrintFailures, readPdfPrintProfile, renderPdf, type PdfFont, type RenderPdfOptions } from '../src/pdf'
+import {
+  flattenPdf,
+  PdfFieldFillError,
+  pdfPrintFailures,
+  readPdfPrintProfile,
+  renderPdf,
+  type PdfFont,
+  type RenderPdfOptions,
+} from '../src/pdf'
 import { liberationSans, syntheticFont } from './font-fixtures'
 import { acroFieldsPdf, pagePdf, type FixtureField } from './pdf-fixtures'
 import { textItemsWithPdfjs } from './pdfjs-reference'
@@ -15,7 +23,10 @@ const box = (name: string, overrides: Partial<FixtureField> = {}): FixtureField 
 })
 
 async function refusal(options: RenderPdfOptions): Promise<PdfFieldFillError> {
-  const error = await renderPdf(options).then(() => undefined, (caught: unknown) => caught)
+  const error = await renderPdf(options).then(
+    () => undefined,
+    (caught: unknown) => caught,
+  )
   expect(error).toBeInstanceOf(PdfFieldFillError)
   return error as PdfFieldFillError
 }
@@ -36,17 +47,24 @@ describe('a value no font can draw', () => {
     const error = await refusal(nativeName)
     expect([error.field, error.reason, error.character]).toEqual(['TextField20[1]', 'missing-glyph', '王'])
     expect(error.paths).toEqual(['fields.nameInNativeAlphabet'])
-    expect(error.message).toContain('Cannot fill PDF field "TextField20[1]" with fields.nameInNativeAlphabet: no available font can draw "王" (U+738B)')
+    expect(error.message).toContain(
+      'Cannot fill PDF field "TextField20[1]" with fields.nameInNativeAlphabet: no available font can draw "王" (U+738B)',
+    )
   })
 
   it('names the standard font the field draws in, and tells the reader to declare a font on the PDF layer', async () => {
     const { message } = await refusal(nativeName)
-    expect(message).toContain('The field draws in Helvetica, a standard PDF font with the Windows Latin 1 characters only')
+    expect(message).toContain(
+      'The field draws in Helvetica, a standard PDF font with the Windows Latin 1 characters only',
+    )
     expect(message).toContain('on the PDF layer of the artifact: "font": { "path": "<file>.ttf" }')
   })
 
   it('is drawn when the layer declares a font that has its characters', async () => {
-    const cjk: PdfFont = { bytes: syntheticFont({ name: 'AsterdocTestNative', characters: '王小明' }), source: 'fonts/native.ttf' }
+    const cjk: PdfFont = {
+      bytes: syntheticFont({ name: 'AsterdocTestNative', characters: '王小明' }),
+      source: 'fonts/native.ttf',
+    }
     expect(await drawnText({ ...nativeName, layerFont: cjk })).toBe('王小明')
   })
 
@@ -72,8 +90,18 @@ describe('a value no font can draw', () => {
   })
 
   it('names the field of a form that fills its PDF fields by id', async () => {
-    const form = { kind: 'form', name: 'by-id', version: '1.0.0', title: 'By id', fields: { surname: { type: 'text', label: 'Surname' } } } as Form
-    const error = await refusal({ template: acroFieldsPdf([box('surname')]), form, data: { fields: { surname: 'Жук' } } })
+    const form = {
+      kind: 'form',
+      name: 'by-id',
+      version: '1.0.0',
+      title: 'By id',
+      fields: { surname: { type: 'text', label: 'Surname' } },
+    } as Form
+    const error = await refusal({
+      template: acroFieldsPdf([box('surname')]),
+      form,
+      data: { fields: { surname: 'Жук' } },
+    })
     expect([error.field, error.paths]).toEqual(['surname', ['fields.surname']])
   })
 })
@@ -86,7 +114,11 @@ describe('a value in a script that needs shaping', () => {
       bindings: { name: 'nameInNativeAlphabet' },
       layerFont: liberation,
     })
-    expect([error.reason, error.script, error.paths]).toEqual(['unsupported-script', 'Arabic', ['fields.nameInNativeAlphabet']])
+    expect([error.reason, error.script, error.paths]).toEqual([
+      'unsupported-script',
+      'Arabic',
+      ['fields.nameInNativeAlphabet'],
+    ])
     expect(error.message).toContain('"name" with fields.nameInNativeAlphabet: the value contains Arabic script')
     expect(error.message).toContain('whatever the font')
     expect(error.message).not.toMatch(/Declare a font|pdfRenderer/)
@@ -117,7 +149,11 @@ describe('a text overlay', () => {
   const page = pagePdf([[300, 300]])
 
   it('bound to a field names the artifact path it prints', async () => {
-    const error = await refusal({ template: page, data: { fields: { surname: 'Жук' } }, overlays: [{ page: 1, x: 20, y: 20, field: 'surname' }] })
+    const error = await refusal({
+      template: page,
+      data: { fields: { surname: 'Жук' } },
+      overlays: [{ page: 1, x: 20, y: 20, field: 'surname' }],
+    })
     expect([error.reason, error.paths]).toEqual(['missing-glyph', ['fields.surname']])
   })
 
@@ -149,11 +185,19 @@ describe('the print check of a PDF layer', () => {
       memo: { type: 'text', label: 'Memo' },
     },
   } as Form
-  const template = acroFieldsPdf([box('surname'), box('surnameAgain'), box('given'), box('memo', { rect: [100, 500, 130, 512] })])
+  const template = acroFieldsPdf([
+    box('surname'),
+    box('surnameAgain'),
+    box('given'),
+    box('memo', { rect: [100, 500, 130, 512] }),
+  ])
   const cyrillic = syntheticFont({ name: 'AsterdocTestUpper', characters: 'ЖУК ' })
 
   const bindings = { surname: 'surname', surnameAgain: 'fields.surname', given: 'given', memo: 'memo' }
-  const check = async (fields: Record<string, unknown>, layer: { font?: { content: Uint8Array; path: string }; format?: LayerFormat } = {}) => {
+  const check = async (
+    fields: Record<string, unknown>,
+    layer: { font?: { content: Uint8Array; path: string }; format?: LayerFormat } = {},
+  ) => {
     const profile = await readPdfPrintProfile({
       template,
       form,
@@ -189,18 +233,28 @@ describe('the print check of a PDF layer', () => {
     const font = { content: cyrillic, path: 'fonts/upper.ttf' }
     expect(await check({ surname: 'жук' }, { font, format: { case: 'upper' } })).toEqual([])
     const lower = await check({ surname: 'жук' }, { font })
-    expect(lower.map((error) => [error.field, error.character])).toEqual([['surname', 'ж'], ['surnameAgain', 'ж']])
+    expect(lower.map((error) => [error.field, error.character])).toEqual([
+      ['surname', 'ж'],
+      ['surnameAgain', 'ж'],
+    ])
   })
 
   it('reports a script that needs shaping', async () => {
     const [error] = await check({ given: 'שלום' })
-    expect([error!.field, error!.reason, error!.script, error!.paths]).toEqual(['given', 'unsupported-script', 'Hebrew', ['fields.given']])
+    expect([error!.field, error!.reason, error!.script, error!.paths]).toEqual([
+      'given',
+      'unsupported-script',
+      'Hebrew',
+      ['fields.given'],
+    ])
   })
 
   it('reports a value that does not fit its box, as a render refuses it', async () => {
     const memo = 'A value far too long for a box of thirty points'
     expect((await check({ memo })).map((error) => [error.field, error.reason])).toEqual([['memo', 'overflow']])
-    await expect(renderPdf({ template, form, data: { fields: { memo } }, bindings: { memo: 'memo' } })).rejects.toMatchObject({ reason: 'overflow' })
+    await expect(
+      renderPdf({ template, form, data: { fields: { memo } }, bindings: { memo: 'memo' } }),
+    ).rejects.toMatchObject({ reason: 'overflow' })
   })
 
   it('takes many sets of data for one layer', async () => {

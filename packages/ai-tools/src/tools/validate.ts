@@ -7,31 +7,33 @@ import { errorFromUnknown } from '../errors'
 import { resolveSource } from '../resolve-source'
 
 export async function executeValidateArtifact(
-	input: ValidateArtifactInput | Record<string, unknown>,
-	config?: AsterdocToolsConfig,
+  input: ValidateArtifactInput | Record<string, unknown>,
+  config?: AsterdocToolsConfig,
 ): Promise<ValidateArtifactOutput> {
-	try {
-		const { validate, validateLayers } = await import('@asterdoc/core')
-		const normalized = ValidateArtifactInputSchema.parse(input)
-		const { artifact, base_url } = await resolveSource(normalized, config)
-		const kind = artifactKind(artifact)
-		const resolver = artifactFileResolver(artifact, base_url, config)
-		const result: ValidateLayersResult<unknown> = resolver
-			? await validateLayers(artifact, { ...normalized.options, resolver })
-			: validate(artifact, normalized.options)
-		const toIssue = (issue: { message: string; path?: ReadonlyArray<unknown> }) =>
-			({ message: issue.message, path: issue.path as Array<string | number> | undefined })
-		const warnings = result.warnings ? { warnings: result.warnings.map(toIssue) } : {}
-		if (result.issues) {
-			return {
-				valid: false,
-				...(kind ? { artifact_kind: kind } : {}),
-				issues: result.issues.map(toIssue),
-				...warnings,
-			}
-		}
-		return { valid: true, ...(kind ? { artifact_kind: kind } : {}), ...warnings }
-	} catch (error) {
-		return { valid: false, error: errorFromUnknown(error, 'validation_error') }
-	}
+  try {
+    const { validate, validateLayers } = await import('@asterdoc/core')
+    const normalized = ValidateArtifactInputSchema.parse(input)
+    const { artifact, base_url } = await resolveSource(normalized, config)
+    const kind = artifactKind(artifact)
+    const resolver = artifactFileResolver(artifact, base_url, config)
+    const result: ValidateLayersResult<unknown> = resolver
+      ? await validateLayers(artifact, { ...normalized.options, resolver })
+      : validate(artifact, normalized.options)
+    const toIssue = (issue: { message: string; path?: ReadonlyArray<unknown> }) => ({
+      message: issue.message,
+      path: issue.path as Array<string | number> | undefined,
+    })
+    const warnings = result.warnings ? { warnings: result.warnings.map(toIssue) } : {}
+    if (result.issues) {
+      return {
+        valid: false,
+        ...(kind ? { artifact_kind: kind } : {}),
+        issues: result.issues.map(toIssue),
+        ...warnings,
+      }
+    }
+    return { valid: true, ...(kind ? { artifact_kind: kind } : {}), ...warnings }
+  } catch (error) {
+    return { valid: false, error: errorFromUnknown(error, 'validation_error') }
+  }
 }

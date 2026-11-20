@@ -36,26 +36,31 @@ for (const entry of entries) {
   serverImportMs[entry] = performance.now() - started
 }
 
-const packed = JSON.parse(execFileSync(
-  'npm',
-  ['pack', '--dry-run', '--json', '--ignore-scripts'],
-  { cwd: packageRoot, encoding: 'utf8' },
-))[0]
+const packed = JSON.parse(
+  execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: packageRoot, encoding: 'utf8' }),
+)[0]
 const publishedFiles = packed.files.map(({ path }) => path)
-const unexpectedFiles = publishedFiles.filter((path) =>
-  !path.startsWith('dist/') && !['LICENSE', 'README.md', 'package.json'].includes(path))
+const unexpectedFiles = publishedFiles.filter(
+  (path) => !path.startsWith('dist/') && !['LICENSE', 'README.md', 'package.json'].includes(path),
+)
 if (unexpectedFiles.length > 0) {
   throw new Error(`Unexpected files in publish tarball: ${unexpectedFiles.join(', ')}`)
 }
 
-console.log(JSON.stringify({
-  dist,
-  browser_bundle: browser,
-  server_import_ms: serverImportMs,
-  package: {
-    filename: packed.filename,
-    packed_bytes: packed.size,
-    unpacked_bytes: packed.unpackedSize,
-    files: publishedFiles,
-  },
-}, null, 2))
+console.log(
+  JSON.stringify(
+    {
+      dist,
+      browser_bundle: browser,
+      server_import_ms: serverImportMs,
+      package: {
+        filename: packed.filename,
+        packed_bytes: packed.size,
+        unpacked_bytes: packed.unpackedSize,
+        files: publishedFiles,
+      },
+    },
+    null,
+    2,
+  ),
+)

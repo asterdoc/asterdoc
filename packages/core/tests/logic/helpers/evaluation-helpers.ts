@@ -35,7 +35,7 @@ export function isCondExpr(value: unknown): value is boolean | string {
  */
 export function evaluateMultipleExpressions(
   expressions: Record<string, string>,
-  context: EvaluationContext
+  context: EvaluationContext,
 ): {
   results: Record<string, unknown>
   errors: Array<{ key: string; expression: string; error: string }>
@@ -156,7 +156,7 @@ export function evaluateAnnexStates(form: Form, data: FormDataPayload): Map<stri
 export function getFieldRuntimeState(
   form: Form,
   data: FormDataPayload,
-  fieldId: string
+  fieldId: string,
 ): FieldRuntimeState | undefined {
   const result = evaluateFormDefs(form, data)
   if ('value' in result) {
@@ -176,7 +176,7 @@ export function getFieldRuntimeState(
 export function getAnnexRuntimeState(
   form: Form,
   data: FormDataPayload,
-  annexId: string
+  annexId: string,
 ): AnnexRuntimeState | undefined {
   const result = evaluateFormDefs(form, data)
   if ('value' in result) {

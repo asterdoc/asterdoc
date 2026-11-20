@@ -1,15 +1,7 @@
 import type { BinaryContent } from '@asterdoc/types'
 import { acroFields, type AcroWidget } from './acroform'
 import { addPageResource, appendPageContent, documentPages, type PageRecord } from './page-tree'
-import {
-  isDict,
-  isName,
-  isRef,
-  type PdfRef,
-  PdfModel,
-  type PdfValue,
-} from './syntax'
-
+import { isDict, isName, isRef, type PdfRef, PdfModel, type PdfValue } from './syntax'
 
 const encoder = new TextEncoder()
 
@@ -42,8 +34,10 @@ function widgetPage(model: PdfModel, pages: PageRecord[], widget: AcroWidget): P
   return pages.find(({ record }) => {
     if (!isDict(record.value)) return false
     const annotations = model.resolve(record.value.entries.get('Annots'))
-    return Array.isArray(annotations)
-      && annotations.some((annotation) => isRef(annotation) && annotation.object === widget.ref!.object)
+    return (
+      Array.isArray(annotations) &&
+      annotations.some((annotation) => isRef(annotation) && annotation.object === widget.ref!.object)
+    )
   })
 }
 
@@ -52,9 +46,7 @@ function removeWidgetAnnotation(model: PdfModel, page: PageRecord, widget: AcroW
   const annotationsValue = page.record.value.entries.get('Annots')
   const annotations = model.resolve(annotationsValue)
   if (!Array.isArray(annotations)) return
-  const filtered = annotations.filter(
-    (annotation) => !isRef(annotation) || annotation.object !== widget.ref!.object,
-  )
+  const filtered = annotations.filter((annotation) => !isRef(annotation) || annotation.object !== widget.ref!.object)
   if (filtered.length === annotations.length) return
   if (isRef(annotationsValue)) {
     const record = model.record(annotationsValue)
@@ -73,13 +65,14 @@ function placement(model: PdfModel, widget: AcroWidget, appearance: PdfRef): str
   const appearanceDict = model.dict(appearance)
   const box = model.resolve(appearanceDict?.entries.get('BBox'))
   if (
-    !Array.isArray(rectangle)
-    || rectangle.length !== 4
-    || !rectangle.every((value) => typeof value === 'number')
-    || !Array.isArray(box)
-    || box.length !== 4
-    || !box.every((value) => typeof value === 'number')
-  ) return undefined
+    !Array.isArray(rectangle) ||
+    rectangle.length !== 4 ||
+    !rectangle.every((value) => typeof value === 'number') ||
+    !Array.isArray(box) ||
+    box.length !== 4 ||
+    !box.every((value) => typeof value === 'number')
+  )
+    return undefined
   const [left, bottom, right, top] = rectangle as number[]
   const [boxLeft, boxBottom, boxRight, boxTop] = box as number[]
   const boxWidth = boxRight! - boxLeft!

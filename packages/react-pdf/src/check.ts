@@ -63,10 +63,10 @@
  * enough to run on every save.
  */
 
-import { createElement, type ReactElement, type ReactNode } from "react";
-import { fromJsx } from "@takumi-rs/helpers/jsx";
-import { defaultFormatter } from "./formatter";
-import type { Form, LayerFormat } from "@asterdoc/types";
+import { createElement, type ReactElement, type ReactNode } from 'react'
+import { fromJsx } from '@takumi-rs/helpers/jsx'
+import { defaultFormatter } from './formatter'
+import type { Form, LayerFormat } from '@asterdoc/types'
 
 import {
   CheckModeProvider,
@@ -78,13 +78,13 @@ import {
   CompositeFieldPathError,
   UnknownFieldPathError,
   ArtifactFieldFormatError,
-} from "@asterdoc/react";
-import type { ReactLayerComponent } from "./layer";
-import { preparePdfTree } from "./tree";
-import type { PdfAdapterName } from "./adapter";
+} from '@asterdoc/react'
+import type { ReactLayerComponent } from './layer'
+import { preparePdfTree } from './tree'
+import type { PdfAdapterName } from './adapter'
 
 /** Data a check runs with when the caller has no sample to hand over. */
-const EMPTY_DATA: DocumentData = { fields: {}, parties: {} };
+const EMPTY_DATA: DocumentData = { fields: {}, parties: {} }
 
 export interface CheckCompositionOptions {
   /**
@@ -92,27 +92,27 @@ export interface CheckCompositionOptions {
    * is what `composition` is called with as a prop, the same as a layer's
    * renderer calls it.
    */
-  artifact: Form;
+  artifact: Form
   /** The composition, not yet built into an element. */
-  composition: ReactLayerComponent;
+  composition: ReactLayerComponent
   /** Sample data to render the composition with. Defaults to empty fields and parties. */
-  data?: DocumentData;
+  data?: DocumentData
   /**
    * Which adapter's rules to check the tree's classes against. Only `takumi`
    * carries a verified class vocabulary today: `chromium` prints through a real
    * browser and accepts whatever CSS the tree produces, so `unsupportedClasses`
    * is always empty for it. Defaults to `takumi`.
    */
-  adapter?: PdfAdapterName;
+  adapter?: PdfAdapterName
   /** The layer's `format`, which the composition's documents inherit as their presentation. */
-  presentation?: LayerFormat;
+  presentation?: LayerFormat
 }
 
 export interface CheckElementOptions {
   /** Which adapter's rules to check the tree's classes against. Defaults to `takumi`. */
-  adapter?: PdfAdapterName;
+  adapter?: PdfAdapterName
   /** The layer's `format`, which the element's documents inherit as their presentation. */
-  presentation?: LayerFormat;
+  presentation?: LayerFormat
 }
 
 /**
@@ -123,7 +123,7 @@ export interface CheckElementOptions {
  */
 export interface CompositionCheckResult {
   /** Classes outside the chosen adapter's verified vocabulary, in document order. */
-  unsupportedClasses: string[];
+  unsupportedClasses: string[]
   /**
    * `Field`/`Table` paths the artifact does not declare, any `Signature` or
    * `Party` role it does not declare (reported as `party:<role>`), any
@@ -140,17 +140,17 @@ export interface CompositionCheckResult {
    * malformed, or sets a key that changes none of the values the element
    * prints, is reported as `format:<path>`, with the path the element binds.
    */
-  unresolvedPaths: string[];
+  unresolvedPaths: string[]
   /** Image `src` values that are neither `data:` URIs nor inline SVG markup, in document order. */
-  missingImages: string[];
+  missingImages: string[]
 }
 
 function collectInto(paths: string[]): UnresolvedPathCollector {
   return {
     report(path: string) {
-      if (!paths.includes(path)) paths.push(path);
+      if (!paths.includes(path)) paths.push(path)
     },
-  };
+  }
 }
 
 /**
@@ -160,12 +160,10 @@ function collectInto(paths: string[]): UnresolvedPathCollector {
  * {@link checkElement} instead.
  *
  */
-export async function checkComposition(
-  options: CheckCompositionOptions
-): Promise<CompositionCheckResult> {
-  const { artifact, composition, data = EMPTY_DATA, adapter, presentation } = options;
-  const element = createElement(composition, { artifact, data });
-  return checkElement(element, { adapter, presentation });
+export async function checkComposition(options: CheckCompositionOptions): Promise<CompositionCheckResult> {
+  const { artifact, composition, data = EMPTY_DATA, adapter, presentation } = options
+  const element = createElement(composition, { artifact, data })
+  return checkElement(element, { adapter, presentation })
 }
 
 /**
@@ -180,11 +178,11 @@ export async function checkComposition(
  */
 export async function checkElement(
   element: ReactElement,
-  options: CheckElementOptions = {}
+  options: CheckElementOptions = {},
 ): Promise<CompositionCheckResult> {
-  const { adapter = "takumi", presentation } = options;
-  const unresolvedPaths: string[] = [];
-  const collector = collectInto(unresolvedPaths);
+  const { adapter = 'takumi', presentation } = options
+  const unresolvedPaths: string[] = []
+  const collector = collectInto(unresolvedPaths)
 
   // Partial mode, because a check runs against whatever sample data there is
   // and often against none. A def computed from fields the sample never set is
@@ -197,9 +195,9 @@ export async function checkElement(
     createElement(
       CheckModeProvider,
       { collector },
-      createElement(FormatterProvider, { formatter: defaultFormatter, presentation }, element)
-    )
-  );
+      createElement(FormatterProvider, { formatter: defaultFormatter, presentation }, element),
+    ),
+  )
 
   // Check mode means every `Field`/`Table`/`Signature` fault the tree carries,
   // and every value a `Totals` def or a `Field` formats, is collected above
@@ -209,34 +207,34 @@ export async function checkElement(
   // instruments — reported the same way rather than escaping uncaught. The
   // tree walk never completed in this fallback, so its class and image lists
   // are necessarily empty.
-  let node: Awaited<ReturnType<typeof fromJsx>>["node"];
+  let node: Awaited<ReturnType<typeof fromJsx>>['node']
   try {
-    ({ node } = await fromJsx(wrapped));
+    ;({ node } = await fromJsx(wrapped))
   } catch (error) {
     if (error instanceof UnknownFieldPathError || error instanceof CompositeFieldPathError) {
-      collector.report(error.path);
-      return { unsupportedClasses: [], unresolvedPaths, missingImages: [] };
+      collector.report(error.path)
+      return { unsupportedClasses: [], unresolvedPaths, missingImages: [] }
     }
     if (error instanceof ArtifactFieldFormatError) {
-      collector.report(error.path);
-      return { unsupportedClasses: [], unresolvedPaths, missingImages: [] };
+      collector.report(error.path)
+      return { unsupportedClasses: [], unresolvedPaths, missingImages: [] }
     }
     if (error instanceof ElementFormatError) {
-      collector.report(`format:${error.path}`);
-      return { unsupportedClasses: [], unresolvedPaths, missingImages: [] };
+      collector.report(`format:${error.path}`)
+      return { unsupportedClasses: [], unresolvedPaths, missingImages: [] }
     }
-    throw error;
+    throw error
   }
 
   // No image is ever supplied to a check: it never renders, so there is
   // nothing to embed and nothing an image's absence would block here. Every
   // `src` that is not self-contained is reported unconditionally; whether that
   // is a failure is the caller's call, not this function's (see module doc).
-  const prepared = preparePdfTree(node);
+  const prepared = preparePdfTree(node)
 
   return {
-    unsupportedClasses: adapter === "chromium" ? [] : prepared.unsupportedClasses,
+    unsupportedClasses: adapter === 'chromium' ? [] : prepared.unsupportedClasses,
     unresolvedPaths,
     missingImages: prepared.missingImages,
-  };
+  }
 }

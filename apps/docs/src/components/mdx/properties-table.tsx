@@ -1,42 +1,37 @@
 interface PropertyItem {
-  name: string;
-  type: string;
-  description: string;
-  isOptional?: boolean;
-  isMethod?: boolean;
+  name: string
+  type: string
+  description: string
+  isOptional?: boolean
+  isMethod?: boolean
 }
 
 interface PropertiesTableProps {
-  properties: PropertyItem[];
+  properties: PropertyItem[]
 }
 
 export const PropertiesTable = ({ properties }: PropertiesTableProps) => {
-  if (!properties || properties.length === 0) return null;
+  if (!properties || properties.length === 0) return null
 
-  const regularProperties = properties.filter((p) => !p.isMethod);
-  const methods = properties.filter((p) => p.isMethod);
+  const regularProperties = properties.filter((p) => !p.isMethod)
+  const methods = properties.filter((p) => p.isMethod)
 
   // If no methods, render with consistent container styling
   if (methods.length === 0) {
     return (
       <div className="border rounded-xl overflow-hidden divide-y divide-border/50 mb-8">
         {regularProperties.map((property) => (
-          <div
-            key={property.name}
-            className="text-sm px-4 py-3 hover:bg-muted/50 transition-colors"
-          >
+          <div key={property.name} className="text-sm px-4 py-3 hover:bg-muted/50 transition-colors">
             <div className="font-mono">
               <span className="font-semibold">{property.name}</span>
-              {property.isOptional ? "?" : ""}
+              {property.isOptional ? '?' : ''}
               <span className="text-muted-foreground">: {property.type}</span>
             </div>
-            <div className="text-foreground/80 mt-1">
-              {property.description}
-            </div>
+            <div className="text-foreground/80 mt-1">{property.description}</div>
           </div>
         ))}
       </div>
-    );
+    )
   }
 
   // If we have both properties and methods, use container structure
@@ -45,18 +40,13 @@ export const PropertiesTable = ({ properties }: PropertiesTableProps) => {
       {regularProperties.length > 0 && (
         <div className="divide-y divide-border/50">
           {regularProperties.map((property) => (
-            <div
-              key={property.name}
-              className="text-sm px-4 py-3 hover:bg-muted/50 transition-colors"
-            >
+            <div key={property.name} className="text-sm px-4 py-3 hover:bg-muted/50 transition-colors">
               <div className="font-mono">
                 <span className="font-semibold">{property.name}</span>
-                {property.isOptional ? "?" : ""}
+                {property.isOptional ? '?' : ''}
                 <span className="text-muted-foreground">: {property.type}</span>
               </div>
-              <div className="text-foreground/80 mt-1">
-                {property.description}
-              </div>
+              <div className="text-foreground/80 mt-1">{property.description}</div>
             </div>
           ))}
         </div>
@@ -71,24 +61,17 @@ export const PropertiesTable = ({ properties }: PropertiesTableProps) => {
           </div>
           <div className="divide-y divide-border/50">
             {methods.map((property) => (
-              <div
-                key={property.name}
-                className="text-sm px-4 py-3 hover:bg-muted/50 transition-colors"
-              >
+              <div key={property.name} className="text-sm px-4 py-3 hover:bg-muted/50 transition-colors">
                 <div className="font-mono">
                   <span className="font-semibold">{property.name}</span>
-                  <span className="text-muted-foreground">
-                    : {property.type}
-                  </span>
+                  <span className="text-muted-foreground">: {property.type}</span>
                 </div>
-                <div className="text-foreground/80 mt-1">
-                  {property.description}
-                </div>
+                <div className="text-foreground/80 mt-1">{property.description}</div>
               </div>
             ))}
           </div>
         </>
       )}
     </div>
-  );
-};
+  )
+}

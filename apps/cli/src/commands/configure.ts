@@ -152,7 +152,7 @@ export function createConfigureCommand(): Command {
       ]
 
       // Find current TTL in choices or default to custom
-      let ttlInitial = ttlChoices.findIndex(c => c.value === currentCacheTtl)
+      let ttlInitial = ttlChoices.findIndex((c) => c.value === currentCacheTtl)
       if (ttlInitial === -1) ttlInitial = 6 // Custom
 
       const { cacheTtlChoice } = await prompts({
@@ -234,13 +234,20 @@ export function createConfigureCommand(): Command {
       const cacheTtlChanged = cacheTtl !== currentCacheTtl
       const telemetryChanged = telemetryEnabled !== currentTelemetryEnabled
 
-      const formatValue = (value: string, changed: boolean) =>
-        changed ? kleur.green(value) : kleur.white(value)
+      const formatValue = (value: string, changed: boolean) => (changed ? kleur.green(value) : kleur.white(value))
 
-      console.log(`  Output format:     ${formatValue(output.toUpperCase(), outputChanged)}${outputChanged ? kleur.yellow(' (changed)') : ''}`)
-      console.log(`  Artifacts dir:     ${formatValue(artifactsDir.trim(), artifactsDirChanged)}${artifactsDirChanged ? kleur.yellow(' (changed)') : ''}`)
-      console.log(`  Cache TTL:         ${formatValue(formatTtl(cacheTtl), cacheTtlChanged)}${cacheTtlChanged ? kleur.yellow(' (changed)') : ''}`)
-      console.log(`  Telemetry:         ${formatValue(telemetryEnabled ? 'enabled' : 'disabled', telemetryChanged)}${telemetryChanged ? kleur.yellow(' (changed)') : ''}`)
+      console.log(
+        `  Output format:     ${formatValue(output.toUpperCase(), outputChanged)}${outputChanged ? kleur.yellow(' (changed)') : ''}`,
+      )
+      console.log(
+        `  Artifacts dir:     ${formatValue(artifactsDir.trim(), artifactsDirChanged)}${artifactsDirChanged ? kleur.yellow(' (changed)') : ''}`,
+      )
+      console.log(
+        `  Cache TTL:         ${formatValue(formatTtl(cacheTtl), cacheTtlChanged)}${cacheTtlChanged ? kleur.yellow(' (changed)') : ''}`,
+      )
+      console.log(
+        `  Telemetry:         ${formatValue(telemetryEnabled ? 'enabled' : 'disabled', telemetryChanged)}${telemetryChanged ? kleur.yellow(' (changed)') : ''}`,
+      )
       console.log()
 
       const anyChanged = outputChanged || artifactsDirChanged || cacheTtlChanged || telemetryChanged

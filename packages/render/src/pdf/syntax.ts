@@ -1,9 +1,19 @@
 import { byteString } from './text-string'
 import { appendPdfUpdate, collectRefs, writePdf } from './writer'
 
-export interface PdfName { kind: 'name'; value: string }
-export interface PdfRef { kind: 'ref'; object: number; generation: number }
-export interface PdfDict { kind: 'dict'; entries: Map<string, PdfValue> }
+export interface PdfName {
+  kind: 'name'
+  value: string
+}
+export interface PdfRef {
+  kind: 'ref'
+  object: number
+  generation: number
+}
+export interface PdfDict {
+  kind: 'dict'
+  entries: Map<string, PdfValue>
+}
 /**
  * A PDF object. A `string` is a byte string, one character per byte
  * (U+0000 to U+00FF); text entries are decoded and encoded with
@@ -18,7 +28,6 @@ export interface PdfObject {
   stream?: Uint8Array
 }
 
-
 export const isName = (value: PdfValue | undefined): value is PdfName =>
   Boolean(value && typeof value === 'object' && !Array.isArray(value) && value.kind === 'name')
 export const isRef = (value: PdfValue | undefined): value is PdfRef =>
@@ -32,7 +41,9 @@ class Parser {
     private position = 0,
   ) {}
 
-  get offset(): number { return this.position }
+  get offset(): number {
+    return this.position
+  }
 
   parse(): PdfValue {
     this.skip()
@@ -42,9 +53,18 @@ class Parser {
     if (char === '/') return this.name()
     if (char === '(') return this.literalString()
     if (char === '<') return this.hexString()
-    if (this.source.startsWith('true', this.position)) { this.position += 4; return true }
-    if (this.source.startsWith('false', this.position)) { this.position += 5; return false }
-    if (this.source.startsWith('null', this.position)) { this.position += 4; return null }
+    if (this.source.startsWith('true', this.position)) {
+      this.position += 4
+      return true
+    }
+    if (this.source.startsWith('false', this.position)) {
+      this.position += 5
+      return false
+    }
+    if (this.source.startsWith('null', this.position)) {
+      this.position += 4
+      return null
+    }
     return this.numberOrRef()
   }
 
@@ -83,8 +103,9 @@ class Parser {
     while (!this.atDelimiter()) this.position++
     return {
       kind: 'name',
-      value: this.source.slice(start, this.position).replace(/#([0-9a-f]{2})/gi, (_, hex: string) =>
-        String.fromCharCode(Number.parseInt(hex, 16))),
+      value: this.source
+        .slice(start, this.position)
+        .replace(/#([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16))),
     }
   }
 
@@ -104,7 +125,8 @@ class Parser {
           if (this.source[this.position] === '\n') this.position++
         } else if (/[0-7]/.test(escaped)) {
           let octal = escaped
-          while (octal.length < 3 && /[0-7]/.test(this.source[this.position] ?? '')) octal += this.source[this.position++]
+          while (octal.length < 3 && /[0-7]/.test(this.source[this.position] ?? ''))
+            octal += this.source[this.position++]
           result += String.fromCharCode(Number.parseInt(octal, 8) & 0xff)
         } else result += escaped
       } else if (char === '(') {
@@ -125,7 +147,8 @@ class Parser {
     let hex = this.source.slice(start, this.position++).replace(/\s/g, '')
     if (hex.length % 2 === 1) hex += '0'
     const bytes = new Uint8Array(hex.length / 2)
-    for (let index = 0; index < bytes.length; index++) bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16)
+    for (let index = 0; index < bytes.length; index++)
+      bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16)
     return byteString(bytes)
   }
 
@@ -246,7 +269,10 @@ function newestTrailer(
     if (isXrefStream(stream)) return stream
   }
   if (trailers.length > 0) return trailers.at(-1)!.dict
-  return [...objects.values()].map(({ value }) => value).filter(isXrefStream).at(-1)
+  return [...objects.values()]
+    .map(({ value }) => value)
+    .filter(isXrefStream)
+    .at(-1)
 }
 
 export class PdfModel {
@@ -315,8 +341,8 @@ export class PdfModel {
     // object streams are enciphered, and inflating them fails obscurely.
     const trailers = trailerDictionaries(source, bodies)
     if (
-      trailers.some(({ dict }) => dict.entries.has('Encrypt'))
-      || [...objects.values()].some(({ value }) => isXrefStream(value) && value.entries.has('Encrypt'))
+      trailers.some(({ dict }) => dict.entries.has('Encrypt')) ||
+      [...objects.values()].some(({ value }) => isXrefStream(value) && value.entries.has('Encrypt'))
     ) {
       throw new PdfEncryptedError()
     }

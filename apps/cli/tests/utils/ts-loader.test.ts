@@ -31,13 +31,17 @@ describe('JSX runtime problem', () => {
 
   it('names a tsconfig that sets no jsx', async () => {
     const file = await tsconfig('tsconfig.json', { compilerOptions: { strict: true } })
-    expect(jsxRuntimeProblem(notDefined, composition)?.message).toContain(`and ${file} does not set compilerOptions.jsx. Set it to "react-jsx" there`)
+    expect(jsxRuntimeProblem(notDefined, composition)?.message).toContain(
+      `and ${file} does not set compilerOptions.jsx. Set it to "react-jsx" there`,
+    )
   })
 
   it('names the classic jsx setting a tsconfig takes from the one it extends', async () => {
     await tsconfig('base.json', { compilerOptions: { jsx: 'react' } })
     const file = await tsconfig('tsconfig.json', { extends: './base.json' })
-    expect(jsxRuntimeProblem(notDefined, composition)?.message).toContain(`and ${file} sets compilerOptions.jsx to "react". Set it to "react-jsx" there`)
+    expect(jsxRuntimeProblem(notDefined, composition)?.message).toContain(
+      `and ${file} sets compilerOptions.jsx to "react". Set it to "react-jsx" there`,
+    )
   })
 
   it.each([

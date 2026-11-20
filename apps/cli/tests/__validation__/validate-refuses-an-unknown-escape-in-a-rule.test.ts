@@ -9,25 +9,40 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const write = (name: string, pattern: string): string => {
   const file = path.join(root, name)
-  writeFileSync(file, JSON.stringify({
-    $schema: 'https://schema.asterdoc.com/2026-11-10.json',
-    kind: 'form',
-    name: 'employer',
-    title: 'Employer',
-    version: '1.0.0',
-    fields: { ein: { type: 'text' } },
-    rules: { einShape: { expr: `isEmpty(fields.ein) or matches(fields.ein, '${pattern}')`, message: 'Write the EIN as 12-3456789' } },
-    tests: [
-      { name: 'digits pass', input: { fields: { ein: '12-3456789' } }, expect: { valid: true } },
-      { name: 'letters fail', input: { fields: { ein: 'dd-ddddddd' } }, expect: { valid: false, failures: ['einShape'] } },
-    ],
-  }))
+  writeFileSync(
+    file,
+    JSON.stringify({
+      $schema: 'https://schema.asterdoc.com/2026-11-10.json',
+      kind: 'form',
+      name: 'employer',
+      title: 'Employer',
+      version: '1.0.0',
+      fields: { ein: { type: 'text' } },
+      rules: {
+        einShape: {
+          expr: `isEmpty(fields.ein) or matches(fields.ein, '${pattern}')`,
+          message: 'Write the EIN as 12-3456789',
+        },
+      },
+      tests: [
+        { name: 'digits pass', input: { fields: { ein: '12-3456789' } }, expect: { valid: true } },
+        {
+          name: 'letters fail',
+          input: { fields: { ein: 'dd-ddddddd' } },
+          expect: { valid: false, failures: ['einShape'] },
+        },
+      ],
+    }),
+  )
   return file
 }
 
 describe('asterdoc validate and string escapes in a rule', () => {
   it('reports an unknown escape as an error at the rule', async () => {
-    const result = await runCli(['validate', write('one-backslash.json', String.raw`^\d\d-\d\d\d\d\d\d\d$`), '--json'], { cwd: root })
+    const result = await runCli(
+      ['validate', write('one-backslash.json', String.raw`^\d\d-\d\d\d\d\d\d\d$`), '--json'],
+      { cwd: root },
+    )
     expect(result.exitCode).toBe(1)
     const payload = JSON.parse(result.stdout)
     expect(payload.errors).toHaveLength(1)
@@ -41,10 +56,15 @@ describe('asterdoc validate and string escapes in a rule', () => {
     ['two backslashes', String.raw`^\\d\\d-\\d\\d\\d\\d\\d\\d\\d$`],
     ['a digit class', '^[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9][0-9]$'],
   ])('passes the digit tests with %s', async (name, pattern) => {
-    const result = await runCli(['validate', write(`${name.replaceAll(' ', '-')}.json`, pattern), '--json'], { cwd: root })
+    const result = await runCli(['validate', write(`${name.replaceAll(' ', '-')}.json`, pattern), '--json'], {
+      cwd: root,
+    })
     expect(result.exitCode).toBe(0)
     const payload = JSON.parse(result.stdout)
     expect(payload.errors).toEqual([])
-    expect(payload.tests).toEqual([{ name: 'digits pass', ok: true }, { name: 'letters fail', ok: true }])
+    expect(payload.tests).toEqual([
+      { name: 'digits pass', ok: true },
+      { name: 'letters fail', ok: true },
+    ])
   })
 })

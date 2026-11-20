@@ -18,9 +18,14 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const builtCli = path.resolve(__dirname, '../dist/index.js')
-const runRoot = '/private/tmp/claude-501/-Users-amuaddi-projects-asterdoc-workspace/3c3d0125-1acb-434a-8ef8-4b49600f0eae/scratchpad/val-seam-c/runs/seam-013'
+const runRoot =
+  '/private/tmp/claude-501/-Users-amuaddi-projects-asterdoc-workspace/3c3d0125-1acb-434a-8ef8-4b49600f0eae/scratchpad/val-seam-c/runs/seam-013'
 
-function runCli(args: string[], cwd: string, home: string): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+function runCli(
+  args: string[],
+  cwd: string,
+  home: string,
+): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [builtCli, ...args], {
       cwd,
@@ -47,7 +52,7 @@ function runCli(args: string[], cwd: string, home: string): Promise<{ stdout: st
 }
 
 describe('add and generate name TS exports from different sources', () => {
-  it('generate derives the export name from the filename, not the artifact\'s own `name` (unlike add)', async () => {
+  it("generate derives the export name from the filename, not the artifact's own `name` (unlike add)", async () => {
     const dir = path.join(runRoot, 'dir-' + Date.now())
     const home = path.join(dir, 'home')
     await fs.mkdir(home, { recursive: true })

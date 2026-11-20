@@ -60,16 +60,17 @@ export interface BlockNode {
 export type TemplateNode = TextNode | ValueNode | BlockNode
 
 /** Offsets to 1-based line and column, for one template source. */
-export function positionFinder(source: string, base: TemplatePosition = { line: 1, column: 1 }): (offset: number) => TemplatePosition {
+export function positionFinder(
+  source: string,
+  base: TemplatePosition = { line: 1, column: 1 },
+): (offset: number) => TemplatePosition {
   const lineStarts = [0]
   for (let index = 0; index < source.length; index++) if (source[index] === '\n') lineStarts.push(index + 1)
   return (offset) => {
     let line = 0
     while (line + 1 < lineStarts.length && lineStarts[line + 1]! <= offset) line++
     const column = offset - lineStarts[line]! + 1
-    return line === 0
-      ? { line: base.line, column: base.column + column - 1 }
-      : { line: base.line + line, column }
+    return line === 0 ? { line: base.line, column: base.column + column - 1 } : { line: base.line + line, column }
   }
 }
 
@@ -77,7 +78,11 @@ export function positionFinder(source: string, base: TemplatePosition = { line: 
 export function expressionSlot(source: string, position: TemplatePosition): ExpressionSlot {
   const trimmed = source.trim()
   if (trimmed === '') {
-    return { source: trimmed, position, problem: { code: 'syntax', message: 'The marker holds no expression.', expression: trimmed, position } }
+    return {
+      source: trimmed,
+      position,
+      problem: { code: 'syntax', message: 'The marker holds no expression.', expression: trimmed, position },
+    }
   }
   const { ast, errors } = parse(trimmed)
   if (ast) return { source: trimmed, ast, position }
@@ -121,12 +126,18 @@ const CLOSING_QUOTE: Readonly<Record<string, string>> = { '"': '"', "'": "'", '\
 const ESCAPES: Readonly<Record<string, string>> = { n: '\n', t: '\t', r: '\r' }
 
 class ModifierSyntaxError extends Error {
-  constructor(message: string, readonly offset: number) {
+  constructor(
+    message: string,
+    readonly offset: number,
+  ) {
     super(message)
   }
 }
 
-function parseModifierList(source: string, base: number): Array<{ key: string; value: ModifierLiteral; offset: number }> {
+function parseModifierList(
+  source: string,
+  base: number,
+): Array<{ key: string; value: ModifierLiteral; offset: number }> {
   const entries: Array<{ key: string; value: ModifierLiteral; offset: number }> = []
   let index = 0
   const skipSpace = () => {
@@ -187,7 +198,8 @@ function parseModifierList(source: string, base: number): Array<{ key: string; v
     entries.push({ key: key!, value: literal(key!), offset: base + offset })
     skipSpace()
     if (index >= source.length) return entries
-    if (source[index] !== ',') fail('Separate format modifiers with commas, such as locale="en-US", date.pattern="MM/DD/YYYY".')
+    if (source[index] !== ',')
+      fail('Separate format modifiers with commas, such as locale="en-US", date.pattern="MM/DD/YYYY".')
     index++
   }
 }
@@ -206,16 +218,29 @@ export function valueSlot(source: string, position: TemplatePosition): Expressio
   const whole = text.trim()
   const modifiers: FormatModifiers = { text: whole, entries: [], format: {} }
   try {
-    modifiers.entries = parseModifierList(text.slice(separator + 1), separator + 1)
-      .map(({ key, value, offset }) => ({ key, value, position: positionAt(offset) }))
+    modifiers.entries = parseModifierList(text.slice(separator + 1), separator + 1).map(({ key, value, offset }) => ({
+      key,
+      value,
+      position: positionAt(offset),
+    }))
   } catch (error) {
     if (!(error instanceof ModifierSyntaxError)) throw error
-    modifiers.problem = { code: 'syntax', message: error.message, expression: whole, position: positionAt(error.offset) }
+    modifiers.problem = {
+      code: 'syntax',
+      message: error.message,
+      expression: whole,
+      position: positionAt(error.offset),
+    }
     return { ...slot, modifiers }
   }
   const problem = modifierListProblem(modifiers.entries)
   if (problem) {
-    modifiers.problem = { code: 'format-modifier', message: problem.message, expression: whole, position: problem.entry.position }
+    modifiers.problem = {
+      code: 'format-modifier',
+      message: problem.message,
+      expression: whole,
+      position: problem.entry.position,
+    }
     return { ...slot, modifiers }
   }
   modifiers.format = modifierFormat(modifiers.entries)
@@ -223,7 +248,8 @@ export function valueSlot(source: string, position: TemplatePosition): Expressio
 }
 
 /** The rule a block marker with format modifiers breaks. */
-export const BLOCK_MODIFIER_RULE = 'A block marker takes no format modifiers; write them on a value placeholder, such as {{item.date | date.pattern="MM/DD/YYYY"}}.'
+export const BLOCK_MODIFIER_RULE =
+  'A block marker takes no format modifiers; write them on a value placeholder, such as {{item.date | date.pattern="MM/DD/YYYY"}}.'
 
 /**
  * Parse the expression of a block marker or DOCX control command. A block
@@ -233,7 +259,11 @@ export const BLOCK_MODIFIER_RULE = 'A block marker takes no format modifiers; wr
 export function blockSlot(source: string, position: TemplatePosition): ExpressionSlot {
   if (modifierSeparator(source) === -1) return expressionSlot(source, position)
   const trimmed = source.trim()
-  return { source: trimmed, position, problem: { code: 'markers', message: BLOCK_MODIFIER_RULE, expression: trimmed, position } }
+  return {
+    source: trimmed,
+    position,
+    problem: { code: 'markers', message: BLOCK_MODIFIER_RULE, expression: trimmed, position },
+  }
 }
 
 const TAG = /\{\{\{[\s\S]*?\}\}\}|\{\{[\s\S]*?\}\}/g
@@ -305,7 +335,8 @@ export function parseTemplate(template: string, base?: TemplatePosition): Templa
       const name = body.match(/^\S*/)?.[0] ?? ''
       const expression = body.slice(name.length)
       if (name === 'with') fail('{{#with}} is removed; write full paths, such as parties.tenant.name.', index)
-      if (name !== 'if' && name !== 'unless' && name !== 'each') fail(`Unsupported block {{#${name}}}; use {{#if}}, {{#unless}}, or {{#each}}.`, index)
+      if (name !== 'if' && name !== 'unless' && name !== 'each')
+        fail(`Unsupported block {{#${name}}}; use {{#if}}, {{#unless}}, or {{#each}}.`, index)
       const expressionOffset = innerOffset + 1 + name.length + (expression.length - expression.trimStart().length)
       const slot = blockSlot(expression, positionAt(expressionOffset))
       if (slot.problem?.code === 'markers') fail(slot.problem.message, index)
@@ -342,6 +373,7 @@ export function parseTemplate(template: string, base?: TemplatePosition): Templa
 
   if (cursor < template.length) pushText(template.slice(cursor))
   const open = stack.at(-1)
-  if (open) throw new TemplateError({ code: 'markers', message: `Unclosed block {{#${open.tag}}}`, position: open.position })
+  if (open)
+    throw new TemplateError({ code: 'markers', message: `Unclosed block {{#${open.tag}}}`, position: open.position })
   return root
 }

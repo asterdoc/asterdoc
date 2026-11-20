@@ -1,4 +1,4 @@
-import type { Resolver } from "@asterdoc/types";
+import type { Resolver } from '@asterdoc/types'
 /**
  * A scripted session driver.
  *
@@ -24,18 +24,18 @@ import {
   type ArtifactRuntime,
   type FormSession,
   type SessionPayload,
-} from "@asterdoc/sessions";
+} from '@asterdoc/sessions'
 
 /** Fixed instant every event in a scripted fill is stamped with. */
-export const SCRIPT_AT = "1970-01-01T00:00:00.000Z";
+export const SCRIPT_AT = '1970-01-01T00:00:00.000Z'
 
-const ACTOR = { kind: "user" } as const;
-const CLOCK = { now: () => SCRIPT_AT };
+const ACTOR = { kind: 'user' } as const
+const CLOCK = { now: () => SCRIPT_AT }
 
 /** What a script answers: a value per field path, and a party per role. */
 export interface FillScript {
-  fields: Record<string, unknown>;
-  parties: Record<string, unknown>;
+  fields: Record<string, unknown>
+  parties: Record<string, unknown>
 }
 
 /** A fresh, empty session for one artifact. */
@@ -46,19 +46,19 @@ export function emptySession(name: string): FormSession {
     artifactRef: { name },
     events: [],
     createdAt: SCRIPT_AT,
-  };
+  }
 }
 
 /** The engine's runtime over a raw artifact definition. */
 export async function runtimeFor(spec: unknown, resolver?: Resolver): Promise<ArtifactRuntime> {
-  return await createAsterdocRuntime(spec as Record<string, unknown>, resolver ? { resolver } : {});
+  return await createAsterdocRuntime(spec as Record<string, unknown>, resolver ? { resolver } : {})
 }
 
 /** What one step of a fill did. */
 export interface FillStep {
-  session: FormSession;
+  session: FormSession
   /** The field path answered, `party:<role>` for a party, `skip:<path>` for a skip. */
-  did: string;
+  did: string
 }
 
 /**
@@ -69,72 +69,67 @@ export interface FillStep {
  * whose own values do not validate is a broken script, and swallowing that
  * would make a fill look complete when it is not.
  */
-export function fillStep(
-  session: FormSession,
-  runtime: ArtifactRuntime,
-  script: FillScript
-): FillStep | null {
-  const view = deriveView(session, runtime);
+export function fillStep(session: FormSession, runtime: ArtifactRuntime, script: FillScript): FillStep | null {
+  const view = deriveView(session, runtime)
 
   if (view.next) {
-    const path = view.next.fieldPath;
-    const value = script.fields[path];
+    const path = view.next.fieldPath
+    const value = script.fields[path]
     if (value === undefined && !view.next.required) {
-      const skipped = execute(session, runtime, { kind: "skip", fieldPath: path }, ACTOR, CLOCK);
-      if (!skipped.ok) throw new Error(`cannot skip "${path}": ${skipped.reason}`);
-      return { session: skipped.session, did: `skip:${path}` };
+      const skipped = execute(session, runtime, { kind: 'skip', fieldPath: path }, ACTOR, CLOCK)
+      if (!skipped.ok) throw new Error(`cannot skip "${path}": ${skipped.reason}`)
+      return { session: skipped.session, did: `skip:${path}` }
     }
-    const answered = execute(
-      session,
-      runtime,
-      { kind: "answer", fieldPath: path, value, source: "user" },
-      ACTOR,
-      CLOCK
-    );
-    if (!answered.ok) throw new Error(`the script's "${path}" was rejected: ${answered.reason}`);
-    return { session: answered.session, did: path };
+    const answered = execute(session, runtime, { kind: 'answer', fieldPath: path, value, source: 'user' }, ACTOR, CLOCK)
+    if (!answered.ok) throw new Error(`the script's "${path}" was rejected: ${answered.reason}`)
+    return { session: answered.session, did: path }
   }
 
   if (view.nextParty) {
-    const role = view.nextParty.roleId;
+    const role = view.nextParty.roleId
     const answered = execute(
       session,
       runtime,
-      { kind: "answerParty", roleId: role, value: script.parties[role], source: "user" },
+      { kind: 'answerParty', roleId: role, value: script.parties[role], source: 'user' },
       ACTOR,
-      CLOCK
-    );
-    if (!answered.ok) throw new Error(`the script's "${role}" party was rejected: ${answered.reason}`);
-    return { session: answered.session, did: `party:${role}` };
+      CLOCK,
+    )
+    if (!answered.ok) throw new Error(`the script's "${role}" party was rejected: ${answered.reason}`)
+    return { session: answered.session, did: `party:${role}` }
   }
 
-  return null;
+  return null
 }
 
 /** What a completed scripted fill produced. */
 export interface FilledSession {
-  session: FormSession;
-  runtime: ArtifactRuntime;
+  session: FormSession
+  runtime: ArtifactRuntime
   /** What the fill did, in order, so a test can assert what was asked for. */
-  order: string[];
+  order: string[]
   /** Everything answered, in the artifact's own shape. */
-  payload: SessionPayload;
+  payload: SessionPayload
 }
 
 /** Runs a script to the end of the fill. */
-export async function fillBySession(name: string, spec: unknown, script: FillScript, resolver?: Resolver): Promise<FilledSession> {
-  const runtime = await runtimeFor(spec, resolver);
-  let session = emptySession(name);
-  const order: string[] = [];
+export async function fillBySession(
+  name: string,
+  spec: unknown,
+  script: FillScript,
+  resolver?: Resolver,
+): Promise<FilledSession> {
+  const runtime = await runtimeFor(spec, resolver)
+  let session = emptySession(name)
+  const order: string[] = []
 
   for (let step = 0; step < 200; step++) {
-    const done = fillStep(session, runtime, script);
+    const done = fillStep(session, runtime, script)
     if (!done) {
-      return { session, runtime, order, payload: sessionPayload(project(session.events), runtime) };
+      return { session, runtime, order, payload: sessionPayload(project(session.events), runtime) }
     }
-    session = done.session;
-    order.push(done.did);
+    session = done.session
+    order.push(done.did)
   }
 
-  throw new Error(`the fill of "${name}" did not settle in 200 steps`);
+  throw new Error(`the fill of "${name}" did not settle in 200 steps`)
 }

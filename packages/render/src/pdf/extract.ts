@@ -42,7 +42,9 @@ export class UnknownMarkerError extends Error {
     const names = markers
       .map((marker) => `page ${marker.page} signer ${marker.signerIndex} field type ${marker.fieldType}`)
       .join(', ')
-    super(`PDF contains ${markers.length} marker${markers.length === 1 ? '' : 's'} with an unknown field type: ${names}`)
+    super(
+      `PDF contains ${markers.length} marker${markers.length === 1 ? '' : 's'} with an unknown field type: ${names}`,
+    )
     this.name = 'UnknownMarkerError'
   }
 }
@@ -53,7 +55,6 @@ interface Position {
   width: number
   height: number
 }
-
 
 /**
  * Locate the run containing the encoding start, then size the field from the
@@ -157,7 +158,6 @@ export function fieldsFromPageRuns(pages: PageTextRuns[]): ExtractedField[] {
   if (unknown.length > 0) throw new UnknownMarkerError(unknown)
   return fields
 }
-
 
 /** Positioned, merged text runs for one page, with its geometry. */
 export interface PageTextRuns {

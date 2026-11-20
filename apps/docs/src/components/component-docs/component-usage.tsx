@@ -1,10 +1,10 @@
-import { getPropsTable, getUsageSnippet } from "@/lib/component-registry-content";
-import { ComponentPropsTable } from "./component-props-table";
-import { RegistryCodeBlock } from "./registry-code-block";
+import { getPropsTable, getUsageSnippet } from '@/lib/component-registry-content'
+import { ComponentPropsTable } from './component-props-table'
+import { RegistryCodeBlock } from './registry-code-block'
 
 export interface ComponentUsageProps {
   /** Registry name of the component, e.g. "field". */
-  name: string;
+  name: string
 }
 
 /**
@@ -15,12 +15,12 @@ export interface ComponentUsageProps {
  * derived mechanically — see `getUsageSnippet` and `getPropsTable`.
  */
 export function ComponentUsage({ name }: ComponentUsageProps) {
-  const code = getUsageSnippet(name);
-  const props = getPropsTable(name);
+  const code = getUsageSnippet(name)
+  const props = getPropsTable(name)
   return (
     <div className="flex flex-col gap-4">
       <RegistryCodeBlock lang="tsx" code={code} />
       <ComponentPropsTable props={props} />
     </div>
-  );
+  )
 }

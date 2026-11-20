@@ -100,7 +100,9 @@ describe('Logic Concept', () => {
       const filled1 = (await a.form.load(form)).fill({ fields: { age: 15, drivingLicense: '', parentConsent: true } })
       expect(filled1.getField('age')).toBe(15)
 
-      const filled2 = (await a.form.load(form)).fill({ fields: { age: 21, drivingLicense: 'A-12345', parentConsent: false } })
+      const filled2 = (await a.form.load(form)).fill({
+        fields: { age: 21, drivingLicense: 'A-12345', parentConsent: false },
+      })
       expect(filled2.getField('age')).toBe(21)
     })
   })
@@ -118,13 +120,19 @@ describe('Logic Concept', () => {
         cardNumber: { type: 'text' },
       })
       .rules({
-        routingNumber: { expr: 'length(fields.routingNumber) == 9 and weightedMod(fields.routingNumber, [3, 7, 1], 10) == 0', message: 'Enter a valid routing number' },
+        routingNumber: {
+          expr: 'length(fields.routingNumber) == 9 and weightedMod(fields.routingNumber, [3, 7, 1], 10) == 0',
+          message: 'Enter a valid routing number',
+        },
         cardNumber: { expr: "checkDigit(fields.cardNumber, 'luhn')", message: 'Enter a valid card number' },
       })
       .build()
 
     const failedRules = async (fields: Record<string, string>) =>
-      (await a.form.load(payment)).fill({ fields }).validateRules().errors.map((error) => error.ruleId)
+      (await a.form.load(payment))
+        .fill({ fields })
+        .validateRules()
+        .errors.map((error) => error.ruleId)
 
     test('passes the documented rules for valid numbers', async () => {
       expect(validate((await a.form.load(payment)).toJSON())).not.toHaveProperty('issues')
@@ -132,8 +140,14 @@ describe('Logic Concept', () => {
     })
 
     test('fails them for wrong check digits and for separators', async () => {
-      expect(await failedRules({ routingNumber: '123456789', cardNumber: '4111111111111112' })).toEqual(['routingNumber', 'cardNumber'])
-      expect(await failedRules({ routingNumber: '021-000-021', cardNumber: '4111 1111 1111 1111' })).toEqual(['routingNumber', 'cardNumber'])
+      expect(await failedRules({ routingNumber: '123456789', cardNumber: '4111111111111112' })).toEqual([
+        'routingNumber',
+        'cardNumber',
+      ])
+      expect(await failedRules({ routingNumber: '021-000-021', cardNumber: '4111 1111 1111 1111' })).toEqual([
+        'routingNumber',
+        'cardNumber',
+      ])
       expect(await failedRules({ routingNumber: '0', cardNumber: '4111111111111111' })).toEqual(['routingNumber'])
       expect(await failedRules({ routingNumber: '11', cardNumber: '4111111111111111' })).toEqual(['routingNumber'])
     })
@@ -143,10 +157,22 @@ describe('Logic Concept', () => {
         .form()
         .name('iban')
         .fields({ iban: { type: 'text' } })
-        .rules({ iban: { expr: "checkDigit(substring(fields.iban, 4) + substring(fields.iban, 0, 4), 'mod97-10')", message: 'Check the IBAN' } })
+        .rules({
+          iban: {
+            expr: "checkDigit(substring(fields.iban, 4) + substring(fields.iban, 0, 4), 'mod97-10')",
+            message: 'Check the IBAN',
+          },
+        })
         .build()
-      expect((await a.form.load(iban)).fill({ fields: { iban: 'GB82WEST12345698765432' } }).validateRules().errors).toEqual([])
-      expect((await a.form.load(iban)).fill({ fields: { iban: 'GB82WEST12345698765431' } }).validateRules().errors.map((error) => error.ruleId)).toEqual(['iban'])
+      expect(
+        (await a.form.load(iban)).fill({ fields: { iban: 'GB82WEST12345698765432' } }).validateRules().errors,
+      ).toEqual([])
+      expect(
+        (await a.form.load(iban))
+          .fill({ fields: { iban: 'GB82WEST12345698765431' } })
+          .validateRules()
+          .errors.map((error) => error.ruleId),
+      ).toEqual(['iban'])
     })
 
     test('refuses an unknown algorithm name at authoring time', async () => {
@@ -248,11 +274,7 @@ describe('Logic Concept', () => {
         hasPets: { type: 'boolean', label: 'Do you have pets?' },
       })
       .annexes({
-        petPhoto: a
-          .annex()
-          .title('Pet Photo')
-          .visible('fields.hasPets')
-          .required('fields.hasPets'),
+        petPhoto: a.annex().title('Pet Photo').visible('fields.hasPets').required('fields.hasPets'),
       })
       .build()
 
@@ -263,7 +285,9 @@ describe('Logic Concept', () => {
 
     test('fields.<id> annex gate drives annex visibility', async () => {
       expect(fieldState((await a.form.load(form)).fill({ fields: { hasPets: true } }), 'petPhoto')?.visible).toBe(true)
-      expect(fieldState((await a.form.load(form)).fill({ fields: { hasPets: false } }), 'petPhoto')?.visible).toBe(false)
+      expect(fieldState((await a.form.load(form)).fill({ fields: { hasPets: false } }), 'petPhoto')?.visible).toBe(
+        false,
+      )
     })
   })
 })

@@ -9,17 +9,26 @@ import { describe, expect, it } from 'vitest'
 import { FormFieldSchema } from '../src/zod'
 
 describe('Multiselect defaults and option values are checked', () => {
-	it('rejects a multiselect default outside its options', () => {
-		const r = FormFieldSchema.safeParse({ type: 'multiselect', enum: [{ value: 'a' }, { value: 'b' }], default: ['zzz'] })
-		expect(r.success).toBe(false)
-	})
+  it('rejects a multiselect default outside its options', () => {
+    const r = FormFieldSchema.safeParse({
+      type: 'multiselect',
+      enum: [{ value: 'a' }, { value: 'b' }],
+      default: ['zzz'],
+    })
+    expect(r.success).toBe(false)
+  })
 
-	it('rejects duplicate option values', () => {
-		expect(FormFieldSchema.safeParse({ type: 'multiselect', enum: [{ value: 'a' }, { value: 'a' }] }).success).toBe(false)
-		expect(FormFieldSchema.safeParse({ type: 'enum', enum: [{ value: 'a' }, { value: 'a' }] }).success).toBe(false)
-	})
+  it('rejects duplicate option values', () => {
+    expect(FormFieldSchema.safeParse({ type: 'multiselect', enum: [{ value: 'a' }, { value: 'a' }] }).success).toBe(
+      false,
+    )
+    expect(FormFieldSchema.safeParse({ type: 'enum', enum: [{ value: 'a' }, { value: 'a' }] }).success).toBe(false)
+  })
 
-	it('accepts a valid multiselect default', () => {
-		expect(FormFieldSchema.safeParse({ type: 'multiselect', enum: [{ value: 'a' }, { value: 'b' }], default: ['b'] }).success).toBe(true)
-	})
+  it('accepts a valid multiselect default', () => {
+    expect(
+      FormFieldSchema.safeParse({ type: 'multiselect', enum: [{ value: 'a' }, { value: 'b' }], default: ['b'] })
+        .success,
+    ).toBe(true)
+  })
 })

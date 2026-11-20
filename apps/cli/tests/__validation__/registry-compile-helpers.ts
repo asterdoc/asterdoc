@@ -27,9 +27,12 @@ export async function makeCompileFixture(): Promise<string> {
   await writeFile(path.join(forms, 'w9.yaml'), SOURCE_YAML)
   await writeFile(path.join(forms, 'w9.md'), '# Layer\n')
   await writeFile(path.join(forms, 'instr.md'), '# Instructions\n')
-  await writeFile(path.join(root, 'registry.config.json'), JSON.stringify({
-    name: 'test',
-    sources: ['forms/w9.yaml'],
-  }))
+  await writeFile(
+    path.join(root, 'registry.config.json'),
+    JSON.stringify({
+      name: 'test',
+      sources: ['forms/w9.yaml'],
+    }),
+  )
   return root
 }

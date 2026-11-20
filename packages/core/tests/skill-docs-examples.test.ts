@@ -83,7 +83,9 @@ function problems(example: JsonExample): string[] {
     return result.success ? [] : result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)
   }
   const result = validate(check.artifact)
-  return result.issues ? result.issues.map((issue) => `${(issue.path ?? []).map(String).join('.')}: ${issue.message}`) : []
+  return result.issues
+    ? result.issues.map((issue) => `${(issue.path ?? []).map(String).join('.')}: ${issue.message}`)
+    : []
 }
 
 describe('skill docs: JSON examples', () => {
@@ -99,9 +101,12 @@ describe('skill docs: JSON examples', () => {
     expect(unlabeled.map((example) => example.location)).toEqual([])
   })
 
-  it.each(labeled.map((example) => [example.location, example] as const))('%s passes full validation', (_location, example) => {
-    expect(problems(example)).toEqual([])
-  })
+  it.each(labeled.map((example) => [example.location, example] as const))(
+    '%s passes full validation',
+    (_location, example) => {
+      expect(problems(example)).toEqual([])
+    },
+  )
 })
 
 describe('skill docs: the example check itself', () => {

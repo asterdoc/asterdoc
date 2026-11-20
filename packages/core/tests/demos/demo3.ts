@@ -71,13 +71,7 @@ const f3 = a
     isAdult: { type: 'boolean', value: 'fields.age >= 18' },
   })
   .fields({
-    age: a.field
-      .number()
-      .label('Age')
-      .description('The age of the pet')
-      .required(true)
-      .min(0)
-      .max(100),
+    age: a.field.number().label('Age').description('The age of the pet').required(true).min(0).max(100),
   })
   .build()
 console.log(f3)

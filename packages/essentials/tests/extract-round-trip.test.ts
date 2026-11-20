@@ -22,10 +22,20 @@ type Spec = {
   layers?: Record<string, { mimeType?: string; bindings?: Record<string, string> }>
 }
 
-const address = { line1: '1 Main St', line2: 'Suite 2', locality: 'Springfield', region: 'IL', postalCode: '62704', country: 'US' }
+const address = {
+  line1: '1 Main St',
+  line2: 'Suite 2',
+  locality: 'Springfield',
+  region: 'IL',
+  postalCode: '62704',
+  country: 'US',
+}
 
 function segments(path: string): string[] {
-  return path.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean)
+  return path
+    .replace(/\[(\d+)\]/g, '.$1')
+    .split('.')
+    .filter(Boolean)
 }
 
 /**
@@ -34,13 +44,20 @@ function segments(path: string): string[] {
  * an invalid value the form would never accept.
  */
 function patterned(pattern: string, seed: number): string {
-  const first = pattern.replace(/^\^\(?/, '').replace(/\)?\$$/, '').split('|')[0]!
+  const first = pattern
+    .replace(/^\^\(?/, '')
+    .replace(/\)?\$$/, '')
+    .split('|')[0]!
   const digit = (index: number) => String((seed + index) % 10)
   let index = 0
   const value = first
-    .replace(/\\d\{(\d+)\}/g, (_, count: string) => Array.from({ length: Number(count) }, () => digit(index++)).join(''))
+    .replace(/\\d\{(\d+)\}/g, (_, count: string) =>
+      Array.from({ length: Number(count) }, () => digit(index++)).join(''),
+    )
     .replace(/\[A-Za-z0-9\]\+/g, `A${seed}B`)
-    .replace(/\[A-Z\]\{(\d+)\}/g, (_, count: string) => Array.from({ length: Number(count) }, () => String.fromCharCode(65 + (seed + index++) % 26)).join(''))
+    .replace(/\[A-Z\]\{(\d+)\}/g, (_, count: string) =>
+      Array.from({ length: Number(count) }, () => String.fromCharCode(65 + ((seed + index++) % 26))).join(''),
+    )
     .replace(/-\?/g, '-')
   if (!new RegExp(pattern).test(value)) throw new Error(`No sample for pattern ${pattern}`)
   return value
@@ -49,16 +66,26 @@ function patterned(pattern: string, seed: number): string {
 /** A value of the field's type that the fill path can write and extraction can read. */
 function sample(field: FormField, seed: number): unknown {
   switch (field.type) {
-    case 'text': return field.pattern ? patterned(field.pattern, seed) : `Value ${seed}`
-    case 'email': return `person${seed}@example.com`
-    case 'boolean': return true
-    case 'number': return 1000 + seed
-    case 'money': return { amount: 1234.5 + seed, currency: 'USD' }
-    case 'date': return `2024-03-${String((seed % 27) + 1).padStart(2, '0')}`
-    case 'phone': return { number: `+1555010${String(seed % 10000).padStart(4, '0')}` }
-    case 'address': return address
-    case 'enum': return field.enum[seed % field.enum.length]!.value
-    default: throw new Error(`No sample for ${field.type}`)
+    case 'text':
+      return field.pattern ? patterned(field.pattern, seed) : `Value ${seed}`
+    case 'email':
+      return `person${seed}@example.com`
+    case 'boolean':
+      return true
+    case 'number':
+      return 1000 + seed
+    case 'money':
+      return { amount: 1234.5 + seed, currency: 'USD' }
+    case 'date':
+      return `2024-03-${String((seed % 27) + 1).padStart(2, '0')}`
+    case 'phone':
+      return { number: `+1555010${String(seed % 10000).padStart(4, '0')}` }
+    case 'address':
+      return address
+    case 'enum':
+      return field.enum[seed % field.enum.length]!.value
+    default:
+      throw new Error(`No sample for ${field.type}`)
   }
 }
 
@@ -89,9 +116,12 @@ function plan(spec: Spec, bindings: Record<string, string>): Plan {
   const bound = Object.values(bindings).join(',')
   for (const [role, definition] of Object.entries(spec.parties ?? {})) {
     const asOrganization = bound.includes(`parties.${role}.legalName`)
-    parties[role] = (definition.max ?? 1) > 1
-      ? Array.from({ length: definition.max! }, (_, index) => party(definition.partyType, `${role}-${index}`, asOrganization))
-      : party(definition.partyType, `${role}-0`, asOrganization)
+    parties[role] =
+      (definition.max ?? 1) > 1
+        ? Array.from({ length: definition.max! }, (_, index) =>
+            party(definition.partyType, `${role}-${index}`, asOrganization),
+          )
+        : party(definition.partyType, `${role}-0`, asOrganization)
   }
 
   for (const binding of Object.values(bindings)) {
@@ -111,9 +141,10 @@ function plan(spec: Spec, bindings: Record<string, string>): Plan {
       if (!(root! in fields)) {
         const parts = splitParts.get(root!)
         seed += 1
-        fields[root!] = parts && field.type === 'text' && !field.pattern
-          ? Array.from({ length: parts }, (_, index) => `${seed}${index}`).join('-')
-          : sample(field, seed)
+        fields[root!] =
+          parts && field.type === 'text' && !field.pattern
+            ? Array.from({ length: parts }, (_, index) => `${seed}${index}`).join('-')
+            : sample(field, seed)
       }
       value = fields[root!]
     }
@@ -146,7 +177,7 @@ function valueIn(data: { fields: Record<string, unknown>; parties?: Record<strin
 
 /** Fill the form with every sampled value; a value its PDF field cannot hold fails the test. */
 async function fill(form: Loaded, layer: string, planned: Plan): Promise<Uint8Array> {
-  return await form.render({ layer, data: planned.data } as never) as Uint8Array
+  return (await form.render({ layer, data: planned.data } as never)) as Uint8Array
 }
 
 const pdfLayers = (form: EssentialsForm) =>
@@ -182,9 +213,14 @@ describe('extracted data through the normal fill path', () => {
   const taxpayer = { id: 'taxpayer-0', name: 'Jane Q Public', firstName: 'Jane', lastName: 'Public' }
 
   it('fills cleanly and reports the required values the PDF did not hold as missing', async () => {
-    const pdf = await (await loadW9()).render({
-      data: { fields: { taxClassification: 'individual_or_sole_proprietor', ssn: '123-45-6789' }, parties: { taxpayer } },
-    }) as Uint8Array
+    const pdf = (await (
+      await loadW9()
+    ).render({
+      data: {
+        fields: { taxClassification: 'individual_or_sole_proprietor', ssn: '123-45-6789' },
+        parties: { taxpayer },
+      },
+    })) as Uint8Array
     const { data } = await (await loadW9()).extract(pdf)
 
     expect(data.fields).toEqual({ taxClassification: 'individual_or_sole_proprietor', ssn: '123-45-6789' })
@@ -196,16 +232,23 @@ describe('extracted data through the normal fill path', () => {
   })
 
   it('names the address parts a joined box kept from being recovered', async () => {
-    const pdf = await (await loadW9()).render({
-      data: { fields: { taxClassification: 'individual_or_sole_proprietor', ssn: '123-45-6789', mailingAddress: address }, parties: { taxpayer } },
-    }) as Uint8Array
+    const pdf = (await (
+      await loadW9()
+    ).render({
+      data: {
+        fields: { taxClassification: 'individual_or_sole_proprietor', ssn: '123-45-6789', mailingAddress: address },
+        parties: { taxpayer },
+      },
+    })) as Uint8Array
     const { data } = await (await loadW9()).extract(pdf)
 
     expect(data.fields.mailingAddress).toEqual({ line1: '1 Main St' })
     const filled = (await loadW9()).safeFill(data as never)
     expect(filled.success).toBe(false)
     if (filled.success) return
-    expect((filled.error as unknown as { errors: Array<{ field: string }> }).errors.map((error) => error.field)).toEqual([
+    expect(
+      (filled.error as unknown as { errors: Array<{ field: string }> }).errors.map((error) => error.field),
+    ).toEqual([
       'fields.mailingAddress.locality',
       'fields.mailingAddress.region',
       'fields.mailingAddress.postalCode',
@@ -217,7 +260,7 @@ describe('extracted data through the normal fill path', () => {
 describe('layer selection on essentials forms', () => {
   it('requires a layer name on a form with several PDF copies', async () => {
     const nec = await f1099NEC.load()
-    const pdf = await nec.render({ layer: 'pdfCopyB', data: { fields: {} } }) as Uint8Array
+    const pdf = (await nec.render({ layer: 'pdfCopyB', data: { fields: {} } })) as Uint8Array
     const error = await nec.extract(pdf).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(PdfExtractionError)
     expect(error).toMatchObject({ code: 'layer_required', message: expect.stringContaining('pdfCopyB') })

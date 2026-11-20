@@ -12,12 +12,7 @@ describe('BundleInstance', () => {
   // Test Fixtures
   // ============================================================================
 
-  const createMinimalBundle = () =>
-    bundle()
-      .name('minimal-bundle')
-      .version('1.0.0')
-      .title('Minimal Bundle')
-      .build()
+  const createMinimalBundle = () => bundle().name('minimal-bundle').version('1.0.0').title('Minimal Bundle').build()
 
   const createBundleWithContents = () =>
     bundle()
@@ -35,7 +30,7 @@ describe('BundleInstance', () => {
           .version('1.0.0')
           .title('Main Document')
           .inlineLayer('default', { mimeType: 'text/plain', text: 'Hello' })
-          .build()
+          .build(),
       )
       .registry('external-form', '@org/forms/external-form', 'isActive')
       .path('local-doc', '/path/to/doc.yaml')
@@ -120,17 +115,16 @@ describe('BundleInstance', () => {
 
   describe('rendering', () => {
     const createRenderableBundle = async () => {
-      const formInstance = await form.load(form()
-        .name('greeting-form')
-        .fields({ name: { type: 'text', required: true } })
-        .inlineLayer('default', { mimeType: 'text/plain', text: 'Hello, {{fields.name}}!' })
-        .defaultLayer('default')
-        .build())
+      const formInstance = await form.load(
+        form()
+          .name('greeting-form')
+          .fields({ name: { type: 'text', required: true } })
+          .inlineLayer('default', { mimeType: 'text/plain', text: 'Hello, {{fields.name}}!' })
+          .defaultLayer('default')
+          .build(),
+      )
 
-      const bundleInstance = bundle()
-        .name('greeting-bundle')
-        .inline('greeting', formInstance)
-        .build()
+      const bundleInstance = bundle().name('greeting-bundle').inline('greeting', formInstance).build()
 
       return {
         bundleInstance,
@@ -139,7 +133,7 @@ describe('BundleInstance', () => {
     }
 
     test('assembles supported layers without a renderer registry', async () => {
-      const { bundleInstance, filledForm } = (await createRenderableBundle())
+      const { bundleInstance, filledForm } = await createRenderableBundle()
 
       const assembled = await bundleInstance.assemble({
         contents: { greeting: filledForm },
@@ -149,7 +143,7 @@ describe('BundleInstance', () => {
     })
 
     test('runtime bundles render supported layers without options', async () => {
-      const { bundleInstance, filledForm } = (await createRenderableBundle())
+      const { bundleInstance, filledForm } = await createRenderableBundle()
 
       const rendered = await bundleInstance.prepare({ greeting: filledForm }).render()
 
@@ -157,7 +151,7 @@ describe('BundleInstance', () => {
     })
 
     test('uses an explicit MIME renderer as an override', async () => {
-      const { bundleInstance, filledForm } = (await createRenderableBundle())
+      const { bundleInstance, filledForm } = await createRenderableBundle()
 
       const assembled = await bundleInstance.assemble({
         contents: { greeting: filledForm },
@@ -175,7 +169,7 @@ describe('BundleInstance', () => {
     })
 
     test('render and assemble name a plain-text part the same way', async () => {
-      const { bundleInstance, filledForm } = (await createRenderableBundle())
+      const { bundleInstance, filledForm } = await createRenderableBundle()
 
       const rendered = await bundleInstance.prepare({ greeting: filledForm }).render()
       const assembled = await bundleInstance.assemble({ contents: { greeting: filledForm } })
@@ -189,14 +183,16 @@ describe('BundleInstance', () => {
       const renderers = {
         'text/tsx': { id: 'stub', render: () => pdf } as AsterdocRenderer<RendererLayer, Uint8Array>,
       }
-      const composed = await form.load(form()
-        .name('composed')
-        .version('1.0.0')
-        .title('Composed')
-        .fields({ amount: { type: 'number', label: 'Amount', required: true } })
-        .fileLayer('composition', { mimeType: 'text/tsx', path: 'composed.tsx' })
-        .defaultLayer('composition')
-        .build())
+      const composed = await form.load(
+        form()
+          .name('composed')
+          .version('1.0.0')
+          .title('Composed')
+          .fields({ amount: { type: 'number', label: 'Amount', required: true } })
+          .fileLayer('composition', { mimeType: 'text/tsx', path: 'composed.tsx' })
+          .defaultLayer('composition')
+          .build(),
+      )
       const bundleInstance = bundle().name('composed-bundle').inline('composition', composed).build()
       const filled = composed.fill({ fields: { amount: 1 } })
 
@@ -338,10 +334,7 @@ describe('BundleInstance', () => {
         .name('test')
         .version('1.0.0')
         .title('Test')
-        .inline(
-          'doc',
-          document().name('doc').version('1.0.0').title('Doc').build()
-        )
+        .inline('doc', document().name('doc').version('1.0.0').title('Doc').build())
         .build()
 
       expect(instance.contents).toHaveLength(1)
@@ -354,11 +347,7 @@ describe('BundleInstance', () => {
         .name('test')
         .version('1.0.0')
         .title('Test')
-        .inline(
-          'doc',
-          document().name('doc').version('1.0.0').title('Doc').build(),
-          'showDoc'
-        )
+        .inline('doc', document().name('doc').version('1.0.0').title('Doc').build(), 'showDoc')
         .build()
 
       expect((instance.contents[0] as any)?.include).toBe('showDoc')
@@ -366,12 +355,7 @@ describe('BundleInstance', () => {
     })
 
     test('registry() adds registry reference', () => {
-      const instance = bundle()
-        .name('test')
-        .version('1.0.0')
-        .title('Test')
-        .registry('ext', '@org/forms/form')
-        .build()
+      const instance = bundle().name('test').version('1.0.0').title('Test').registry('ext', '@org/forms/form').build()
 
       expect(instance.contents).toHaveLength(1)
       expect(instance.contents[0]?.type).toBe('registry')
@@ -393,14 +377,12 @@ describe('BundleInstance', () => {
       ])
     })
 
-    test.each([
-      '@org/form',
-      '@org/forms/form:Rev. 2024',
-      '@org/forms/form@^1.0.0',
-      '@org/forms/form@1.0.0/2024-03',
-    ])('registry() rejects %s, which is not a coordinate', (coordinate) => {
-      expect(() => bundle().name('test').registry('ext', coordinate)).toThrow(/not an artifact coordinate/)
-    })
+    test.each(['@org/form', '@org/forms/form:Rev. 2024', '@org/forms/form@^1.0.0', '@org/forms/form@1.0.0/2024-03'])(
+      'registry() rejects %s, which is not a coordinate',
+      (coordinate) => {
+        expect(() => bundle().name('test').registry('ext', coordinate)).toThrow(/not an artifact coordinate/)
+      },
+    )
 
     test('registry() with include condition', () => {
       const instance = bundle()
@@ -476,11 +458,7 @@ describe('BundleInstance', () => {
 
   describe('nested bundles', () => {
     test('can contain nested bundle', () => {
-      const innerBundle = bundle()
-        .name('inner')
-        .version('1.0.0')
-        .title('Inner Bundle')
-        .build()
+      const innerBundle = bundle().name('inner').version('1.0.0').title('Inner Bundle').build()
 
       const outerBundle = bundle()
         .name('outer')

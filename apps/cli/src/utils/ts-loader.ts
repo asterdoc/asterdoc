@@ -58,19 +58,27 @@ export function jsxRuntimeProblem(error: unknown, compositionPath: string): Erro
   const dir = dirname(compositionPath)
   const tsconfig = registered ? registered.tsconfig : findNearestTsconfig(dir)
   if (!tsconfig) {
-    return new Error(`Could not transform the JSX in ${compositionPath}: the file does not import React, and no tsconfig.json is in ${dir} or a folder above it. Add one with { "compilerOptions": { "jsx": "react-jsx" } }, or import React in the composition.`)
+    return new Error(
+      `Could not transform the JSX in ${compositionPath}: the file does not import React, and no tsconfig.json is in ${dir} or a folder above it. Add one with { "compilerOptions": { "jsx": "react-jsx" } }, or import React in the composition.`,
+    )
   }
   let jsx: string | undefined
   try {
     jsx = jsxSetting(tsconfig)
   } catch (readError) {
-    return new Error(`Could not transform the JSX in ${compositionPath}: the file does not import React, and ${tsconfig} could not be read (${readError instanceof Error ? readError.message : String(readError)}).`)
+    return new Error(
+      `Could not transform the JSX in ${compositionPath}: the file does not import React, and ${tsconfig} could not be read (${readError instanceof Error ? readError.message : String(readError)}).`,
+    )
   }
   if (jsx && AUTOMATIC_JSX.has(jsx)) {
-    return new Error(`Could not run ${compositionPath}: it, or a module it imports, uses React without importing it. ${tsconfig} sets compilerOptions.jsx to "${jsx}", so JSX needs no import, but every other use of React (such as React.useMemo) does. Import React where it is used.`)
+    return new Error(
+      `Could not run ${compositionPath}: it, or a module it imports, uses React without importing it. ${tsconfig} sets compilerOptions.jsx to "${jsx}", so JSX needs no import, but every other use of React (such as React.useMemo) does. Import React where it is used.`,
+    )
   }
   const setting = jsx ? `sets compilerOptions.jsx to "${jsx}"` : 'does not set compilerOptions.jsx'
-  return new Error(`Could not transform the JSX in ${compositionPath}: the file does not import React, and ${tsconfig} ${setting}. Set it to "react-jsx" there, or import React in the composition.`)
+  return new Error(
+    `Could not transform the JSX in ${compositionPath}: the file does not import React, and ${tsconfig} ${setting}. Set it to "react-jsx" there, or import React in the composition.`,
+  )
 }
 
 /**

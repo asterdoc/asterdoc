@@ -11,7 +11,9 @@ describe('signature marks follow the layer format', () => {
   it('prints an HTML mark for an HTML layer, unescaped inside {{ }}', () => {
     const output = renderText({ template, data, mimeType: 'text/html' })
     expect(output).toMatch(/^<span class="signature-placeholder" data-role="tenant"[^>]*>\[SIGNATURE\]<\/span>$/)
-    expect(renderText({ template: '{{{signature(parties.tenant, "sign")}}}', data, mimeType: 'text/html' })).toBe(output)
+    expect(renderText({ template: '{{{signature(parties.tenant, "sign")}}}', data, mimeType: 'text/html' })).toBe(
+      output,
+    )
   })
 
   it('prints a Markdown mark for a Markdown layer, and text for plain text', () => {
@@ -21,15 +23,31 @@ describe('signature marks follow the layer format', () => {
   })
 
   it('lets the signature options override the layer format', () => {
-    expect(renderText({ template, data, mimeType: 'text/html', signatureOptions: { format: 'text' } })).toBe('[SIGNATURE]')
+    expect(renderText({ template, data, mimeType: 'text/html', signatureOptions: { format: 'text' } })).toBe(
+      '[SIGNATURE]',
+    )
   })
 
   it('still escapes captured text an HTML layer prints', () => {
     const signed = {
       parties: { tenant: { ...tenant, signatories: [{ signerId: 'ada', capacity: '<b>Owner</b>' }] } },
-      _captures: [{ role: 'tenant', partyId: 'tenant-0', signerId: 'ada', locationId: 'name', type: 'printed_name', text: '<script>x</script>', timestamp: '2026-07-12T10:30:00Z' }],
+      _captures: [
+        {
+          role: 'tenant',
+          partyId: 'tenant-0',
+          signerId: 'ada',
+          locationId: 'name',
+          type: 'printed_name',
+          text: '<script>x</script>',
+          timestamp: '2026-07-12T10:30:00Z',
+        },
+      ],
     }
-    const output = renderText({ template: '{{printedName(parties.tenant, "name")}}|{{capacity(parties.tenant, "cap")}}', data: signed, mimeType: 'text/html' })
+    const output = renderText({
+      template: '{{printedName(parties.tenant, "name")}}|{{capacity(parties.tenant, "cap")}}',
+      data: signed,
+      mimeType: 'text/html',
+    })
     expect(output).toBe('&lt;script&gt;x&lt;/script&gt;|&lt;b&gt;Owner&lt;/b&gt;')
   })
 })

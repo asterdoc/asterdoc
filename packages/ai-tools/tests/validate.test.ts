@@ -143,7 +143,12 @@ describe('executeValidateArtifact', () => {
 
   describe('URL source', () => {
     it('fetches and validates artifact from URL', async () => {
-      const artifact = { $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'url-form', fields: { x: { type: 'text', label: 'X' } } }
+      const artifact = {
+        $schema: ASTERDOC_SCHEMA_URL,
+        kind: 'form',
+        name: 'url-form',
+        fields: { x: { type: 'text', label: 'X' } },
+      }
       const mockFetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(artifact)))
 
       const result = await executeValidateArtifact(
@@ -171,7 +176,13 @@ describe('executeValidateArtifact', () => {
 
   describe('registry source', () => {
     it('fetches and validates artifact from registry', async () => {
-      const artifact = { $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'my-form', version: '1.0.0', fields: { x: { type: 'text', label: 'X' } } }
+      const artifact = {
+        $schema: ASTERDOC_SCHEMA_URL,
+        kind: 'form',
+        name: 'my-form',
+        version: '1.0.0',
+        fields: { x: { type: 'text', label: 'X' } },
+      }
 
       const mockFetch = vi.fn(registryFetch('https://example.com', [{ artifact }]))
 
@@ -196,27 +207,38 @@ describe('executeValidateArtifact', () => {
     it('reports an inline template error with its layer and position', async () => {
       const result = await executeValidateArtifact({
         source: 'artifact' as const,
-        artifact: form({ md: { kind: 'inline', mimeType: 'text/markdown', text: '{{#if (gt fields.qty 1)}}x{{/if}}' } }),
+        artifact: form({
+          md: { kind: 'inline', mimeType: 'text/markdown', text: '{{#if (gt fields.qty 1)}}x{{/if}}' },
+        }),
       })
       expect(result.valid).toBe(false)
-      expect(result.issues).toEqual([expect.objectContaining({
-        message: expect.stringMatching(/^Template error at layer "md", line 1, column 7 .*> operator/),
-        path: ['layers', 'md'],
-      })])
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          message: expect.stringMatching(/^Template error at layer "md", line 1, column 7 .*> operator/),
+          path: ['layers', 'md'],
+        }),
+      ])
     })
 
     it('reads file layers from the base URL and checks their templates', async () => {
-      const fetch = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/terms.md')
-        ? new Response('{{fields.qty}} {{fields.missing}}', { headers: { 'content-type': 'text/markdown' } })
-        : new Response('missing', { status: 404 }))
-      const result = await executeValidateArtifact({
-        source: 'artifact' as const,
-        base_url: 'https://registry.example.test/templated',
-        artifact: form({ md: { kind: 'file', mimeType: 'text/markdown', path: 'terms.md' } }),
-      }, { fetch })
+      const fetch = vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith('/terms.md')
+          ? new Response('{{fields.qty}} {{fields.missing}}', { headers: { 'content-type': 'text/markdown' } })
+          : new Response('missing', { status: 404 }),
+      )
+      const result = await executeValidateArtifact(
+        {
+          source: 'artifact' as const,
+          base_url: 'https://registry.example.test/templated',
+          artifact: form({ md: { kind: 'file', mimeType: 'text/markdown', path: 'terms.md' } }),
+        },
+        { fetch },
+      )
       expect(fetch).toHaveBeenCalled()
       expect(result.valid).toBe(false)
-      expect(result.issues).toEqual([expect.objectContaining({ message: expect.stringContaining('Unknown reference: fields.missing') })])
+      expect(result.issues).toEqual([
+        expect.objectContaining({ message: expect.stringContaining('Unknown reference: fields.missing') }),
+      ])
     })
   })
 
@@ -243,35 +265,47 @@ describe('executeValidateArtifact', () => {
       return new TextEncoder().encode(text)
     }
 
-    const validateWith = (field: Record<string, unknown>) => executeValidateArtifact({
-      source: 'artifact' as const,
-      base_url: 'https://registry.example.test/bound',
-      artifact: {
-        kind: 'form',
-        name: 'bound',
-        fields: { source: { label: 'Source', ...field } },
-        layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'form.pdf', bindings: { source: 'source' } } },
-      },
-    }, {
-      fetch: vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/form.pdf')
-        ? new Response(pdf(), { headers: { 'content-type': 'application/pdf' } })
-        : new Response('missing', { status: 404 })),
-    })
+    const validateWith = (field: Record<string, unknown>) =>
+      executeValidateArtifact(
+        {
+          source: 'artifact' as const,
+          base_url: 'https://registry.example.test/bound',
+          artifact: {
+            kind: 'form',
+            name: 'bound',
+            fields: { source: { label: 'Source', ...field } },
+            layers: {
+              pdf: { kind: 'file', mimeType: 'application/pdf', path: 'form.pdf', bindings: { source: 'source' } },
+            },
+          },
+        },
+        {
+          fetch: vi.fn(async (input: RequestInfo | URL) =>
+            String(input).endsWith('/form.pdf')
+              ? new Response(pdf(), { headers: { 'content-type': 'application/pdf' } })
+              : new Response('missing', { status: 404 }),
+          ),
+        },
+      )
 
     it('fails when a bound value cannot fit its PDF box', async () => {
       const result = await validateWith({ type: 'text', maxLength: 200 })
       expect(result.valid).toBe(false)
-      expect(result.issues).toEqual([expect.objectContaining({
-        message: expect.stringContaining('Layer "pdf", PDF field "source" (bound to fields.source)'),
-        path: ['layers', 'pdf', 'bindings', 'source'],
-      })])
+      expect(result.issues).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining('Layer "pdf", PDF field "source" (bound to fields.source)'),
+          path: ['layers', 'pdf', 'bindings', 'source'],
+        }),
+      ])
     })
 
     it('stays valid and returns a warning for a bound text field with no length bound', async () => {
       const result = await validateWith({ type: 'text' })
       expect(result.valid).toBe(true)
       expect(result.issues).toBeUndefined()
-      expect(result.warnings).toEqual([expect.objectContaining({ message: expect.stringContaining('fields.source has no maxLength or pattern') })])
+      expect(result.warnings).toEqual([
+        expect.objectContaining({ message: expect.stringContaining('fields.source has no maxLength or pattern') }),
+      ])
     })
   })
 })

@@ -27,9 +27,7 @@ export interface ResolvedPayment {
  * `type`; a `MoneyExpression` is tagged `type: 'money'` with a `value` object of
  * expression strings. The tag is the unambiguous discriminator.
  */
-function isMoneyExpression(
-  amount: FormPayment['amount']
-): amount is MoneyExpression {
+function isMoneyExpression(amount: FormPayment['amount']): amount is MoneyExpression {
   return (amount as MoneyExpression).type === 'money'
 }
 
@@ -44,11 +42,7 @@ function isMoneyExpression(
  *
  * @throws Error when a variable amount cannot be resolved to a valid amount+currency.
  */
-export function resolvePartyPayment(
-  form: Form,
-  payment: FormPayment,
-  data: FormDataPayload
-): ResolvedPayment {
+export function resolvePartyPayment(form: Form, payment: FormPayment, data: FormDataPayload): ResolvedPayment {
   const required = payment.required ?? false
 
   if (!isMoneyExpression(payment.amount)) {
@@ -63,34 +57,32 @@ export function resolvePartyPayment(
   const amountResult = evaluateExpression<unknown>(expr.value.amount, context)
   if (!amountResult.success) {
     throw new Error(
-      `Could not resolve the payment amount expression "${expr.value.amount}"${detail(expr.value.amount, `: ${amountResult.error}`)}`
+      `Could not resolve the payment amount expression "${expr.value.amount}"${detail(expr.value.amount, `: ${amountResult.error}`)}`,
     )
   }
   // A missing/unresolved amount is null under the engine's null-safe semantics;
   // reject it explicitly so it cannot be coerced (Number(null) === 0) into a
   // silent zero-amount payment.
   if (amountResult.value === null || amountResult.value === undefined) {
-    throw new Error(
-      `The payment amount expression "${expr.value.amount}" did not resolve to a value.`
-    )
+    throw new Error(`The payment amount expression "${expr.value.amount}" did not resolve to a value.`)
   }
   const amount = Number(amountResult.value)
   if (!Number.isFinite(amount)) {
     throw new Error(
-      `The payment amount expression "${expr.value.amount}" did not resolve to a finite number${detail(expr.value.amount, ` (got ${String(amountResult.value)})`)}.`
+      `The payment amount expression "${expr.value.amount}" did not resolve to a finite number${detail(expr.value.amount, ` (got ${String(amountResult.value)})`)}.`,
     )
   }
 
   const currencyResult = evaluateExpression<unknown>(expr.value.currency, context)
   if (!currencyResult.success) {
     throw new Error(
-      `Could not resolve the payment currency expression "${expr.value.currency}"${detail(expr.value.currency, `: ${currencyResult.error}`)}`
+      `Could not resolve the payment currency expression "${expr.value.currency}"${detail(expr.value.currency, `: ${currencyResult.error}`)}`,
     )
   }
   const currency = String(currencyResult.value)
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new Error(
-      `The payment currency expression "${expr.value.currency}" did not resolve to an ISO 4217 alpha-3 code${detail(expr.value.currency, ` (got "${currency}")`)}.`
+      `The payment currency expression "${expr.value.currency}" did not resolve to an ISO 4217 alpha-3 code${detail(expr.value.currency, ` (got "${currency}")`)}.`,
     )
   }
 

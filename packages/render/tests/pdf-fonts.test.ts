@@ -63,8 +63,10 @@ async function fillError<T extends Error>(
   form?: FixtureForm,
 ): Promise<T> {
   const template = acroFieldsPdf([field()], form)
-  const error = await renderPdf({ template, data: { value }, bindings: { name: 'value' }, ...options })
-    .then(() => undefined, (caught: unknown) => caught)
+  const error = await renderPdf({ template, data: { value }, bindings: { name: 'value' }, ...options }).then(
+    () => undefined,
+    (caught: unknown) => caught,
+  )
   expect(error).toBeInstanceOf(kind)
   return error as T
 }
@@ -88,7 +90,7 @@ describe('declared fonts', () => {
     expect(await fieldValuesWithPdfjs(result.filled)).toEqual({ name: value })
   })
 
-  it('lays comb boxes out with the chosen font\'s own advance widths', async () => {
+  it("lays comb boxes out with the chosen font's own advance widths", async () => {
     const template = acroFieldsPdf([field({ rect: [100, 600, 220, 620], flags: COMB, maxLen: 4 })])
     const filled = await renderPdf({ template, data: { value: '中文' }, bindings: { name: 'value' }, layerFont: cjk })
     const items = await textItemsWithPdfjs(await flattenPdf(filled))
@@ -114,32 +116,56 @@ describe('font order', () => {
 
 describe('the standard fonts', () => {
   it('draws in Helvetica whatever standard font the PDF field itself names', async () => {
-    const result = await fill('Crème', {}, { field: { da: '/TiRo 10 Tf 0 g' }, form: { standardFonts: { TiRo: 'Times-Roman' } } })
+    const result = await fill(
+      'Crème',
+      {},
+      { field: { da: '/TiRo 10 Tf 0 g' }, form: { standardFonts: { TiRo: 'Times-Roman' } } },
+    )
     expect(result.text).toBe('Crème')
     expect(result.fonts.map((font) => font.name)).toEqual(['Helvetica'])
   })
 
-  it('draws in Helvetica when the field\'s own font is an embedded one, which it does not use', async () => {
-    const result = await fill('Жук', {}, { field: { da: '/FormFont 10 Tf 0 g' }, form: { fonts: { FormFont: cyrillicOnly } } }).then(() => undefined, (error: unknown) => error)
+  it("draws in Helvetica when the field's own font is an embedded one, which it does not use", async () => {
+    const result = await fill(
+      'Жук',
+      {},
+      { field: { da: '/FormFont 10 Tf 0 g' }, form: { fonts: { FormFont: cyrillicOnly } } },
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    )
     expect(result).toBeInstanceOf(PdfFieldFillError)
-    const latin = await fill('Café', {}, { field: { da: '/FormFont 10 Tf 0 g' }, form: { fonts: { FormFont: cyrillicOnly } } })
+    const latin = await fill(
+      'Café',
+      {},
+      { field: { da: '/FormFont 10 Tf 0 g' }, form: { fonts: { FormFont: cyrillicOnly } } },
+    )
     expect(latin.fonts.map((font) => font.name)).toEqual(['Helvetica'])
   })
 
-  it('draws every field of a layer that chooses Courier in Courier, over the field\'s own font', async () => {
-    const result = await fill('123456', { standardFont: 'Courier' }, { field: { da: '/TiRo 10 Tf 0 g' }, form: { standardFonts: { TiRo: 'Times-Roman' } } })
+  it("draws every field of a layer that chooses Courier in Courier, over the field's own font", async () => {
+    const result = await fill(
+      '123456',
+      { standardFont: 'Courier' },
+      { field: { da: '/TiRo 10 Tf 0 g' }, form: { standardFonts: { TiRo: 'Times-Roman' } } },
+    )
     expect(result.fonts.map((font) => font.name)).toEqual(['Courier'])
   })
 
-  it('draws a field whose binding chooses Courier in Courier, over the layer\'s font', async () => {
-    const result = await fill('123456', { standardFont: 'Helvetica', bindings: { name: { path: 'value', font: 'Courier' } } })
+  it("draws a field whose binding chooses Courier in Courier, over the layer's font", async () => {
+    const result = await fill('123456', {
+      standardFont: 'Helvetica',
+      bindings: { name: { path: 'value', font: 'Courier' } },
+    })
     expect(result.fonts.map((font) => font.name)).toEqual(['Courier'])
   })
 
   it('refuses a character a standard font does not have, naming the font', async () => {
     const error = await fillError(PdfFieldFillError, 'Łódź', { standardFont: 'Courier' })
     expect([error.reason, error.character]).toEqual(['missing-glyph', 'Ł'])
-    expect(error.message).toContain('The field draws in Courier, a standard PDF font with the Windows Latin 1 characters only')
+    expect(error.message).toContain(
+      'The field draws in Courier, a standard PDF font with the Windows Latin 1 characters only',
+    )
   })
 })
 
@@ -159,7 +185,10 @@ describe('Helvetica and missing glyphs', () => {
   })
 
   it('never draws a mapped glyph that has no outline', async () => {
-    const hollow: PdfFont = { bytes: syntheticFont({ name: 'AsterdocTestHollow', characters: '中', blank: '空' }), source: 'hollow.ttf' }
+    const hollow: PdfFont = {
+      bytes: syntheticFont({ name: 'AsterdocTestHollow', characters: '中', blank: '空' }),
+      source: 'hollow.ttf',
+    }
     expect(await fill('中', { layerFont: hollow }).then((result) => result.text)).toBe('中')
     const error = await fillError(PdfFieldFillError, '中空', { layerFont: hollow })
     expect([error.reason, error.character]).toEqual(['missing-glyph', '空'])
@@ -173,7 +202,10 @@ describe('scripts that need shaping', () => {
     ['Devanagari', 'नमस्ते'],
     ['Thai', 'สวัสดี'],
   ])('rejects %s naming the field and the script, even with a font that covers it', async (script, value) => {
-    const covering: PdfFont = { bytes: syntheticFont({ name: 'AsterdocTestCovering', characters: value }), source: 'covering.ttf' }
+    const covering: PdfFont = {
+      bytes: syntheticFont({ name: 'AsterdocTestCovering', characters: value }),
+      source: 'covering.ttf',
+    }
     const error = await fillError(PdfFieldFillError, value, { layerFont: covering })
     expect([error.field, error.reason, error.script]).toEqual(['name', 'unsupported-script', script])
     expect(error.message).toContain('React composition')
@@ -192,14 +224,26 @@ describe('font sources', () => {
   })
 
   it('accepts a font whose license permits editable embedding', async () => {
-    const editable: PdfFont = { bytes: syntheticFont({ name: 'AsterdocTestEditable', characters: 'Жук', fsType: 0x0008 }), source: 'editable.ttf' }
+    const editable: PdfFont = {
+      bytes: syntheticFont({ name: 'AsterdocTestEditable', characters: 'Жук', fsType: 0x0008 }),
+      source: 'editable.ttf',
+    }
     expect((await fill('Жук', { layerFont: editable })).text).toBe('Жук')
   })
 })
 
 describe('overlays', () => {
-  const overlayPdf = async (text: string, options: Pick<RenderPdfOptions, 'layerFont' | 'standardFont' | 'bindings'> = {}, width?: number) =>
-    renderPdf({ template: pagePdf([[300, 300]]), data: {}, overlays: [{ page: 1, x: 20, y: 20, text, width }], ...options })
+  const overlayPdf = async (
+    text: string,
+    options: Pick<RenderPdfOptions, 'layerFont' | 'standardFont' | 'bindings'> = {},
+    width?: number,
+  ) =>
+    renderPdf({
+      template: pagePdf([[300, 300]]),
+      data: {},
+      overlays: [{ page: 1, x: 20, y: 20, text, width }],
+      ...options,
+    })
 
   it('draws overlay text in the declared font, embedded', async () => {
     const flat = await overlayPdf('Жук Ωμέγα', { layerFont: liberation })
@@ -208,17 +252,26 @@ describe('overlays', () => {
   })
 
   it('fails naming the overlay when no font can draw a character', async () => {
-    const error = await overlayPdf('Жук').then(() => undefined, (caught: unknown) => caught as PdfFieldFillError)
+    const error = await overlayPdf('Жук').then(
+      () => undefined,
+      (caught: unknown) => caught as PdfFieldFillError,
+    )
     expect(error).toBeInstanceOf(PdfFieldFillError)
     expect([error!.field, error!.reason, error!.character]).toEqual(['text overlay 1 (page 1)', 'missing-glyph', 'Ж'])
   })
 
   it('rejects a script that needs shaping', async () => {
-    await expect(overlayPdf('שלום', { layerFont: liberation })).rejects.toMatchObject({ reason: 'unsupported-script', script: 'Hebrew' })
+    await expect(overlayPdf('שלום', { layerFont: liberation })).rejects.toMatchObject({
+      reason: 'unsupported-script',
+      script: 'Hebrew',
+    })
   })
 
   it('draws each overlay in the font it names, in drawing order, before the layer font', async () => {
-    const cyrillic: PdfFont = { bytes: syntheticFont({ name: 'AsterdocTestCyrillic', characters: 'Жук ' }), source: 'cyrillic.ttf' }
+    const cyrillic: PdfFont = {
+      bytes: syntheticFont({ name: 'AsterdocTestCyrillic', characters: 'Жук ' }),
+      source: 'cyrillic.ttf',
+    }
     const flat = await renderPdf({
       template: pagePdf([[300, 300]]),
       data: {},
@@ -234,30 +287,65 @@ describe('overlays', () => {
     const fonts = await fontsWithPdfjs(flat)
     expect(fonts.map((font) => font.name).sort()).toEqual(['AsterdocTestCyrillic', 'LiberationSans'])
     // Named once, embedded once.
-    expect(Buffer.from(flat).toString('latin1').match(/\/BaseFont \/AsterdocTestCyrillic/g)).toHaveLength(2)
+    expect(
+      Buffer.from(flat)
+        .toString('latin1')
+        .match(/\/BaseFont \/AsterdocTestCyrillic/g),
+    ).toHaveLength(2)
   })
 
   it('falls back from an overlay font that cannot draw the text, and names an unusable one', async () => {
-    const cyrillic: PdfFont = { bytes: syntheticFont({ name: 'AsterdocTestCyrillic', characters: 'Жук' }), source: 'cyrillic.ttf' }
-    const flat = await renderPdf({ template: pagePdf([[300, 300]]), data: {}, overlays: [{ page: 1, x: 20, y: 20, text: 'Ωμέγα', font: cyrillic }], layerFont: liberation })
+    const cyrillic: PdfFont = {
+      bytes: syntheticFont({ name: 'AsterdocTestCyrillic', characters: 'Жук' }),
+      source: 'cyrillic.ttf',
+    }
+    const flat = await renderPdf({
+      template: pagePdf([[300, 300]]),
+      data: {},
+      overlays: [{ page: 1, x: 20, y: 20, text: 'Ωμέγα', font: cyrillic }],
+      layerFont: liberation,
+    })
     expect(await fontsWithPdfjs(flat)).toEqual([{ name: 'LiberationSans', missingFile: false }])
-    const bad = renderPdf({ template: pagePdf([[300, 300]]), data: {}, overlays: [{ page: 1, x: 20, y: 20, text: 'a', font: { bytes: new Uint8Array(13), source: 'fonts/bad.ttf' } }] })
+    const bad = renderPdf({
+      template: pagePdf([[300, 300]]),
+      data: {},
+      overlays: [{ page: 1, x: 20, y: 20, text: 'a', font: { bytes: new Uint8Array(13), source: 'fonts/bad.ttf' } }],
+    })
     await expect(bad).rejects.toMatchObject({ name: 'PdfFontError', source: 'fonts/bad.ttf', problem: 'unreadable' })
   })
 
   it('keeps earlier overlay text in its own font when a later render draws on the same page', async () => {
-    const cyrillic: PdfFont = { bytes: syntheticFont({ name: 'AsterdocTestCyrillic', characters: 'Жук' }), source: 'cyrillic.ttf' }
-    const first = await renderPdf({ template: pagePdf([[300, 300]]), data: {}, overlays: [{ page: 1, x: 20, y: 20, text: 'Жук' }], layerFont: cyrillic })
-    const second = await renderPdf({ template: first, data: {}, overlays: [{ page: 1, x: 20, y: 60, text: 'Ωμέγα' }], layerFont: liberation })
+    const cyrillic: PdfFont = {
+      bytes: syntheticFont({ name: 'AsterdocTestCyrillic', characters: 'Жук' }),
+      source: 'cyrillic.ttf',
+    }
+    const first = await renderPdf({
+      template: pagePdf([[300, 300]]),
+      data: {},
+      overlays: [{ page: 1, x: 20, y: 20, text: 'Жук' }],
+      layerFont: cyrillic,
+    })
+    const second = await renderPdf({
+      template: first,
+      data: {},
+      overlays: [{ page: 1, x: 20, y: 60, text: 'Ωμέγα' }],
+      layerFont: liberation,
+    })
     expect((await textItemsWithPdfjs(second)).map((item) => item.text)).toEqual(['Жук', 'Ωμέγα'])
-    expect((await fontsWithPdfjs(second)).map((font) => font.name).sort()).toEqual(['AsterdocTestCyrillic', 'LiberationSans'])
+    expect((await fontsWithPdfjs(second)).map((font) => font.name).sort()).toEqual([
+      'AsterdocTestCyrillic',
+      'LiberationSans',
+    ])
   })
 
   it('shrinks to fit its width, and fails with an overflow error below the minimum size', async () => {
     const fitted = await textItemsWithPdfjs(await overlayPdf('A little wide', {}, 50))
     expect(fitted[0]!.size).toBeLessThan(12)
     expect(fitted[0]!.width).toBeLessThanOrEqual(50.01)
-    await expect(overlayPdf('Far too long for twenty points', {}, 20)).rejects.toMatchObject({ reason: 'overflow', limit: 6 })
+    await expect(overlayPdf('Far too long for twenty points', {}, 20)).rejects.toMatchObject({
+      reason: 'overflow',
+      limit: 6,
+    })
   })
 })
 
@@ -266,19 +354,30 @@ describe('font metrics', () => {
     const metrics = pdfFontMetrics(liberation)
     expect(metrics.canDraw('Жук Ωμέγα\n')).toBe(true)
     expect(metrics.canDraw('Жук 中')).toBe(false)
-    const hollow = pdfFontMetrics({ bytes: syntheticFont({ name: 'AsterdocTestHollow', characters: '中', blank: '空' }), source: 'hollow.ttf' })
+    const hollow = pdfFontMetrics({
+      bytes: syntheticFont({ name: 'AsterdocTestHollow', characters: '中', blank: '空' }),
+      source: 'hollow.ttf',
+    })
     expect([hollow.canDraw('中'), hollow.canDraw('空')]).toEqual([true, false])
   })
 
   it('refuses a script that needs shaping even when the font covers it', () => {
-    const covering = pdfFontMetrics({ bytes: syntheticFont({ name: 'AsterdocTestCovering', characters: 'שלום' }), source: 'covering.ttf' })
+    const covering = pdfFontMetrics({
+      bytes: syntheticFont({ name: 'AsterdocTestCovering', characters: 'שלום' }),
+      source: 'covering.ttf',
+    })
     expect(covering.canDraw('שלום')).toBe(false)
   })
 
   it('measures text as overlays draw it', async () => {
     const width = pdfFontMetrics(liberation).width('Жук Ωμέγα', 10)
     expect(width).toBeGreaterThan(0)
-    const flat = await renderPdf({ template: pagePdf([[300, 300]]), data: {}, overlays: [{ page: 1, x: 20, y: 20, text: 'Жук Ωμέγα', fontSize: 10 }], layerFont: liberation })
+    const flat = await renderPdf({
+      template: pagePdf([[300, 300]]),
+      data: {},
+      overlays: [{ page: 1, x: 20, y: 20, text: 'Жук Ωμέγα', fontSize: 10 }],
+      layerFont: liberation,
+    })
     const drawn = (await textItemsWithPdfjs(flat)).reduce((total, item) => total + item.width, 0)
     expect(width).toBeCloseTo(drawn, 1)
     expect(pdfFontMetrics(liberation).width('Жук Ωμέγα', 20)).toBeCloseTo(width * 2, 6)
@@ -292,7 +391,8 @@ describe('font metrics', () => {
 describe('output', () => {
   it('fills with an embedded font byte-identically on repeat, and flattens', async () => {
     const template = acroFieldsPdf([field()])
-    const render = () => renderPdf({ template, data: { value: 'Жук' }, bindings: { name: 'value' }, layerFont: liberation })
+    const render = () =>
+      renderPdf({ template, data: { value: 'Жук' }, bindings: { name: 'value' }, layerFont: liberation })
     const [first, second] = [await render(), await render()]
     expect(second).toEqual(first)
     expect(await flattenPdf(second)).toEqual(await flattenPdf(first))
@@ -301,7 +401,12 @@ describe('output', () => {
 
   it('leaves viewers to show the drawn appearances rather than regenerate them', async () => {
     const template = acroFieldsPdf([field()], { needAppearances: true })
-    const filled = await renderPdf({ template, data: { value: 'Жук' }, bindings: { name: 'value' }, layerFont: liberation })
+    const filled = await renderPdf({
+      template,
+      data: { value: 'Жук' },
+      bindings: { name: 'value' },
+      layerFont: liberation,
+    })
     const source = new TextDecoder('latin1').decode(filled)
     // The original AcroForm still says so; the updated one, appended after it, must not.
     const updated = source.slice(source.lastIndexOf('/Fields'))
@@ -313,7 +418,12 @@ describe('output', () => {
 describe('embedding', () => {
   it('embeds only the glyphs drawn, so a large font adds little to the file', async () => {
     const template = acroFieldsPdf([field()])
-    const filled = await renderPdf({ template, data: { value: 'Жук' }, bindings: { name: 'value' }, layerFont: liberation })
+    const filled = await renderPdf({
+      template,
+      data: { value: 'Жук' },
+      bindings: { name: 'value' },
+      layerFont: liberation,
+    })
     const added = filled.length - template.length
     expect(liberation.bytes.length).toBeGreaterThan(130_000)
     expect(added).toBeLessThan(15_000)

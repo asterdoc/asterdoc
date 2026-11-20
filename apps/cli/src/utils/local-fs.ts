@@ -61,10 +61,7 @@ export class LocalFileSystem {
     return pathRelative(resolvedFrom, resolvedTo)
   }
 
-  async glob(
-    patterns: string[],
-    options?: { onlyFiles?: boolean; ignore?: string[] }
-  ): Promise<string[]> {
+  async glob(patterns: string[], options?: { onlyFiles?: boolean; ignore?: string[] }): Promise<string[]> {
     const results = await fg(patterns, {
       cwd: this.baseDir,
       onlyFiles: options?.onlyFiles ?? true,

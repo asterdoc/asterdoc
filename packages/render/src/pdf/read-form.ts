@@ -1,9 +1,42 @@
 import { defaultFormatter } from '../default-formatter'
-import { canonicalizeMasked, parseMask, resolveAddressRegion, resolveCountry, resolveRegion, type MaskSlot, type ParsedMask, type PlaceOutcome } from '@asterdoc/format'
+import {
+  canonicalizeMasked,
+  parseMask,
+  resolveAddressRegion,
+  resolveCountry,
+  resolveRegion,
+  type MaskSlot,
+  type ParsedMask,
+  type PlaceOutcome,
+} from '@asterdoc/format'
 import { phoneProvider } from '@asterdoc/format/phone'
-import type { BinaryContent, Bindings, EnumOption, EnumOptionValue, Form, FormField, Formatter, LayerBooleanFormat, LayerCountryFormat, LayerDateFormat, LayerFormat, LayerPhoneFormat, LayerRegionFormat, ValueFormat, ValuePart, ValueTextFormat } from '@asterdoc/types'
+import type {
+  BinaryContent,
+  Bindings,
+  EnumOption,
+  EnumOptionValue,
+  Form,
+  FormField,
+  Formatter,
+  LayerBooleanFormat,
+  LayerCountryFormat,
+  LayerDateFormat,
+  LayerFormat,
+  LayerPhoneFormat,
+  LayerRegionFormat,
+  ValueFormat,
+  ValuePart,
+  ValueTextFormat,
+} from '@asterdoc/types'
 import { effectiveMask, validateFieldBindings } from '../text/field-formatter'
-import { assertBindingFormats, fieldDefinition, parseBindings, resolveLayerBindings, splitPartIndex, templateSlotPart } from '../layer-bindings'
+import {
+  assertBindingFormats,
+  fieldDefinition,
+  parseBindings,
+  resolveLayerBindings,
+  splitPartIndex,
+  templateSlotPart,
+} from '../layer-bindings'
 import type { BindingTemplate, BindingTemplatePiece, BindingTemplateSlot } from '../template/binding'
 import { formatterFor, mergeFormats } from '../presentation'
 import { bindingDeclaration } from '../parts/rules'
@@ -140,7 +173,7 @@ function readField(model: PdfModel, field: AcroField): FieldState {
   const value = model.resolve(field.dict.entries.get('V'))
   if (field.type === 'dropdown') {
     const selected = (Array.isArray(value) ? value : [value])
-      .map((entry) => typeof entry === 'string' ? decodeTextString(entry) : undefined)
+      .map((entry) => (typeof entry === 'string' ? decodeTextString(entry) : undefined))
       .filter((entry): entry is string => entry !== undefined && entry.trim() !== '')
     return { field, raw: selected.length > 0 ? selected.join(', ') : undefined, selected }
   }
@@ -163,22 +196,32 @@ function assertReadablePdf(bytes: Uint8Array): void {
   }
 }
 
-async function loadFormFields(bytes: BinaryContent): Promise<{ model: PdfModel; fields: AcroField[]; names: ReadonlySet<string> }> {
+async function loadFormFields(
+  bytes: BinaryContent,
+): Promise<{ model: PdfModel; fields: AcroField[]; names: ReadonlySet<string> }> {
   assertReadablePdf(bytes)
   let model: PdfModel
   try {
     model = await PdfModel.load(bytes)
   } catch (error) {
     if (error instanceof PdfEncryptedError) throw error
-    throw new PdfExtractionError('malformed_pdf', `The PDF could not be parsed: ${error instanceof Error ? error.message : String(error)}`)
+    throw new PdfExtractionError(
+      'malformed_pdf',
+      `The PDF could not be parsed: ${error instanceof Error ? error.message : String(error)}`,
+    )
   }
   let fields: AcroField[]
   try {
     fields = acroFields(model)?.fields ?? []
   } catch (error) {
-    throw new PdfExtractionError('malformed_pdf', `The PDF could not be read: ${error instanceof Error ? error.message : String(error)}`)
+    throw new PdfExtractionError(
+      'malformed_pdf',
+      `The PDF could not be read: ${error instanceof Error ? error.message : String(error)}`,
+    )
   }
-  const fillable = fields.filter((field) => field.type !== 'signature' && field.type !== 'button' && field.type !== 'unknown')
+  const fillable = fields.filter(
+    (field) => field.type !== 'signature' && field.type !== 'button' && field.type !== 'unknown',
+  )
   if (fillable.length === 0) {
     throw new PdfExtractionError(
       'no_form_fields',
@@ -228,11 +271,19 @@ function targetFor(form: Form, path: string): Target {
     else {
       const member = rest.slice(index).join('.')
       if (field.type === 'phone' && member === 'number') return { kind: 'member', type: 'phoneNumber' }
-      const place: AddressPlace | undefined = field.type !== 'address' ? undefined
-        : member === 'country' ? { member: 'country' }
-          : member === 'region' ? { member: 'region', countryPath: [...segments.slice(0, index + 1), 'country'].join('.') }
-            : undefined
-      return { kind: 'member', type: numericMembers[field.type]?.has(member) ? 'number' : 'text', ...(place && { place }) }
+      const place: AddressPlace | undefined =
+        field.type !== 'address'
+          ? undefined
+          : member === 'country'
+            ? { member: 'country' }
+            : member === 'region'
+              ? { member: 'region', countryPath: [...segments.slice(0, index + 1), 'country'].join('.') }
+              : undefined
+      return {
+        kind: 'member',
+        type: numericMembers[field.type]?.has(member) ? 'number' : 'text',
+        ...(place && { place }),
+      }
     }
   }
   return { kind: 'field', field }
@@ -250,7 +301,8 @@ const lost = (reason: string): Parsed => ({ ok: false, reason, lost: true })
 
 function placeParsed(outcome: PlaceOutcome): Parsed {
   if (outcome.ok) return ok(outcome.value)
-  const ambiguous = outcome.code === 'ambiguous_country' || outcome.code === 'ambiguous_region' || outcome.code === 'needs_country'
+  const ambiguous =
+    outcome.code === 'ambiguous_country' || outcome.code === 'ambiguous_region' || outcome.code === 'needs_country'
   return ambiguous ? lost(outcome.message) : fail(outcome.message)
 }
 
@@ -264,7 +316,10 @@ function readAddressRegion(raw: string, country: string | undefined, formatter: 
   const regions = formatter.providers.regions
   const text = raw.trim()
   if (country !== undefined) return placeParsed(resolveAddressRegion(text, country, regions))
-  if (!FULL_REGION_CODE.test(text)) return lost('A subdivision name or short code is read in its address country; bind the address country to recover it.')
+  if (!FULL_REGION_CODE.test(text))
+    return lost(
+      'A subdivision name or short code is read in its address country; bind the address country to recover it.',
+    )
   const full = placeParsed(resolveRegion(text, { regions }))
   return full.ok ? ok(String(full.value).slice(String(full.value).indexOf('-') + 1)) : full
 }
@@ -285,7 +340,11 @@ function parseNumber(raw: string, locale: string): number | undefined {
   const text = raw.trim()
   if (/^[-+]?\d+(\.\d+)?$/.test(text)) return Number(text)
   const { group, decimal } = numberSymbols(locale)
-  const grouped = text.split(group).join('').replace(/[\s\u00a0\u202f]/g, '').replace(/\u2212/g, '-')
+  const grouped = text
+    .split(group)
+    .join('')
+    .replace(/[\s\u00a0\u202f]/g, '')
+    .replace(/\u2212/g, '-')
   const normalized = decimal === '.' ? grouped : grouped.split(decimal).join('.')
   if (!/^[-+]?\d+(\.\d+)?$/.test(normalized)) return undefined
   const value = Number(normalized)
@@ -315,7 +374,10 @@ function monthIndex(token: string, locale: string): number | undefined {
   for (const style of ['long', 'short'] as const) {
     const format = new Intl.DateTimeFormat(locale, { month: style, timeZone: 'UTC' })
     for (let month = 0; month < 12; month++) {
-      const name = format.format(new Date(Date.UTC(2000, month, 1))).replace(/\.$/, '').toLocaleLowerCase(locale)
+      const name = format
+        .format(new Date(Date.UTC(2000, month, 1)))
+        .replace(/\.$/, '')
+        .toLocaleLowerCase(locale)
       if (name === needle) return month + 1
     }
   }
@@ -387,14 +449,16 @@ function parseTime(raw: string): string | undefined {
 function matchOption(raw: string, options: readonly EnumOption[], formatter: Formatter): EnumOption | undefined {
   const label = (option: EnumOption) => {
     const result = formatter.safeFormatEnum(option.value, { options })
-    return result.success ? result.value : option.label ?? String(option.value)
+    return result.success ? result.value : (option.label ?? String(option.value))
   }
   const byValue = options.filter((option) => String(option.value) === raw)
   if (byValue.length === 1) return byValue[0]
   const byLabel = options.filter((option) => label(option) === raw)
   if (byLabel.length === 1) return byLabel[0]
   const folded = raw.trim().toLowerCase()
-  const loose = options.filter((option) => String(option.value).toLowerCase() === folded || label(option).toLowerCase() === folded)
+  const loose = options.filter(
+    (option) => String(option.value).toLowerCase() === folded || label(option).toLowerCase() === folded,
+  )
   return loose.length === 1 ? loose[0] : undefined
 }
 
@@ -420,9 +484,7 @@ function parseMoney(raw: string, field: FormField, formatter: Formatter): Parsed
   // A field that declares its currency accepts no other, so only it is tried.
   const declared = field.type === 'money' ? field.currency : undefined
   const preferred = field.type === 'money' && field.default?.currency ? [field.default.currency] : []
-  const candidates = declared
-    ? [declared]
-    : [...preferred, ...currencies().filter((code) => !preferred.includes(code))]
+  const candidates = declared ? [declared] : [...preferred, ...currencies().filter((code) => !preferred.includes(code))]
   const matches = new Set<string>()
   for (const currency of candidates) {
     const result = formatter.safeFormatMoney({ amount, currency })
@@ -430,12 +492,23 @@ function parseMoney(raw: string, field: FormField, formatter: Formatter): Parsed
     if (matches.size > 1) break
   }
   if (matches.size === 1) return ok({ amount, currency: [...matches][0] })
-  return fail(matches.size === 0
-    ? 'The currency cannot be determined from the text; write the amount with its currency symbol, or bind the amount on its own.'
-    : 'The text matches more than one currency; declare the field\'s currency, or write the amount with its currency symbol.')
+  return fail(
+    matches.size === 0
+      ? 'The currency cannot be determined from the text; write the amount with its currency symbol, or bind the amount on its own.'
+      : "The text matches more than one currency; declare the field's currency, or write the amount with its currency symbol.",
+  )
 }
 
-const composite = new Set(['address', 'person', 'organization', 'identification', 'coordinate', 'bbox', 'list', 'fieldset'])
+const composite = new Set([
+  'address',
+  'person',
+  'organization',
+  'identification',
+  'coordinate',
+  'bbox',
+  'list',
+  'fieldset',
+])
 
 /** Parse text written into one PDF field back into the field's type. */
 interface Reader {
@@ -457,7 +530,7 @@ interface Reader {
 
 function optionLabel(option: EnumOption, options: readonly EnumOption[], formatter: Formatter): string {
   const result = formatter.safeFormatEnum(option.value, { options })
-  return result.success ? result.value : option.label ?? String(option.value)
+  return result.success ? result.value : (option.label ?? String(option.value))
 }
 
 function sharedLabelReason(label: string): string {
@@ -473,8 +546,14 @@ function normalizedLabel(label: string): string {
  * The one candidate whose label is the text: an exact match first, then a
  * normalized one. More than one candidate at either step cannot be told apart.
  */
-function matchLabelOf<T>(raw: string, candidates: readonly { value: T; label: string }[]): { value: T } | { ambiguous: string } | undefined {
-  for (const same of [(label: string) => label === raw, (label: string) => normalizedLabel(label) === normalizedLabel(raw)]) {
+function matchLabelOf<T>(
+  raw: string,
+  candidates: readonly { value: T; label: string }[],
+): { value: T } | { ambiguous: string } | undefined {
+  for (const same of [
+    (label: string) => label === raw,
+    (label: string) => normalizedLabel(label) === normalizedLabel(raw),
+  ]) {
     const matches = candidates.filter((candidate) => same(candidate.label))
     if (matches.length > 1) return { ambiguous: matches[0]!.label }
     if (matches.length === 1) return { value: matches[0]!.value }
@@ -492,13 +571,22 @@ function shownAfterCase(reader: Reader, type: string): Shown | undefined {
 /** Match text printed as an option value in upper case. Two values equal in upper case cannot be told apart. */
 function matchCasedValue(text: string, options: readonly EnumOption[], shown: Shown): Parsed | undefined {
   const matches = options.filter((option) => shown(String(option.value)) === text)
-  if (matches.length > 1) return lost(`More than one option prints "${text}" in upper case, so the value cannot be told apart.`)
+  if (matches.length > 1)
+    return lost(`More than one option prints "${text}" in upper case, so the value cannot be told apart.`)
   return matches.length === 1 ? ok(matches[0]!.value) : undefined
 }
 
 /** Match text printed as an option label to its option. Two options with that label cannot be told apart. */
-function matchLabel(raw: string, options: readonly EnumOption[], formatter: Formatter, shown: Shown = (text) => text): Parsed | undefined {
-  const match = matchLabelOf(raw, options.map((option) => ({ value: option.value, label: shown(optionLabel(option, options, formatter)) })))
+function matchLabel(
+  raw: string,
+  options: readonly EnumOption[],
+  formatter: Formatter,
+  shown: Shown = (text) => text,
+): Parsed | undefined {
+  const match = matchLabelOf(
+    raw,
+    options.map((option) => ({ value: option.value, label: shown(optionLabel(option, options, formatter)) })),
+  )
   if (!match) return undefined
   return 'ambiguous' in match ? lost(sharedLabelReason(match.ambiguous)) : ok(match.value)
 }
@@ -510,7 +598,10 @@ function listSeparators(formatter: Formatter): string[] {
   const options = LIST_MARKERS.map((label, index) => ({ value: index, label }))
   const separators = new Set<string>()
   for (let count = 2; count <= LIST_MARKERS.length; count++) {
-    const result = formatter.safeFormatMultiselect(options.slice(0, count).map((option) => option.value), { options })
+    const result = formatter.safeFormatMultiselect(
+      options.slice(0, count).map((option) => option.value),
+      { options },
+    )
     if (!result.success) continue
     let rest = result.value
     for (const marker of LIST_MARKERS.slice(0, count)) {
@@ -527,7 +618,12 @@ function listSeparators(formatter: Formatter): string[] {
  * into labels and the list's separators is tried, and only one that the
  * formatter prints back exactly counts; more than one is ambiguous.
  */
-function matchLabelList(raw: string, options: readonly EnumOption[], formatter: Formatter, shown: Shown = (text) => text): Parsed | undefined {
+function matchLabelList(
+  raw: string,
+  options: readonly EnumOption[],
+  formatter: Formatter,
+  shown: Shown = (text) => text,
+): Parsed | undefined {
   const text = raw.trim()
   const labels = options.map((option) => shown(optionLabel(option, options, formatter)))
   const separators = listSeparators(formatter).map(shown)
@@ -555,16 +651,26 @@ function matchLabelList(raw: string, options: readonly EnumOption[], formatter: 
   return values ? ok(values) : undefined
 }
 
-function parseBooleanLabels(raw: string, labels: LayerBooleanFormat, formatter: Formatter, shown: Shown = (text) => text): Parsed {
+function parseBooleanLabels(
+  raw: string,
+  labels: LayerBooleanFormat,
+  formatter: Formatter,
+  shown: Shown = (text) => text,
+): Parsed {
   const printedYes = formatter.safeFormatBoolean(true, labels)
   const printedNo = formatter.safeFormatBoolean(false, labels)
   if (!printedYes.success || !printedNo.success) return fail('The boolean labels cannot be printed.')
   const yes = shown(printedYes.value)
   const no = shown(printedNo.value)
   if (yes === no) return lost(`True and false both print "${yes}", so the value cannot be told apart.`)
-  const match = matchLabelOf(raw, [{ value: true, label: yes }, { value: false, label: no }])
+  const match = matchLabelOf(raw, [
+    { value: true, label: yes },
+    { value: false, label: no },
+  ])
   if (!match) return fail(`The text is neither "${yes}" nor "${no}".`)
-  return 'ambiguous' in match ? lost(`The text reads as both "${yes}" and "${no}", so the value cannot be told apart.`) : ok(match.value)
+  return 'ambiguous' in match
+    ? lost(`The text reads as both "${yes}" and "${no}", so the value cannot be told apart.`)
+    : ok(match.value)
 }
 
 function escapeRegExp(text: string): string {
@@ -584,13 +690,20 @@ const E164 = /^\+[1-9]\d{1,14}$/
 function parsePhoneNumber(text: string, phone: LayerPhoneFormat): Parsed {
   const style = phone.style ?? 'e164'
   if ((style === 'national' || style === 'digits') && phone.region === undefined) {
-    return lost(`A number printed as ${style} carries no country calling code; declare format.phone.region to read it back.`)
+    return lost(
+      `A number printed as ${style} carries no country calling code; declare format.phone.region to read it back.`,
+    )
   }
   if (style === 'e164') {
     const number = text.replace(/[\s().-]/g, '')
     return E164.test(number) ? ok(number) : fail('The text is not an international phone number.')
   }
-  const parsed = style === 'national' || style === 'digits' ? phoneProvider.parse(text, phone.region) : text.startsWith('+') ? phoneProvider.parse(text) : undefined
+  const parsed =
+    style === 'national' || style === 'digits'
+      ? phoneProvider.parse(text, phone.region)
+      : text.startsWith('+')
+        ? phoneProvider.parse(text)
+        : undefined
   return parsed ? ok(parsed.number) : fail(`The text is not a valid phone number written ${style}.`)
 }
 
@@ -614,7 +727,9 @@ function caseLost(reader: Reader, type: string, text: string): boolean {
 function printedMask(mask: string, shown: Shown | undefined): ParsedMask {
   const parsed = parseMask(mask)
   if (!shown) return parsed
-  const slots = parsed.slots.flatMap((slot): MaskSlot[] => slot.kind === 'token' ? [slot] : [...shown(slot.char)].map((char) => ({ kind: 'literal', char })))
+  const slots = parsed.slots.flatMap((slot): MaskSlot[] =>
+    slot.kind === 'token' ? [slot] : [...shown(slot.char)].map((char) => ({ kind: 'literal', char })),
+  )
   return { ...parsed, slots }
 }
 
@@ -646,7 +761,9 @@ function fractionDigitsOf(currency: string): number {
 function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed {
   const { formatter } = reader
   if (composite.has(field.type)) {
-    return fail(`A ${field.type} value written as one piece of text cannot be split back into its parts; bind its parts to recover it.`)
+    return fail(
+      `A ${field.type} value written as one piece of text cannot be split back into its parts; bind its parts to recover it.`,
+    )
   }
   switch (field.type) {
     case 'text':
@@ -661,7 +778,7 @@ function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed 
       const cased = shown && reader.choice !== 'label' ? matchCasedValue(raw.trim(), field.enum, shown) : undefined
       if (cased) return cased
       const option = matchOption(raw, field.enum, formatter)
-      return option ? ok(option.value) : fail('The text matches none of the field\'s options.')
+      return option ? ok(option.value) : fail("The text matches none of the field's options.")
     }
     case 'multiselect': {
       const shown = shownAfterCase(reader, field.type)
@@ -674,13 +791,14 @@ function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed 
           const matched = values.map((value) => matchCasedValue(value, field.enum, shown))
           const ambiguous = matched.find((match) => match !== undefined && !match.ok)
           if (ambiguous) return ambiguous
-          if (matched.every((match) => match?.ok)) return ok(matched.map((match) => (match as { value: unknown }).value))
+          if (matched.every((match) => match?.ok))
+            return ok(matched.map((match) => (match as { value: unknown }).value))
           continue
         }
         const options = values.map((value) => matchOption(value, field.enum, formatter))
         if (options.every((option) => option !== undefined)) return ok(options.map((option) => option!.value))
       }
-      return fail('The selection includes a value that matches none of the field\'s options.')
+      return fail("The selection includes a value that matches none of the field's options.")
     }
     case 'boolean': {
       if (reader.boolean && (reader.boolean.trueLabel !== undefined || reader.boolean.falseLabel !== undefined)) {
@@ -721,7 +839,8 @@ function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed 
     }
     case 'datetime': {
       const text = raw.trim()
-      return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(text) && !Number.isNaN(Date.parse(text))
+      return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(text) &&
+        !Number.isNaN(Date.parse(text))
         ? ok(text)
         : fail('Only an ISO 8601 date and time can be read back exactly.')
     }
@@ -731,14 +850,21 @@ function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed 
     }
     case 'duration': {
       const text = raw.trim()
-      return /^P(?!$)(\d+(\.\d+)?Y)?(\d+(\.\d+)?M)?(\d+(\.\d+)?W)?(\d+(\.\d+)?D)?(T(?=\d)(\d+(\.\d+)?H)?(\d+(\.\d+)?M)?(\d+(\.\d+)?S)?)?$/.test(text)
+      return /^P(?!$)(\d+(\.\d+)?Y)?(\d+(\.\d+)?M)?(\d+(\.\d+)?W)?(\d+(\.\d+)?D)?(T(?=\d)(\d+(\.\d+)?H)?(\d+(\.\d+)?M)?(\d+(\.\d+)?S)?)?$/.test(
+        text,
+      )
         ? ok(text)
         : fail('Only an ISO 8601 duration can be read back exactly.')
     }
     case 'country':
       return readCountry(raw, formatter)
     case 'region':
-      return placeParsed(resolveRegion(raw, { ...(field.country !== undefined && { country: field.country }), regions: formatter.providers.regions }))
+      return placeParsed(
+        resolveRegion(raw, {
+          ...(field.country !== undefined && { country: field.country }),
+          regions: formatter.providers.regions,
+        }),
+      )
     case 'phone': {
       if (reader.phone?.style !== undefined) return parsePhone(raw, reader)
       const text = raw.trim().replace(/[\s().-]/g, '')
@@ -755,7 +881,8 @@ function parseTarget(raw: string, target: Target, reader: Reader): Parsed {
     const value = parseNumber(raw, reader.formatter.locale)
     return value === undefined ? fail('The text is not a number.') : ok(value)
   }
-  if (target.type === 'phoneNumber' && reader.phone?.style !== undefined) return parsePhoneNumber(raw.trim(), reader.phone)
+  if (target.type === 'phoneNumber' && reader.phone?.style !== undefined)
+    return parsePhoneNumber(raw.trim(), reader.phone)
   if (target.place?.member === 'country' && reader.country) return readCountry(raw, reader.formatter)
   return ok(raw, caseLost(reader, 'member', raw))
 }
@@ -789,11 +916,17 @@ interface PathWork {
 
 function readingOf(parsed: Parsed): Reading {
   if (parsed.ok) return { kind: 'value', value: parsed.value, lossy: parsed.lossy }
-  return parsed.lost ? { kind: 'not_recoverable', reason: parsed.reason } : { kind: 'unparseable', reason: parsed.reason }
+  return parsed.lost
+    ? { kind: 'not_recoverable', reason: parsed.reason }
+    : { kind: 'unparseable', reason: parsed.reason }
 }
 
 function readRegions(readings: Reading[], countryOf: (path: string) => string | undefined): Reading[] {
-  return readings.map((entry) => entry.kind === 'region' ? readingOf(readAddressRegion(entry.raw, countryOf(entry.countryPath), entry.formatter)) : entry)
+  return readings.map((entry) =>
+    entry.kind === 'region'
+      ? readingOf(readAddressRegion(entry.raw, countryOf(entry.countryPath), entry.formatter))
+      : entry,
+  )
 }
 
 function source(state: FieldState | undefined, name: string): PdfExtractionSource {
@@ -808,10 +941,14 @@ function exportValues(reader: Reader): Reader {
 
 function holdsValue(state: FieldState): boolean {
   switch (state.field.type) {
-    case 'checkbox': return state.on === true
-    case 'radio': return state.on === true && state.raw !== undefined
-    case 'dropdown': return state.selected !== undefined && state.selected.length > 0
-    default: return state.raw !== undefined
+    case 'checkbox':
+      return state.on === true
+    case 'radio':
+      return state.on === true && state.raw !== undefined
+    case 'dropdown':
+      return state.selected !== undefined && state.selected.length > 0
+    default:
+      return state.raw !== undefined
   }
 }
 
@@ -829,10 +966,17 @@ function readDirect(state: FieldState, target: Target, reader: Reader): Reading 
   if (field.type === 'dropdown') return readingOf(parseTarget(state.selected!.join(', '), target, exportValues(reader)))
   if (state.raw === undefined) return { kind: 'empty' }
   if (target.kind === 'field' && target.field.type === 'person' && reader.familyFirst) {
-    return { kind: 'not_recoverable', reason: 'The name is printed family-first in one box, which cannot be split back into its parts; bind the name parts by sub-path to read them back.' }
+    return {
+      kind: 'not_recoverable',
+      reason:
+        'The name is printed family-first in one box, which cannot be split back into its parts; bind the name parts by sub-path to read them back.',
+    }
   }
   if (target.kind === 'field' && composite.has(target.field.type)) {
-    return { kind: 'not_recoverable', reason: `A ${target.field.type} value written as one piece of text cannot be split back into its parts; bind its parts to recover it.` }
+    return {
+      kind: 'not_recoverable',
+      reason: `A ${target.field.type} value written as one piece of text cannot be split back into its parts; bind its parts to recover it.`,
+    }
   }
   if (target.kind === 'member' && target.place?.member === 'region' && reader.region) {
     return { kind: 'region', raw: state.raw, countryPath: target.place.countryPath, formatter: reader.formatter }
@@ -849,10 +993,16 @@ const notRecoverable = (reason: string): Reading => ({ kind: 'not_recoverable', 
 const unparseable = (reason: string): Reading => ({ kind: 'unparseable', reason })
 const recovered = (value: unknown): Reading => ({ kind: 'value', value, lossy: false })
 
-function unboundParts(parts: ReadonlyMap<ValuePart, string | undefined>, needed: readonly ValuePart[], kind: string): Reading | undefined {
+function unboundParts(
+  parts: ReadonlyMap<ValuePart, string | undefined>,
+  needed: readonly ValuePart[],
+  kind: string,
+): Reading | undefined {
   const absent = needed.filter((part) => !parts.has(part))
   if (absent.length === 0) return undefined
-  return notRecoverable(`A ${kind} is joined back only from all of ${needed.join(', ')}, and ${absent.join(', ')} ${absent.length === 1 ? 'is' : 'are'} not bound.`)
+  return notRecoverable(
+    `A ${kind} is joined back only from all of ${needed.join(', ')}, and ${absent.join(', ')} ${absent.length === 1 ? 'is' : 'are'} not bound.`,
+  )
 }
 
 function readDateParts(parts: ReadonlyMap<ValuePart, string | undefined>): Reading {
@@ -870,23 +1020,31 @@ function readMoneyParts(parts: ReadonlyMap<ValuePart, string | undefined>, targe
   const problem = unboundParts(parts, ['units', 'cents'], 'money amount')
   if (problem) return problem
   const currency = target.kind === 'field' && target.field.type === 'money' ? target.field.currency : undefined
-  if (currency === undefined) return notRecoverable('Money parts print no currency; declare the field\'s currency to read them back.')
+  if (currency === undefined)
+    return notRecoverable("Money parts print no currency; declare the field's currency to read them back.")
   const units = parts.get('units')?.trim() ?? ''
   const cents = parts.get('cents')?.trim() ?? ''
-  if (!/^\d+$/.test(units) || !/^\d{2}$/.test(cents)) return unparseable('The money parts are not whole units and two digits of cents.')
+  if (!/^\d+$/.test(units) || !/^\d{2}$/.test(cents))
+    return unparseable('The money parts are not whole units and two digits of cents.')
   return recovered({ amount: Number(`${units}.${cents}`), currency })
 }
 
 function readPhoneParts(parts: ReadonlyMap<ValuePart, string | undefined>): Reading {
   const split = parts.has('areaCode') && parts.has('subscriberNumber')
   if (!parts.has('nationalNumber') && !split) {
-    return notRecoverable('A phone number is joined back only from its nationalNumber, or a +1 number\'s areaCode and subscriberNumber, and neither is bound.')
+    return notRecoverable(
+      "A phone number is joined back only from its nationalNumber, or a +1 number's areaCode and subscriberNumber, and neither is bound.",
+    )
   }
-  if (!parts.has('countryCode') && !split) return notRecoverable('A phone number is joined back only with its countryCode, which is not bound.')
+  if (!parts.has('countryCode') && !split)
+    return notRecoverable('A phone number is joined back only with its countryCode, which is not bound.')
   const text = (part: ValuePart) => parts.get(part)?.trim() ?? ''
-  const national = parts.has('nationalNumber') ? text('nationalNumber') : `${text('areaCode')}${text('subscriberNumber')}`
+  const national = parts.has('nationalNumber')
+    ? text('nationalNumber')
+    : `${text('areaCode')}${text('subscriberNumber')}`
   const countryCode = parts.has('countryCode') ? text('countryCode') : '1'
-  if (!/^\d{1,3}$/.test(countryCode) || !/^\d+$/.test(national)) return unparseable('The phone parts are not a country calling code and a national number in digits.')
+  if (!/^\d{1,3}$/.test(countryCode) || !/^\d+$/.test(national))
+    return unparseable('The phone parts are not a country calling code and a national number in digits.')
   const parsed = phoneProvider.parse(`+${countryCode}${national}`)
   if (!parsed) return unparseable(`+${countryCode}${national} is not a valid phone number.`)
   const northAmerican = parsed.countryCallingCode === '1' && parsed.nationalNumber.length === 10
@@ -896,10 +1054,13 @@ function readPhoneParts(parts: ReadonlyMap<ValuePart, string | undefined>): Read
     areaCode: northAmerican ? parsed.nationalNumber.slice(0, 3) : undefined,
     subscriberNumber: northAmerican ? parsed.nationalNumber.slice(3) : undefined,
   }
-  const conflicts = (['countryCode', 'nationalNumber', 'areaCode', 'subscriberNumber'] as const)
-    .filter((part) => text(part) !== '' && text(part) !== printed[part])
+  const conflicts = (['countryCode', 'nationalNumber', 'areaCode', 'subscriberNumber'] as const).filter(
+    (part) => text(part) !== '' && text(part) !== printed[part],
+  )
   if (conflicts.length > 0) {
-    return unparseable(`The phone parts do not agree: ${conflicts.join(' and ')} ${conflicts.length === 1 ? 'is' : 'are'} not what ${parsed.number} prints${!northAmerican && conflicts.some((part) => part === 'areaCode' || part === 'subscriberNumber') ? ', and areaCode and subscriberNumber exist only for +1 numbers' : ''}.`)
+    return unparseable(
+      `The phone parts do not agree: ${conflicts.join(' and ')} ${conflicts.length === 1 ? 'is' : 'are'} not what ${parsed.number} prints${!northAmerican && conflicts.some((part) => part === 'areaCode' || part === 'subscriberNumber') ? ', and areaCode and subscriberNumber exist only for +1 numbers' : ''}.`,
+    )
   }
   const extension = text('extension')
   return recovered({ number: parsed.number, ...(extension && { extension }) })
@@ -923,7 +1084,11 @@ function readValueParts(work: PathWork, target: Target): Reading | undefined {
   return notRecoverable(`A ${work.partKind ?? 'value'} has no parts to join back.`)
 }
 
-function resolvePath(work: PathWork, target: Target, reader: Reader): { status: PdfExtractionStatus; value?: unknown; reason?: string; lossy?: boolean } {
+function resolvePath(
+  work: PathWork,
+  target: Target,
+  reader: Reader,
+): { status: PdfExtractionStatus; value?: unknown; reason?: string; lossy?: boolean } {
   const readings = [...work.readings]
   const joined = readValueParts(work, target)
   if (joined) readings.push(joined)
@@ -931,15 +1096,27 @@ function resolvePath(work: PathWork, target: Target, reader: Reader): { status: 
   if (work.parts.size > 0) {
     const positions = [...work.parts.keys()].sort((left, right) => left - right)
     const values = positions.map((position) => work.parts.get(position))
-    const lastFilled = values.reduce<number>((last, value, index) => value === undefined ? last : index, -1)
+    const lastFilled = values.reduce<number>((last, value, index) => (value === undefined ? last : index), -1)
     if (lastFilled === -1) readings.push({ kind: 'empty' })
     else if (positions.some((position, index) => position !== index + 1)) {
-      readings.push({ kind: 'not_recoverable', reason: 'The split parts are not all bound, so the value cannot be joined back.' })
-    }
-    else if (values.slice(0, lastFilled).some((value) => value === undefined)) {
-      readings.push({ kind: 'unparseable', reason: 'A part before the last filled part is empty, so the parts cannot be joined in order.' })
+      readings.push({
+        kind: 'not_recoverable',
+        reason: 'The split parts are not all bound, so the value cannot be joined back.',
+      })
+    } else if (values.slice(0, lastFilled).some((value) => value === undefined)) {
+      readings.push({
+        kind: 'unparseable',
+        reason: 'A part before the last filled part is empty, so the parts cannot be joined in order.',
+      })
     } else if (target.kind === 'field' && target.field.type === 'text' && target.field.mask !== undefined) {
-      readings.push(maskGroupsReading(target.field.mask, positions.length, values.slice(0, lastFilled + 1) as string[], work.partsReader ?? reader))
+      readings.push(
+        maskGroupsReading(
+          target.field.mask,
+          positions.length,
+          values.slice(0, lastFilled + 1) as string[],
+          work.partsReader ?? reader,
+        ),
+      )
     } else {
       const parsed = parseTarget(values.slice(0, lastFilled + 1).join('-'), target, work.partsReader ?? reader)
       readings.push(readingOf(parsed))
@@ -948,15 +1125,22 @@ function resolvePath(work: PathWork, target: Target, reader: Reader): { status: 
 
   if (work.options.size > 0) {
     const checked = [...work.options].filter(([, on]) => on).map(([qualifier]) => qualifier)
-    const declared = target.kind === 'field' && (target.field.type === 'enum' || target.field.type === 'multiselect') ? target.field.enum : []
-    const valueOf = (qualifier: string) => declared.find((option) => String(option.value) === qualifier)?.value ?? qualifier
+    const declared =
+      target.kind === 'field' && (target.field.type === 'enum' || target.field.type === 'multiselect')
+        ? target.field.enum
+        : []
+    const valueOf = (qualifier: string) =>
+      declared.find((option) => String(option.value) === qualifier)?.value ?? qualifier
     if (checked.length === 0) readings.push({ kind: 'empty' })
-    else if (work.optionKind === 'multiselect') readings.push({ kind: 'value', value: checked.map(valueOf), lossy: false })
+    else if (work.optionKind === 'multiselect')
+      readings.push({ kind: 'value', value: checked.map(valueOf), lossy: false })
     else if (checked.length === 1) readings.push({ kind: 'value', value: valueOf(checked[0]!), lossy: false })
     else readings.push({ kind: 'unparseable', reason: 'More than one option is checked for a field that takes one.' })
   }
 
-  const problems = readings.filter((reading): reading is Extract<Reading, { kind: 'unparseable' }> => reading.kind === 'unparseable')
+  const problems = readings.filter(
+    (reading): reading is Extract<Reading, { kind: 'unparseable' }> => reading.kind === 'unparseable',
+  )
   if (problems.length > 0) return { status: 'unparseable', reason: problems.map((problem) => problem.reason).join(' ') }
   const values = readings.filter((reading): reading is Extract<Reading, { kind: 'value' }> => reading.kind === 'value')
   if (values.length > 0) {
@@ -966,17 +1150,24 @@ function resolvePath(work: PathWork, target: Target, reader: Reader): { status: 
     }
     return { status: 'unparseable', reason: 'The PDF fields that carry this path hold different values.' }
   }
-  const lost = readings.find((reading): reading is Extract<Reading, { kind: 'not_recoverable' }> => reading.kind === 'not_recoverable')
+  const lost = readings.find(
+    (reading): reading is Extract<Reading, { kind: 'not_recoverable' }> => reading.kind === 'not_recoverable',
+  )
   if (lost) return { status: 'not_recoverable', reason: lost.reason }
   return { status: 'empty' }
 }
 
 function maskGroupsReading(mask: string, bound: number, values: readonly string[], reader: Reader): Reading {
   if (bound < parseMask(mask).groups.length) {
-    return { kind: 'not_recoverable', reason: `Not every group of the mask ${mask} is bound, so the value cannot be joined back.` }
+    return {
+      kind: 'not_recoverable',
+      reason: `Not every group of the mask ${mask} is bound, so the value cannot be joined back.`,
+    }
   }
   const read = canonicalizeMasked(mask, values.join(''))
-  return read.success ? { kind: 'value', value: read.value, lossy: caseLost(reader, 'text', read.value) } : { kind: 'unparseable', reason: read.message }
+  return read.success
+    ? { kind: 'value', value: read.value, lossy: caseLost(reader, 'text', read.value) }
+    : { kind: 'unparseable', reason: read.message }
 }
 
 interface TemplateValue {
@@ -992,7 +1183,13 @@ type TemplateSplit =
 
 const sameLineBreaks = (text: string) => text.replace(/\r\n|\r/g, '\n')
 
-function* templateSplits(pieces: readonly BindingTemplatePiece[], text: string, index: number, position: number, dead: Set<string>): Generator<TemplateValue[]> {
+function* templateSplits(
+  pieces: readonly BindingTemplatePiece[],
+  text: string,
+  index: number,
+  position: number,
+  dead: Set<string>,
+): Generator<TemplateValue[]> {
   const key = `${index}:${position}`
   if (dead.has(key)) return
   let found = false
@@ -1013,7 +1210,8 @@ function* templateSplits(pieces: readonly BindingTemplatePiece[], text: string, 
     const next = pieces[index + 1]
     const ends: number[] = []
     if (next === undefined) ends.push(text.length)
-    else if ('text' in next) for (let at = text.indexOf(next.text, position); at !== -1; at = text.indexOf(next.text, at + 1)) ends.push(at)
+    else if ('text' in next)
+      for (let at = text.indexOf(next.text, position); at !== -1; at = text.indexOf(next.text, at + 1)) ends.push(at)
     else for (let at = position; at <= text.length; at++) ends.push(at)
     for (const end of ends) {
       for (const rest of templateSplits(pieces, text, index + 1, end, dead)) {
@@ -1025,16 +1223,28 @@ function* templateSplits(pieces: readonly BindingTemplatePiece[], text: string, 
   if (!found) dead.add(key)
 }
 
-function splitTemplateText(template: BindingTemplate, raw: string, own: ((text: string) => string) | undefined): TemplateSplit {
-  if (!template.variants) return { kind: 'unreadable', reason: 'The template has more branches than extraction reads back.' }
-  const slots = template.variants.flat().flatMap((piece) => 'slot' in piece ? [piece.slot] : [])
-  if (slots.some((slot) => !slot.segments)) return { kind: 'unreadable', reason: 'The template prints a computed value, which cannot be read back.' }
+function splitTemplateText(
+  template: BindingTemplate,
+  raw: string,
+  own: ((text: string) => string) | undefined,
+): TemplateSplit {
+  if (!template.variants)
+    return { kind: 'unreadable', reason: 'The template has more branches than extraction reads back.' }
+  const slots = template.variants.flat().flatMap((piece) => ('slot' in piece ? [piece.slot] : []))
+  if (slots.some((slot) => !slot.segments))
+    return { kind: 'unreadable', reason: 'The template prints a computed value, which cannot be read back.' }
   const text = sameLineBreaks(raw)
   const found = new Map<string, TemplateValue[]>()
   for (const variant of template.variants) {
-    const pieces = variant.map((piece): BindingTemplatePiece => 'text' in piece ? { text: sameLineBreaks(own ? own(piece.text) : piece.text) } : piece)
+    const pieces = variant.map(
+      (piece): BindingTemplatePiece =>
+        'text' in piece ? { text: sameLineBreaks(own ? own(piece.text) : piece.text) } : piece,
+    )
     for (const values of templateSplits(pieces, text, 0, 0, new Set())) {
-      found.set(JSON.stringify(values.map((value) => [value.slot.segments, value.slot.part ?? null, value.text])), values)
+      found.set(
+        JSON.stringify(values.map((value) => [value.slot.segments, value.slot.part ?? null, value.text])),
+        values,
+      )
       if (found.size > 1) return { kind: 'ambiguous' }
     }
   }
@@ -1080,7 +1290,13 @@ function placeValue(data: PdfExtractedData, path: string, value: unknown): void 
  * @throws {PdfEncryptedError} when the PDF is encrypted.
  * @throws {PdfExtractionError} when the PDF or the layer choice cannot be read.
  */
-export async function extractPdfData({ pdf, form, bindings, formatter: filledWith = defaultFormatter, format }: ExtractPdfDataOptions): Promise<PdfExtraction> {
+export async function extractPdfData({
+  pdf,
+  form,
+  bindings,
+  formatter: filledWith = defaultFormatter,
+  format,
+}: ExtractPdfDataOptions): Promise<PdfExtraction> {
   const readers = new Map<string, Reader>()
   const readerFor = (bindingFormat?: ValueFormat): Reader => {
     const effective = mergeFormats(format, bindingFormat)
@@ -1170,12 +1386,21 @@ export async function extractPdfData({ pdf, form, bindings, formatter: filledWit
         all(notRecoverable('A template fills a text field, and this PDF field is not one.'))
         continue
       }
-      const own = bindingFormat?.case === 'upper' ? (text: string) => text.toLocaleUpperCase(bindingReader.formatter.locale) : undefined
+      const own =
+        bindingFormat?.case === 'upper'
+          ? (text: string) => text.toLocaleUpperCase(bindingReader.formatter.locale)
+          : undefined
       const split = splitTemplateText(template, state.raw, own)
       if (split.kind !== 'split') {
-        all(split.kind === 'unreadable' ? notRecoverable(split.reason) : split.kind === 'ambiguous'
-          ? notRecoverable('The field\'s text splits into the template\'s values in more than one way, and extraction does not guess.')
-          : unparseable('The field\'s text does not match the binding\'s template.'))
+        all(
+          split.kind === 'unreadable'
+            ? notRecoverable(split.reason)
+            : split.kind === 'ambiguous'
+              ? notRecoverable(
+                  "The field's text splits into the template's values in more than one way, and extraction does not guess.",
+                )
+              : unparseable("The field's text does not match the binding's template."),
+        )
         continue
       }
       const read = new Set<string>()
@@ -1187,7 +1412,13 @@ export async function extractPdfData({ pdf, form, bindings, formatter: filledWit
           addValuePart(entry, path, slot.part, text)
           continue
         }
-        entry.readings.push(readDirect({ field: state.field, raw: text }, targetFor(form, path), readerFor(mergeFormats(bindingFormat, slot.format))))
+        entry.readings.push(
+          readDirect(
+            { field: state.field, raw: text },
+            targetFor(form, path),
+            readerFor(mergeFormats(bindingFormat, slot.format)),
+          ),
+        )
       }
       for (const [path, entry] of entries) if (!read.has(path)) entry.readings.push({ kind: 'empty' })
       continue
@@ -1202,7 +1433,12 @@ export async function extractPdfData({ pdf, form, bindings, formatter: filledWit
     }
     const target = targetFor(form, path)
     const fieldType = target.kind === 'field' ? target.field.type : undefined
-    const isPart = qualifier !== undefined && fieldType !== 'boolean' && fieldType !== 'enum' && fieldType !== 'multiselect' && splitPartIndex(qualifier) !== undefined
+    const isPart =
+      qualifier !== undefined &&
+      fieldType !== 'boolean' &&
+      fieldType !== 'enum' &&
+      fieldType !== 'multiselect' &&
+      splitPartIndex(qualifier) !== undefined
     if (!state) {
       // A bound field extraction cannot read (a signature or push button)
       // holds no value; a part still holds its place in the order.
@@ -1220,16 +1456,19 @@ export async function extractPdfData({ pdf, form, bindings, formatter: filledWit
       entry.readings.push(readDirect(state, target, bindingReader))
     } else if (fieldType === 'enum' || fieldType === 'multiselect') {
       entry.optionKind = fieldType
-      entry.options.set(qualifier, state.field.type === 'checkbox' || state.field.type === 'radio'
-        ? Boolean(state.on)
-        : state.raw !== undefined)
+      entry.options.set(
+        qualifier,
+        state.field.type === 'checkbox' || state.field.type === 'radio' ? Boolean(state.on) : state.raw !== undefined,
+      )
     } else if (isPart) {
       entry.partsReader ??= bindingReader
       entry.parts.set(Number(qualifier), state.raw)
     } else {
-      entry.readings.push(state.raw === undefined
-        ? { kind: 'empty' }
-        : { kind: 'not_recoverable', reason: `The qualifier "${qualifier}" has no reverse mapping for this field.` })
+      entry.readings.push(
+        state.raw === undefined
+          ? { kind: 'empty' }
+          : { kind: 'not_recoverable', reason: `The qualifier "${qualifier}" has no reverse mapping for this field.` },
+      )
     }
   }
 
@@ -1248,7 +1487,10 @@ export async function extractPdfData({ pdf, form, bindings, formatter: filledWit
     const entry = work.get(path)
     const resolved = entry && !entry.readings.some((item) => item.kind === 'region') ? resolve(path, entry) : undefined
     if (resolved?.status !== 'recovered' || typeof resolved.value !== 'string') return undefined
-    const country = resolveCountry(resolved.value, { locale: reader.formatter.locale, regions: reader.formatter.providers.regions })
+    const country = resolveCountry(resolved.value, {
+      locale: reader.formatter.locale,
+      regions: reader.formatter.providers.regions,
+    })
     return country.ok ? country.value : undefined
   }
   for (const entry of work.values()) entry.readings = readRegions(entry.readings, countryOf)
@@ -1299,15 +1541,27 @@ export function selectPdfExtractionLayer(
   if (key !== undefined) {
     const layer = all[key]
     if (!layer) {
-      throw new PdfExtractionError('layer_not_found', `Layer "${key}" not found. PDF layers: ${pdfKeys.join(', ') || '(none)'}.`)
+      throw new PdfExtractionError(
+        'layer_not_found',
+        `Layer "${key}" not found. PDF layers: ${pdfKeys.join(', ') || '(none)'}.`,
+      )
     }
     if (layer.mimeType?.toLowerCase() !== 'application/pdf') {
-      throw new PdfExtractionError('not_pdf_layer', `Layer "${key}" is ${layer.mimeType ?? 'not a PDF'}. PDF layers: ${pdfKeys.join(', ') || '(none)'}.`)
+      throw new PdfExtractionError(
+        'not_pdf_layer',
+        `Layer "${key}" is ${layer.mimeType ?? 'not a PDF'}. PDF layers: ${pdfKeys.join(', ') || '(none)'}.`,
+      )
     }
   } else if (pdfKeys.length === 0) {
-    throw new PdfExtractionError('no_pdf_layer', `The artifact has no PDF layer to read against. Layers: ${Object.keys(all).join(', ') || '(none)'}.`)
+    throw new PdfExtractionError(
+      'no_pdf_layer',
+      `The artifact has no PDF layer to read against. Layers: ${Object.keys(all).join(', ') || '(none)'}.`,
+    )
   } else if (pdfKeys.length > 1) {
-    throw new PdfExtractionError('layer_required', `The artifact has several PDF layers; name one: ${pdfKeys.join(', ')}.`)
+    throw new PdfExtractionError(
+      'layer_required',
+      `The artifact has several PDF layers; name one: ${pdfKeys.join(', ')}.`,
+    )
   } else {
     key = pdfKeys[0]!
   }
@@ -1320,7 +1574,10 @@ export function selectPdfExtractionLayer(
   }
   const bindings = resolveLayerBindings(all, layer)
   if (!bindings || Object.keys(bindings).length === 0) {
-    throw new PdfExtractionError('not_matching', `Layer "${key}" has no bindings, so no PDF field maps to the artifact.`)
+    throw new PdfExtractionError(
+      'not_matching',
+      `Layer "${key}" has no bindings, so no PDF field maps to the artifact.`,
+    )
   }
   // The format is the layer's own: a layer reusing another's bindings declares its own.
   return { key, bindings, ...(layer.format && { format: layer.format }) }
@@ -1346,14 +1603,23 @@ export interface FindPdfLabelCollisionsOptions {
   formatter?: Formatter
 }
 
-function labelCollisions(field: FormField, path: string, format: ValueFormat | undefined, formatter: Formatter): string[] {
+function labelCollisions(
+  field: FormField,
+  path: string,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+): string[] {
   const upper = format?.case === 'upper' ? (text: string) => text.toLocaleUpperCase(formatter.locale) : undefined
   if ((field.type === 'enum' || field.type === 'multiselect') && format?.choice?.display !== 'label' && upper) {
     const byValue = new Map<string, EnumOptionValue[]>()
-    for (const option of field.enum) byValue.set(upper(String(option.value)), [...byValue.get(upper(String(option.value))) ?? [], option.value])
+    for (const option of field.enum)
+      byValue.set(upper(String(option.value)), [...(byValue.get(upper(String(option.value))) ?? []), option.value])
     return [...byValue.entries()]
       .filter(([, values]) => values.length > 1)
-      .map(([printed, values]) => `options ${values.map((value) => JSON.stringify(value)).join(', ')} of ${path} all print "${printed}" in upper case, so reading the PDF back cannot tell them apart`)
+      .map(
+        ([printed, values]) =>
+          `options ${values.map((value) => JSON.stringify(value)).join(', ')} of ${path} all print "${printed}" in upper case, so reading the PDF back cannot tell them apart`,
+      )
   }
   if ((field.type === 'enum' || field.type === 'multiselect') && format?.choice?.display === 'label') {
     const byLabel = new Map<string, { label: string; values: EnumOptionValue[] }>()
@@ -1366,14 +1632,23 @@ function labelCollisions(field: FormField, path: string, format: ValueFormat | u
     }
     return [...byLabel.values()]
       .filter(({ values }) => values.length > 1)
-      .map(({ label, values }) => `options ${values.map((value) => JSON.stringify(value)).join(', ')} of ${path} all print the label "${label}", apart from space and case, so reading the PDF back cannot tell them apart`)
+      .map(
+        ({ label, values }) =>
+          `options ${values.map((value) => JSON.stringify(value)).join(', ')} of ${path} all print the label "${label}", apart from space and case, so reading the PDF back cannot tell them apart`,
+      )
   }
-  if (field.type === 'boolean' && format?.boolean && (format.boolean.trueLabel !== undefined || format.boolean.falseLabel !== undefined)) {
+  if (
+    field.type === 'boolean' &&
+    format?.boolean &&
+    (format.boolean.trueLabel !== undefined || format.boolean.falseLabel !== undefined)
+  ) {
     const yes = formatter.safeFormatBoolean(true, format.boolean)
     const no = formatter.safeFormatBoolean(false, format.boolean)
     const key = (label: string) => normalizedLabel(upper ? upper(label) : label)
     if (yes.success && no.success && key(yes.value) === key(no.value)) {
-      return [`true and false of ${path} print "${yes.value}" and "${no.value}", equal apart from space and case, so reading the PDF back cannot tell them apart`]
+      return [
+        `true and false of ${path} print "${yes.value}" and "${no.value}", equal apart from space and case, so reading the PDF back cannot tell them apart`,
+      ]
     }
   }
   return []
@@ -1385,25 +1660,34 @@ function labelCollisions(field: FormField, path: string, format: ValueFormat | u
  * `choice.display: label`, or `boolean` labels equal for true and false.
  * Filling still works; extraction reports such a value as not recoverable.
  */
-export function findPdfLabelCollisions({ form, bindings, format, formatter = defaultFormatter }: FindPdfLabelCollisionsOptions): PdfLabelCollision[] {
+export function findPdfLabelCollisions({
+  form,
+  bindings,
+  format,
+  formatter = defaultFormatter,
+}: FindPdfLabelCollisionsOptions): PdfLabelCollision[] {
   const targets = bindings
     ? parseBindings(bindings).flatMap(({ field, parts, format: bindingFormat, template }) => {
-      if (!template) return parts[0]!.qualifier === undefined ? [{ field, path: parts[0]!.path, format: mergeFormats(format, bindingFormat) }] : []
-      const slots = new Map<string, { field: string; path: string; format: ValueFormat | undefined }>()
-      for (const piece of (template.variants ?? []).flat()) {
-        if ('text' in piece || piece.slot.part !== undefined) continue
-        const part = templateSlotPart(piece.slot.segments)
-        if (!part) continue
-        const slotFormat = mergeFormats(format, bindingFormat, piece.slot.format)
-        slots.set(JSON.stringify([part.path, slotFormat ?? {}]), { field, path: part.path, format: slotFormat })
-      }
-      return [...slots.values()]
-    })
+        if (!template)
+          return parts[0]!.qualifier === undefined
+            ? [{ field, path: parts[0]!.path, format: mergeFormats(format, bindingFormat) }]
+            : []
+        const slots = new Map<string, { field: string; path: string; format: ValueFormat | undefined }>()
+        for (const piece of (template.variants ?? []).flat()) {
+          if ('text' in piece || piece.slot.part !== undefined) continue
+          const part = templateSlotPart(piece.slot.segments)
+          if (!part) continue
+          const slotFormat = mergeFormats(format, bindingFormat, piece.slot.format)
+          slots.set(JSON.stringify([part.path, slotFormat ?? {}]), { field, path: part.path, format: slotFormat })
+        }
+        return [...slots.values()]
+      })
     : Object.keys(form.fields ?? {}).map((name) => ({ field: name, path: name, format }))
   return targets.flatMap((target) => {
     const field = fieldDefinition(form, target.path)
     if (!field) return []
-    return labelCollisions(field, `fields.${target.path}`, target.format, formatterFor(formatter, target.format))
-      .map((message) => ({ field: target.field, path: `fields.${target.path}`, message }))
+    return labelCollisions(field, `fields.${target.path}`, target.format, formatterFor(formatter, target.format)).map(
+      (message) => ({ field: target.field, path: `fields.${target.path}`, message }),
+    )
   })
 }

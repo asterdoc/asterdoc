@@ -15,41 +15,41 @@ import type { Checklist } from '../src/schemas/artifacts/checklist'
 import type { Bundle } from '../src/schemas/artifacts/bundle'
 
 describe('Artifact', () => {
-	it('is the union of the four concrete artifact kinds', () => {
-		expectTypeOf<Artifact>().toEqualTypeOf<Form | Document | Checklist | Bundle>()
-	})
+  it('is the union of the four concrete artifact kinds', () => {
+    expectTypeOf<Artifact>().toEqualTypeOf<Form | Document | Checklist | Bundle>()
+  })
 
-	it('narrows to Form when kind is "form"', () => {
-		function narrow(artifact: Artifact): Form | undefined {
-			if (artifact.kind === 'form') {
-				expectTypeOf(artifact).toEqualTypeOf<Form>()
-				return artifact
-			}
-			return undefined
-		}
-		expectTypeOf(narrow).returns.toEqualTypeOf<Form | undefined>()
-	})
+  it('narrows to Form when kind is "form"', () => {
+    function narrow(artifact: Artifact): Form | undefined {
+      if (artifact.kind === 'form') {
+        expectTypeOf(artifact).toEqualTypeOf<Form>()
+        return artifact
+      }
+      return undefined
+    }
+    expectTypeOf(narrow).returns.toEqualTypeOf<Form | undefined>()
+  })
 
-	it('narrows to Bundle when kind is "bundle"', () => {
-		function narrow(artifact: Artifact): Bundle | undefined {
-			if (artifact.kind === 'bundle') {
-				expectTypeOf(artifact).toEqualTypeOf<Bundle>()
-				return artifact
-			}
-			return undefined
-		}
-		expectTypeOf(narrow).returns.toEqualTypeOf<Bundle | undefined>()
-	})
+  it('narrows to Bundle when kind is "bundle"', () => {
+    function narrow(artifact: Artifact): Bundle | undefined {
+      if (artifact.kind === 'bundle') {
+        expectTypeOf(artifact).toEqualTypeOf<Bundle>()
+        return artifact
+      }
+      return undefined
+    }
+    expectTypeOf(narrow).returns.toEqualTypeOf<Bundle | undefined>()
+  })
 
-	it('rejects a fifth kind literal', () => {
-		// @ts-expect-error "checklist-item" is not one of the four artifact kinds.
-		const bad: Artifact['kind'] = 'checklist-item'
-		void bad
-	})
+  it('rejects a fifth kind literal', () => {
+    // @ts-expect-error "checklist-item" is not one of the four artifact kinds.
+    const bad: Artifact['kind'] = 'checklist-item'
+    void bad
+  })
 
-	it('rejects an artifact missing the required name field', () => {
-		// @ts-expect-error every artifact kind requires `name` from ArtifactBase.
-		const bad: Form = { kind: 'form' }
-		void bad
-	})
+  it('rejects an artifact missing the required name field', () => {
+    // @ts-expect-error every artifact kind requires `name` from ArtifactBase.
+    const bad: Form = { kind: 'form' }
+    void bad
+  })
 })

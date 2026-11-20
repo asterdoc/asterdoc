@@ -12,8 +12,8 @@ import type {
   Person,
   Organization,
   Identification,
-} from "../../primitives";
-import type { CondExpr } from "../shared/expressions/cond-expr";
+} from '../../primitives'
+import type { CondExpr } from '../shared/expressions/cond-expr'
 
 // ============================================================================
 // Base Field Properties
@@ -25,13 +25,13 @@ import type { CondExpr } from "../shared/expressions/cond-expr";
  */
 export interface BaseField {
   /** Human-readable label for the field. */
-  label?: string;
+  label?: string
   /** Whether this field is required. Can be a boolean or expression. */
-  required?: CondExpr;
+  required?: CondExpr
   /** Whether this field is visible. Can be a boolean or expression. Defaults to true. */
-  visible?: CondExpr;
+  visible?: CondExpr
   /** Long-form description or helper text displayed in the UI. */
-  description?: string;
+  description?: string
   /**
    * Whether the value is sensitive: rule explanations, validation and render
    * errors, and AI tool errors print it as `[redacted]` with its kind and
@@ -40,18 +40,18 @@ export interface BaseField {
    * unless this is `false`, and so are the `taxId` and `entityId` of an
    * organization field.
    */
-  sensitive?: boolean;
+  sensitive?: boolean
 }
 
 /** Primitive value used by enum-style form fields. */
-export type EnumOptionValue = string | number;
+export type EnumOptionValue = string | number
 
 /** Option object used by enum-style form fields. */
 export interface EnumOption {
   /** Internal option value submitted by the field. */
-  value: EnumOptionValue;
+  value: EnumOptionValue
   /** Optional human-readable label in the artifact source language. */
-  label?: string;
+  label?: string
 }
 
 /**
@@ -60,21 +60,21 @@ export interface EnumOption {
  */
 export interface FieldsetField extends BaseField {
   /** Literal 'fieldset' discriminator. */
-  type: "fieldset";
+  type: 'fieldset'
   /** Nested field definitions keyed by identifier. */
-  fields: Record<string, FormField>;
+  fields: Record<string, FormField>
 }
 
 /** An ordered, variable-length collection of form fields. */
 export interface ListField extends BaseField {
   /** Literal `"list"` discriminator. */
-  type: "list";
+  type: 'list'
   /** Definition applied to every item in the list. */
-  item: FormField;
+  item: FormField
   /** Minimum number of items accepted. */
-  minItems?: number;
+  minItems?: number
   /** Maximum number of items accepted. */
-  maxItems?: number;
+  maxItems?: number
 }
 
 /**
@@ -110,7 +110,7 @@ export type FormField =
   | PercentageField
   | RatingField
   | FieldsetField
-  | ListField;
+  | ListField
 
 // ============================================================================
 // Specific Field Types (Discriminated Union Types)
@@ -121,13 +121,13 @@ export type FormField =
  */
 export interface TextField extends BaseField {
   /** Discriminator for text field type. */
-  type: "text";
+  type: 'text'
   /** Minimum character length. */
-  minLength?: number;
+  minLength?: number
   /** Maximum character length. */
-  maxLength?: number;
+  maxLength?: number
   /** Regular expression pattern for validation. */
-  pattern?: string;
+  pattern?: string
   /**
    * Input mask: `#` a digit, `@` a letter, `*` a digit or letter; `\` makes
    * the next character a literal; every other character is a literal, such as
@@ -135,9 +135,9 @@ export interface TextField extends BaseField {
    * accepted with or without the literals. `pattern` and `maxLength` apply to
    * the stored value.
    */
-  mask?: string;
+  mask?: string
   /** Default value for the field. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -145,9 +145,9 @@ export interface TextField extends BaseField {
  */
 export interface BooleanField extends BaseField {
   /** Discriminator for boolean field type. */
-  type: "boolean";
+  type: 'boolean'
   /** Default value for the field. */
-  default?: boolean;
+  default?: boolean
 }
 
 /**
@@ -155,15 +155,15 @@ export interface BooleanField extends BaseField {
  */
 export interface NumberField extends BaseField {
   /** Discriminator for number field type. */
-  type: "number";
+  type: 'number'
   /** Minimum allowed value. */
-  min?: number;
+  min?: number
   /** Maximum allowed value. */
-  max?: number;
+  max?: number
   /** Allowed increment: a value must be a multiple of `step` (for example 0.01 for cents). */
-  step?: number;
+  step?: number
   /** Default value for the field. */
-  default?: number;
+  default?: number
 }
 
 /**
@@ -171,9 +171,9 @@ export interface NumberField extends BaseField {
  */
 export interface CoordinateField extends BaseField {
   /** Discriminator for coordinate field type. */
-  type: "coordinate";
+  type: 'coordinate'
   /** Default value for the field. */
-  default?: Coordinate;
+  default?: Coordinate
 }
 
 /**
@@ -181,9 +181,9 @@ export interface CoordinateField extends BaseField {
  */
 export interface BboxField extends BaseField {
   /** Discriminator for bbox field type. */
-  type: "bbox";
+  type: 'bbox'
   /** Default value for the field. */
-  default?: Bbox;
+  default?: Bbox
 }
 
 /**
@@ -191,15 +191,15 @@ export interface BboxField extends BaseField {
  */
 export interface MoneyField extends BaseField {
   /** Discriminator for money field type. */
-  type: "money";
+  type: 'money'
   /** Minimum allowed amount. */
-  min?: number;
+  min?: number
   /** Maximum allowed amount. */
-  max?: number;
+  max?: number
   /** ISO 4217 alpha-3 currency code a value must use (for example USD). Omit to accept any currency. */
-  currency?: string;
+  currency?: string
   /** Default value for the field. */
-  default?: Money;
+  default?: Money
 }
 
 /**
@@ -207,15 +207,15 @@ export interface MoneyField extends BaseField {
  */
 export interface AddressField extends BaseField {
   /** Discriminator for address field type. */
-  type: "address";
+  type: 'address'
   /**
    * Store `country` as an ISO 3166-1 alpha-2 code and `region` as the ISO
    * 3166-2 code after the dash (`ON`). Names and other codes are converted on
    * input. Without it, the address stores what it is given.
    */
-  codes?: boolean;
+  codes?: boolean
   /** Default value for the field. */
-  default?: Address;
+  default?: Address
 }
 
 /**
@@ -224,9 +224,9 @@ export interface AddressField extends BaseField {
  */
 export interface CountryField extends BaseField {
   /** Discriminator for country field type. */
-  type: "country";
+  type: 'country'
   /** Default value for the field: an ISO 3166-1 alpha-2 code. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -236,11 +236,11 @@ export interface CountryField extends BaseField {
  */
 export interface RegionField extends BaseField {
   /** Discriminator for region field type. */
-  type: "region";
+  type: 'region'
   /** ISO 3166-1 alpha-2 code the subdivision must belong to. Omit to allow any. */
-  country?: string;
+  country?: string
   /** Default value for the field: a full ISO 3166-2 code. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -248,16 +248,16 @@ export interface RegionField extends BaseField {
  */
 export interface PhoneField extends BaseField {
   /** Discriminator for phone field type. */
-  type: "phone";
+  type: 'phone'
   /**
    * Country calling code a number must have, without `+`: `1` for the North
    * American plan. A PDF binding to `areaCode` or `subscriberNumber` needs
    * `1`; a `phone.region` format that refuses other plans needs its region's
    * code. Omit to accept any plan.
    */
-  countryCode?: string;
+  countryCode?: string
   /** Default value for the field. */
-  default?: Phone;
+  default?: Phone
 }
 
 /**
@@ -265,9 +265,9 @@ export interface PhoneField extends BaseField {
  */
 export interface DurationField extends BaseField {
   /** Discriminator for duration field type. */
-  type: "duration";
+  type: 'duration'
   /** Default value for the field. */
-  default?: Duration;
+  default?: Duration
 }
 
 /**
@@ -275,13 +275,13 @@ export interface DurationField extends BaseField {
  */
 export interface EmailField extends BaseField {
   /** Discriminator for email field type. */
-  type: "email";
+  type: 'email'
   /** Minimum character length. */
-  minLength?: number;
+  minLength?: number
   /** Maximum character length. */
-  maxLength?: number;
+  maxLength?: number
   /** Default value for the field. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -289,15 +289,15 @@ export interface EmailField extends BaseField {
  */
 export interface UuidField extends BaseField {
   /** Discriminator for UUID field type. */
-  type: "uuid";
+  type: 'uuid'
   /** Minimum character length. */
-  minLength?: number;
+  minLength?: number
   /** Maximum character length. */
-  maxLength?: number;
+  maxLength?: number
   /** Regular expression pattern for validation. */
-  pattern?: string;
+  pattern?: string
   /** Default value for the field. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -305,15 +305,15 @@ export interface UuidField extends BaseField {
  */
 export interface UriField extends BaseField {
   /** Discriminator for URI field type. */
-  type: "uri";
+  type: 'uri'
   /** Minimum character length. */
-  minLength?: number;
+  minLength?: number
   /** Maximum character length. */
-  maxLength?: number;
+  maxLength?: number
   /** Regular expression pattern for validation. */
-  pattern?: string;
+  pattern?: string
   /** Default value for the field. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -321,11 +321,11 @@ export interface UriField extends BaseField {
  */
 export interface EnumField extends BaseField {
   /** Discriminator for enum field type. */
-  type: "enum";
+  type: 'enum'
   /** Available options for selection. */
-  enum: readonly EnumOption[];
+  enum: readonly EnumOption[]
   /** Default value for the field. */
-  default?: EnumOptionValue;
+  default?: EnumOptionValue
 }
 
 /**
@@ -333,13 +333,13 @@ export interface EnumField extends BaseField {
  */
 export interface DateField extends BaseField {
   /** Discriminator for date field type. */
-  type: "date";
+  type: 'date'
   /** Minimum allowed date in ISO 8601 format. */
-  min?: string;
+  min?: string
   /** Maximum allowed date in ISO 8601 format. */
-  max?: string;
+  max?: string
   /** Default value for the field. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -347,13 +347,13 @@ export interface DateField extends BaseField {
  */
 export interface DatetimeField extends BaseField {
   /** Discriminator for datetime field type. */
-  type: "datetime";
+  type: 'datetime'
   /** Minimum allowed datetime with an explicit timezone. */
-  min?: string;
+  min?: string
   /** Maximum allowed datetime with an explicit timezone. */
-  max?: string;
+  max?: string
   /** Default value for the field. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -361,13 +361,13 @@ export interface DatetimeField extends BaseField {
  */
 export interface TimeField extends BaseField {
   /** Discriminator for time field type. */
-  type: "time";
+  type: 'time'
   /** Minimum allowed time. */
-  min?: string;
+  min?: string
   /** Maximum allowed time. */
-  max?: string;
+  max?: string
   /** Default value for the field. */
-  default?: string;
+  default?: string
 }
 
 /**
@@ -375,9 +375,9 @@ export interface TimeField extends BaseField {
  */
 export interface PersonField extends BaseField {
   /** Discriminator for person field type. */
-  type: "person";
+  type: 'person'
   /** Default value for the field. */
-  default?: Person;
+  default?: Person
 }
 
 /**
@@ -385,9 +385,9 @@ export interface PersonField extends BaseField {
  */
 export interface OrganizationField extends BaseField {
   /** Discriminator for organization field type. */
-  type: "organization";
+  type: 'organization'
   /** Default value for the field. */
-  default?: Organization;
+  default?: Organization
 }
 
 /**
@@ -395,11 +395,11 @@ export interface OrganizationField extends BaseField {
  */
 export interface IdentificationField extends BaseField {
   /** Discriminator for identification field type. */
-  type: "identification";
+  type: 'identification'
   /** Allowed identification document types. */
-  allowedTypes?: readonly string[];
+  allowedTypes?: readonly string[]
   /** Default value for the field. */
-  default?: Identification;
+  default?: Identification
 }
 
 /**
@@ -407,15 +407,15 @@ export interface IdentificationField extends BaseField {
  */
 export interface MultiselectField extends BaseField {
   /** Discriminator for multiselect field type. */
-  type: "multiselect";
+  type: 'multiselect'
   /** Available options for selection. */
-  enum: readonly EnumOption[];
+  enum: readonly EnumOption[]
   /** Minimum number of selections required. */
-  min?: number;
+  min?: number
   /** Maximum number of selections allowed. */
-  max?: number;
+  max?: number
   /** Default value for the field. */
-  default?: readonly EnumOptionValue[];
+  default?: readonly EnumOptionValue[]
 }
 
 /**
@@ -423,15 +423,15 @@ export interface MultiselectField extends BaseField {
  */
 export interface PercentageField extends BaseField {
   /** Discriminator for percentage field type. */
-  type: "percentage";
+  type: 'percentage'
   /** Minimum allowed percentage. */
-  min?: number;
+  min?: number
   /** Maximum allowed percentage. */
-  max?: number;
+  max?: number
   /** Number of decimal places. */
-  precision?: number;
+  precision?: number
   /** Default value for the field. */
-  default?: number;
+  default?: number
 }
 
 /**
@@ -439,13 +439,13 @@ export interface PercentageField extends BaseField {
  */
 export interface RatingField extends BaseField {
   /** Discriminator for rating field type. */
-  type: "rating";
+  type: 'rating'
   /** Minimum rating value. */
-  min?: number;
+  min?: number
   /** Maximum rating value. */
-  max?: number;
+  max?: number
   /** Rating increment step. */
-  step?: number;
+  step?: number
   /** Default value for the field. */
-  default?: number;
+  default?: number
 }

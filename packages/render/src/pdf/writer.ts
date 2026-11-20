@@ -30,12 +30,18 @@ function serializeString(value: string): string {
   let printable = true
   for (let index = 0; index < value.length; index++) {
     const code = value.charCodeAt(index)
-    if (code > 0xff) throw new Error(`PDF string holds U+${code.toString(16).toUpperCase().padStart(4, '0')}; encode text with encodeTextString before storing it`)
+    if (code > 0xff)
+      throw new Error(
+        `PDF string holds U+${code.toString(16).toUpperCase().padStart(4, '0')}; encode text with encodeTextString before storing it`,
+      )
     if (code < 0x20 ? code !== 0x09 && code !== 0x0a && code !== 0x0d : code > 0x7e) printable = false
     hex += code.toString(16).padStart(2, '0')
   }
   if (!printable) return `<${hex}>`
-  return `(${value.replace(/([\\()])/g, '\\$1').replace(/\r/g, '\\r').replace(/\n/g, '\\n')})`
+  return `(${value
+    .replace(/([\\()])/g, '\\$1')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')})`
 }
 
 export function serializePdfValue(value: PdfValue): string {
@@ -65,7 +71,12 @@ function serializeObjects(objects: readonly PdfObject[], start: number): Body {
     chunks.push(header)
     offset += header.length
     if (record.stream) {
-      if (typeof record.value !== 'object' || record.value === null || Array.isArray(record.value) || record.value.kind !== 'dict') {
+      if (
+        typeof record.value !== 'object' ||
+        record.value === null ||
+        Array.isArray(record.value) ||
+        record.value.kind !== 'dict'
+      ) {
         throw new Error(`PDF stream object ${record.object} must contain a dictionary`)
       }
       const entries = new Map(record.value.entries)
@@ -110,9 +121,10 @@ export function writePdf(objects: readonly PdfObject[], trailer: ReadonlyMap<str
   let table = `xref\n0 ${size}\n0000000000 65535 f \n`
   for (let number = 1; number < size; number++) {
     const at = body.offsets.get(number)
-    table += at === undefined
-      ? '0000000000 65535 f \n'
-      : `${String(at).padStart(10, '0')} ${String(generations.get(number) ?? 0).padStart(5, '0')} n \n`
+    table +=
+      at === undefined
+        ? '0000000000 65535 f \n'
+        : `${String(at).padStart(10, '0')} ${String(generations.get(number) ?? 0).padStart(5, '0')} n \n`
   }
   const entries = new Map(trailer)
   entries.set('Size', size)

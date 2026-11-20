@@ -106,8 +106,6 @@ export function createResetCommand(): Command {
           console.log(kleur.gray('  • Keep cached data'))
         }
 
-
-
         console.log()
 
         // Confirm unless --yes
@@ -140,8 +138,9 @@ export function createResetCommand(): Command {
         }
 
         // Preserve user preferences from existing config
-        const existingRegistries: GlobalConfig['registries'] | undefined =
-          options.keepRegistries ? currentConfig.registries : undefined
+        const existingRegistries: GlobalConfig['registries'] | undefined = options.keepRegistries
+          ? currentConfig.registries
+          : undefined
         const existingTelemetryEnabled = currentConfig.telemetry?.enabled
         const existingAnonymousId = currentConfig.anonymousId
 

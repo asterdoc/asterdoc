@@ -1,6 +1,6 @@
 /**
  * Serialization & Loading
- * 
+ *
  * This module handles:
  * - YAML/JSON serialization (toYAML, fromYAML, parse)
  * - Artifact loading from strings and objects (load)
@@ -39,9 +39,7 @@ export {
   isChecklistInstance,
 } from './load'
 
-export type {
-  AnyArtifactInstance,
-} from './load'
+export type { AnyArtifactInstance } from './load'
 
 // ============================================================================
 // Schema version - the rule every loading surface applies

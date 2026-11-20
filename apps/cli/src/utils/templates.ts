@@ -32,7 +32,7 @@ export function generateManifestTemplate(
     description?: string
     visibility?: 'public' | 'private'
     org?: string
-  } = {}
+  } = {},
 ): ManifestTemplate {
   const slug = slugify(title, { lower: true, strict: true, trim: true })
   const org = options.org || 'your-org'
@@ -57,7 +57,7 @@ export function generateBundleTemplate(
     code?: string
     version?: string
     contents?: unknown[]
-  } = {}
+  } = {},
 ): ArtifactTemplate {
   return {
     $schema: ASTERDOC_SCHEMA_URL,
@@ -83,7 +83,7 @@ export function generateDocumentTemplate(
     version?: string
     layers?: Record<string, unknown>
     defaultLayer?: string
-  } = {}
+  } = {},
 ): ArtifactTemplate {
   return {
     $schema: ASTERDOC_SCHEMA_URL,
@@ -109,7 +109,7 @@ export function generateFormTemplate(
     code?: string
     version?: string
     fields?: Record<string, unknown>
-  } = {}
+  } = {},
 ): ArtifactTemplate {
   return {
     $schema: ASTERDOC_SCHEMA_URL,
@@ -134,7 +134,7 @@ export function generateChecklistTemplate(
     code?: string
     version?: string
     items?: unknown[]
-  } = {}
+  } = {},
 ): ArtifactTemplate {
   return {
     $schema: ASTERDOC_SCHEMA_URL,
@@ -147,7 +147,6 @@ export function generateChecklistTemplate(
     items: options.items || [],
   }
 }
-
 
 /**
  * Parse field definition from CLI format (name:type)

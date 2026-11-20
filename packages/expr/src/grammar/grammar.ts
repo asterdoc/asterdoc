@@ -11,9 +11,9 @@ export type Keyword = (typeof KEYWORDS)[number]
 export type Associativity = 'left' | 'right'
 
 export interface OperatorInfo {
-	readonly token: string
-	readonly precedence: number
-	readonly associativity: Associativity
+  readonly token: string
+  readonly precedence: number
+  readonly associativity: Associativity
 }
 
 /**
@@ -27,20 +27,20 @@ export interface OperatorInfo {
  * folds it into a negated Membership node.
  */
 export const BINARY_OPERATORS: readonly OperatorInfo[] = [
-	{ token: 'or', precedence: 1, associativity: 'left' },
-	{ token: 'and', precedence: 2, associativity: 'left' },
-	{ token: '==', precedence: 3, associativity: 'left' },
-	{ token: '!=', precedence: 3, associativity: 'left' },
-	{ token: '<', precedence: 4, associativity: 'left' },
-	{ token: '<=', precedence: 4, associativity: 'left' },
-	{ token: '>', precedence: 4, associativity: 'left' },
-	{ token: '>=', precedence: 4, associativity: 'left' },
-	{ token: 'in', precedence: 5, associativity: 'left' },
-	{ token: '+', precedence: 6, associativity: 'left' },
-	{ token: '-', precedence: 6, associativity: 'left' },
-	{ token: '*', precedence: 7, associativity: 'left' },
-	{ token: '/', precedence: 7, associativity: 'left' },
-	{ token: '%', precedence: 7, associativity: 'left' },
+  { token: 'or', precedence: 1, associativity: 'left' },
+  { token: 'and', precedence: 2, associativity: 'left' },
+  { token: '==', precedence: 3, associativity: 'left' },
+  { token: '!=', precedence: 3, associativity: 'left' },
+  { token: '<', precedence: 4, associativity: 'left' },
+  { token: '<=', precedence: 4, associativity: 'left' },
+  { token: '>', precedence: 4, associativity: 'left' },
+  { token: '>=', precedence: 4, associativity: 'left' },
+  { token: 'in', precedence: 5, associativity: 'left' },
+  { token: '+', precedence: 6, associativity: 'left' },
+  { token: '-', precedence: 6, associativity: 'left' },
+  { token: '*', precedence: 7, associativity: 'left' },
+  { token: '/', precedence: 7, associativity: 'left' },
+  { token: '%', precedence: 7, associativity: 'left' },
 ]
 
 /**
@@ -49,9 +49,9 @@ export const BINARY_OPERATORS: readonly OperatorInfo[] = [
  * dropped overloaded forms.
  */
 export const FORBIDDEN_OPERATORS: Readonly<Record<string, string>> = {
-	'=': "Use '==' for equality; '=' (assignment) is not allowed.",
-	'||': "Use 'or' for logic and '+' to concatenate strings; '||' is not supported.",
-	'&&': "Use 'and'; '&&' is not supported.",
+  '=': "Use '==' for equality; '=' (assignment) is not allowed.",
+  '||': "Use 'or' for logic and '+' to concatenate strings; '||' is not supported.",
+  '&&': "Use 'and'; '&&' is not supported.",
 }
 
 /** Fast membership lookup for the lexer/parser. */

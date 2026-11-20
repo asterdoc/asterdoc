@@ -36,7 +36,10 @@ describe('a stalled registry download times out', () => {
   it.each(['headers', 'body'])('bounds a stalled %s download', async (kind) => {
     const pending = registryClient.fetchLayerBinary(registry, `${base}/${kind}`, ['text/markdown'])
     const result = await Promise.race([
-      pending.then(() => null, (error: unknown) => error),
+      pending.then(
+        () => null,
+        (error: unknown) => error,
+      ),
       new Promise((resolve) => setTimeout(() => resolve('still pending'), 3_000)),
     ])
     expect(result).toBeInstanceOf(RequestTimeoutError)

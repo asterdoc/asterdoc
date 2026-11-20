@@ -19,7 +19,10 @@ import { fieldValuesWithPdfjs } from './pdfjs-reference'
 const bytes = (value: string) => [...value].map((char) => char.charCodeAt(0))
 const byteString = (values: number[]) => String.fromCharCode(...values)
 
-const cjk: PdfFont = { bytes: syntheticFont({ name: 'AsterdocTestCJK', characters: '中文字漢𠀋 ' }), source: 'fonts/test-cjk.ttf' }
+const cjk: PdfFont = {
+  bytes: syntheticFont({ name: 'AsterdocTestCJK', characters: '中文字漢𠀋 ' }),
+  source: 'fonts/test-cjk.ttf',
+}
 const liberation: PdfFont = { bytes: liberationSans(), source: 'fonts/LiberationSans-Regular.ttf' }
 
 describe('decodeTextString', () => {
@@ -37,7 +40,9 @@ describe('decodeTextString', () => {
   })
 
   it('drops the language escape sequence a Unicode string may carry', () => {
-    expect(decodeTextString(byteString([0xfe, 0xff, 0x00, 0x1b, 0x00, 0x6a, 0x00, 0x61, 0x00, 0x1b, 0x65, 0x87]))).toBe('文')
+    expect(decodeTextString(byteString([0xfe, 0xff, 0x00, 0x1b, 0x00, 0x6a, 0x00, 0x61, 0x00, 0x1b, 0x65, 0x87]))).toBe(
+      '文',
+    )
   })
 
   it('keeps an undefined PDFDocEncoding code as its Latin-1 character instead of dropping it', () => {
@@ -72,9 +77,9 @@ describe('reading field text from a PDF', () => {
   it('decodes names and values the way pdf.js does', async () => {
     const fields = await inspectAcroFormFields(pdf)
     const values = Object.fromEntries(fields.map((field) => [field.name, field.value]))
-    expect(values).toEqual({ '文': '文字', punctuation: '• — ™', utf8: '文', ascii: 'Plain text', city: ['東京'] })
+    expect(values).toEqual({ 文: '文字', punctuation: '• — ™', utf8: '文', ascii: 'Plain text', city: ['東京'] })
     const reference = await fieldValuesWithPdfjs(pdf)
-    expect(reference).toMatchObject({ '文': '文字', punctuation: '• — ™', ascii: 'Plain text', city: '東京' })
+    expect(reference).toMatchObject({ 文: '文字', punctuation: '• — ™', ascii: 'Plain text', city: '東京' })
   })
 })
 
@@ -124,13 +129,21 @@ describe('extracting field text', () => {
   } as unknown as Form
 
   it('returns a CJK value the fill path wrote', async () => {
-    const pdf = await renderPdf({ template: acroFormPdf([{ kind: 'text', name: 'name' }]), form, data: { name: '中文字' }, bindings: { name: 'name' }, layerFont: cjk })
+    const pdf = await renderPdf({
+      template: acroFormPdf([{ kind: 'text', name: 'name' }]),
+      form,
+      data: { name: '中文字' },
+      bindings: { name: 'name' },
+      layerFont: cjk,
+    })
     const result = await extractPdfData({ pdf, form, bindings: { name: 'name' } })
     expect(result.data.fields).toEqual({ name: '中文字' })
   })
 
   it('returns a PDFDocEncoded value another writer stored', async () => {
-    const pdf = acroFormPdf([{ kind: 'text', name: 'name', valueBytes: [0x93, 0x6e, 0x61, 0x6c, 0x20, 0x84, 0x20, 0x9b, 0xf3, 0x64] }])
+    const pdf = acroFormPdf([
+      { kind: 'text', name: 'name', valueBytes: [0x93, 0x6e, 0x61, 0x6c, 0x20, 0x84, 0x20, 0x9b, 0xf3, 0x64] },
+    ])
     const result = await extractPdfData({ pdf, form, bindings: { name: 'name' } })
     expect(result.data.fields).toEqual({ name: 'ﬁnal — łód' })
   })

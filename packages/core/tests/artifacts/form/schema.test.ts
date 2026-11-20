@@ -57,7 +57,11 @@ describe('Form', () => {
               numberField: { type: 'number', label: 'Number' },
               booleanField: { type: 'boolean', label: 'Boolean' },
               emailField: { type: 'email', label: 'Email' },
-              enumField: { type: 'enum', enum: [{ value: 'a' }, { value: 'b' }, { value: 'c' }], label: 'Enum' } as EnumField,
+              enumField: {
+                type: 'enum',
+                enum: [{ value: 'a' }, { value: 'b' }, { value: 'c' }],
+                label: 'Enum',
+              } as EnumField,
               moneyField: { type: 'money', label: 'Money' },
               addressField: { type: 'address', label: 'Address' },
               phoneField: { type: 'phone', label: 'Phone' },
@@ -773,12 +777,14 @@ describe('Form', () => {
         })
 
         test('builds form with single field using field()', async () => {
-          const result = await form.load(form()
-            .name('user-form')
-            .version('1.0.0')
-            .title('User Form')
-            .field('name', { type: 'text', label: 'Full Name' })
-            .build())
+          const result = await form.load(
+            form()
+              .name('user-form')
+              .version('1.0.0')
+              .title('User Form')
+              .field('name', { type: 'text', label: 'Full Name' })
+              .build(),
+          )
           expect(result.fields).toBeDefined()
           const fields = result.fields as any
           expect(fields.name.type).toBe('text')
@@ -786,65 +792,73 @@ describe('Form', () => {
         })
 
         test('builds form with multiple fields using field()', async () => {
-          const result = await form.load(form()
-            .name('profile-form')
-            .version('1.0.0')
-            .title('Profile Form')
-            .field('name', { type: 'text', label: 'Name' })
-            .field('email', { type: 'email', label: 'Email' })
-            .field('age', { type: 'number', label: 'Age' })
-            .build())
+          const result = await form.load(
+            form()
+              .name('profile-form')
+              .version('1.0.0')
+              .title('Profile Form')
+              .field('name', { type: 'text', label: 'Name' })
+              .field('email', { type: 'email', label: 'Email' })
+              .field('age', { type: 'number', label: 'Age' })
+              .build(),
+          )
           expect(Object.keys(result.fields || {})).toHaveLength(3)
         })
 
         test('builds form with fields using fields()', async () => {
-          const result = await form.load(form()
-            .name('bulk-form')
-            .version('1.0.0')
-            .title('Bulk Form')
-            .fields({
-              name: { type: 'text', label: 'Name' },
-              email: { type: 'email', label: 'Email' },
-              subscribe: { type: 'boolean', label: 'Subscribe' },
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('bulk-form')
+              .version('1.0.0')
+              .title('Bulk Form')
+              .fields({
+                name: { type: 'text', label: 'Name' },
+                email: { type: 'email', label: 'Email' },
+                subscribe: { type: 'boolean', label: 'Subscribe' },
+              })
+              .build(),
+          )
           expect(Object.keys(result.fields || {})).toHaveLength(3)
         })
 
         test('builds form with various field types', async () => {
-          const result = await form.load(form()
-            .name('complex-form')
-            .version('1.0.0')
-            .title('Complex Form')
-            .fields({
-              textField: { type: 'text', label: 'Text' },
-              numberField: { type: 'number', label: 'Number', min: 0, max: 100 },
-              booleanField: { type: 'boolean', label: 'Boolean' },
-              emailField: { type: 'email', label: 'Email' },
-              enumField: { type: 'enum', enum: [{ value: 'a' }, { value: 'b' }, { value: 'c' }], label: 'Enum' },
-              moneyField: { type: 'money', label: 'Money' },
-              addressField: { type: 'address', label: 'Address' },
-              phoneField: { type: 'phone', label: 'Phone' },
-              coordinateField: { type: 'coordinate', label: 'Coordinate' },
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('complex-form')
+              .version('1.0.0')
+              .title('Complex Form')
+              .fields({
+                textField: { type: 'text', label: 'Text' },
+                numberField: { type: 'number', label: 'Number', min: 0, max: 100 },
+                booleanField: { type: 'boolean', label: 'Boolean' },
+                emailField: { type: 'email', label: 'Email' },
+                enumField: { type: 'enum', enum: [{ value: 'a' }, { value: 'b' }, { value: 'c' }], label: 'Enum' },
+                moneyField: { type: 'money', label: 'Money' },
+                addressField: { type: 'address', label: 'Address' },
+                phoneField: { type: 'phone', label: 'Phone' },
+                coordinateField: { type: 'coordinate', label: 'Coordinate' },
+              })
+              .build(),
+          )
           expect(Object.keys(result.fields || {})).toHaveLength(9)
         })
 
         test('builds form with nested fieldset', async () => {
-          const result = await form.load(form()
-            .name('nested-form')
-            .version('1.0.0')
-            .title('Nested Form')
-            .field('personal', {
-              type: 'fieldset',
-              label: 'Personal Info',
-              fields: {
-                name: { type: 'text', label: 'Name' },
-                age: { type: 'number', label: 'Age' },
-              },
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('nested-form')
+              .version('1.0.0')
+              .title('Nested Form')
+              .field('personal', {
+                type: 'fieldset',
+                label: 'Personal Info',
+                fields: {
+                  name: { type: 'text', label: 'Name' },
+                  age: { type: 'number', label: 'Age' },
+                },
+              })
+              .build(),
+          )
           expect(result.fields).toBeDefined()
           const fields = result.fields as any
           expect(fields.personal.type).toBe('fieldset')
@@ -852,41 +866,45 @@ describe('Form', () => {
         })
 
         test('builds form with deeply nested fieldsets', async () => {
-          const result = await form.load(form()
-            .name('deeply-nested')
-            .version('1.0.0')
-            .title('Deeply Nested')
-            .field('level1', {
-              type: 'fieldset',
-              label: 'Level 1',
-              fields: {
-                level2: {
-                  type: 'fieldset',
-                  label: 'Level 2',
-                  fields: {
-                    level3: {
-                      type: 'fieldset',
-                      label: 'Level 3',
-                      fields: { name: { type: 'text', label: 'Name' } },
+          const result = await form.load(
+            form()
+              .name('deeply-nested')
+              .version('1.0.0')
+              .title('Deeply Nested')
+              .field('level1', {
+                type: 'fieldset',
+                label: 'Level 1',
+                fields: {
+                  level2: {
+                    type: 'fieldset',
+                    label: 'Level 2',
+                    fields: {
+                      level3: {
+                        type: 'fieldset',
+                        label: 'Level 3',
+                        fields: { name: { type: 'text', label: 'Name' } },
+                      },
                     },
                   },
                 },
-              },
-            })
-            .build())
+              })
+              .build(),
+          )
           expect(result.fields).toBeDefined()
           const fields = result.fields as any
           expect(fields.level1.fields.level2.fields.level3.fields.name.type).toBe('text')
         })
 
         test('builds form with inline template', async () => {
-          const result = await form.load(form()
-            .name('form-with-template')
-            .version('1.0.0')
-            .title('Form with Template')
-            .inlineLayer('default', { mimeType: 'text/markdown', text: '# Welcome\n\nPlease fill out this form.' })
-            .defaultLayer('default')
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-with-template')
+              .version('1.0.0')
+              .title('Form with Template')
+              .inlineLayer('default', { mimeType: 'text/markdown', text: '# Welcome\n\nPlease fill out this form.' })
+              .defaultLayer('default')
+              .build(),
+          )
           expect(result.layers).toBeDefined()
           expect(result.layers?.default?.kind).toBe('inline')
           if (result.layers?.default?.kind === 'inline') {
@@ -895,13 +913,16 @@ describe('Form', () => {
         })
 
         test('builds form with file template', async () => {
-          const result = await form.load(form()
-            .name('form-with-file-template')
-            .version('1.0.0')
-            .title('Form with File Template')
-            .fileLayer('pdf', { mimeType: 'application/pdf', path: './template.pdf' })
-            .defaultLayer('pdf')
-            .build(), { resolver: pdfFiles() })
+          const result = await form.load(
+            form()
+              .name('form-with-file-template')
+              .version('1.0.0')
+              .title('Form with File Template')
+              .fileLayer('pdf', { mimeType: 'application/pdf', path: './template.pdf' })
+              .defaultLayer('pdf')
+              .build(),
+            { resolver: pdfFiles() },
+          )
           expect(result.layers).toBeDefined()
           expect(result.layers?.pdf?.kind).toBe('file')
           if (result.layers?.pdf?.kind === 'file') {
@@ -910,12 +931,14 @@ describe('Form', () => {
         })
 
         test('builds form with single annex using annex()', async () => {
-          const result = await form.load(form()
-            .name('form-with-annex')
-            .version('1.0.0')
-            .title('Form with Annex')
-            .annex('terms', { title: 'Terms and Conditions' })
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-with-annex')
+              .version('1.0.0')
+              .title('Form with Annex')
+              .annex('terms', { title: 'Terms and Conditions' })
+              .build(),
+          )
           expect(Object.keys(result.annexes || {})).toHaveLength(1)
           // Note: singular .annex() doesn't track types; cast to access
           const annexes = result.annexes as unknown as Record<string, { title: string }>
@@ -923,80 +946,84 @@ describe('Form', () => {
         })
 
         test('builds form with multiple annexes using annex()', async () => {
-          const result = await form.load(form()
-            .name('form-with-annexes')
-            .version('1.0.0')
-            .title('Form with Annexes')
-            .annex('terms', { title: 'Terms and Conditions' })
-            .annex('privacy', { title: 'Privacy Policy' })
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-with-annexes')
+              .version('1.0.0')
+              .title('Form with Annexes')
+              .annex('terms', { title: 'Terms and Conditions' })
+              .annex('privacy', { title: 'Privacy Policy' })
+              .build(),
+          )
           expect(Object.keys(result.annexes || {})).toHaveLength(2)
         })
 
         test('builds form with annexes using annexes()', async () => {
-          const result = await form.load(form()
-            .name('form-with-bulk-annexes')
-            .version('1.0.0')
-            .title('Form with Bulk Annexes')
-            .annexes({
-              terms: { title: 'Terms and Conditions' },
-              privacy: { title: 'Privacy Policy' },
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-with-bulk-annexes')
+              .version('1.0.0')
+              .title('Form with Bulk Annexes')
+              .annexes({
+                terms: { title: 'Terms and Conditions' },
+                privacy: { title: 'Privacy Policy' },
+              })
+              .build(),
+          )
           expect(Object.keys(result.annexes || {})).toHaveLength(2)
         })
 
         test('builds form with description', async () => {
-          const result = await form.load(form()
-            .name('described-form')
-            .version('1.0.0')
-            .title('Described Form')
-            .description('This is a detailed description.')
-            .build())
+          const result = await form.load(
+            form()
+              .name('described-form')
+              .version('1.0.0')
+              .title('Described Form')
+              .description('This is a detailed description.')
+              .build(),
+          )
           expect(result.description).toBe('This is a detailed description.')
         })
 
         test('builds form with code', async () => {
-          const result = await form.load(form()
-            .name('coded-form')
-            .version('1.0.0')
-            .title('Coded Form')
-            .code('FORM-001')
-            .build())
+          const result = await form.load(
+            form().name('coded-form').version('1.0.0').title('Coded Form').code('FORM-001').build(),
+          )
           expect(result.code).toBe('FORM-001')
         })
 
         test('builds form with source language', async () => {
-          const result = await form.load(form()
-            .name('spanish-form')
-            .version('1.0.0')
-            .title('Spanish Form')
-            .language('es')
-            .build())
+          const result = await form.load(
+            form().name('spanish-form').version('1.0.0').title('Spanish Form').language('es').build(),
+          )
           expect(result.language).toBe('es')
         })
 
         test('builds form with metadata', async () => {
-          const result = await form.load(form()
-            .name('metadata-form')
-            .version('1.0.0')
-            .title('Metadata Form')
-            .metadata({ version: '1.0', author: 'John Doe', category: 'HR' })
-            .build())
+          const result = await form.load(
+            form()
+              .name('metadata-form')
+              .version('1.0.0')
+              .title('Metadata Form')
+              .metadata({ version: '1.0', author: 'John Doe', category: 'HR' })
+              .build(),
+          )
           expect(result.metadata?.version).toBe('1.0')
           expect(result.metadata?.author).toBe('John Doe')
         })
 
         test('builds form with inline instructions', async () => {
-          const result = await form.load(form()
-            .name('form-inline-instructions')
-            .version('1.0.0')
-            .title('Form with Inline Instructions')
-            .instructions({
-              kind: 'inline',
-              text: 'Complete all fields before submitting. Refer to IRS Publication 15 for guidance.',
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-inline-instructions')
+              .version('1.0.0')
+              .title('Form with Inline Instructions')
+              .instructions({
+                kind: 'inline',
+                text: 'Complete all fields before submitting. Refer to IRS Publication 15 for guidance.',
+              })
+              .build(),
+          )
           expect(result.instructions?.kind).toBe('inline')
           if (result.instructions?.kind === 'inline') {
             expect(result.instructions.text).toContain('IRS Publication 15')
@@ -1004,19 +1031,21 @@ describe('Form', () => {
         })
 
         test('builds form with file instructions', async () => {
-          const result = await form.load(form()
-            .name('form-file-instructions')
-            .version('1.0.0')
-            .title('Form with File Instructions')
-            .instructions({
-              kind: 'file',
-              path: './instructions/w9-instructions.pdf',
-              mimeType: 'application/pdf',
-              title: 'W-9 Instructions',
-              description: 'Official IRS instructions for Form W-9',
-              checksum: 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-file-instructions')
+              .version('1.0.0')
+              .title('Form with File Instructions')
+              .instructions({
+                kind: 'file',
+                path: './instructions/w9-instructions.pdf',
+                mimeType: 'application/pdf',
+                title: 'W-9 Instructions',
+                description: 'Official IRS instructions for Form W-9',
+                checksum: 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+              })
+              .build(),
+          )
           expect(result.instructions?.kind).toBe('file')
           if (result.instructions?.kind === 'file') {
             expect(result.instructions.path).toBe('./instructions/w9-instructions.pdf')
@@ -1027,15 +1056,17 @@ describe('Form', () => {
         })
 
         test('builds form with inline agentInstructions', async () => {
-          const result = await form.load(form()
-            .name('form-inline-agent')
-            .version('1.0.0')
-            .title('Form with Agent Instructions')
-            .agentInstructions({
-              kind: 'inline',
-              text: 'Ask for SSN first, then name. Group address fields together. Use formal tone.',
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-inline-agent')
+              .version('1.0.0')
+              .title('Form with Agent Instructions')
+              .agentInstructions({
+                kind: 'inline',
+                text: 'Ask for SSN first, then name. Group address fields together. Use formal tone.',
+              })
+              .build(),
+          )
           expect(result.agentInstructions?.kind).toBe('inline')
           if (result.agentInstructions?.kind === 'inline') {
             expect(result.agentInstructions.text).toContain('formal tone')
@@ -1043,16 +1074,18 @@ describe('Form', () => {
         })
 
         test('builds form with file agentInstructions', async () => {
-          const result = await form.load(form()
-            .name('form-file-agent')
-            .version('1.0.0')
-            .title('Form with File Agent Instructions')
-            .agentInstructions({
-              kind: 'file',
-              path: './prompts/agent-guide.md',
-              mimeType: 'text/markdown',
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-file-agent')
+              .version('1.0.0')
+              .title('Form with File Agent Instructions')
+              .agentInstructions({
+                kind: 'file',
+                path: './prompts/agent-guide.md',
+                mimeType: 'text/markdown',
+              })
+              .build(),
+          )
           expect(result.agentInstructions?.kind).toBe('file')
           if (result.agentInstructions?.kind === 'file') {
             expect(result.agentInstructions.path).toBe('./prompts/agent-guide.md')
@@ -1061,40 +1094,47 @@ describe('Form', () => {
         })
 
         test('builds form with both instructions and agentInstructions', async () => {
-          const result = await form.load(form()
-            .name('form-both-instructions')
-            .version('1.0.0')
-            .title('Form with Both Instruction Types')
-            .instructions({
-              kind: 'file',
-              path: './instructions/regulatory-guide.pdf',
-              mimeType: 'application/pdf',
-            })
-            .agentInstructions({
-              kind: 'inline',
-              text: 'Present fields in order: identification, contact, financial.',
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('form-both-instructions')
+              .version('1.0.0')
+              .title('Form with Both Instruction Types')
+              .instructions({
+                kind: 'file',
+                path: './instructions/regulatory-guide.pdf',
+                mimeType: 'application/pdf',
+              })
+              .agentInstructions({
+                kind: 'inline',
+                text: 'Present fields in order: identification, contact, financial.',
+              })
+              .build(),
+          )
           expect(result.instructions?.kind).toBe('file')
           expect(result.agentInstructions?.kind).toBe('inline')
         })
 
         test('builds form with all properties (except edition and issuer)', async () => {
-          const result = await form.load(form()
-            .name('complete-form')
-            .version('1.0.0')
-            .title('Complete Form')
-            .description('A fully configured form')
-            .code('COMPLETE-001')
-            .metadata({ version: '1.0', author: 'Jane Smith' })
-            .fields({
-              name: { type: 'text', label: 'Name', required: true },
-              email: { type: 'email', label: 'Email', required: true },
-            })
-            .inlineLayer('default', { mimeType: 'text/markdown', text: '# Instructions\n\nComplete all required fields.' })
-            .defaultLayer('default')
-            .annexes({ guide: { title: 'User Guide' } })
-            .build())
+          const result = await form.load(
+            form()
+              .name('complete-form')
+              .version('1.0.0')
+              .title('Complete Form')
+              .description('A fully configured form')
+              .code('COMPLETE-001')
+              .metadata({ version: '1.0', author: 'Jane Smith' })
+              .fields({
+                name: { type: 'text', label: 'Name', required: true },
+                email: { type: 'email', label: 'Email', required: true },
+              })
+              .inlineLayer('default', {
+                mimeType: 'text/markdown',
+                text: '# Instructions\n\nComplete all required fields.',
+              })
+              .defaultLayer('default')
+              .annexes({ guide: { title: 'User Guide' } })
+              .build(),
+          )
           expect(result.name).toBe('complete-form')
           expect(result.title).toBe('Complete Form')
           expect(result.description).toBe('A fully configured form')
@@ -1107,13 +1147,15 @@ describe('Form', () => {
         })
 
         test('supports method chaining', async () => {
-          const result = await form.load(form()
-            .name('chained')
-            .version('1.0.0')
-            .title('Chained Form')
-            .description('Description')
-            .code('CODE-001')
-            .build())
+          const result = await form.load(
+            form()
+              .name('chained')
+              .version('1.0.0')
+              .title('Chained Form')
+              .description('Description')
+              .code('CODE-001')
+              .build(),
+          )
           expect(result.name).toBe('chained')
           expect(result.title).toBe('Chained Form')
         })
@@ -1124,33 +1166,33 @@ describe('Form', () => {
         })
 
         test('allows overwriting title', async () => {
-          const result = await form.load(form().name('test').version('1.0.0').title('Original').title('Updated').build())
+          const result = await form.load(
+            form().name('test').version('1.0.0').title('Original').title('Updated').build(),
+          )
           expect(result.title).toBe('Updated')
         })
 
         test('allows overwriting description', async () => {
-          const result = await form.load(form()
-            .name('test')
-            .version('1.0.0')
-            .title('Test')
-            .description('Original')
-            .description('Updated')
-            .build())
+          const result = await form.load(
+            form().name('test').version('1.0.0').title('Test').description('Original').description('Updated').build(),
+          )
           expect(result.description).toBe('Updated')
         })
 
         test('field() is overwritten by fields()', async () => {
-          const result = await form.load(form()
-            .name('mixed')
-            .version('1.0.0')
-            .title('Mixed')
-            .field('field1', { type: 'text', label: 'Field 1' })
-            .fields({
-              field2: { type: 'number', label: 'Field 2' },
-              field3: { type: 'boolean', label: 'Field 3' },
-            })
-            .field('field4', { type: 'email', label: 'Field 4' })
-            .build())
+          const result = await form.load(
+            form()
+              .name('mixed')
+              .version('1.0.0')
+              .title('Mixed')
+              .field('field1', { type: 'text', label: 'Field 1' })
+              .fields({
+                field2: { type: 'number', label: 'Field 2' },
+                field3: { type: 'boolean', label: 'Field 3' },
+              })
+              .field('field4', { type: 'email', label: 'Field 4' })
+              .build(),
+          )
           expect(Object.keys(result.fields || {})).toHaveLength(3)
           const fields = result.fields as any
           expect(fields.field2).toBeDefined()
@@ -1159,14 +1201,16 @@ describe('Form', () => {
         })
 
         test('annexes() overwrites previous annexes', async () => {
-          const result = await form.load(form()
-            .name('mixed-annexes')
-            .version('1.0.0')
-            .title('Mixed Annexes')
-            .annex('annex1', { title: 'Annex 1' })
-            .annexes({ annex2: { title: 'Annex 2' } })
-            .annex('annex3', { title: 'Annex 3' })
-            .build())
+          const result = await form.load(
+            form()
+              .name('mixed-annexes')
+              .version('1.0.0')
+              .title('Mixed Annexes')
+              .annex('annex1', { title: 'Annex 1' })
+              .annexes({ annex2: { title: 'Annex 2' } })
+              .annex('annex3', { title: 'Annex 3' })
+              .build(),
+          )
           expect(Object.keys(result.annexes || {})).toHaveLength(2)
           // Note: singular .annex() after .annexes() adds at runtime but not in types
           const annexes = result.annexes as Record<string, { title: string }>
@@ -1205,7 +1249,9 @@ describe('Form', () => {
         })
 
         test('builds form with long valid description', async () => {
-          const result = await form.load(form().name('test').version('1.0.0').title('Test').description('D'.repeat(2000)).build())
+          const result = await form.load(
+            form().name('test').version('1.0.0').title('Test').description('D'.repeat(2000)).build(),
+          )
           expect(result.description).toHaveLength(2000)
         })
 
@@ -1237,7 +1283,9 @@ describe('Form', () => {
         })
 
         test('throws error when description exceeds maxLength', async () => {
-          expect(() => form().name('test').version('1.0.0').title('Test').description('D'.repeat(2001)).build()).toThrow()
+          expect(() =>
+            form().name('test').version('1.0.0').title('Test').description('D'.repeat(2001)).build(),
+          ).toThrow()
         })
 
         test('throws error when code is empty string', async () => {
@@ -1269,16 +1317,25 @@ describe('Form', () => {
         })
 
         test('throws error when the edition date has an invalid format', async () => {
-          expect(() => form().name('test').version('1.0.0').title('Test').edition({ key: 'k', label: 'K', date: 'invalid-date' }).build()).toThrow()
+          expect(() =>
+            form()
+              .name('test')
+              .version('1.0.0')
+              .title('Test')
+              .edition({ key: 'k', label: 'K', date: 'invalid-date' })
+              .build(),
+          ).toThrow()
         })
 
         test('throws error when field definition is invalid', async () => {
-          expect(() => form()
+          expect(() =>
+            form()
               .name('test')
               .version('1.0.0')
               .title('Test')
               .field('invalid', { type: 'invalid-type' } as any)
-              .build()).toThrow()
+              .build(),
+          ).toThrow()
         })
 
         test('throws error when annex is invalid', () => {
@@ -1288,17 +1345,19 @@ describe('Form', () => {
               .version('1.0.0')
               .title('Test')
               .annex('valid-id', { description: '' } as any) // empty description should fail
-              .build()
+              .build(),
           ).toThrow()
         })
 
         test('throws error when template is invalid', async () => {
-          expect(() => form()
+          expect(() =>
+            form()
               .name('test')
               .version('1.0.0')
               .title('Test')
               .layer('default', { kind: 'inline', mimeType: 'text/plain', text: '' })
-              .build()).toThrow()
+              .build(),
+          ).toThrow()
         })
       })
 
@@ -1351,13 +1410,15 @@ describe('Form', () => {
 
       describe('builder pattern vs object pattern comparison', () => {
         test('builder pattern produces equivalent result as object pattern', async () => {
-          const builderResult = await form.load(form()
-            .name('test-form')
-            .version('1.0.0')
-            .title('Test Form')
-            .description('Description')
-            .fields({ name: { type: 'text', label: 'Name' } })
-            .build())
+          const builderResult = await form.load(
+            form()
+              .name('test-form')
+              .version('1.0.0')
+              .title('Test Form')
+              .description('Description')
+              .fields({ name: { type: 'text', label: 'Name' } })
+              .build(),
+          )
 
           const objectResult = await form.load({
             kind: 'form',
@@ -1379,47 +1440,56 @@ describe('Form', () => {
           const builder = form().name('test').title('')
           expect(() => builder.build()).toThrow()
 
-          await expect(form.load({
+          await expect(
+            form.load({
               kind: 'form',
               name: 'test',
               title: '',
-            } as any)).rejects.toThrow()
+            } as any),
+          ).rejects.toThrow()
         })
       })
 
       describe('common usage patterns', () => {
         test('creates contact form', async () => {
-          const result = await form.load(form()
-            .name('contact-form')
-            .version('1.0.0')
-            .title('Contact Us')
-            .description('Get in touch with our team')
-            .fields({
-              name: { type: 'text', label: 'Full Name', required: true },
-              email: { type: 'email', label: 'Email Address', required: true },
-              message: { type: 'text', label: 'Message', required: true },
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('contact-form')
+              .version('1.0.0')
+              .title('Contact Us')
+              .description('Get in touch with our team')
+              .fields({
+                name: { type: 'text', label: 'Full Name', required: true },
+                email: { type: 'email', label: 'Email Address', required: true },
+                message: { type: 'text', label: 'Message', required: true },
+              })
+              .build(),
+          )
 
           expect(result.name).toBe('contact-form')
           expect(Object.keys(result.fields || {})).toHaveLength(3)
         })
 
         test('creates lease agreement form with layers and annexes', async () => {
-          const result = await form.load(form()
-            .name('lease-agreement')
-            .version('1.0.0')
-            .title('Residential Lease Agreement')
-            .code('LEASE-2024')
-            .inlineLayer('default', { mimeType: 'text/markdown', text: '# Lease Agreement\n\nPlease review and complete the following.' })
-            .defaultLayer('default')
-            .fields({
-              tenantName: { type: 'text', label: 'Tenant Name', required: true },
-              rentAmount: { type: 'money', label: 'Monthly Rent', required: true },
-            })
-            .annex('terms', { title: 'Terms and Conditions' })
-            .annex('rules', { title: 'House Rules' })
-            .build())
+          const result = await form.load(
+            form()
+              .name('lease-agreement')
+              .version('1.0.0')
+              .title('Residential Lease Agreement')
+              .code('LEASE-2024')
+              .inlineLayer('default', {
+                mimeType: 'text/markdown',
+                text: '# Lease Agreement\n\nPlease review and complete the following.',
+              })
+              .defaultLayer('default')
+              .fields({
+                tenantName: { type: 'text', label: 'Tenant Name', required: true },
+                rentAmount: { type: 'money', label: 'Monthly Rent', required: true },
+              })
+              .annex('terms', { title: 'Terms and Conditions' })
+              .annex('rules', { title: 'House Rules' })
+              .build(),
+          )
 
           expect(result.name).toBe('lease-agreement')
           expect(result.layers).toBeDefined()
@@ -1428,32 +1498,34 @@ describe('Form', () => {
         })
 
         test('creates employee onboarding form with nested fieldsets', async () => {
-          const result = await form.load(form()
-            .name('employee-onboarding')
-            .version('1.0.0')
-            .title('Employee Onboarding Form')
-            .description('Complete this form for new employee setup')
-            .field('personal', {
-              type: 'fieldset',
-              label: 'Personal Information',
-              fields: {
-                firstName: { type: 'text', label: 'First Name', required: true },
-                lastName: { type: 'text', label: 'Last Name', required: true },
-                email: { type: 'email', label: 'Email', required: true },
-                phone: { type: 'phone', label: 'Phone Number' },
-              },
-            })
-            .field('address', {
-              type: 'fieldset',
-              label: 'Address',
-              fields: {
-                street: { type: 'text', label: 'Street Address', required: true },
-                city: { type: 'text', label: 'City', required: true },
-                state: { type: 'text', label: 'State', required: true },
-                zip: { type: 'text', label: 'ZIP Code', required: true },
-              },
-            })
-            .build())
+          const result = await form.load(
+            form()
+              .name('employee-onboarding')
+              .version('1.0.0')
+              .title('Employee Onboarding Form')
+              .description('Complete this form for new employee setup')
+              .field('personal', {
+                type: 'fieldset',
+                label: 'Personal Information',
+                fields: {
+                  firstName: { type: 'text', label: 'First Name', required: true },
+                  lastName: { type: 'text', label: 'Last Name', required: true },
+                  email: { type: 'email', label: 'Email', required: true },
+                  phone: { type: 'phone', label: 'Phone Number' },
+                },
+              })
+              .field('address', {
+                type: 'fieldset',
+                label: 'Address',
+                fields: {
+                  street: { type: 'text', label: 'Street Address', required: true },
+                  city: { type: 'text', label: 'City', required: true },
+                  state: { type: 'text', label: 'State', required: true },
+                  zip: { type: 'text', label: 'ZIP Code', required: true },
+                },
+              })
+              .build(),
+          )
 
           expect(result.fields).toBeDefined()
           const fields = result.fields as any

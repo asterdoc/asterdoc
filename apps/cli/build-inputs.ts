@@ -58,7 +58,9 @@ export function toolchainInputs(root: string): string[] {
 
 export function buildInputsFromMetafile(root: string, metafileInputs: string[], configInputs: string[]): BuildInputs {
   const files = metafileInputs.filter((input) => existsSync(path.resolve(root, input)))
-  const packages = new Set(files.map((file) => workspacePackageRoot(path.resolve(root, file))).filter((dir) => dir !== undefined))
+  const packages = new Set(
+    files.map((file) => workspacePackageRoot(path.resolve(root, file))).filter((dir) => dir !== undefined),
+  )
   const sources = [...packages].flatMap((dir) => packageFiles(dir))
   const relative = (input: string) => path.relative(root, path.resolve(root, input))
   const inputs = [...new Set([...files, ...sources, ...configInputs].map(relative))].sort()

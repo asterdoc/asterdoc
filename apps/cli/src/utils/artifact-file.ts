@@ -36,10 +36,12 @@ export function loadValidatedArtifact(raw: string): ArtifactFileDefinition<Artif
   const { stored, artifact } = parseArtifactFile(raw)
   const result = validate(artifact)
   if (result.issues) {
-    const details = result.issues.map((issue) => {
-      const location = issue.path?.length ? issue.path.map(String).join('.') : 'root'
-      return `${location}: ${issue.message}`
-    }).join(', ')
+    const details = result.issues
+      .map((issue) => {
+        const location = issue.path?.length ? issue.path.map(String).join('.') : 'root'
+        return `${location}: ${issue.message}`
+      })
+      .join(', ')
     throw new Error(`Invalid artifact: ${details}`)
   }
   return { stored: stored as Artifact, artifact: artifact as Artifact }
@@ -73,14 +75,16 @@ export async function writeArtifactEdit(
   storage: LocalFileSystem,
   filePath: string,
   original: string,
-  artifact: Artifact
+  artifact: Artifact,
 ): Promise<void> {
   const validation = validate(artifact)
   if (validation.issues) {
-    const details = validation.issues.map((issue) => {
-      const location = issue.path?.length ? issue.path.map(String).join('.') : 'root'
-      return `${location}: ${issue.message}`
-    }).join(', ')
+    const details = validation.issues
+      .map((issue) => {
+        const location = issue.path?.length ? issue.path.map(String).join('.') : 'root'
+        return `${location}: ${issue.message}`
+      })
+      .join(', ')
     throw new Error(`Edited artifact is invalid: ${details}`)
   }
 
@@ -98,7 +102,7 @@ function syncYamlDocument(
   document: ReturnType<typeof parseDocument>,
   before: unknown,
   after: unknown,
-  path: (string | number)[]
+  path: (string | number)[],
 ): void {
   if (isRecord(before) && isRecord(after)) {
     for (const key of Object.keys(before)) {

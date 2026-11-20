@@ -52,9 +52,7 @@ describe('classifyRegistryUrl', () => {
     })
 
     it('classifies URL with auth headers as private', () => {
-      expect(
-        classifyRegistryUrl('https://registry.example.com/r', { hasHeaders: true })
-      ).toBe('private')
+      expect(classifyRegistryUrl('https://registry.example.com/r', { hasHeaders: true })).toBe('private')
     })
 
     it('classifies unparseable URL as private', () => {
@@ -85,9 +83,7 @@ describe('classifyRegistryUrl', () => {
     })
 
     it('classifies URL without headers as public', () => {
-      expect(
-        classifyRegistryUrl('https://registry.example.com/r', { hasHeaders: false })
-      ).toBe('public')
+      expect(classifyRegistryUrl('https://registry.example.com/r', { hasHeaders: false })).toBe('public')
     })
   })
 
@@ -105,9 +101,7 @@ describe('classifyRegistryUrl', () => {
     })
 
     it('hasHeaders undefined is treated as no headers', () => {
-      expect(
-        classifyRegistryUrl('https://registry.example.com/r', {})
-      ).toBe('public')
+      expect(classifyRegistryUrl('https://registry.example.com/r', {})).toBe('public')
     })
   })
 })

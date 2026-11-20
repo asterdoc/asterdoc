@@ -1,57 +1,43 @@
-import { z } from 'zod';
-import { ChecksumSchema } from '../../primitives/checksum';
+import { z } from 'zod'
+import { ChecksumSchema } from '../../primitives/checksum'
 
 /**
  * Inline content reference — text embedded directly.
  */
-const InlineContentRefSchema = z.object({
-	kind: z.literal('inline'),
-	text: z.string()
-		.min(1)
-		.max(1000000)
-		.describe('Inline text content'),
-}).strict().meta({
-	title: 'InlineContentRef',
-	description: 'Inline content reference with embedded text',
-});
+const InlineContentRefSchema = z
+  .object({
+    kind: z.literal('inline'),
+    text: z.string().min(1).max(1000000).describe('Inline text content'),
+  })
+  .strict()
+  .meta({
+    title: 'InlineContentRef',
+    description: 'Inline content reference with embedded text',
+  })
 
 /**
  * File content reference — references an external file by path.
  */
-const FileContentRefSchema = z.object({
-	kind: z.literal('file'),
-	path: z.string()
-		.min(1)
-		.max(1000)
-		.describe('Path to the content file'),
-	mimeType: z.string()
-		.min(1)
-		.max(100)
-		.describe('MIME type of the file content'),
-	title: z.string()
-		.min(1)
-		.max(200)
-		.describe('Human-readable title')
-		.optional(),
-	description: z.string()
-		.min(1)
-		.max(2000)
-		.describe('Description of the content')
-		.optional(),
-	checksum: ChecksumSchema.optional(),
-}).strict().meta({
-	title: 'FileContentRef',
-	description: 'File content reference with path and metadata',
-});
+const FileContentRefSchema = z
+  .object({
+    kind: z.literal('file'),
+    path: z.string().min(1).max(1000).describe('Path to the content file'),
+    mimeType: z.string().min(1).max(100).describe('MIME type of the file content'),
+    title: z.string().min(1).max(200).describe('Human-readable title').optional(),
+    description: z.string().min(1).max(2000).describe('Description of the content').optional(),
+    checksum: ChecksumSchema.optional(),
+  })
+  .strict()
+  .meta({
+    title: 'FileContentRef',
+    description: 'File content reference with path and metadata',
+  })
 
 /**
  * Content reference — inline text or external file.
  * Used for instructions and agent instructions on artifacts.
  */
-export const ContentRefSchema = z.discriminatedUnion('kind', [
-	InlineContentRefSchema,
-	FileContentRefSchema,
-]).meta({
-	title: 'ContentRef',
-	description: 'Content reference — inline text or file reference',
-});
+export const ContentRefSchema = z.discriminatedUnion('kind', [InlineContentRefSchema, FileContentRefSchema]).meta({
+  title: 'ContentRef',
+  description: 'Content reference — inline text or file reference',
+})

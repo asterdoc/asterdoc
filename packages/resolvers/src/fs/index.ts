@@ -59,10 +59,7 @@ export function createFsResolver(options: FsResolverOptions): Resolver {
         throw outsideRoot(path)
       }
 
-      const [resolvedRoot, canonicalPath] = await Promise.all([
-        resolveRoot(),
-        realpath(fullPath),
-      ])
+      const [resolvedRoot, canonicalPath] = await Promise.all([resolveRoot(), realpath(fullPath)])
       if (!isContained(resolvedRoot, canonicalPath)) {
         throw outsideRoot(path)
       }

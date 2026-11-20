@@ -11,12 +11,7 @@
  */
 import { describe, expect, test } from 'vitest'
 
-import {
-  PREVIEW_SOURCES,
-  PROPS_TABLES,
-  USAGE_SNIPPETS,
-  VARIANT_SOURCES,
-} from '../src/generated/component-docs-content'
+import { PREVIEW_SOURCES, PROPS_TABLES, USAGE_SNIPPETS, VARIANT_SOURCES } from '../src/generated/component-docs-content'
 import { getBlockUsageFiles } from '../src/lib/component-registry-content'
 
 const DOCUMENTED_COMPONENTS = [
@@ -40,7 +35,6 @@ const DOCUMENTED_COMPONENTS = [
   'text',
   'totals',
 ]
-
 
 describe.each(DOCUMENTED_COMPONENTS)('%s docs content', (name) => {
   test('has a non-empty rewritten preview source, free of authoring artifacts', () => {
@@ -73,9 +67,7 @@ describe.each(DOCUMENTED_COMPONENTS)('%s docs content', (name) => {
 
 test("table's page shows its three extensions, each through the prop it documents", () => {
   const variants = VARIANT_SOURCES.table
-  expect(Object.keys(variants)).toEqual(
-    expect.arrayContaining(['continued', 'footer', 'cell-renderer'])
-  )
+  expect(Object.keys(variants)).toEqual(expect.arrayContaining(['continued', 'footer', 'cell-renderer']))
   expect(variants.continued).toContain('continuedLabel="(continued)"')
   expect(variants.footer).toContain('footer={')
   expect(variants['cell-renderer']).toContain('render: (text)')
@@ -122,16 +114,13 @@ describe.each([
   'signature',
   'text',
   'totals',
-])(
-  "%s's props table has no blank description",
-  (name) => {
-    test('every prop carries its own JSDoc description', () => {
-      for (const prop of PROPS_TABLES[name] ?? []) {
-        expect(prop.description, `${name}.${prop.name} has no description`).not.toBe('')
-      }
-    })
-  }
-)
+])("%s's props table has no blank description", (name) => {
+  test('every prop carries its own JSDoc description', () => {
+    for (const prop of PROPS_TABLES[name] ?? []) {
+      expect(prop.description, `${name}.${prop.name} has no description`).not.toBe('')
+    }
+  })
+})
 
 const DOCUMENTED_GUIDES = ['typography']
 
@@ -146,9 +135,7 @@ describe.each(DOCUMENTED_GUIDES)('%s guide docs content', (name) => {
 
   test("has the page's four variants, each with its token written as a consumer writes it", () => {
     const variants = VARIANT_SOURCES[name]
-    expect(Object.keys(variants).sort()).toEqual(
-      ['compact', 'roomy', 'flow-compact', 'flow-roomy'].sort(),
-    )
+    expect(Object.keys(variants).sort()).toEqual(['compact', 'roomy', 'flow-compact', 'flow-roomy'].sort())
     expect(variants.compact).toContain('tokens={{ typography: { scale: "compact" } }}')
     expect(variants.roomy).toContain('tokens={{ typography: { scale: "roomy" } }}')
     expect(variants['flow-compact']).toContain('tokens={{ typography: { flow: "compact" } }}')
@@ -211,7 +198,7 @@ describe.each(['purchase-order', 'vendor-packet', 'engagement-letter'])(
       expect(Object.keys(VARIANT_SOURCES[name] ?? {})).toEqual(['standard'])
       expect(VARIANT_SOURCES[name]?.standard).toBe(PREVIEW_SOURCES[name])
     })
-  }
+  },
 )
 
 test("vendor-packet's Preview needs no Pages wrapper — it already self-paginates", () => {

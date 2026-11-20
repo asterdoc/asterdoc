@@ -68,15 +68,15 @@ export {
   renderProblemReport,
   // Unified namespace
   a,
-} from "./artifacts";
+} from './artifacts'
 
-export type { RenderProblemReport } from "./artifacts";
+export type { RenderProblemReport } from './artifacts'
 export type {
   // Form types
   FormInstance,
   RuntimeForm,
   DraftForm,
-	SafeFillResult,
+  SafeFillResult,
   FormValidationResult,
   ExtractOptions,
   FormExtraction,
@@ -111,7 +111,7 @@ export type {
   InferChecklistPayload,
   ProgressiveChecklistPayload,
   ChecklistPath,
-	ChecklistFillOptions,
+  ChecklistFillOptions,
   ChecklistValidationResult,
   ChecklistFillTarget,
   ChecklistFillItemState,
@@ -181,7 +181,7 @@ export type {
   AnnexAPI,
   AnnexBuilder,
   Asterdoc,
-} from "./artifacts";
+} from './artifacts'
 
 // ============================================================================
 // PRIMITIVES
@@ -206,18 +206,18 @@ export {
   rating,
   signature,
   time,
-} from "./primitives";
+} from './primitives'
 
 // ============================================================================
 // RENDERING
 // ============================================================================
 
-export { assembleBundle, isAssemblyBytesEntry, producedMimeType, sealBundle } from "./rendering";
+export { assembleBundle, isAssemblyBytesEntry, producedMimeType, sealBundle } from './rendering'
 
-export { BundleSealError } from "./rendering";
+export { BundleSealError } from './rendering'
 
 // Reading filled PDF forms back into data
-export { PdfEncryptedError, PdfExtractionError } from "@asterdoc/render/pdf";
+export { PdfEncryptedError, PdfExtractionError } from '@asterdoc/render/pdf'
 export type {
   PdfExtractedData,
   PdfExtractionEntry,
@@ -226,7 +226,7 @@ export type {
   PdfExtractionSource,
   PdfExtractionStatus,
   PdfUnboundField,
-} from "@asterdoc/render/pdf";
+} from '@asterdoc/render/pdf'
 
 export {
   InlineReactLayerError,
@@ -235,7 +235,7 @@ export {
   REACT_LAYER_MIME_TYPES,
   REACT_LAYER_RULE,
   UnregisteredLayerRendererError,
-} from "./rendering";
+} from './rendering'
 
 export type {
   ReactLayerEntry,
@@ -252,7 +252,7 @@ export type {
   PacketSigner,
   PacketSigningField,
   SealedBundle,
-} from "./rendering";
+} from './rendering'
 
 // ============================================================================
 // VALIDATION
@@ -325,7 +325,7 @@ export {
   // Artifact validation
   validateArtifact,
   parseArtifact,
-} from "./validation";
+} from './validation'
 
 export type {
   ValidationError,
@@ -346,7 +346,7 @@ export type {
   AnnexInputValidationInput,
   ChecklistItemInputValidationInput,
   NormalizedPartyInput,
-} from "./validation";
+} from './validation'
 
 // ============================================================================
 // INFERENCE (Type utilities)
@@ -362,20 +362,20 @@ export type {
   CompositeShape,
   CompositeValueType,
   // InferFormPayload is already exported from ./artifacts
-} from "./inference";
+} from './inference'
 
 export {
   compile,
   CANONICAL_SHAPES,
   isCompositeType,
   describeCompositeShape,
-} from "./inference";
+} from './inference'
 
 // ============================================================================
 // SERIALIZATION
 // ============================================================================
 
-export * from "./serialization";
+export * from './serialization'
 
 // ============================================================================
 // CONSTANTS
@@ -388,21 +388,21 @@ export {
   schemaVersionUrl,
   isSchemaVersion,
   readSchemaAddress,
-} from "@asterdoc/schemas";
-export type { SchemaVersion, SchemaAddress } from "@asterdoc/schemas";
+} from '@asterdoc/schemas'
+export type { SchemaVersion, SchemaAddress } from '@asterdoc/schemas'
 
 // ============================================================================
 // SCHEMA MIGRATION
 // ============================================================================
 
-export * from "./migration";
+export * from './migration'
 
 // ============================================================================
 // FILL STATE (Progressive Filling)
 // ============================================================================
 
 export type {
-	FillOptions,
+  FillOptions,
   FillTargetOptions,
   FillTargetKind,
   FillTarget,
@@ -417,20 +417,26 @@ export type {
   FillBatchProblem,
   FillBatchRule,
   FillBatchTarget,
-} from "./fill-state";
-export { fillBatch, notApplicableProblems, printedPartyMembers, unprintedNameProblems, unprintedPartProblems } from "./fill-state";
+} from './fill-state'
+export {
+  fillBatch,
+  notApplicableProblems,
+  printedPartyMembers,
+  unprintedNameProblems,
+  unprintedPartProblems,
+} from './fill-state'
 
 // ============================================================================
 // LOGIC
 // ============================================================================
 
-export * from "./logic";
+export * from './logic'
 
 // The expression engine (parser, evaluator, type checker, exact decimal) is
 // surfaced under the `expr` namespace. Namespaced rather than flat-re-exported
 // because @asterdoc/expr and core's own logic surface share names (e.g.
 // EvaluationContext); a flat `export *` would silently drop the collisions.
-export * as expr from "@asterdoc/expr";
+export * as expr from '@asterdoc/expr'
 
 // ============================================================================
 // SCHEMAS (Type re-exports from @asterdoc/types)
@@ -454,7 +460,7 @@ export type {
   ValidationRule,
   RulesSection,
   RuleSeverity,
-} from "@asterdoc/types";
+} from '@asterdoc/types'
 
 // Block types (fields, fieldsets, annexes, parties)
 export type {
@@ -477,7 +483,7 @@ export type {
   FormAnnex,
   Party,
   Bindings,
-} from "@asterdoc/types";
+} from '@asterdoc/types'
 
 // Primitive types
 export type {
@@ -491,11 +497,11 @@ export type {
   Identification,
   Bbox,
   Metadata,
-} from "@asterdoc/types";
+} from '@asterdoc/types'
 
 // Artifact union type and kind
-export type { Artifact, StandardPdfFont } from "@asterdoc/types";
-export type ArtifactKind = "form" | "document" | "checklist" | "bundle";
+export type { Artifact, StandardPdfFont } from '@asterdoc/types'
+export type ArtifactKind = 'form' | 'document' | 'checklist' | 'bundle'
 
 // ============================================================================
 // LOAD
@@ -511,9 +517,9 @@ export {
   isDocumentInstance,
   isBundleInstance,
   isChecklistInstance,
-} from "./serialization";
+} from './serialization'
 
-export type { AnyArtifactInstance } from "./serialization";
+export type { AnyArtifactInstance } from './serialization'
 
 // ============================================================================
 // TYPES
@@ -525,13 +531,11 @@ export type {
   RenderOptions,
   RuntimeFormRenderOptions,
   RuntimeChecklistRenderOptions,
-	InstanceTemplate,
-} from "./types";
+  InstanceTemplate,
+} from './types'
 
 // Re-export from @asterdoc/types
-export type {
-  ChecklistData,
-} from "@asterdoc/types";
+export type { ChecklistData } from '@asterdoc/types'
 
 // Re-export sealing types from @asterdoc/types
 export type {
@@ -548,24 +552,24 @@ export type {
   SealLocator,
   SealIntegrity,
   UncoveredContent,
-} from "@asterdoc/types";
+} from '@asterdoc/types'
 
 // Content hash and template integrity
-export { canonicalJson, contentHashOf, LayerChecksumError, verifyLayerChecksum, type ChecksumTarget } from "./integrity";
-export { DefinitionNotJsonError } from "./artifacts/shared/definition-origin";
+export { canonicalJson, contentHashOf, LayerChecksumError, verifyLayerChecksum, type ChecksumTarget } from './integrity'
+export { DefinitionNotJsonError } from './artifacts/shared/definition-origin'
 
 // ============================================================================
 // UTILITIES
 // ============================================================================
 
-export { validateArtifact as validate } from "./validation";
-export type { LayerIssueCode, LayerValidationIssue } from "./validation";
-export { LAYER_ISSUE_CODES } from "./validation";
-export { validateLayers } from "./artifacts/validate-layers";
-export type { ValidateLayersOptions, ValidateLayersResult } from "./artifacts/validate-layers";
-export { buildTemplateTypeEnvironment } from "./logic/design-time/validation/validate-templates";
-export { isSensitiveField, redactDefsValues, redactedValue } from "./logic/shared/sensitive-values";
-export { parse } from "./serialization";
+export { validateArtifact as validate } from './validation'
+export type { LayerIssueCode, LayerValidationIssue } from './validation'
+export { LAYER_ISSUE_CODES } from './validation'
+export { validateLayers } from './artifacts/validate-layers'
+export type { ValidateLayersOptions, ValidateLayersResult } from './artifacts/validate-layers'
+export { buildTemplateTypeEnvironment } from './logic/design-time/validation/validate-templates'
+export { isSensitiveField, redactDefsValues, redactedValue } from './logic/shared/sensitive-values'
+export { parse } from './serialization'
 
 // ============================================================================
 // SECURITY
@@ -576,11 +580,11 @@ export {
   isSafePattern,
   createSafeRegex,
   UnsafePatternError,
-} from "./utils/safe-pattern";
+} from './utils/safe-pattern'
 
 // ============================================================================
 // CODEGEN
 // ============================================================================
 
-export { jsonToDts, jsonToTsModule, jsonToLiteralType } from "./codegen";
-export type { JsonToTsModuleOptions } from "./codegen";
+export { jsonToDts, jsonToTsModule, jsonToLiteralType } from './codegen'
+export type { JsonToTsModuleOptions } from './codegen'

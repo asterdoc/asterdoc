@@ -143,9 +143,7 @@ describe('Checklist', () => {
             ],
           }
           const result = checklist(input)
-          expect(result.description).toBe(
-            'This is a detailed description of the checklist.'
-          )
+          expect(result.description).toBe('This is a detailed description of the checklist.')
         })
 
         test('creates checklist with code', () => {
@@ -209,12 +207,8 @@ describe('Checklist', () => {
             ],
           }
           const result = checklist(input)
-          expect(result.items[0]!.description).toBe(
-            'Detailed instructions for task 1'
-          )
-          expect(result.items[1]!.description).toBe(
-            'Detailed instructions for task 2'
-          )
+          expect(result.items[0]!.description).toBe('Detailed instructions for task 1')
+          expect(result.items[1]!.description).toBe('Detailed instructions for task 2')
         })
 
         test('creates checklist with all properties', () => {
@@ -847,13 +841,13 @@ describe('Checklist', () => {
       describe('validation failures on build()', () => {
         test('throws error when name is empty string', () => {
           expect(() =>
-            checklist().name('').version('1.0.0').title('Test').item({ id: 'task-1', title: 'Task 1' }).build()
+            checklist().name('').version('1.0.0').title('Test').item({ id: 'task-1', title: 'Task 1' }).build(),
           ).toThrow()
         })
 
         test('throws error when title is empty string', () => {
           expect(() =>
-            checklist().name('test').version('1.0.0').title('').item({ id: 'task-1', title: 'Task 1' }).build()
+            checklist().name('test').version('1.0.0').title('').item({ id: 'task-1', title: 'Task 1' }).build(),
           ).toThrow()
         })
 
@@ -864,19 +858,19 @@ describe('Checklist', () => {
               .version('1.0.0')
               .title('Test')
               .item({ id: 'task-1', title: 'Task 1' })
-              .build()
+              .build(),
           ).toThrow()
         })
 
         test('throws error when name has invalid pattern (starts with dash)', () => {
           expect(() =>
-            checklist().name('-invalid').version('1.0.0').title('Test').item({ id: 'task-1', title: 'Task 1' }).build()
+            checklist().name('-invalid').version('1.0.0').title('Test').item({ id: 'task-1', title: 'Task 1' }).build(),
           ).toThrow()
         })
 
         test('throws error when name has invalid pattern (ends with dash)', () => {
           expect(() =>
-            checklist().name('invalid-').version('1.0.0').title('Test').item({ id: 'task-1', title: 'Task 1' }).build()
+            checklist().name('invalid-').version('1.0.0').title('Test').item({ id: 'task-1', title: 'Task 1' }).build(),
           ).toThrow()
         })
 
@@ -887,7 +881,7 @@ describe('Checklist', () => {
               .version('1.0.0')
               .title('Test')
               .item({ id: '', title: 'Task' } as any)
-              .build()
+              .build(),
           ).toThrow()
         })
 
@@ -905,7 +899,7 @@ describe('Checklist', () => {
                   options: [],
                 },
               } as any)
-              .build()
+              .build(),
           ).toThrow()
         })
       })
@@ -1015,7 +1009,7 @@ describe('Checklist', () => {
               name: 'test',
               title: '',
               items: [],
-            } as any)
+            } as any),
           ).toThrow()
         })
       })

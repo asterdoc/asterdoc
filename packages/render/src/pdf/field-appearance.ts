@@ -53,12 +53,17 @@ export class PdfFieldFillError extends Error {
    * whoever wrote the data can find the value that was refused.
    */
   withPaths(paths: readonly string[]): PdfFieldFillError {
-    return new PdfFieldFillError(this.field, this.reason, {
-      ...(this.limit !== undefined && { limit: this.limit }),
-      ...(this.character !== undefined && { character: this.character }),
-      ...(this.script !== undefined && { script: this.script }),
-      paths,
-    }, this.problem)
+    return new PdfFieldFillError(
+      this.field,
+      this.reason,
+      {
+        ...(this.limit !== undefined && { limit: this.limit }),
+        ...(this.character !== undefined && { character: this.character }),
+        ...(this.script !== undefined && { script: this.script }),
+        paths,
+      },
+      this.problem,
+    )
   }
 }
 
@@ -144,8 +149,8 @@ function alignedX(layout: FieldLayout, lineWidth: number): number {
 
 /** Baseline that centers one line of glyphs vertically in the field. */
 function centeredBaseline(layout: FieldLayout, font: FontMetrics, size: number): number {
-  const glyphHeight = (font.ascent - font.descent) / 1000 * size
-  return (layout.height - glyphHeight) / 2 - font.descent / 1000 * size
+  const glyphHeight = ((font.ascent - font.descent) / 1000) * size
+  return (layout.height - glyphHeight) / 2 - (font.descent / 1000) * size
 }
 
 function overflow(layout: FieldLayout, floor: number): never {
@@ -159,7 +164,7 @@ function overflow(layout: FieldLayout, floor: number): never {
 
 /** Wrap text into lines no wider than `width` at `size`, breaking words only when one alone is too wide. */
 function wrap(text: string, font: FontMetrics, size: number, width: number): string[] {
-  const measure = (value: string) => font.width(value) / 1000 * size
+  const measure = (value: string) => (font.width(value) / 1000) * size
   const lines: string[] = []
   for (const paragraph of text.split(/\r\n|\r|\n/)) {
     let line = ''
@@ -225,19 +230,22 @@ function combed(layout: FieldLayout, boxes: number, text: string, font: DrawingF
   const unused = boxes - characters.length
   const first = layout.alignment === 1 ? Math.floor(unused / 2) : layout.alignment === 2 ? unused : 0
   const baseline = centeredBaseline(layout, font, size)
-  return characters.map((character, index) => {
-    const width = font.width(character) / 1000 * size
-    const x = (first + index) * cell + (cell - width) / 2
-    return show(font, size, x, baseline, character)
-  }).join('\n')
+  return characters
+    .map((character, index) => {
+      const width = (font.width(character) / 1000) * size
+      const x = (first + index) * cell + (cell - width) / 2
+      return show(font, size, x, baseline, character)
+    })
+    .join('\n')
 }
 
 function multiline(layout: FieldLayout, text: string, font: DrawingFont): string {
   const floor = sizeFloor(layout)
   const available = layout.width - 2 * PADDING_X
   const fits = (size: number, lines: string[]) =>
-    lines.every((line) => font.width(line) / 1000 * size <= available)
-    && 2 * PADDING_Y + (font.ascent - font.descent) / 1000 * size + (lines.length - 1) * LINE_SPACING * size <= layout.height
+    lines.every((line) => (font.width(line) / 1000) * size <= available) &&
+    2 * PADDING_Y + ((font.ascent - font.descent) / 1000) * size + (lines.length - 1) * LINE_SPACING * size <=
+      layout.height
 
   const start = layout.appearance.size || AUTO_MULTILINE_MAX
   const candidates: number[] = []
@@ -246,14 +254,18 @@ function multiline(layout: FieldLayout, text: string, font: DrawingFont): string
   for (const size of candidates) {
     const lines = wrap(text, font, size, available)
     if (!fits(size, lines)) continue
-    const firstBaseline = layout.height - PADDING_Y - font.ascent / 1000 * size
-    return lines.map((line, index) => show(
-      font,
-      size,
-      alignedX(layout, font.width(line) / 1000 * size),
-      firstBaseline - index * LINE_SPACING * size,
-      line,
-    )).join('\n')
+    const firstBaseline = layout.height - PADDING_Y - (font.ascent / 1000) * size
+    return lines
+      .map((line, index) =>
+        show(
+          font,
+          size,
+          alignedX(layout, (font.width(line) / 1000) * size),
+          firstBaseline - index * LINE_SPACING * size,
+          line,
+        ),
+      )
+      .join('\n')
   }
   return overflow(layout, floor)
 }
@@ -264,11 +276,7 @@ function multiline(layout: FieldLayout, text: string, font: DrawingFont): string
  * boxes, and multiline wrapping. A value that cannot fit at the minimum size,
  * or that has more characters than a comb field has boxes, fails naming the field.
  */
-export function layoutFieldText(
-  layout: FieldLayout,
-  text: string,
-  font: DrawingFont,
-): string {
+export function layoutFieldText(layout: FieldLayout, text: string, font: DrawingFont): string {
   if (layout.comb !== undefined && layout.comb > 0 && !layout.multiline) {
     return combed(layout, layout.comb, text, font)
   }

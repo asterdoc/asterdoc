@@ -28,10 +28,7 @@ async function isolatedFixture(...names: string[]): Promise<string> {
 
 describe('CLI check command', () => {
   it('passes a clean composition, resolved from its artifact', async () => {
-    const result = await executeCliCommand([
-      'check',
-      path.join(fixturesDir, 'clean-artifact.json'),
-    ])
+    const result = await executeCliCommand(['check', path.join(fixturesDir, 'clean-artifact.json')])
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('No unsupported classes, unresolved paths, or missing images')
@@ -54,10 +51,7 @@ describe('CLI check command', () => {
   }, 30000)
 
   it('fails naming an unsupported class', async () => {
-    const result = await executeCliCommand([
-      'check',
-      path.join(fixturesDir, 'unsupported-class-artifact.json'),
-    ])
+    const result = await executeCliCommand(['check', path.join(fixturesDir, 'unsupported-class-artifact.json')])
 
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('Unsupported classes')
@@ -65,10 +59,7 @@ describe('CLI check command', () => {
   }, 30000)
 
   it('fails naming an unresolved field path', async () => {
-    const result = await executeCliCommand([
-      'check',
-      path.join(fixturesDir, 'unresolved-path-artifact.json'),
-    ])
+    const result = await executeCliCommand(['check', path.join(fixturesDir, 'unresolved-path-artifact.json')])
 
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('Unresolved field paths')
@@ -76,10 +67,7 @@ describe('CLI check command', () => {
   }, 30000)
 
   it('fails naming a missing image and exits non-zero, even alone', async () => {
-    const result = await executeCliCommand([
-      'check',
-      path.join(fixturesDir, 'remote-image-artifact.json'),
-    ])
+    const result = await executeCliCommand(['check', path.join(fixturesDir, 'remote-image-artifact.json')])
 
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('Images with no embedded bytes')
@@ -99,8 +87,18 @@ describe('CLI check command', () => {
 
   it('checks explicit --data with the defaults of the fields that apply', async () => {
     const artifact = path.join(fixturesDir, 'default-image-artifact.json')
-    const defaulted = await executeCliCommand(['check', artifact, '--data', JSON.stringify({ fields: { name: 'Ada' } })])
-    const given = await executeCliCommand(['check', artifact, '--data', JSON.stringify({ fields: { name: 'Ada', logo: 'data:image/png;base64,iVBORw0KGgo=' } })])
+    const defaulted = await executeCliCommand([
+      'check',
+      artifact,
+      '--data',
+      JSON.stringify({ fields: { name: 'Ada' } }),
+    ])
+    const given = await executeCliCommand([
+      'check',
+      artifact,
+      '--data',
+      JSON.stringify({ fields: { name: 'Ada', logo: 'data:image/png;base64,iVBORw0KGgo=' } }),
+    ])
 
     expect(defaulted.exitCode).toBe(1)
     expect(defaulted.stdout).toContain('https://example.com/default-logo.png')
@@ -115,10 +113,7 @@ describe('CLI check command', () => {
     // the sibling file's data was discovered and used. Without it the table
     // has no rows to walk and the check would report nothing at all, so this
     // failure is the proof, not an incidental side effect.
-    const result = await executeCliCommand([
-      'check',
-      path.join(fixturesDir, 'sample-sibling-artifact.json'),
-    ])
+    const result = await executeCliCommand(['check', path.join(fixturesDir, 'sample-sibling-artifact.json')])
 
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('Unresolved field paths')
@@ -157,10 +152,7 @@ describe('CLI check command', () => {
   }, 60000)
 
   it('fails naming an element format that does not apply to its field', async () => {
-    const result = await executeCliCommand([
-      'check',
-      path.join(fixturesDir, 'element-format-artifact.json'),
-    ])
+    const result = await executeCliCommand(['check', path.join(fixturesDir, 'element-format-artifact.json')])
 
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('format:name')
@@ -171,10 +163,7 @@ describe('CLI check command', () => {
     // all, which the money serializer rejects — but a value with no data
     // anywhere in it is what running with no sample data looks like, not a
     // fault, so this must pass rather than throw or report `defs.total`.
-    const result = await executeCliCommand([
-      'check',
-      path.join(fixturesDir, 'totals-no-data-artifact.json'),
-    ])
+    const result = await executeCliCommand(['check', path.join(fixturesDir, 'totals-no-data-artifact.json')])
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('No unsupported classes, unresolved paths, or missing images')
@@ -184,10 +173,7 @@ describe('CLI check command', () => {
     // `amount` carries an actual value here, just not one the money
     // serializer accepts, so unlike the no-data case above this is a real
     // fault and must be reported rather than swallowed as blank.
-    const result = await executeCliCommand([
-      'check',
-      path.join(fixturesDir, 'totals-bad-data-artifact.json'),
-    ])
+    const result = await executeCliCommand(['check', path.join(fixturesDir, 'totals-bad-data-artifact.json')])
 
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('Unresolved field paths')
@@ -205,10 +191,7 @@ describe('CLI check command applies the schema version rule', () => {
   const UNPUBLISHED = 'https://schema.asterdoc.com/2020-01-01.json'
 
   /** The clean fixture pair, with the artifact rewritten under `artifactName`. */
-  async function fixtureWith(
-    artifactName: string,
-    change: (artifact: Record<string, any>) => void
-  ): Promise<string> {
+  async function fixtureWith(artifactName: string, change: (artifact: Record<string, any>) => void): Promise<string> {
     const dir = await isolatedFixture('clean-composition.tsx')
     const artifact = JSON.parse(await fs.readFile(path.join(fixturesDir, 'clean-artifact.json'), 'utf-8'))
     change(artifact)
@@ -229,33 +212,41 @@ describe('CLI check command applies the schema version rule', () => {
     ['a sibling-matched composition', 'clean-composition.json', 'clean-composition.tsx'],
   ] as const
 
-  it.each(shapes)('%s with an unpublished $schema version exits 1 and points to asterdoc migrate', async (label, artifactName, target) => {
-    const dir = await fixtureWith(artifactName, (artifact) => {
-      unpublished(artifact)
-      if (label === 'a sibling-matched composition') siblingOnly(artifact)
-    })
-    try {
-      const result = await executeCliCommand(['check', target], { cwd: dir })
-      expect(result.exitCode).toBe(1)
-      expect(result.stderr).toContain('2020-01-01')
-      expect(result.stderr).toContain('asterdoc migrate')
-    } finally {
-      await fs.rm(dir, { recursive: true, force: true })
-    }
-  }, 30000)
+  it.each(shapes)(
+    '%s with an unpublished $schema version exits 1 and points to asterdoc migrate',
+    async (label, artifactName, target) => {
+      const dir = await fixtureWith(artifactName, (artifact) => {
+        unpublished(artifact)
+        if (label === 'a sibling-matched composition') siblingOnly(artifact)
+      })
+      try {
+        const result = await executeCliCommand(['check', target], { cwd: dir })
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain('2020-01-01')
+        expect(result.stderr).toContain('asterdoc migrate')
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true })
+      }
+    },
+    30000,
+  )
 
-  it.each(shapes)('%s with the current $schema passes', async (label, artifactName, target) => {
-    const dir = await fixtureWith(artifactName, (artifact) => {
-      if (label === 'a sibling-matched composition') siblingOnly(artifact)
-    })
-    try {
-      const result = await executeCliCommand(['check', target], { cwd: dir })
-      expect(result.exitCode).toBe(0)
-      expect(result.stdout).toContain('No unsupported classes, unresolved paths, or missing images')
-    } finally {
-      await fs.rm(dir, { recursive: true, force: true })
-    }
-  }, 30000)
+  it.each(shapes)(
+    '%s with the current $schema passes',
+    async (label, artifactName, target) => {
+      const dir = await fixtureWith(artifactName, (artifact) => {
+        if (label === 'a sibling-matched composition') siblingOnly(artifact)
+      })
+      try {
+        const result = await executeCliCommand(['check', target], { cwd: dir })
+        expect(result.exitCode).toBe(0)
+        expect(result.stdout).toContain('No unsupported classes, unresolved paths, or missing images')
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true })
+      }
+    },
+    30000,
+  )
 
   it('a sibling-matched composition whose artifact has no $schema exits 1', async () => {
     const dir = await fixtureWith('clean-composition.json', (artifact) => {
@@ -273,45 +264,38 @@ describe('CLI check command applies the schema version rule', () => {
 })
 
 describe('CLI check command outside a project tsconfig', () => {
-  it(
-    'ignores an unrelated tsconfig at cwd when the composition has none of its own',
-    async () => {
-      const isolatedDir = await createReactProject('check-no-tsconfig', { tsconfig: false })
-      const misleadingCwd = await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-check-misleading-cwd-'))
-      try {
-        await fs.copyFile(
-          path.join(fixturesDir, 'clean-artifact.json'),
-          path.join(isolatedDir, 'clean-artifact.json')
-        )
-        await fs.copyFile(
-          path.join(fixturesDir, 'clean-composition.tsx'),
-          path.join(isolatedDir, 'clean-composition.tsx')
-        )
-        await fs.writeFile(
-          path.join(misleadingCwd, 'tsconfig.json'),
-          JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }, null, 2)
-        )
+  it('ignores an unrelated tsconfig at cwd when the composition has none of its own', async () => {
+    const isolatedDir = await createReactProject('check-no-tsconfig', { tsconfig: false })
+    const misleadingCwd = await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-check-misleading-cwd-'))
+    try {
+      await fs.copyFile(path.join(fixturesDir, 'clean-artifact.json'), path.join(isolatedDir, 'clean-artifact.json'))
+      await fs.copyFile(
+        path.join(fixturesDir, 'clean-composition.tsx'),
+        path.join(isolatedDir, 'clean-composition.tsx'),
+      )
+      await fs.writeFile(
+        path.join(misleadingCwd, 'tsconfig.json'),
+        JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }, null, 2),
+      )
 
-        const fromIsolatedCwd = await executeCliCommand(
-          ['check', path.join(isolatedDir, 'clean-artifact.json')],
-          { cwd: isolatedDir }
-        )
-        const fromMisleadingCwd = await executeCliCommand(
-          ['check', path.join(isolatedDir, 'clean-artifact.json')],
-          { cwd: misleadingCwd }
-        )
+      const fromIsolatedCwd = await executeCliCommand(['check', path.join(isolatedDir, 'clean-artifact.json')], {
+        cwd: isolatedDir,
+      })
+      const fromMisleadingCwd = await executeCliCommand(['check', path.join(isolatedDir, 'clean-artifact.json')], {
+        cwd: misleadingCwd,
+      })
 
-        expect(fromIsolatedCwd.stderr).toContain(`Could not transform the JSX in ${path.join(isolatedDir, 'clean-composition.tsx')}`)
-        expect(fromMisleadingCwd.exitCode).toBe(fromIsolatedCwd.exitCode)
-        expect(fromMisleadingCwd.stdout).toBe(fromIsolatedCwd.stdout)
-        expect(fromMisleadingCwd.stderr).toBe(fromIsolatedCwd.stderr)
-      } finally {
-        await fs.rm(isolatedDir, { recursive: true, force: true })
-        await fs.rm(misleadingCwd, { recursive: true, force: true })
-      }
-    },
-    30000
-  )
+      expect(fromIsolatedCwd.stderr).toContain(
+        `Could not transform the JSX in ${path.join(isolatedDir, 'clean-composition.tsx')}`,
+      )
+      expect(fromMisleadingCwd.exitCode).toBe(fromIsolatedCwd.exitCode)
+      expect(fromMisleadingCwd.stdout).toBe(fromIsolatedCwd.stdout)
+      expect(fromMisleadingCwd.stderr).toBe(fromIsolatedCwd.stderr)
+    } finally {
+      await fs.rm(isolatedDir, { recursive: true, force: true })
+      await fs.rm(misleadingCwd, { recursive: true, force: true })
+    }
+  }, 30000)
 })
 
 describe('CLI check command reports a composition whose JSX it cannot transform', () => {
@@ -325,7 +309,7 @@ describe('CLI check command reports a composition whose JSX it cannot transform'
       expect(result.exitCode).toBe(1)
       expect(result.stderr).toBe(
         `Error: Could not transform the JSX in ${path.join(dir, 'clean-composition.tsx')}: the file does not import React, ` +
-          `and no tsconfig.json is in ${dir} or a folder above it. Add one with { "compilerOptions": { "jsx": "react-jsx" } }, or import React in the composition.\n`
+          `and no tsconfig.json is in ${dir} or a folder above it. Add one with { "compilerOptions": { "jsx": "react-jsx" } }, or import React in the composition.\n`,
       )
     } finally {
       await fs.rm(dir, { recursive: true, force: true })
@@ -341,7 +325,9 @@ describe('CLI check command reports a composition whose JSX it cannot transform'
       }
       const result = await executeCliCommand(['check', 'clean-artifact.json'], { cwd: dir, env: { NO_COLOR: '1' } })
       expect(result.exitCode).toBe(1)
-      expect(result.stderr).toContain(`${path.join(dir, 'tsconfig.json')} does not set compilerOptions.jsx. Set it to "react-jsx" there, or import React in the composition.`)
+      expect(result.stderr).toContain(
+        `${path.join(dir, 'tsconfig.json')} does not set compilerOptions.jsx. Set it to "react-jsx" there, or import React in the composition.`,
+      )
     } finally {
       await fs.rm(dir, { recursive: true, force: true })
     }
@@ -350,28 +336,37 @@ describe('CLI check command reports a composition whose JSX it cannot transform'
   it.each([
     ['sets', { compilerOptions: { jsx: 'react-jsx' } }],
     ['extends', { extends: './base.json' }],
-  ])('says a composition must import the React it uses when its tsconfig %s the automatic runtime', async (_label, config) => {
-    const dir = await createReactProject('check-react-unimported')
-    try {
-      await fs.writeFile(path.join(dir, 'base.json'), JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }))
-      await fs.writeFile(path.join(dir, 'tsconfig.json'), JSON.stringify(config))
-      await fs.copyFile(path.join(fixturesDir, 'clean-artifact.json'), path.join(dir, 'clean-artifact.json'))
-      await fs.writeFile(path.join(dir, 'clean-composition.tsx'), [
-        "import { Document } from '@asterdoc/components'",
-        'export default function Composition({ artifact, data }: any) {',
-        "  const title = React.useMemo(() => 'Title', [])",
-        '  return <Document artifact={artifact} data={data}>{title}</Document>',
-        '}',
-        '',
-      ].join('\n'))
-      const result = await executeCliCommand(['check', 'clean-artifact.json'], { cwd: dir, env: { NO_COLOR: '1' } })
-      expect(result.exitCode).toBe(1)
-      expect(result.stderr).toContain(`Could not run ${path.join(dir, 'clean-composition.tsx')}: it, or a module it imports, uses React without importing it.`)
-      expect(result.stderr).not.toContain('Set it to')
-    } finally {
-      await fs.rm(dir, { recursive: true, force: true })
-    }
-  }, 30000)
+  ])(
+    'says a composition must import the React it uses when its tsconfig %s the automatic runtime',
+    async (_label, config) => {
+      const dir = await createReactProject('check-react-unimported')
+      try {
+        await fs.writeFile(path.join(dir, 'base.json'), JSON.stringify({ compilerOptions: { jsx: 'react-jsx' } }))
+        await fs.writeFile(path.join(dir, 'tsconfig.json'), JSON.stringify(config))
+        await fs.copyFile(path.join(fixturesDir, 'clean-artifact.json'), path.join(dir, 'clean-artifact.json'))
+        await fs.writeFile(
+          path.join(dir, 'clean-composition.tsx'),
+          [
+            "import { Document } from '@asterdoc/components'",
+            'export default function Composition({ artifact, data }: any) {',
+            "  const title = React.useMemo(() => 'Title', [])",
+            '  return <Document artifact={artifact} data={data}>{title}</Document>',
+            '}',
+            '',
+          ].join('\n'),
+        )
+        const result = await executeCliCommand(['check', 'clean-artifact.json'], { cwd: dir, env: { NO_COLOR: '1' } })
+        expect(result.exitCode).toBe(1)
+        expect(result.stderr).toContain(
+          `Could not run ${path.join(dir, 'clean-composition.tsx')}: it, or a module it imports, uses React without importing it.`,
+        )
+        expect(result.stderr).not.toContain('Set it to')
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true })
+      }
+    },
+    30000,
+  )
 
   it('checks the same composition once its tsconfig sets the automatic JSX runtime', async () => {
     const dir = await isolatedFixture('clean-artifact.json', 'clean-composition.tsx')
@@ -430,8 +425,12 @@ describe('CLI check command resolves its loader from the project', () => {
       })
       let stdout = ''
       let stderr = ''
-      child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
-      child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+        stdout += chunk
+      })
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk
+      })
       child.on('error', reject)
       child.on('close', (code) => resolve({ stdout, stderr, exitCode: code ?? 0 }))
     })

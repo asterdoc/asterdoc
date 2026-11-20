@@ -72,13 +72,10 @@ describe('createFsResolver', () => {
     await expectBytes(resolver.read('inside-link'), new TextEncoder().encode('inside'))
   })
 
-  test.each(['', '\0', '//server/file', 'C:/file', 'nested\\inside.txt'])(
-    'rejects malformed path %j',
-    async (path) => {
-      const resolver = createFsResolver({ root })
-      await expect(resolver.read(path)).rejects.toMatchObject({ code: 'ERR_RESOLVER_INVALID_PATH' })
-    },
-  )
+  test.each(['', '\0', '//server/file', 'C:/file', 'nested\\inside.txt'])('rejects malformed path %j', async (path) => {
+    const resolver = createFsResolver({ root })
+    await expect(resolver.read(path)).rejects.toMatchObject({ code: 'ERR_RESOLVER_INVALID_PATH' })
+  })
 
   test.each([undefined, {}, { root: '' }, { root: 42 }])('rejects invalid options %j', (options) => {
     expect(() => createFsResolver(options as never)).toThrow(

@@ -22,33 +22,33 @@ import { extractReferences } from './references'
  * lookup fails: reading it is a failure, not an absent value.
  */
 function isMissingPath(path: string, ctx: EvaluationContext): boolean {
-	const [root, ...members] = path.split('.')
-	let rootValue: Value | undefined
-	try {
-		rootValue = ctx.lookup(root!)
-	} catch {
-		return false
-	}
-	if (rootValue === undefined) return false
-	let values: Value[] = [rootValue]
-	for (const member of members) {
-		const next: Value[] = []
-		for (const value of values) {
-			if (value.kind === 'null') return true
-			if (value.kind === 'object') next.push(value.value.get(member) ?? NULL)
-			else if (value.kind === 'array') {
-				for (const row of value.value) {
-					if (row.kind === 'null') return true
-					if (row.kind === 'object') next.push(row.value.get(member) ?? NULL)
-				}
-			}
-		}
-		values = next
-	}
-	return values.some((value) => value.kind === 'null')
+  const [root, ...members] = path.split('.')
+  let rootValue: Value | undefined
+  try {
+    rootValue = ctx.lookup(root!)
+  } catch {
+    return false
+  }
+  if (rootValue === undefined) return false
+  let values: Value[] = [rootValue]
+  for (const member of members) {
+    const next: Value[] = []
+    for (const value of values) {
+      if (value.kind === 'null') return true
+      if (value.kind === 'object') next.push(value.value.get(member) ?? NULL)
+      else if (value.kind === 'array') {
+        for (const row of value.value) {
+          if (row.kind === 'null') return true
+          if (row.kind === 'object') next.push(row.value.get(member) ?? NULL)
+        }
+      }
+    }
+    values = next
+  }
+  return values.some((value) => value.kind === 'null')
 }
 
 /** The expression's references that have no value in `ctx`, sorted. */
 export function missingReferences(ast: Expr, ctx: EvaluationContext): string[] {
-	return extractReferences(ast).paths.filter((path) => isMissingPath(path, ctx))
+  return extractReferences(ast).paths.filter((path) => isMissingPath(path, ctx))
 }

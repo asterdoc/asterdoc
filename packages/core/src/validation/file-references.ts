@@ -34,7 +34,10 @@ export async function validateFileReferences(artifact: unknown, resolver: Resolv
     try {
       await resolver.read(layer.path)
     } catch (error) {
-      issues.push({ message: `Layer "${key}" could not be read from "${layer.path}": ${reason(error)}`, path: ['layers', key] })
+      issues.push({
+        message: `Layer "${key}" could not be read from "${layer.path}": ${reason(error)}`,
+        path: ['layers', key],
+      })
     }
   }
   for (const field of CONTENT_FIELDS) {

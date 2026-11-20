@@ -10,12 +10,19 @@ afterAll(() => rm(root, { recursive: true, force: true }))
 
 describe('render and data validate share payload normalization', () => {
   it('rejects a misspelled structured payload key in both commands', async () => {
-    await writeFile(path.join(root, 'form.json'), JSON.stringify({
-      $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'form-123', version: '1.0.0', title: 'Form',
-      fields: { a: { type: 'text', label: 'A' } },
-      layers: { md: { kind: 'inline', mimeType: 'text/markdown', text: 'A is {{fields.a}}' } },
-      defaultLayer: 'md',
-    }))
+    await writeFile(
+      path.join(root, 'form.json'),
+      JSON.stringify({
+        $schema: ASTERDOC_SCHEMA_URL,
+        kind: 'form',
+        name: 'form-123',
+        version: '1.0.0',
+        title: 'Form',
+        fields: { a: { type: 'text', label: 'A' } },
+        layers: { md: { kind: 'inline', mimeType: 'text/markdown', text: 'A is {{fields.a}}' } },
+        defaultLayer: 'md',
+      }),
+    )
     const payload = JSON.stringify({ fields: { a: 'x' }, partys: {} })
     const validate = await runCli(['data', 'validate', 'form.json', payload], { cwd: root })
     const render = await runCli(['render', 'form.json', '--data', payload, '--out', 'out.md'], { cwd: root })

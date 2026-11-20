@@ -6,25 +6,25 @@
  */
 
 import type {
-	Bindings,
-	ChecklistRenderRequest,
-	DocumentRenderRequest,
-	FormRenderRequest,
-	FormatterProgressivePolicy,
-	Formatter,
-	Layer,
-	AsterdocRenderer,
-	RendererLayer,
-	Resolver,
+  Bindings,
+  ChecklistRenderRequest,
+  DocumentRenderRequest,
+  FormRenderRequest,
+  FormatterProgressivePolicy,
+  Formatter,
+  Layer,
+  AsterdocRenderer,
+  RendererLayer,
+  Resolver,
 } from '@asterdoc/types'
 import type { SchemaReadOptions } from '@/migration/upgrade'
 import { createLayerRenderer, resolveLayerBindings } from '@asterdoc/render'
 import {
-	findRegisteredRenderer,
-	InlineReactLayerError,
-	isReactLayerMimeType,
-	UnregisteredLayerRendererError,
-	type RendererRegistry,
+  findRegisteredRenderer,
+  InlineReactLayerError,
+  isReactLayerMimeType,
+  UnregisteredLayerRendererError,
+  type RendererRegistry,
 } from '@/rendering/renderer-registry'
 import { verifyLayerChecksum } from '@/integrity/checksum'
 
@@ -39,8 +39,8 @@ import { verifyLayerChecksum } from '@/integrity/checksum'
  * resolver that arrived with a render call would not survive the next one.
  */
 export interface ArtifactInstanceOptions extends SchemaReadOptions {
-	/** Reads the bytes of this artifact's file-backed layers. */
-	resolver?: Resolver
+  /** Reads the bytes of this artifact's file-backed layers. */
+  resolver?: Resolver
 }
 
 /**
@@ -48,19 +48,19 @@ export interface ArtifactInstanceOptions extends SchemaReadOptions {
  * it is bound at construction. See {@link ArtifactInstanceOptions}.
  */
 export interface ArtifactLayerRenderOptions {
-	/** Override the target layer for this render call. */
-	layer?: string
-	/** Formatter policy carried into registered renderers for this artifact render. */
-	formatter?: Formatter
-	/** Explicit missing/incomplete value policy for progressive previews. */
-	progressive?: FormatterProgressivePolicy
-	/**
-	 * Renderers keyed by layer MIME type. A layer whose type has an entry
-	 * renders through it instead of returning its raw content, which is how a
-	 * format core does not ship — a React composition — reaches a render call
-	 * that otherwise only resolves bytes.
-	 */
-	renderers?: RendererRegistry
+  /** Override the target layer for this render call. */
+  layer?: string
+  /** Formatter policy carried into registered renderers for this artifact render. */
+  formatter?: Formatter
+  /** Explicit missing/incomplete value policy for progressive previews. */
+  progressive?: FormatterProgressivePolicy
+  /**
+   * Renderers keyed by layer MIME type. A layer whose type has an entry
+   * renders through it instead of returning its raw content, which is how a
+   * format core does not ship — a React composition — reaches a render call
+   * that otherwise only resolves bytes.
+   */
+  renderers?: RendererRegistry
 }
 
 /**
@@ -69,8 +69,8 @@ export interface ArtifactLayerRenderOptions {
  * directly.
  */
 export interface LayerRenderOptions extends ArtifactLayerRenderOptions {
-	/** Reads the bytes of a file-backed layer. */
-	resolver?: Resolver
+  /** Reads the bytes of a file-backed layer. */
+  resolver?: Resolver
 }
 
 /**
@@ -85,13 +85,13 @@ export type ResolverBindingSite = 'artifact' | 'layers'
 
 /** How each site says the resolver should have arrived. */
 const REMEDY: Record<ResolverBindingSite, string> = {
-	artifact:
-		'no resolver is bound to this artifact. Bind one where the artifact is loaded or constructed: ' +
-		'form.load(definition, { resolver }), or the second argument to a.document or a.checklist, ' +
-		'so every instance derived from it carries the resolver.',
-	layers:
-		'this call was given no resolver. `renderLayer` reads a bare layers record rather than an ' +
-		'artifact, so there is nothing a resolver could have been bound to: pass one in its options.',
+  artifact:
+    'no resolver is bound to this artifact. Bind one where the artifact is loaded or constructed: ' +
+    'form.load(definition, { resolver }), or the second argument to a.document or a.checklist, ' +
+    'so every instance derived from it carries the resolver.',
+  layers:
+    'this call was given no resolver. `renderLayer` reads a bare layers record rather than an ' +
+    'artifact, so there is nothing a resolver could have been bound to: pass one in its options.',
 }
 
 /**
@@ -102,17 +102,17 @@ const REMEDY: Record<ResolverBindingSite, string> = {
  * `renderLayer` primitive is handed one per call.
  */
 export class UnboundResolverError extends Error {
-	readonly layerKey: string
-	readonly path: string
-	readonly site: ResolverBindingSite
+  readonly layerKey: string
+  readonly path: string
+  readonly site: ResolverBindingSite
 
-	constructor(layerKey: string, path: string, site: ResolverBindingSite) {
-		super(`Layer "${layerKey}" is file-backed ("${path}") but ${REMEDY[site]}`)
-		this.name = 'UnboundResolverError'
-		this.layerKey = layerKey
-		this.path = path
-		this.site = site
-	}
+  constructor(layerKey: string, path: string, site: ResolverBindingSite) {
+    super(`Layer "${layerKey}" is file-backed ("${path}") but ${REMEDY[site]}`)
+    this.name = 'UnboundResolverError'
+    this.layerKey = layerKey
+    this.path = path
+    this.site = site
+  }
 }
 
 /**
@@ -132,29 +132,29 @@ export class UnboundResolverError extends Error {
  * @throws Error if no layer can be resolved
  */
 export function resolveLayerKey(
-	layers: Record<string, Layer> | undefined,
-	targetLayer: string | undefined,
-	defaultLayer: string | undefined,
-	options?: LayerRenderOptions,
+  layers: Record<string, Layer> | undefined,
+  targetLayer: string | undefined,
+  defaultLayer: string | undefined,
+  options?: LayerRenderOptions,
 ): string {
-	if (!layers || Object.keys(layers).length === 0) {
-		throw new Error('No layers defined')
-	}
+  if (!layers || Object.keys(layers).length === 0) {
+    throw new Error('No layers defined')
+  }
 
-	const key = options?.layer || targetLayer || defaultLayer || Object.keys(layers)[0]
+  const key = options?.layer || targetLayer || defaultLayer || Object.keys(layers)[0]
 
-	if (!key) {
-		throw new Error(
-			'No layer key provided and no defaultLayer set. ' +
-				'Either pass a layer option or set defaultLayer on the artifact.',
-		)
-	}
+  if (!key) {
+    throw new Error(
+      'No layer key provided and no defaultLayer set. ' +
+        'Either pass a layer option or set defaultLayer on the artifact.',
+    )
+  }
 
-	if (!layers[key]) {
-		throw new Error(`Layer "${key}" not found. Available layers: ${Object.keys(layers).join(', ')}`)
-	}
+  if (!layers[key]) {
+    throw new Error(`Layer "${key}" not found. Available layers: ${Object.keys(layers).join(', ')}`)
+  }
 
-	return key
+  return key
 }
 
 /**
@@ -162,21 +162,21 @@ export function resolveLayerKey(
  * of a `RenderRequest` that is not the layer or the renderer context.
  */
 export type RenderSubject =
-	| Omit<FormRenderRequest, 'template' | 'ctx'>
-	| Omit<ChecklistRenderRequest, 'template' | 'ctx'>
-	| Omit<DocumentRenderRequest, 'template' | 'ctx'>
+  | Omit<FormRenderRequest, 'template' | 'ctx'>
+  | Omit<ChecklistRenderRequest, 'template' | 'ctx'>
+  | Omit<DocumentRenderRequest, 'template' | 'ctx'>
 
 /**
  * What a renderer needs beyond the layer itself: the artifact that declares
  * the layer, with its payload, and the formatter policy of the render.
  */
 export interface LayerRenderContext {
-	/** The artifact that declares the layer, with the payload of its kind. */
-	subject: RenderSubject
-	/** Formatter policy selected for the containing artifact render. */
-	formatter?: Formatter
-	/** Explicit missing/incomplete value policy for progressive previews. */
-	progressive?: FormatterProgressivePolicy
+  /** The artifact that declares the layer, with the payload of its kind. */
+  subject: RenderSubject
+  /** Formatter policy selected for the containing artifact render. */
+  formatter?: Formatter
+  /** Explicit missing/incomplete value policy for progressive previews. */
+  progressive?: FormatterProgressivePolicy
 }
 
 /**
@@ -194,12 +194,12 @@ export interface LayerRenderContext {
  * @throws {UnregisteredLayerRendererError} when a React layer has no renderer.
  */
 export async function renderLayer(
-	layers: Record<string, Layer> | undefined,
-	layerKey: string,
-	options?: LayerRenderOptions,
-	context?: LayerRenderContext,
+  layers: Record<string, Layer> | undefined,
+  layerKey: string,
+  options?: LayerRenderOptions,
+  context?: LayerRenderContext,
 ): Promise<string | Uint8Array> {
-	return renderLayerAt(layers, layerKey, 'layers', options, context)
+  return renderLayerAt(layers, layerKey, 'layers', options, context)
 }
 
 /**
@@ -211,49 +211,47 @@ export async function renderLayer(
  * reaches this through `resolveAndRenderArtifactLayer` and passes `artifact`.
  */
 async function renderLayerAt(
-	layers: Record<string, Layer> | undefined,
-	layerKey: string,
-	site: ResolverBindingSite,
-	options?: LayerRenderOptions,
-	context?: LayerRenderContext,
+  layers: Record<string, Layer> | undefined,
+  layerKey: string,
+  site: ResolverBindingSite,
+  options?: LayerRenderOptions,
+  context?: LayerRenderContext,
 ): Promise<string | Uint8Array> {
-	if (!layers) {
-		throw new Error('No layers defined')
-	}
+  if (!layers) {
+    throw new Error('No layers defined')
+  }
 
-	const layerSpec = layers[layerKey]
-	if (!layerSpec) {
-		throw new Error(`Layer "${layerKey}" not found. Available layers: ${Object.keys(layers).join(', ')}`)
-	}
+  const layerSpec = layers[layerKey]
+  if (!layerSpec) {
+    throw new Error(`Layer "${layerKey}" not found. Available layers: ${Object.keys(layers).join(', ')}`)
+  }
 
-	const registered = findRegisteredRenderer(options?.renderers, layerSpec.mimeType)
-	if (registered) {
-		if (!context) {
-			throw new Error(
-				`Layer "${layerKey}" has a registered renderer, but this render call supplies no artifact ` +
-					'context for it. Render the layer through the artifact that declares it.',
-			)
-		}
-		const bindings = resolveLayerBindings(layers, layerSpec)
-		const template = await buildRendererLayer(layerKey, layerSpec, bindings, options?.resolver, site)
-		const formatter = context.formatter ?? options?.formatter
-		const progressive = context.progressive ?? options?.progressive
-		return (await registered.render({
-			...context.subject,
-			template,
-			ctx: formatter || progressive
-				? { formatter, progressive }
-				: undefined,
-		})) as string | Uint8Array
-	}
+  const registered = findRegisteredRenderer(options?.renderers, layerSpec.mimeType)
+  if (registered) {
+    if (!context) {
+      throw new Error(
+        `Layer "${layerKey}" has a registered renderer, but this render call supplies no artifact ` +
+          'context for it. Render the layer through the artifact that declares it.',
+      )
+    }
+    const bindings = resolveLayerBindings(layers, layerSpec)
+    const template = await buildRendererLayer(layerKey, layerSpec, bindings, options?.resolver, site)
+    const formatter = context.formatter ?? options?.formatter
+    const progressive = context.progressive ?? options?.progressive
+    return (await registered.render({
+      ...context.subject,
+      template,
+      ctx: formatter || progressive ? { formatter, progressive } : undefined,
+    })) as string | Uint8Array
+  }
 
-	// A React layer names a module rather than carrying content, so there is
-	// nothing here to return: it renders through a renderer registered for it.
-	if (isReactLayerMimeType(layerSpec.mimeType)) {
-		throw new UnregisteredLayerRendererError(layerKey, layerSpec.mimeType)
-	}
+  // A React layer names a module rather than carrying content, so there is
+  // nothing here to return: it renders through a renderer registered for it.
+  if (isReactLayerMimeType(layerSpec.mimeType)) {
+    throw new UnregisteredLayerRendererError(layerKey, layerSpec.mimeType)
+  }
 
-	return readLayerContent(layerKey, layerSpec, options?.resolver, site)
+  return readLayerContent(layerKey, layerSpec, options?.resolver, site)
 }
 
 /**
@@ -266,34 +264,37 @@ async function renderLayerAt(
  */
 /** A PDF layer file or its font that the resolver could not read while the form loaded. */
 export class LayerReadError extends Error {
-	readonly layerKey: string
-	readonly path: string
+  readonly layerKey: string
+  readonly path: string
 
-	constructor(layerKey: string, path: string, cause: unknown) {
-		super(`Layer "${layerKey}" could not be read from "${path}": ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
-		this.name = 'LayerReadError'
-		this.layerKey = layerKey
-		this.path = path
-	}
+  constructor(layerKey: string, path: string, cause: unknown) {
+    super(
+      `Layer "${layerKey}" could not be read from "${path}": ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    )
+    this.name = 'LayerReadError'
+    this.layerKey = layerKey
+    this.path = path
+  }
 }
 
 async function readLayerContent(
-	layerKey: string,
-	layerSpec: Layer,
-	resolver: Resolver | undefined,
-	site: ResolverBindingSite,
+  layerKey: string,
+  layerSpec: Layer,
+  resolver: Resolver | undefined,
+  site: ResolverBindingSite,
 ): Promise<string | Uint8Array> {
-	if (layerSpec.kind === 'inline') return layerSpec.text
-	if (layerSpec.kind === 'file') {
-		if (!resolver) {
-			throw new UnboundResolverError(layerKey, layerSpec.path, site)
-		}
-		const bytes = await resolver.read(layerSpec.path)
-		await verifyLayerChecksum(bytes, layerSpec.checksum, layerKey, layerSpec.path, 'layer')
-		const mimeType = layerSpec.mimeType.toLowerCase()
-		return mimeType.startsWith('text/') || mimeType === 'application/json' ? new TextDecoder().decode(bytes) : bytes
-	}
-	throw new Error(`Unknown layer kind: ${(layerSpec as { kind: string }).kind}`)
+  if (layerSpec.kind === 'inline') return layerSpec.text
+  if (layerSpec.kind === 'file') {
+    if (!resolver) {
+      throw new UnboundResolverError(layerKey, layerSpec.path, site)
+    }
+    const bytes = await resolver.read(layerSpec.path)
+    await verifyLayerChecksum(bytes, layerSpec.checksum, layerKey, layerSpec.path, 'layer')
+    const mimeType = layerSpec.mimeType.toLowerCase()
+    return mimeType.startsWith('text/') || mimeType === 'application/json' ? new TextDecoder().decode(bytes) : bytes
+  }
+  throw new Error(`Unknown layer kind: ${(layerSpec as { kind: string }).kind}`)
 }
 
 /**
@@ -304,9 +305,11 @@ async function readLayerContent(
  * @throws {TypeError} when `options.require` is set.
  */
 export function refuseRequire(options: unknown, subject: string): void {
-	const value = options !== null && typeof options === 'object' ? (options as { require?: unknown }).require : undefined
-	if (value === undefined) return
-	throw new TypeError(`${subject} cannot render with require: ${JSON.stringify(value)}; only a filled form's render() checks completeness.`)
+  const value = options !== null && typeof options === 'object' ? (options as { require?: unknown }).require : undefined
+  if (value === undefined) return
+  throw new TypeError(
+    `${subject} cannot render with require: ${JSON.stringify(value)}; only a filled form's render() checks completeness.`,
+  )
 }
 
 /**
@@ -319,17 +322,16 @@ export function refuseRequire(options: unknown, subject: string): void {
  * name the site there.
  */
 export async function resolveAndRenderArtifactLayer(
-	layers: Record<string, Layer> | undefined,
-	targetLayer: string | undefined,
-	defaultLayer: string | undefined,
-	options?: LayerRenderOptions,
-	context?: LayerRenderContext,
+  layers: Record<string, Layer> | undefined,
+  targetLayer: string | undefined,
+  defaultLayer: string | undefined,
+  options?: LayerRenderOptions,
+  context?: LayerRenderContext,
 ): Promise<string | Uint8Array> {
-	refuseRequire(options, 'A document')
-	const key = resolveLayerKey(layers, targetLayer, defaultLayer, options)
-	return renderLayerAt(layers, key, 'artifact', options, context)
+  refuseRequire(options, 'A document')
+  const key = resolveLayerKey(layers, targetLayer, defaultLayer, options)
+  return renderLayerAt(layers, key, 'artifact', options, context)
 }
-
 
 // ============================================================================
 // Renderer selection and template assembly
@@ -346,28 +348,30 @@ export async function resolveAndRenderArtifactLayer(
  * @throws {UnregisteredLayerRendererError} when a React layer has no renderer.
  */
 export function selectLayerRenderer<Output>(
-	layerKey: string,
-	layerSpec: Layer,
-	override: AsterdocRenderer<RendererLayer, Output> | undefined,
-	registry: RendererRegistry | undefined,
+  layerKey: string,
+  layerSpec: Layer,
+  override: AsterdocRenderer<RendererLayer, Output> | undefined,
+  registry: RendererRegistry | undefined,
 ): AsterdocRenderer<RendererLayer, Output> {
-	if (override) return override
-	const registered = findRegisteredRenderer(registry, layerSpec.mimeType)
-	if (registered) return registered as AsterdocRenderer<RendererLayer, Output>
-	if (isReactLayerMimeType(layerSpec.mimeType)) {
-		throw new UnregisteredLayerRendererError(layerKey, layerSpec.mimeType)
-	}
-	// The built-in engines render `string | Uint8Array`; the call site's Output
-	// is whatever the caller asked the renderer for. One cast, here.
-	return createLayerRenderer() as AsterdocRenderer<RendererLayer, Output>
+  if (override) return override
+  const registered = findRegisteredRenderer(registry, layerSpec.mimeType)
+  if (registered) return registered as AsterdocRenderer<RendererLayer, Output>
+  if (isReactLayerMimeType(layerSpec.mimeType)) {
+    throw new UnregisteredLayerRendererError(layerKey, layerSpec.mimeType)
+  }
+  // The built-in engines render `string | Uint8Array`; the call site's Output
+  // is whatever the caller asked the renderer for. One cast, here.
+  return createLayerRenderer() as AsterdocRenderer<RendererLayer, Output>
 }
 
 export function refuseRenderOptions(options: object, allowed: readonly string[], subject: string): void {
-	const unknown = Object.entries(options).filter(([key, value]) => value !== undefined && !allowed.includes(key)).map(([key]) => key)
-	if (unknown.length === 0) return
-	throw new TypeError(
-		`${subject} has no render option ${unknown.map((key) => JSON.stringify(key)).join(', ')}. The options are ${allowed.join(', ')}. A PDF layer fills from the bindings the artifact declares.`,
-	)
+  const unknown = Object.entries(options)
+    .filter(([key, value]) => value !== undefined && !allowed.includes(key))
+    .map(([key]) => key)
+  if (unknown.length === 0) return
+  throw new TypeError(
+    `${subject} has no render option ${unknown.map((key) => JSON.stringify(key)).join(', ')}. The options are ${allowed.join(', ')}. A PDF layer fills from the bindings the artifact declares.`,
+  )
 }
 
 /**
@@ -391,52 +395,50 @@ export function refuseRenderOptions(options: object, allowed: readonly string[],
  * @throws {LayerChecksumError} when the layer's file or font does not match its checksum.
  */
 export async function buildRendererLayer(
-	layerKey: string,
-	layerSpec: Layer,
-	bindings: Bindings | undefined,
-	resolver: Resolver | undefined,
-	site: ResolverBindingSite,
+  layerKey: string,
+  layerSpec: Layer,
+  bindings: Bindings | undefined,
+  resolver: Resolver | undefined,
+  site: ResolverBindingSite,
 ): Promise<RendererLayer> {
-	if (isReactLayerMimeType(layerSpec.mimeType)) {
-		if (layerSpec.kind !== 'file') throw new InlineReactLayerError(layerKey)
-		return {
-			type: 'react',
-			mimeType: layerSpec.mimeType,
-			key: layerKey,
-			path: layerSpec.path,
-			...(bindings && { bindings }),
-			...(layerSpec.format && { format: layerSpec.format }),
-		}
-	}
+  if (isReactLayerMimeType(layerSpec.mimeType)) {
+    if (layerSpec.kind !== 'file') throw new InlineReactLayerError(layerKey)
+    return {
+      type: 'react',
+      mimeType: layerSpec.mimeType,
+      key: layerKey,
+      path: layerSpec.path,
+      ...(bindings && { bindings }),
+      ...(layerSpec.format && { format: layerSpec.format }),
+    }
+  }
 
-	const content = await readLayerContent(layerKey, layerSpec, resolver, site)
+  const content = await readLayerContent(layerKey, layerSpec, resolver, site)
 
-	const declared = layerSpec.kind === 'file' ? layerSpec.font : undefined
-	const font = typeof declared === 'object' && resolver
-		? await readLayerFont(layerKey, declared, resolver)
-		: undefined
+  const declared = layerSpec.kind === 'file' ? layerSpec.font : undefined
+  const font = typeof declared === 'object' && resolver ? await readLayerFont(layerKey, declared, resolver) : undefined
 
-	return {
-		type: 'text',
-		content,
-		mimeType: layerSpec.mimeType,
-		key: layerKey,
-		...(layerSpec.kind === 'file' && { path: layerSpec.path }),
-		...(bindings && { bindings }),
-		...(font && { font }),
-		...(typeof declared === 'string' && { standardFont: declared }),
-		...(layerSpec.format && { format: layerSpec.format }),
-	}
+  return {
+    type: 'text',
+    content,
+    mimeType: layerSpec.mimeType,
+    key: layerKey,
+    ...(layerSpec.kind === 'file' && { path: layerSpec.path }),
+    ...(bindings && { bindings }),
+    ...(font && { font }),
+    ...(typeof declared === 'string' && { standardFont: declared }),
+    ...(layerSpec.format && { format: layerSpec.format }),
+  }
 }
 
 async function readLayerFont(
-	layerKey: string,
-	font: { path: string; checksum?: string },
-	resolver: Resolver,
+  layerKey: string,
+  font: { path: string; checksum?: string },
+  resolver: Resolver,
 ): Promise<{ content: Uint8Array; path: string }> {
-	const content = await resolver.read(font.path).catch((error: unknown) => {
-		throw new LayerReadError(layerKey, font.path, error)
-	})
-	await verifyLayerChecksum(content, font.checksum, layerKey, font.path, 'font')
-	return { content, path: font.path }
+  const content = await resolver.read(font.path).catch((error: unknown) => {
+    throw new LayerReadError(layerKey, font.path, error)
+  })
+  await verifyLayerChecksum(content, font.checksum, layerKey, font.path, 'font')
+  return { content, path: font.path }
 }

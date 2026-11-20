@@ -14,16 +14,12 @@ export default defineConfig({
     'src/render.ts',
     'src/extract.ts',
   ],
-	format: ['esm'],
-	dts: {
-		resolve: true,
-	},
+  format: ['esm'],
+  dts: {
+    resolve: true,
+  },
   splitting: true,
-	sourcemap: false,
-	clean: true,
-	external: [
-		'@asterdoc/ai-tools',
-    'ai',
-		'zod',
-	],
+  sourcemap: false,
+  clean: true,
+  external: ['@asterdoc/ai-tools', 'ai', 'zod'],
 })

@@ -4,12 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import {
-  buildPage,
-  buildReleasePage,
-  promoteHeadings,
-  releaseSections,
-} from '../scripts/sync-changelog'
+import { buildPage, buildReleasePage, promoteHeadings, releaseSections } from '../scripts/sync-changelog'
 import { prTitlesSince } from '../scripts/changelog-draft'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -47,9 +42,7 @@ describe('changelog tooling', () => {
     ].join('\n')
     const page = buildPage(markdown)
     const fumadocs = realpathSync(path.resolve(root, 'node_modules/fumadocs-mdx'))
-    const { compile } = await import(
-      pathToFileURL(path.join(fumadocs, '../@mdx-js/mdx/index.js')).href
-    )
+    const { compile } = await import(pathToFileURL(path.join(fumadocs, '../@mdx-js/mdx/index.js')).href)
     const body = page.replace(/^---[\s\S]*?---\n/, '')
 
     expect(page).toContain('Array&lt;string> with &#123;name&#125;')
@@ -83,9 +76,7 @@ describe('changelog tooling', () => {
     const releases = releaseSections(markdown)
     const page = buildReleasePage(releases[0])
     const fumadocs = realpathSync(path.resolve(root, 'node_modules/fumadocs-mdx'))
-    const { compile } = await import(
-      pathToFileURL(path.join(fumadocs, '../@mdx-js/mdx/index.js')).href
-    )
+    const { compile } = await import(pathToFileURL(path.join(fumadocs, '../@mdx-js/mdx/index.js')).href)
 
     expect(releases.map(({ version }) => version)).toEqual(['2.0.0', '1.0.0'])
     expect(page).toContain('title: "Asterdoc v2.0.0"')

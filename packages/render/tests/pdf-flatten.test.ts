@@ -60,9 +60,16 @@ describe('flattenPdf', () => {
         { id: 1, body: '<< /Type /Catalog /Pages 2 0 R /AcroForm 5 0 R >>' },
         { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
         { id: 3, body: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [4 0 R] >>' },
-        { id: 4, body: `<< /FT /Tx /T (helper) /Subtype /Widget /Rect [20 20 120 40] /P 3 0 R /V (SECRET)${f} /AP << /N 6 0 R >> >>` },
+        {
+          id: 4,
+          body: `<< /FT /Tx /T (helper) /Subtype /Widget /Rect [20 20 120 40] /P 3 0 R /V (SECRET)${f} /AP << /N 6 0 R >> >>`,
+        },
         { id: 5, body: '<< /Fields [4 0 R] >>' },
-        { id: 6, body: `<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Length ${appearance.length} >>\nstream\n`, stream: appearance },
+        {
+          id: 6,
+          body: `<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Length ${appearance.length} >>\nstream\n`,
+          stream: appearance,
+        },
       ])
     }
 
@@ -71,7 +78,11 @@ describe('flattenPdf', () => {
       expect(appearanceNames(await flattenPdf(widgetPdf(4))).size).toBe(1)
     })
 
-    it.each([['Hidden', 2], ['NoView', 32], ['Hidden and Print', 6]])('is removed without being drawn when %s', async (_, flags) => {
+    it.each([
+      ['Hidden', 2],
+      ['NoView', 32],
+      ['Hidden and Print', 6],
+    ])('is removed without being drawn when %s', async (_, flags) => {
       const flat = await flattenPdf(widgetPdf(flags))
       expect(appearanceNames(flat).size).toBe(0)
       expect(await inspectAcroFormFields(flat)).toEqual([])

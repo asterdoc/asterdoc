@@ -22,49 +22,52 @@ describe('Text Layers Guide', async () => {
 
   const resolver = createFsResolver({ root: fixturesRoot })
 
-  const leaseAgreement = await a.form.load({
-    name: 'lease-agreement',
-    title: 'Residential Lease Agreement',
-    fields: {
-      address: { type: 'address', label: 'Property Address', required: true },
-      propertyType: {
-        type: 'enum',
-        label: 'Property Type',
-        enum: [{ value: 'apartment' }, { value: 'house' }, { value: 'condo' }, { value: 'townhouse' }],
-        required: true,
+  const leaseAgreement = await a.form.load(
+    {
+      name: 'lease-agreement',
+      title: 'Residential Lease Agreement',
+      fields: {
+        address: { type: 'address', label: 'Property Address', required: true },
+        propertyType: {
+          type: 'enum',
+          label: 'Property Type',
+          enum: [{ value: 'apartment' }, { value: 'house' }, { value: 'condo' }, { value: 'townhouse' }],
+          required: true,
+        },
+        bedrooms: { type: 'number', label: 'Bedrooms', min: 0, max: 10, required: true },
+        startDate: { type: 'date', label: 'Lease Start Date', required: true },
+        leaseTerm: { type: 'duration', label: 'Lease Term', required: true },
+        monthlyRent: { type: 'money', label: 'Monthly Rent', required: true },
+        petsAllowed: { type: 'boolean', label: 'Pets Allowed', default: false },
+        smokingAllowed: { type: 'boolean', label: 'Smoking Allowed', default: false },
       },
-      bedrooms: { type: 'number', label: 'Bedrooms', min: 0, max: 10, required: true },
-      startDate: { type: 'date', label: 'Lease Start Date', required: true },
-      leaseTerm: { type: 'duration', label: 'Lease Term', required: true },
-      monthlyRent: { type: 'money', label: 'Monthly Rent', required: true },
-      petsAllowed: { type: 'boolean', label: 'Pets Allowed', default: false },
-      smokingAllowed: { type: 'boolean', label: 'Smoking Allowed', default: false },
+      parties: {
+        landlord: {
+          label: 'Landlord',
+          partyType: 'person',
+          min: 1,
+          max: 1,
+          signature: { required: true },
+        },
+        tenant: {
+          label: 'Tenant',
+          partyType: 'person',
+          min: 1,
+          max: 4,
+          signature: { required: true },
+        },
+      },
+      defaultLayer: 'markdown',
+      layers: {
+        markdown: {
+          kind: 'file',
+          mimeType: 'text/markdown',
+          path: 'lease.md',
+        },
+      },
     },
-    parties: {
-      landlord: {
-        label: 'Landlord',
-        partyType: 'person',
-        min: 1,
-        max: 1,
-        signature: { required: true },
-      },
-      tenant: {
-        label: 'Tenant',
-        partyType: 'person',
-        min: 1,
-        max: 4,
-        signature: { required: true },
-      },
-    },
-    defaultLayer: 'markdown',
-    layers: {
-      markdown: {
-        kind: 'file',
-        mimeType: 'text/markdown',
-        path: 'lease.md',
-      },
-    },
-  }, { resolver })
+    { resolver },
+  )
 
   test('defines form with file layer', () => {
     expect(leaseAgreement.kind).toBe('form')

@@ -41,7 +41,12 @@ interface CheckFrame {
 const UNKNOWN_ROWS: readonly RowContext[] = [{ kind: 'unknown' }]
 
 class CheckScope {
-  constructor(readonly env: TypeEnv, readonly values?: TemplateValueResolver, readonly format?: ValueFormat, readonly frames: readonly CheckFrame[] = []) {}
+  constructor(
+    readonly env: TypeEnv,
+    readonly values?: TemplateValueResolver,
+    readonly format?: ValueFormat,
+    readonly frames: readonly CheckFrame[] = [],
+  ) {}
 
   push(frame: CheckFrame): CheckScope {
     return new CheckScope(this.env, this.values, this.format, [...this.frames, frame])
@@ -87,7 +92,11 @@ function at(slot: ExpressionSlot, span: Diagnostic['span']): TemplatePosition {
     : { line: slot.position.line + span.start.line - 1, column: span.start.column }
 }
 
-function diagnosticsFor(slot: ExpressionSlot, node: Expr, scope: CheckScope): { type: ExprType; diagnostics: TemplateDiagnostic[] } {
+function diagnosticsFor(
+  slot: ExpressionSlot,
+  node: Expr,
+  scope: CheckScope,
+): { type: ExprType; diagnostics: TemplateDiagnostic[] } {
   const result = checkAst(node, scope.typeEnv())
   const diagnostics = result.diagnostics.map((diagnostic): TemplateDiagnostic => {
     let message = diagnostic.message
@@ -113,7 +122,12 @@ function loopFunctionMisuse(slot: ExpressionSlot, node: Expr, scope: CheckScope)
       if (LOOP_FUNCTION_NAMES.has(current.callee) && scope.frames.length > 0) {
         const arg = current.args[0]
         if (current.args.length !== 1 || arg?.kind !== 'Identifier' || !scope.frameFor(arg.name)) {
-          found.push({ code: 'type-mismatch', message: `${current.callee}() takes a loop row, such as ${current.callee}(item).`, expression: slot.source, position: at(slot, current.span) })
+          found.push({
+            code: 'type-mismatch',
+            message: `${current.callee}() takes a loop row, such as ${current.callee}(item).`,
+            expression: slot.source,
+            position: at(slot, current.span),
+          })
         }
       }
       current.args.forEach(visit)
@@ -121,31 +135,57 @@ function loopFunctionMisuse(slot: ExpressionSlot, node: Expr, scope: CheckScope)
     }
     for (const value of Object.values(current)) {
       if (value && typeof value === 'object' && 'kind' in value && 'span' in value) visit(value as Expr)
-      if (Array.isArray(value)) value.forEach((element) => element && typeof element === 'object' && 'kind' in element && visit(element as Expr))
+      if (Array.isArray(value))
+        value.forEach(
+          (element) => element && typeof element === 'object' && 'kind' in element && visit(element as Expr),
+        )
     }
   }
   visit(node)
   return found
 }
 
-function checkDirective(slot: ExpressionSlot, node: Extract<Expr, { kind: 'Call' }>, scope: CheckScope): TemplateDiagnostic[] {
+function checkDirective(
+  slot: ExpressionSlot,
+  node: Extract<Expr, { kind: 'Call' }>,
+  scope: CheckScope,
+): TemplateDiagnostic[] {
   const found: TemplateDiagnostic[] = []
   if (node.args.length < 1 || node.args.length > 2) {
-    found.push({ code: 'arity', message: `${node.callee} takes a location, or a party and a location, such as ${node.callee}(parties.tenant, "tenant-sign").`, expression: slot.source, position: slot.position })
+    found.push({
+      code: 'arity',
+      message: `${node.callee} takes a location, or a party and a location, such as ${node.callee}(parties.tenant, "tenant-sign").`,
+      expression: slot.source,
+      position: slot.position,
+    })
     return found
   }
   if (node.args.length === 1 && scope.frames.length === 0) {
-    found.push({ code: 'arity', message: `${node.callee}() needs a party: use it inside a party loop, or pass the party first, such as ${node.callee}(parties.tenant, "location").`, expression: slot.source, position: slot.position })
+    found.push({
+      code: 'arity',
+      message: `${node.callee}() needs a party: use it inside a party loop, or pass the party first, such as ${node.callee}(parties.tenant, "location").`,
+      expression: slot.source,
+      position: slot.position,
+    })
   }
   for (const arg of node.args) found.push(...diagnosticsFor(slot, arg, scope).diagnostics)
   const location = diagnosticsFor(slot, node.args.at(-1)!, scope).type
   if (location.kind !== 'string' && location.kind !== 'unknown') {
-    found.push({ code: 'type-mismatch', message: `${node.callee}'s location must be a string, got ${formatType(location)}.`, expression: slot.source, position: slot.position })
+    found.push({
+      code: 'type-mismatch',
+      message: `${node.callee}'s location must be a string, got ${formatType(location)}.`,
+      expression: slot.source,
+      position: slot.position,
+    })
   }
   return found
 }
 
-function checkSlot(slot: ExpressionSlot, scope: CheckScope, role: 'value' | 'condition' | 'loop'): { diagnostics: TemplateDiagnostic[]; frame?: CheckFrame } {
+function checkSlot(
+  slot: ExpressionSlot,
+  scope: CheckScope,
+  role: 'value' | 'condition' | 'loop',
+): { diagnostics: TemplateDiagnostic[]; frame?: CheckFrame } {
   if (!slot.ast) return { diagnostics: slot.problem ? [slot.problem] : [] }
   if (role === 'value' && slot.ast.kind === 'Call' && SIGNING_DIRECTIVES.has(slot.ast.callee)) {
     return { diagnostics: checkDirective(slot, slot.ast, scope) }
@@ -154,22 +194,37 @@ function checkSlot(slot: ExpressionSlot, scope: CheckScope, role: 'value' | 'con
   if (diagnostics.length > 0) return { diagnostics }
   if (role === 'condition' && type.kind !== 'boolean') {
     return {
-      diagnostics: [{
-        code: 'non-boolean-gate',
-        message: type.kind === 'unknown'
-          ? 'A condition must be boolean; its type cannot be determined. Compare it, such as value != null.'
-          : `A condition must be boolean, got ${formatType(type)}. Compare it, such as value != null.`,
-        expression: slot.source,
-        position: slot.position,
-      }],
+      diagnostics: [
+        {
+          code: 'non-boolean-gate',
+          message:
+            type.kind === 'unknown'
+              ? 'A condition must be boolean; its type cannot be determined. Compare it, such as value != null.'
+              : `A condition must be boolean, got ${formatType(type)}. Compare it, such as value != null.`,
+          expression: slot.source,
+          position: slot.position,
+        },
+      ],
     }
   }
   if (role === 'loop') {
     if (type.kind !== 'array') {
-      return { diagnostics: [{ code: 'type-mismatch', message: `A loop source must be a list, got ${formatType(type)}.`, expression: slot.source, position: slot.position }] }
+      return {
+        diagnostics: [
+          {
+            code: 'type-mismatch',
+            message: `A loop source must be a list, got ${formatType(type)}.`,
+            expression: slot.source,
+            position: slot.position,
+          },
+        ],
+      }
     }
     const rows = sourceRows(slot.ast, scope.frames, '0', scope.env.registry)
-    return { diagnostics: [], frame: { kind: 'each', element: type.element, sourcePath: scope.sourcePath(slot.ast), rows } }
+    return {
+      diagnostics: [],
+      frame: { kind: 'each', element: type.element, sourcePath: scope.sourcePath(slot.ast), rows },
+    }
   }
   return { diagnostics: [] }
 }
@@ -180,7 +235,14 @@ function checkModifiers(slot: ExpressionSlot, scope: CheckScope, expressionCheck
   if (modifiers.problem) return [modifiers.problem]
   if (!slot.ast || !expressionChecks) return []
   if (slot.ast.kind === 'Call' && SIGNING_DIRECTIVES.has(slot.ast.callee)) {
-    return [{ code: 'format-modifier', message: DIRECTIVE_MODIFIER_RULE, expression: modifiers.text, position: slot.position }]
+    return [
+      {
+        code: 'format-modifier',
+        message: DIRECTIVE_MODIFIER_RULE,
+        expression: modifiers.text,
+        position: slot.position,
+      },
+    ]
   }
   const targets = printedBranches(slot.ast).flatMap((branch): ModifierTarget[] => {
     const staticTarget = (): ModifierTarget => ({ kind: staticKind(checkAst(branch, scope.typeEnv()).type) })
@@ -189,7 +251,16 @@ function checkModifiers(slot: ExpressionSlot, scope: CheckScope, expressionCheck
     return contexts.map((context) => contextTarget(context, scope.values) ?? staticTarget())
   })
   const problem = inapplicableModifier(modifiers.entries, targets)
-  return problem ? [{ code: 'format-modifier', message: problem.message, expression: modifiers.text, position: problem.entry.position }] : []
+  return problem
+    ? [
+        {
+          code: 'format-modifier',
+          message: problem.message,
+          expression: modifiers.text,
+          position: problem.entry.position,
+        },
+      ]
+    : []
 }
 
 /**
@@ -229,7 +300,11 @@ function checkNodes(nodes: readonly TemplateNode[], scope: CheckScope, found: Te
     if (node.type === 'each') {
       const { diagnostics, frame } = checkSlot(node.slot, scope, 'loop')
       found.push(...diagnostics)
-      checkNodes(node.children, frame ? scope.push(frame) : scope.push({ kind: 'each', element: T.unknown, rows: UNKNOWN_ROWS }), found)
+      checkNodes(
+        node.children,
+        frame ? scope.push(frame) : scope.push({ kind: 'each', element: T.unknown, rows: UNKNOWN_ROWS }),
+        found,
+      )
       checkNodes(node.inverse, scope, found)
       continue
     }
@@ -261,7 +336,11 @@ export interface TemplateCheckOptions {
 }
 
 /** Check every expression and format modifier in a text, Markdown, or HTML template. */
-export function checkTextTemplate(template: string, env: TypeEnv, options: TemplateCheckOptions = {}): TemplateDiagnostic[] {
+export function checkTextTemplate(
+  template: string,
+  env: TypeEnv,
+  options: TemplateCheckOptions = {},
+): TemplateDiagnostic[] {
   let nodes: TemplateNode[]
   try {
     nodes = parseTemplate(template)
@@ -281,7 +360,11 @@ export interface DocxCheckOptions extends TemplateCheckOptions {
 const textDecoder = new TextDecoder()
 
 /** Check every control command, expression, and format modifier in a Word template. */
-export function checkDocxTemplate(template: Uint8Array, env: TypeEnv, options: DocxCheckOptions = {}): TemplateDiagnostic[] {
+export function checkDocxTemplate(
+  template: Uint8Array,
+  env: TypeEnv,
+  options: DocxCheckOptions = {},
+): TemplateDiagnostic[] {
   const delimiters = options.cmdDelimiter ?? ['{{', '}}']
   const found: TemplateDiagnostic[] = []
   for (const [part, bytes] of Object.entries(unzipSync(template))) {
@@ -296,9 +379,11 @@ export function checkDocxTemplate(template: Uint8Array, env: TypeEnv, options: D
     const open: Array<'IF' | 'FOR'> = []
     paragraphs.forEach((match, index) => {
       const location = `${part} paragraph ${index + 1}`
-      const locate = (diagnostics: TemplateDiagnostic[]) => diagnostics.map((diagnostic) => ({ ...diagnostic, location }))
+      const locate = (diagnostics: TemplateDiagnostic[]) =>
+        diagnostics.map((diagnostic) => ({ ...diagnostic, location }))
       // A control command fills its paragraph, so the paragraph is its position.
-      const locateCommand = (diagnostics: TemplateDiagnostic[]) => diagnostics.map(({ position: _position, ...diagnostic }) => ({ ...diagnostic, location }))
+      const locateCommand = (diagnostics: TemplateDiagnostic[]) =>
+        diagnostics.map(({ position: _position, ...diagnostic }) => ({ ...diagnostic, location }))
       const command = commands[index]
       if (command !== undefined) {
         const forMatch = command.match(/^FOR\s+(\S+)\s+IN\s+(.+)$/)
@@ -308,12 +393,20 @@ export function checkDocxTemplate(template: Uint8Array, env: TypeEnv, options: D
           found.push(...locateCommand(diagnostics))
           const shadow = loopAliasProblem(forMatch[1]!, (name) => env.resolve(name) !== undefined)
           if (shadow) found.push({ code: 'loop-alias', message: shadow, location })
-          scope = scope.push({ ...(frame ?? { element: T.unknown, rows: UNKNOWN_ROWS }), kind: 'named', name: forMatch[1]! })
+          scope = scope.push({
+            ...(frame ?? { element: T.unknown, rows: UNKNOWN_ROWS }),
+            kind: 'named',
+            name: forMatch[1]!,
+          })
           open.push('FOR')
           return
         }
         if (/^IF\s+/.test(command)) {
-          found.push(...locateCommand(checkSlot(blockSlot(command.slice(3), { line: 1, column: 1 }), scope, 'condition').diagnostics))
+          found.push(
+            ...locateCommand(
+              checkSlot(blockSlot(command.slice(3), { line: 1, column: 1 }), scope, 'condition').diagnostics,
+            ),
+          )
           open.push('IF')
           return
         }

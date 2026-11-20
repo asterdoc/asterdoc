@@ -66,20 +66,20 @@
  * rasterizes every page, and the rest of the package's tests need neither.
  */
 
-import type { Browser } from "puppeteer";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fromJsx } from "@takumi-rs/helpers/jsx";
-import type { ReactElement } from "react";
-import { arabicLetterData } from "../../../components/src/examples/arabic-letter-data";
-import { ArabicLetterDocument } from "../../../components/src/examples/arabic-letter-document";
-import { arabicLetterTokens } from "../../../components/src/examples/arabic-letter";
-import { brandedProposalTokens } from "../../../components/src/examples/tokens";
-import { InvoiceDocument } from "../../../components/src/examples/invoice-document";
-import { overflowProposalData, shortProposalData } from "../../../components/src/examples/proposal-data";
-import { ProposalDocument } from "../../../components/src/examples/proposal-document";
-import { shortInvoiceData } from "../../../components/src/examples/invoice-data";
-import { invoiceTokens } from "../../../components/src/examples/invoice";
-import { proposalLogoImage } from "../../../components/src/examples/pdf";
+import type { Browser } from 'puppeteer'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { fromJsx } from '@takumi-rs/helpers/jsx'
+import type { ReactElement } from 'react'
+import { arabicLetterData } from '../../../components/src/examples/arabic-letter-data'
+import { ArabicLetterDocument } from '../../../components/src/examples/arabic-letter-document'
+import { arabicLetterTokens } from '../../../components/src/examples/arabic-letter'
+import { brandedProposalTokens } from '../../../components/src/examples/tokens'
+import { InvoiceDocument } from '../../../components/src/examples/invoice-document'
+import { overflowProposalData, shortProposalData } from '../../../components/src/examples/proposal-data'
+import { ProposalDocument } from '../../../components/src/examples/proposal-document'
+import { shortInvoiceData } from '../../../components/src/examples/invoice-data'
+import { invoiceTokens } from '../../../components/src/examples/invoice'
+import { proposalLogoImage } from '../../../components/src/examples/pdf'
 import {
   pageGeometry,
   resolveDocumentTokens,
@@ -87,33 +87,15 @@ import {
   type PageDimensions,
   DEFAULT_TYPOGRAPHY,
   type Typography as Rhythm,
-} from "@asterdoc/react";
-import { renderPdf, type PdfAdapterName, type PdfImage } from "../../src";
-import { closeChromium } from "../../src/adapters/chromium";
-import { readPdf, type ReadPage } from "../pdf-reader";
-import {
-  digitTokens,
-  opensWithTokens,
-  treeKeeps,
-  type TreeKeep,
-} from "../pdf-reader";
-import {
-  CAPTURE_SCALE,
-  DRIFT_LIMIT_PX,
-  pdfFirstKeeps,
-  previewFirstKeeps,
-  RESIDUAL_THRESHOLD_PERCENT,
-} from "./criteria";
-import { launchBrowser, startLab, type Lab } from "./lab";
-import {
-  openPreview,
-  type Branding,
-  type DataSet,
-  type LabDocument,
-  type Preview,
-  type PreviewPlan,
-} from "./preview";
-import { DIFFERENCE_TOLERANCE, openRasterizer, type Rasterizer } from "./raster";
+} from '@asterdoc/react'
+import { renderPdf, type PdfAdapterName, type PdfImage } from '../../src'
+import { closeChromium } from '../../src/adapters/chromium'
+import { readPdf, type ReadPage } from '../pdf-reader'
+import { digitTokens, opensWithTokens, treeKeeps, type TreeKeep } from '../pdf-reader'
+import { CAPTURE_SCALE, DRIFT_LIMIT_PX, pdfFirstKeeps, previewFirstKeeps, RESIDUAL_THRESHOLD_PERCENT } from './criteria'
+import { launchBrowser, startLab, type Lab } from './lab'
+import { openPreview, type Branding, type DataSet, type LabDocument, type Preview, type PreviewPlan } from './preview'
+import { DIFFERENCE_TOLERANCE, openRasterizer, type Rasterizer } from './raster'
 import {
   percent,
   printReport,
@@ -125,7 +107,7 @@ import {
   type RunReport,
   type SensitivityReport,
   writeReport,
-} from "./report";
+} from './report'
 
 /**
  * The specification's original clause, kept as a recorded verdict rather than
@@ -137,18 +119,18 @@ import {
  * engine is exactly the thing that could reach it, and a verdict per page is
  * the shortest way to say whether it did.
  */
-const ONE_PERCENT_CLAUSE = 1;
+const ONE_PERCENT_CLAUSE = 1
 
 const DATA_SETS: Record<DataSet, typeof shortProposalData> = {
   short: shortProposalData,
   overflow: overflowProposalData,
-};
+}
 
 /** The token sets the lab offers, keyed the way its branding control is. */
 const BRANDINGS: Record<Branding, DocumentTokensInput | undefined> = {
   default: undefined,
   branded: brandedProposalTokens,
-};
+}
 
 /**
  * One document under one token set: what a run is measured on.
@@ -160,45 +142,102 @@ const BRANDINGS: Record<Branding, DocumentTokensInput | undefined> = {
  */
 interface Variant {
   /** Which sample document. */
-  document: LabDocument;
-  dataSet: DataSet;
-  branding: Branding;
+  document: LabDocument
+  dataSet: DataSet
+  branding: Branding
   /**
    * The fidelity engine measured on it. Application typography is a Chromium
    * surface; constrained-adapter refusals have their own focused coverage.
    */
-  adapters: PdfAdapterName[];
+  adapters: PdfAdapterName[]
   /**
    * Whether a page of this document can be identified from the PDF's own text.
    * False for the Arabic letter: see the note at the top of this file.
    */
-  firstKeepsReadable: boolean;
-  typography?: Typography;
+  firstKeepsReadable: boolean
+  typography?: Typography
   /**
    * The `typography` token's levels the document is drawn at. Unset is
    * `regular`, today's document; the invoice is also measured at `compact` and
    * `roomy`, the levels a page break can move at.
    */
-  rhythm?: Rhythm;
+  rhythm?: Rhythm
 }
 
-type Typography = "sans" | "serif-sans" | "serif-mono";
+type Typography = 'sans' | 'serif-sans' | 'serif-mono'
 
 const VARIANTS: Variant[] = [
-  { document: "proposal", dataSet: "short", branding: "default", adapters: ["chromium"], firstKeepsReadable: true },
-  { document: "proposal", dataSet: "overflow", branding: "default", adapters: ["chromium"], firstKeepsReadable: true },
-  { document: "proposal", dataSet: "overflow", branding: "branded", adapters: ["chromium"], firstKeepsReadable: true },
-  { document: "arabic-letter", dataSet: "short", branding: "default", adapters: ["chromium"], firstKeepsReadable: false },
-  { document: "invoice", dataSet: "short", branding: "default", adapters: ["chromium"], firstKeepsReadable: true, typography: "sans" },
-  { document: "invoice", dataSet: "short", branding: "default", adapters: ["chromium"], firstKeepsReadable: true, typography: "serif-sans" },
-  { document: "invoice", dataSet: "short", branding: "default", adapters: ["chromium"], firstKeepsReadable: true, typography: "serif-mono" },
-  { document: "invoice", dataSet: "short", branding: "default", adapters: ["chromium"], firstKeepsReadable: true, typography: "sans", rhythm: { scale: "compact", flow: "compact" } },
-  { document: "invoice", dataSet: "short", branding: "default", adapters: ["chromium"], firstKeepsReadable: true, typography: "sans", rhythm: { scale: "roomy", flow: "roomy" } },
+  { document: 'proposal', dataSet: 'short', branding: 'default', adapters: ['chromium'], firstKeepsReadable: true },
+  { document: 'proposal', dataSet: 'overflow', branding: 'default', adapters: ['chromium'], firstKeepsReadable: true },
+  { document: 'proposal', dataSet: 'overflow', branding: 'branded', adapters: ['chromium'], firstKeepsReadable: true },
+  {
+    document: 'arabic-letter',
+    dataSet: 'short',
+    branding: 'default',
+    adapters: ['chromium'],
+    firstKeepsReadable: false,
+  },
+  {
+    document: 'invoice',
+    dataSet: 'short',
+    branding: 'default',
+    adapters: ['chromium'],
+    firstKeepsReadable: true,
+    typography: 'sans',
+  },
+  {
+    document: 'invoice',
+    dataSet: 'short',
+    branding: 'default',
+    adapters: ['chromium'],
+    firstKeepsReadable: true,
+    typography: 'serif-sans',
+  },
+  {
+    document: 'invoice',
+    dataSet: 'short',
+    branding: 'default',
+    adapters: ['chromium'],
+    firstKeepsReadable: true,
+    typography: 'serif-mono',
+  },
+  {
+    document: 'invoice',
+    dataSet: 'short',
+    branding: 'default',
+    adapters: ['chromium'],
+    firstKeepsReadable: true,
+    typography: 'sans',
+    rhythm: { scale: 'compact', flow: 'compact' },
+  },
+  {
+    document: 'invoice',
+    dataSet: 'short',
+    branding: 'default',
+    adapters: ['chromium'],
+    firstKeepsReadable: true,
+    typography: 'sans',
+    rhythm: { scale: 'roomy', flow: 'roomy' },
+  },
   // The overflow proposal is where a level moves a page break, which is what
   // the invariant is about: the short invoice stays one page at every level.
-  { document: "proposal", dataSet: "overflow", branding: "default", adapters: ["chromium"], firstKeepsReadable: true, rhythm: { scale: "compact", flow: "compact" } },
-  { document: "proposal", dataSet: "overflow", branding: "default", adapters: ["chromium"], firstKeepsReadable: true, rhythm: { scale: "roomy", flow: "roomy" } },
-];
+  {
+    document: 'proposal',
+    dataSet: 'overflow',
+    branding: 'default',
+    adapters: ['chromium'],
+    firstKeepsReadable: true,
+    rhythm: { scale: 'compact', flow: 'compact' },
+  },
+  {
+    document: 'proposal',
+    dataSet: 'overflow',
+    branding: 'default',
+    adapters: ['chromium'],
+    firstKeepsReadable: true,
+    rhythm: { scale: 'roomy', flow: 'roomy' },
+  },
+]
 
 /**
  * The token set a variant's document is drawn with, on either side: the
@@ -209,51 +248,51 @@ const VARIANTS: Variant[] = [
  */
 function tokensOf(variant: Variant): DocumentTokensInput {
   const own =
-    variant.document === "arabic-letter"
+    variant.document === 'arabic-letter'
       ? arabicLetterTokens
-      : variant.document === "invoice"
+      : variant.document === 'invoice'
         ? invoiceTokens
-        : BRANDINGS[variant.branding];
-  return { ...own, typography: variant.rhythm ?? DEFAULT_TYPOGRAPHY };
+        : BRANDINGS[variant.branding]
+  return { ...own, typography: variant.rhythm ?? DEFAULT_TYPOGRAPHY }
 }
 
 /** The composed document one variant renders, on either side. */
 function elementOf(variant: Variant): ReactElement {
-  return variant.document === "invoice" ? (
+  return variant.document === 'invoice' ? (
     <InvoiceDocument data={shortInvoiceData} tokens={tokensOf(variant)} className={`type-${variant.typography}`} />
-  ) : variant.document === "arabic-letter" ? (
+  ) : variant.document === 'arabic-letter' ? (
     <ArabicLetterDocument data={arabicLetterData} tokens={tokensOf(variant)} />
   ) : (
     <ProposalDocument data={DATA_SETS[variant.dataSet]} tokens={tokensOf(variant)} />
-  );
+  )
 }
 
 /** The paper one variant's tokens choose, which both sides are compared at. */
 function paperOf(variant: Variant): PageDimensions {
-  const { widthPx, heightPx } = pageGeometry(resolveDocumentTokens(tokensOf(variant)));
-  return { widthPx, heightPx };
+  const { widthPx, heightPx } = pageGeometry(resolveDocumentTokens(tokensOf(variant)))
+  return { widthPx, heightPx }
 }
 
 /** The label a variant is named by, in the report and in the test titles. */
 function variantName(variant: Variant): string {
   const base =
-    variant.document === "invoice"
+    variant.document === 'invoice'
       ? `invoice / ${variant.typography}`
-      : variant.document === "arabic-letter"
-        ? "Arabic letter"
-        : `${variant.dataSet} / ${variant.branding} tokens`;
-  return `${base}${rhythmLabel(variant.rhythm)}`;
+      : variant.document === 'arabic-letter'
+        ? 'Arabic letter'
+        : `${variant.dataSet} / ${variant.branding} tokens`
+  return `${base}${rhythmLabel(variant.rhythm)}`
 }
 
 /** The variants one engine is measured on. */
 function variantsFor(adapter: PdfAdapterName): Variant[] {
-  return VARIANTS.filter((variant) => variant.adapters.includes(adapter));
+  return VARIANTS.filter((variant) => variant.adapters.includes(adapter))
 }
 
 /** The variants no engine refuses, which is where the sensitivity check lives. */
-const PROPOSAL_VARIANTS = VARIANTS.filter((variant) => variant.document === "proposal");
+const PROPOSAL_VARIANTS = VARIANTS.filter((variant) => variant.document === 'proposal')
 
-const MODES: PaginationMode[] = ["engine", "hint"];
+const MODES: PaginationMode[] = ['engine', 'hint']
 
 /**
  * The browser-backed fidelity engine is the same engine that drew the preview,
@@ -261,7 +300,7 @@ const MODES: PaginationMode[] = ["engine", "hint"];
  * systems. Takumi's deliberately constrained application-typography boundary
  * is exercised in the focused PDF tests instead.
  */
-const ADAPTERS: PdfAdapterName[] = ["chromium"];
+const ADAPTERS: PdfAdapterName[] = ['chromium']
 
 /**
  * A style change applied to the preview and to nothing else.
@@ -272,42 +311,41 @@ const ADAPTERS: PdfAdapterName[] = ["chromium"];
  * one the measurement caught rather than a document that repaginated underneath
  * it. The shade is far enough off white to clear the comparison's tolerance.
  */
-const SENSITIVITY_CSS = '[data-page] article { transform: translateY(40px) }';
+const SENSITIVITY_CSS = '[data-page] article { transform: translateY(40px) }'
 
 /** The adapter, variant and page the check is made on: a full page of table rows. */
-const SENSITIVITY_ADAPTER: PdfAdapterName = "chromium";
+const SENSITIVITY_ADAPTER: PdfAdapterName = 'chromium'
 const SENSITIVITY_VARIANT: Variant = PROPOSAL_VARIANTS.find(
-  (variant) => variant.dataSet === "overflow" && variant.branding === "default"
-)!;
-const SENSITIVITY_PAGE = 2;
+  (variant) => variant.dataSet === 'overflow' && variant.branding === 'default',
+)!
+const SENSITIVITY_PAGE = 2
 
 /** What one measured run holds beyond its report. */
 interface Run extends RunReport {
-  key: string;
+  key: string
 }
 
-let lab: Lab;
-let browser: Browser;
-let preview: Preview;
-let rasterizer: Rasterizer;
-let logo: PdfImage;
+let lab: Lab
+let browser: Browser
+let preview: Preview
+let rasterizer: Rasterizer
+let logo: PdfImage
 
-const runs = new Map<string, Run>();
-const refusals: RefusalReport[] = [];
-let sensitivity: SensitivityReport | null = null;
+const runs = new Map<string, Run>()
+const refusals: RefusalReport[] = []
+let sensitivity: SensitivityReport | null = null
 
 const key = (adapter: PdfAdapterName, variant: Variant, mode: PaginationMode) =>
-  `${adapter}/${variant.document}/${variant.dataSet}/${variant.branding}/${variant.typography ?? "default"}/${rhythmKey(variant)}/${mode}`;
+  `${adapter}/${variant.document}/${variant.dataSet}/${variant.branding}/${variant.typography ?? 'default'}/${rhythmKey(variant)}/${mode}`
 
 /** The rhythm a variant is drawn at, as one path segment. */
-const rhythmKey = (variant: Variant) =>
-  variant.rhythm ? `${variant.rhythm.scale}-${variant.rhythm.flow}` : "regular";
+const rhythmKey = (variant: Variant) => (variant.rhythm ? `${variant.rhythm.scale}-${variant.rhythm.flow}` : 'regular')
 
 /** The run for one adapter, variant and mode, or a clear failure if it was never measured. */
 function run(adapter: PdfAdapterName, variant: Variant, mode: PaginationMode): Run {
-  const measured = runs.get(key(adapter, variant, mode));
-  if (measured === undefined) throw new Error(`${key(adapter, variant, mode)} was not measured`);
-  return measured;
+  const measured = runs.get(key(adapter, variant, mode))
+  if (measured === undefined) throw new Error(`${key(adapter, variant, mode)} was not measured`)
+  return measured
 }
 
 /**
@@ -324,34 +362,26 @@ function run(adapter: PdfAdapterName, variant: Variant, mode: PaginationMode): R
  * a rule of its own: the first keep with digits is the first keep that is not
  * the header copy.
  */
-function pdfFirstKeepsByDigits(
-  pages: readonly ReadPage[],
-  keeps: readonly TreeKeep[]
-): (string | null)[] {
+function pdfFirstKeepsByDigits(pages: readonly ReadPage[], keeps: readonly TreeKeep[]): (string | null)[] {
   const candidates = keeps
     .map((keep) => ({ id: keep.id, tokens: digitTokens(keep.text) }))
-    .filter((keep) => keep.tokens.length > 0);
+    .filter((keep) => keep.tokens.length > 0)
 
   return pages.map((page) => {
-    const tokens = digitTokens(page.text);
+    const tokens = digitTokens(page.text)
     // Longest first: a one-figure keep's tokens can be the opening of a longer
     // keep's, and only one of the two is the keep that opened the page.
     const matches = candidates
       .filter((keep) => opensWithTokens(tokens, keep.tokens))
-      .sort((a, b) => b.tokens.length - a.tokens.length);
-    return matches[0]?.id ?? null;
-  });
+      .sort((a, b) => b.tokens.length - a.tokens.length)
+    return matches[0]?.id ?? null
+  })
 }
 
 /** The first keep of each preview page that carries figures, matched the same way. */
-function previewFirstKeepsByDigits(
-  plan: PreviewPlan,
-  keeps: readonly TreeKeep[]
-): (string | null)[] {
-  const numbered = new Set(
-    keeps.filter((keep) => digitTokens(keep.text).length > 0).map((keep) => keep.id)
-  );
-  return plan.pageKeeps.map((ownKeeps) => ownKeeps.find((id) => numbered.has(id)) ?? null);
+function previewFirstKeepsByDigits(plan: PreviewPlan, keeps: readonly TreeKeep[]): (string | null)[] {
+  const numbered = new Set(keeps.filter((keep) => digitTokens(keep.text).length > 0).map((keep) => keep.id))
+  return plan.pageKeeps.map((ownKeeps) => ownKeeps.find((id) => numbered.has(id)) ?? null)
 }
 
 /** Renders one variant one way through one adapter and compares every page. */
@@ -362,52 +392,50 @@ async function measure(
   plan: PreviewPlan,
   captures: readonly string[],
   keeps: readonly TreeKeep[],
-  images: Map<string, string>
+  images: Map<string, string>,
 ): Promise<Run> {
-  const { dataSet, branding } = variant;
-  const paper = paperOf(variant);
+  const { dataSet, branding } = variant
+  const paper = paperOf(variant)
   const rendered = await renderPdf(elementOf(variant), {
     adapter,
     images: [logo],
     fonts: plan.fonts.resources,
     applicationCss: plan.fonts.css,
-    plan: mode === "hint" ? { breaks: plan.breaks, repeats: plan.repeats, fonts: plan.fonts } : undefined,
-  });
+    plan: mode === 'hint' ? { breaks: plan.breaks, repeats: plan.repeats, fonts: plan.fonts } : undefined,
+  })
 
-  const read = await readPdf(rendered.bytes);
+  const read = await readPdf(rendered.bytes)
   const expectedFonts = plan.fonts.resources
-    .map((font) => `${font.family}:${font.weight ?? "400"}:${font.style ?? "normal"}:${font.integrity}`)
-    .sort();
+    .map((font) => `${font.family}:${font.weight ?? '400'}:${font.style ?? 'normal'}:${font.integrity}`)
+    .sort()
   const embeddedFonts = (rendered.fontResources ?? [])
     .map((font) => `${font.family}:${font.weight}:${font.style}:${font.identity}`)
-    .sort();
-  expect(embeddedFonts).toEqual(expectedFonts);
-  const difference = await rasterizer.compare(rendered.bytes, captures, paper);
+    .sort()
+  expect(embeddedFonts).toEqual(expectedFonts)
+  const difference = await rasterizer.compare(rendered.bytes, captures, paper)
   // Two readings of the same question. The text one is the criterion wherever a
   // PDF gives the words back, and it is *recorded* everywhere so the claim that
   // a script does not round-trip is a measurement rather than an assumption.
   // The digit one is what identifies a page whose words it cannot.
-  const fromPdfByText = pdfFirstKeeps(read, keeps);
-  const fromPdf = variant.firstKeepsReadable ? fromPdfByText : pdfFirstKeepsByDigits(read, keeps);
+  const fromPdfByText = pdfFirstKeeps(read, keeps)
+  const fromPdf = variant.firstKeepsReadable ? fromPdfByText : pdfFirstKeepsByDigits(read, keeps)
   const fromPreview = variant.firstKeepsReadable
     ? previewFirstKeeps(plan, keeps)
-    : previewFirstKeepsByDigits(plan, keeps);
+    : previewFirstKeepsByDigits(plan, keeps)
 
   const pages: PageReport[] = difference.pages.map((page) => {
-    const index = page.number - 1;
-    const image = `${adapter}-${variant.document}-${variant.typography ?? dataSet}-${branding}-${rhythmKey(variant)}-${mode}-page-${page.number}.png`;
-    images.set(image, page.image);
-    const differingPercent = percent(page.differingPixels, page.totalPixels);
+    const index = page.number - 1
+    const image = `${adapter}-${variant.document}-${variant.typography ?? dataSet}-${branding}-${rhythmKey(variant)}-${mode}-page-${page.number}.png`
+    images.set(image, page.image)
+    const differingPercent = percent(page.differingPixels, page.totalPixels)
     return {
       number: page.number,
       previewFirstKeep: fromPreview[index] ?? null,
       pdfFirstKeep: fromPdf[index] ?? null,
       pdfFirstKeepByText: fromPdfByText[index] ?? null,
-      identifiedBy: variant.firstKeepsReadable ? "text" : "digits",
+      identifiedBy: variant.firstKeepsReadable ? 'text' : 'digits',
       firstKeepMatches:
-        fromPreview[index] !== null &&
-        fromPreview[index] !== undefined &&
-        fromPreview[index] === fromPdf[index],
+        fromPreview[index] !== null && fromPreview[index] !== undefined && fromPreview[index] === fromPdf[index],
       inkPercent: percent(page.inkPixels, page.totalPixels),
       differingPercent,
       geometryDifferingPercent: percent(page.geometryDifferingPixels, page.totalPixels),
@@ -420,8 +448,8 @@ async function measure(
       horizontalDriftPixels: page.horizontalDriftPixels,
       driftSaturated: page.driftSaturated,
       image,
-    };
-  });
+    }
+  })
 
   return {
     key: key(adapter, variant, mode),
@@ -436,9 +464,7 @@ async function measure(
     pdfPages: difference.pdfPageCount,
     pageCountMatches: difference.pdfPageCount === plan.pageCount && difference.missing.length === 0,
     firstKeepsMatch: pages.every((page) => page.firstKeepMatches),
-    meetsCriteria: pages.every(
-      (page) => page.alignedPercent < RESIDUAL_THRESHOLD_PERCENT
-    ),
+    meetsCriteria: pages.every((page) => page.alignedPercent < RESIDUAL_THRESHOLD_PERCENT),
     unknownBreaks: rendered.unknownBreaks,
     unknownRepeats: rendered.unknownRepeats,
     applicationFontIdentity: plan.fonts.identity,
@@ -451,7 +477,7 @@ async function measure(
     everyPageUnderOnePercent: pages.length > 0 && pages.every((page) => page.underOnePercent),
     firstKeepsReadable: variant.firstKeepsReadable,
     pages,
-  };
+  }
 }
 
 /**
@@ -461,63 +487,60 @@ async function measure(
  * engine and writes the answer into the report, so "takumi cannot lay out right
  * to left" is a result of this run.
  */
-async function refusalOf(
-  adapter: PdfAdapterName,
-  variant: Variant
-): Promise<RefusalReport | null> {
+async function refusalOf(adapter: PdfAdapterName, variant: Variant): Promise<RefusalReport | null> {
   try {
-    await renderPdf(elementOf(variant), { adapter, images: [logo] });
-    return null;
+    await renderPdf(elementOf(variant), { adapter, images: [logo] })
+    return null
   } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    return { adapter, document: variant.document, error: error.name, message: error.message };
+    if (!(error instanceof Error)) throw error
+    return { adapter, document: variant.document, error: error.name, message: error.message }
   }
 }
 
 beforeAll(async () => {
-  lab = await startLab();
-  browser = await launchBrowser();
-  preview = await openPreview(browser, lab.url, CAPTURE_SCALE);
-  rasterizer = await openRasterizer(browser, lab.url);
-  logo = await proposalLogoImage();
+  lab = await startLab()
+  browser = await launchBrowser()
+  preview = await openPreview(browser, lab.url, CAPTURE_SCALE)
+  rasterizer = await openRasterizer(browser, lab.url)
+  logo = await proposalLogoImage()
 
-  const images = new Map<string, string>();
-  const measured = new Map<string, { plan: PreviewPlan; keeps: TreeKeep[] }>();
+  const images = new Map<string, string>()
+  const measured = new Map<string, { plan: PreviewPlan; keeps: TreeKeep[] }>()
 
   for (const variant of VARIANTS) {
-    const paper = paperOf(variant);
+    const paper = paperOf(variant)
     const plan = await preview.show(
       variant.document,
       variant.dataSet,
       variant.branding,
       paper,
       variant.typography,
-      variant.rhythm
-    );
-    const captures = (await preview.capture()).map((capture) => capture.png);
-    const { node } = await fromJsx(elementOf(variant));
-    const keeps = treeKeeps(node);
-    measured.set(variantName(variant), { plan, keeps });
+      variant.rhythm,
+    )
+    const captures = (await preview.capture()).map((capture) => capture.png)
+    const { node } = await fromJsx(elementOf(variant))
+    const keeps = treeKeeps(node)
+    measured.set(variantName(variant), { plan, keeps })
 
     // The preview is captured once per variant and every adapter is measured
     // against those same images. Re-capturing per adapter would compare each
     // PDF against a different screenshot of the same page.
     for (const adapter of variant.adapters) {
       for (const mode of MODES) {
-        const result = await measure(adapter, variant, mode, plan, captures, keeps, images);
-        runs.set(result.key, result);
+        const result = await measure(adapter, variant, mode, plan, captures, keeps, images)
+        runs.set(result.key, result)
       }
     }
 
     // Every engine the variant does not list is asked anyway, so the reason it
     // is not measured is a recorded refusal rather than an omission.
     for (const adapter of ADAPTERS.filter((name) => !variant.adapters.includes(name))) {
-      const refused = await refusalOf(adapter, variant);
-      if (refused !== null) refusals.push(refused);
+      const refused = await refusalOf(adapter, variant)
+      if (refused !== null) refusals.push(refused)
     }
-    if (variant.document === "arabic-letter") {
-      const refused = await refusalOf("takumi", variant);
-      if (refused !== null) refusals.push(refused);
+    if (variant.document === 'arabic-letter') {
+      const refused = await refusalOf('takumi', variant)
+      if (refused !== null) refusals.push(refused)
     }
   }
 
@@ -525,34 +548,29 @@ beforeAll(async () => {
   // inside the loop would have made it depend on which key happened to come
   // last, and it injects a stylesheet the pages after it must not see.
   {
-    const name = variantName(SENSITIVITY_VARIANT);
-    const context = measured.get(name);
-    if (context === undefined) throw new Error(`${name} was never shown`);
-    const paper = paperOf(SENSITIVITY_VARIANT);
-    const before = run(SENSITIVITY_ADAPTER, SENSITIVITY_VARIANT, "hint");
-    await preview.show(
-      SENSITIVITY_VARIANT.document,
-      SENSITIVITY_VARIANT.dataSet,
-      SENSITIVITY_VARIANT.branding,
-      paper
-    );
-    await preview.restyle(SENSITIVITY_CSS, paper);
-    const restyled = (await preview.capture()).map((capture) => capture.png);
+    const name = variantName(SENSITIVITY_VARIANT)
+    const context = measured.get(name)
+    if (context === undefined) throw new Error(`${name} was never shown`)
+    const paper = paperOf(SENSITIVITY_VARIANT)
+    const before = run(SENSITIVITY_ADAPTER, SENSITIVITY_VARIANT, 'hint')
+    await preview.show(SENSITIVITY_VARIANT.document, SENSITIVITY_VARIANT.dataSet, SENSITIVITY_VARIANT.branding, paper)
+    await preview.restyle(SENSITIVITY_CSS, paper)
+    const restyled = (await preview.capture()).map((capture) => capture.png)
     const after = await measure(
       SENSITIVITY_ADAPTER,
       SENSITIVITY_VARIANT,
-      "hint",
+      'hint',
       context.plan,
       restyled,
       context.keeps,
-      new Map()
-    );
-    const page = SENSITIVITY_PAGE - 1;
+      new Map(),
+    )
+    const page = SENSITIVITY_PAGE - 1
     sensitivity = {
       adapter: SENSITIVITY_ADAPTER,
       dataSet: SENSITIVITY_VARIANT.dataSet,
       branding: SENSITIVITY_VARIANT.branding,
-      mode: "hint",
+      mode: 'hint',
       page: SENSITIVITY_PAGE,
       css: SENSITIVITY_CSS,
       beforePercent: before.pages[page]?.differingPercent ?? 0,
@@ -561,7 +579,7 @@ beforeAll(async () => {
       afterAlignedPercent: after.pages[page]?.alignedPercent ?? 0,
       beforeGeometryPercent: before.pages[page]?.geometryDifferingPercent ?? 0,
       afterGeometryPercent: after.pages[page]?.geometryDifferingPercent ?? 0,
-    };
+    }
   }
 
   const report: ParityReport = {
@@ -574,49 +592,47 @@ beforeAll(async () => {
     runs: [...runs.values()].map(({ key: _key, ...rest }) => rest),
     refusals,
     sensitivity,
-  };
-  writeReport(report, images);
-  printReport(report);
-}, 600_000);
+  }
+  writeReport(report, images)
+  printReport(report)
+}, 600_000)
 
 afterAll(async () => {
   // The Chromium adapter holds a browser of its own, launched inside the
   // render rather than by this suite. Closing only the suite's would leave it
   // running until the process exited.
-  await closeChromium();
-  await browser?.close();
-  await lab?.stop();
-});
+  await closeChromium()
+  await browser?.close()
+  await lab?.stop()
+})
 
 /**
  * Hint mode is the acceptance criterion, and it is the same criterion for both
  * engines. Nothing is loosened for the newer one: an adapter that cannot lay
  * the preview's pages out is an adapter that failed, and the numbers say so.
  */
-describe.each(ADAPTERS)("%s in hint mode", (adapter) => {
+describe.each(ADAPTERS)('%s in hint mode', (adapter) => {
   describe.each(variantsFor(adapter).map((variant) => [variantName(variant), variant] as const))(
-    "on the %s",
+    'on the %s',
     (_name, variant) => {
-    it("gives the PDF the page count the preview drew", () => {
-      const measured = run(adapter, variant, "hint");
-      expect(measured.pdfPages).toBe(measured.previewPages);
-      // Every criterion below reads `pages`, and `every` on an empty list is
-      // true. A run whose sides never met — no preview capture, no PDF page —
-      // would otherwise pass all of them without measuring anything.
-      expect(measured.pages).toHaveLength(measured.previewPages);
-      expect(measured.pageCountMatches).toBe(true);
-    });
+      it('gives the PDF the page count the preview drew', () => {
+        const measured = run(adapter, variant, 'hint')
+        expect(measured.pdfPages).toBe(measured.previewPages)
+        // Every criterion below reads `pages`, and `every` on an empty list is
+        // true. A run whose sides never met — no preview capture, no PDF page —
+        // would otherwise pass all of them without measuring anything.
+        expect(measured.pages).toHaveLength(measured.previewPages)
+        expect(measured.pageCountMatches).toBe(true)
+      })
 
-    it("honours every hint it was given", () => {
-      const measured = run(adapter, variant, "hint");
-      expect(measured.unknownBreaks).toEqual([]);
-      expect(measured.unknownRepeats).toEqual([]);
-    });
+      it('honours every hint it was given', () => {
+        const measured = run(adapter, variant, 'hint')
+        expect(measured.unknownBreaks).toEqual([])
+        expect(measured.unknownRepeats).toEqual([])
+      })
 
-    it(
-      "starts every page on the keep the preview started it on",
-      () => {
-        const measured = run(adapter, variant, "hint");
+      it('starts every page on the keep the preview started it on', () => {
+        const measured = run(adapter, variant, 'hint')
         // Comparing the two lists directly would let a page pass on two nulls,
         // which is the case where neither side could name a keep at all. So each
         // page has to name one on both sides, and the match is read from the
@@ -624,78 +640,64 @@ describe.each(ADAPTERS)("%s in hint mode", (adapter) => {
         // agreement.
         expect(
           measured.pages
-            .filter(
-              (page) =>
-                page.previewFirstKeep === null ||
-                page.pdfFirstKeep === null ||
-                !page.firstKeepMatches
-            )
+            .filter((page) => page.previewFirstKeep === null || page.pdfFirstKeep === null || !page.firstKeepMatches)
             .map(
               (page) =>
-                `page ${page.number}: preview ${page.previewFirstKeep ?? "none"}, ` +
-                `pdf ${page.pdfFirstKeep ?? "none"}`
-            )
-        ).toEqual([]);
-        expect(measured.firstKeepsMatch).toBe(true);
-      }
-    );
+                `page ${page.number}: preview ${page.previewFirstKeep ?? 'none'}, ` +
+                `pdf ${page.pdfFirstKeep ?? 'none'}`,
+            ),
+        ).toEqual([])
+        expect(measured.firstKeepsMatch).toBe(true)
+      })
 
-    it.runIf(!variant.firstKeepsReadable)(
-      "names those keeps from the page's figures, because its words do not survive",
-      () => {
-        const measured = run(adapter, variant, "hint");
-        // The finding, still asserted. Shaped Arabic reaches a PDF's text layer
-        // as contextual presentation forms in visual order and neither engine
-        // writes a ToUnicode map back to the characters the letter was written
-        // in, so no page's *words* name a keep. The day an engine round-trips
-        // the script this fails and the variant goes back to text matching.
-        expect(measured.pages.map((page) => page.pdfFirstKeepByText)).toEqual(
-          measured.pages.map(() => null)
-        );
-        // And the criterion above still held, read from the figures instead.
-        expect(measured.pages.map((page) => page.identifiedBy)).toEqual(
-          measured.pages.map(() => "digits")
-        );
-      }
-    );
+      it.runIf(!variant.firstKeepsReadable)(
+        "names those keeps from the page's figures, because its words do not survive",
+        () => {
+          const measured = run(adapter, variant, 'hint')
+          // The finding, still asserted. Shaped Arabic reaches a PDF's text layer
+          // as contextual presentation forms in visual order and neither engine
+          // writes a ToUnicode map back to the characters the letter was written
+          // in, so no page's *words* name a keep. The day an engine round-trips
+          // the script this fails and the variant goes back to text matching.
+          expect(measured.pages.map((page) => page.pdfFirstKeepByText)).toEqual(measured.pages.map(() => null))
+          // And the criterion above still held, read from the figures instead.
+          expect(measured.pages.map((page) => page.identifiedBy)).toEqual(measured.pages.map(() => 'digits'))
+        },
+      )
 
-    it("lays every page out where the preview laid it out", () => {
-      const measured = run(adapter, variant, "hint");
-      // Count and first-keep assertions establish pagination. The aligned
-      // residual is the visual verdict, and the displacement sensitivity test
-      // below proves it also rejects content moved materially within a page.
-      const failing = measured.pages.filter(
-        (page) => page.alignedPercent >= RESIDUAL_THRESHOLD_PERCENT
-      );
-      expect(
-        failing.map(
-          (page) =>
-            `page ${page.number}: ${page.alignedPercent}% differs once the bands are aligned ` +
-            `(limit ${RESIDUAL_THRESHOLD_PERCENT}%), worst band drift ${page.driftPixels} px` +
-            `${page.driftSaturated ? " or more, the alignment search saturated," : ""} ` +
-            `(limit ${DRIFT_LIMIT_PX} px); for the record the raw difference is ` +
-            `${page.differingPercent}%, the page is ${page.inkPercent}% ink, and one pixel of ` +
-            `drift costs ${page.shiftFloorPercent}%`
-        )
-      ).toEqual([]);
-    });
+      it('lays every page out where the preview laid it out', () => {
+        const measured = run(adapter, variant, 'hint')
+        // Count and first-keep assertions establish pagination. The aligned
+        // residual is the visual verdict, and the displacement sensitivity test
+        // below proves it also rejects content moved materially within a page.
+        const failing = measured.pages.filter((page) => page.alignedPercent >= RESIDUAL_THRESHOLD_PERCENT)
+        expect(
+          failing.map(
+            (page) =>
+              `page ${page.number}: ${page.alignedPercent}% differs once the bands are aligned ` +
+              `(limit ${RESIDUAL_THRESHOLD_PERCENT}%), worst band drift ${page.driftPixels} px` +
+              `${page.driftSaturated ? ' or more, the alignment search saturated,' : ''} ` +
+              `(limit ${DRIFT_LIMIT_PX} px); for the record the raw difference is ` +
+              `${page.differingPercent}%, the page is ${page.inkPercent}% ink, and one pixel of ` +
+              `drift costs ${page.shiftFloorPercent}%`,
+          ),
+        ).toEqual([])
+      })
 
-    it("records whether the page clears the one percent clause", () => {
-      const measured = run(adapter, variant, "hint");
-      // Recorded, never asserted. The clause was replaced on this suite's own
-      // evidence, and a second engine reaching it would not put it back: what
-      // the verdict is for is saying, page by page, how far each engine sits
-      // from the number the specification originally asked for.
-      expect(measured.pages.map((page) => page.underOnePercent)).toHaveLength(
-        measured.pages.length
-      );
-      for (const page of measured.pages) {
-        expect(page.underOnePercent).toBe(page.differingPercent < 1);
-      }
-    });
-    }
-  );
-});
+      it('records whether the page clears the one percent clause', () => {
+        const measured = run(adapter, variant, 'hint')
+        // Recorded, never asserted. The clause was replaced on this suite's own
+        // evidence, and a second engine reaching it would not put it back: what
+        // the verdict is for is saying, page by page, how far each engine sits
+        // from the number the specification originally asked for.
+        expect(measured.pages.map((page) => page.underOnePercent)).toHaveLength(measured.pages.length)
+        for (const page of measured.pages) {
+          expect(page.underOnePercent).toBe(page.differingPercent < 1)
+        }
+      })
+    },
+  )
+})
 
 /**
  * Engine mode is a recording for both adapters, and for different reasons.
@@ -705,62 +707,59 @@ describe.each(ADAPTERS)("%s in hint mode", (adapter) => {
  * takumi's page count and first keeps are still asserted, because that is what
  * the README records and nothing here loosens it.
  */
-describe.each(variantsFor("takumi").map((variant) => [variantName(variant), variant] as const))(
-  "takumi in engine mode on the %s",
+describe.each(variantsFor('takumi').map((variant) => [variantName(variant), variant] as const))(
+  'takumi in engine mode on the %s',
   (_name, variant) => {
-  it("paginates onto the same page count the preview planned, and is measured", () => {
-    const measured = run("takumi", variant, "engine");
-    expect(measured.pdfPages).toBe(measured.previewPages);
-    // The residual and the drift are recorded for engine mode, not asserted:
-    // the engine repeats no table header, so a continued page sits a header
-    // band high, and the README records that rather than failing on
-    // it every run. What is asserted is that there are numbers at all, because
-    // a run that measured nothing would otherwise read as a run with nothing
-    // wrong.
-    expect(measured.pages).toHaveLength(Math.min(measured.pdfPages, measured.previewPages));
-    for (const page of measured.pages) {
-      expect(page.inkPercent).toBeGreaterThan(0);
-      expect(page.alignedPercent).toBeGreaterThanOrEqual(0);
-    }
-  });
+    it('paginates onto the same page count the preview planned, and is measured', () => {
+      const measured = run('takumi', variant, 'engine')
+      expect(measured.pdfPages).toBe(measured.previewPages)
+      // The residual and the drift are recorded for engine mode, not asserted:
+      // the engine repeats no table header, so a continued page sits a header
+      // band high, and the README records that rather than failing on
+      // it every run. What is asserted is that there are numbers at all, because
+      // a run that measured nothing would otherwise read as a run with nothing
+      // wrong.
+      expect(measured.pages).toHaveLength(Math.min(measured.pdfPages, measured.previewPages))
+      for (const page of measured.pages) {
+        expect(page.inkPercent).toBeGreaterThan(0)
+        expect(page.alignedPercent).toBeGreaterThanOrEqual(0)
+      }
+    })
 
-  it("starts every page on the keep the preview started it on", () => {
-    const measured = run("takumi", variant, "engine");
-    // Null-safe for the same reason as hint mode: two pages that could not be
-    // identified are not two pages that agree.
-    expect(
-      measured.pages
-        .filter(
-          (page) =>
-            page.previewFirstKeep === null || page.pdfFirstKeep === null || !page.firstKeepMatches
-        )
-        .map(
-          (page) =>
-            `page ${page.number}: preview ${page.previewFirstKeep ?? "none"}, ` +
-            `pdf ${page.pdfFirstKeep ?? "none"}`
-        )
-    ).toEqual([]);
-    expect(measured.firstKeepsMatch).toBe(true);
-  });
-  }
-);
+    it('starts every page on the keep the preview started it on', () => {
+      const measured = run('takumi', variant, 'engine')
+      // Null-safe for the same reason as hint mode: two pages that could not be
+      // identified are not two pages that agree.
+      expect(
+        measured.pages
+          .filter((page) => page.previewFirstKeep === null || page.pdfFirstKeep === null || !page.firstKeepMatches)
+          .map(
+            (page) =>
+              `page ${page.number}: preview ${page.previewFirstKeep ?? 'none'}, ` +
+              `pdf ${page.pdfFirstKeep ?? 'none'}`,
+          ),
+      ).toEqual([])
+      expect(measured.firstKeepsMatch).toBe(true)
+    })
+  },
+)
 
-describe.each(variantsFor("chromium").map((variant) => [variantName(variant), variant] as const))(
-  "chromium in engine mode on the %s",
+describe.each(variantsFor('chromium').map((variant) => [variantName(variant), variant] as const))(
+  'chromium in engine mode on the %s',
   (_name, variant) => {
-    it("is measured, and what Blink decided is recorded rather than required", () => {
-      const measured = run("chromium", variant, "engine");
+    it('is measured, and what Blink decided is recorded rather than required', () => {
+      const measured = run('chromium', variant, 'engine')
       // Blink's own pagination is not the preview's plan and was never asked to
       // be. Asserting a page count here would turn a recorded finding into a
       // requirement the adapter never took on.
-      expect(measured.pages.length).toBeGreaterThan(0);
+      expect(measured.pages.length).toBeGreaterThan(0)
       for (const page of measured.pages) {
-        expect(page.inkPercent).toBeGreaterThan(0);
-        expect(page.alignedPercent).toBeGreaterThanOrEqual(0);
+        expect(page.inkPercent).toBeGreaterThan(0)
+        expect(page.alignedPercent).toBeGreaterThanOrEqual(0)
       }
-    });
-  }
-);
+    })
+  },
+)
 
 /**
  * The branded runs are the token set's own proof.
@@ -772,17 +771,17 @@ describe.each(variantsFor("chromium").map((variant) => [variantName(variant), va
  * than on US Letter, because a comparison that quietly fell back to the default
  * would pass for the wrong reason.
  */
-describe("the second token set is measured on its own paper", () => {
-  it.each(ADAPTERS)("puts the %s run on A4", (adapter) => {
-    const branded = variantsFor(adapter).filter((variant) => variant.branding === "branded");
-    expect(branded.length).toBeGreaterThan(0);
+describe('the second token set is measured on its own paper', () => {
+  it.each(ADAPTERS)('puts the %s run on A4', (adapter) => {
+    const branded = variantsFor(adapter).filter((variant) => variant.branding === 'branded')
+    expect(branded.length).toBeGreaterThan(0)
     for (const variant of branded) {
-      const measured = run(adapter, variant, "hint");
-      expect(measured.paper).toEqual({ widthPx: 794, heightPx: 1123 });
-      expect(measured.paper).not.toEqual(paperOf(PROPOSAL_VARIANTS[0]!));
+      const measured = run(adapter, variant, 'hint')
+      expect(measured.paper).toEqual({ widthPx: 794, heightPx: 1123 })
+      expect(measured.paper).not.toEqual(paperOf(PROPOSAL_VARIANTS[0]!))
     }
-  });
-});
+  })
+})
 
 /**
  * The right-to-left result, stated as data rather than as a claim.
@@ -792,49 +791,47 @@ describe("the second token set is measured on its own paper", () => {
  * `direction` and nobody had noticed, and a Chromium run that quietly stopped
  * being measured would leave the ticket's acceptance criterion untested.
  */
-describe("the Arabic letter is laid out right to left by the engine that can", () => {
-  const arabic = VARIANTS.find((variant) => variant.document === "arabic-letter")!;
+describe('the Arabic letter is laid out right to left by the engine that can', () => {
+  const arabic = VARIANTS.find((variant) => variant.document === 'arabic-letter')!
 
-  it("is measured on Chromium, and passes the same criteria as every other variant", () => {
-    const measured = run("chromium", arabic, "hint");
-    expect(measured.previewPages).toBeGreaterThan(1);
-    expect(measured.pdfPages).toBe(measured.previewPages);
-    expect(measured.meetsCriteria).toBe(true);
-    expect(measured.firstKeepsMatch).toBe(true);
-    expect(measured.unknownBreaks).toEqual([]);
-    expect(measured.unknownRepeats).toEqual([]);
-  });
+  it('is measured on Chromium, and passes the same criteria as every other variant', () => {
+    const measured = run('chromium', arabic, 'hint')
+    expect(measured.previewPages).toBeGreaterThan(1)
+    expect(measured.pdfPages).toBe(measured.previewPages)
+    expect(measured.meetsCriteria).toBe(true)
+    expect(measured.firstKeepsMatch).toBe(true)
+    expect(measured.unknownBreaks).toEqual([])
+    expect(measured.unknownRepeats).toEqual([])
+  })
 
-  it("opens its second page on the row the preview broke at", () => {
+  it('opens its second page on the row the preview broke at', () => {
     // The one page start that matters on this document, named from the PDF's
     // own figures. A hint mode that had simply been believed would name it too;
     // what makes this not a tautology is that the row comes back out of the
     // file rather than out of the plan that was sent.
-    const measured = run("chromium", arabic, "hint");
-    expect(measured.pages[1]?.pdfFirstKeep).toBe("items:14");
-    expect(measured.pages[1]?.previewFirstKeep).toBe("items:14");
-  });
+    const measured = run('chromium', arabic, 'hint')
+    expect(measured.pages[1]?.pdfFirstKeep).toBe('items:14')
+    expect(measured.pages[1]?.previewFirstKeep).toBe('items:14')
+  })
 
-  it("was refused by takumi, which said so by name", () => {
-    const refused = refusals.find(
-      (refusal) => refusal.document === "arabic-letter" && refusal.adapter === "takumi"
-    );
-    expect(refused).toBeDefined();
-    expect(refused!.error).toBe("UnsupportedDirectionError");
-    expect(refused!.message).toContain("takumi");
-    expect(refused!.message).toContain("Arab");
-  });
-});
+  it('was refused by takumi, which said so by name', () => {
+    const refused = refusals.find((refusal) => refusal.document === 'arabic-letter' && refusal.adapter === 'takumi')
+    expect(refused).toBeDefined()
+    expect(refused!.error).toBe('UnsupportedDirectionError')
+    expect(refused!.message).toContain('takumi')
+    expect(refused!.message).toContain('Arab')
+  })
+})
 
-describe("the measurement responds to a positional change made on one side only", () => {
-  it("fails the criteria when preview content alone is displaced", () => {
-    expect(sensitivity).not.toBeNull();
-    const check = sensitivity!;
+describe('the measurement responds to a positional change made on one side only', () => {
+  it('fails the criteria when preview content alone is displaced', () => {
+    expect(sensitivity).not.toBeNull()
+    const check = sensitivity!
     // The proof is against the same residual acceptance reads. The alignment
     // search cannot hide a material 40px displacement, so a page that passed
     // before the change fails after it.
-    expect(check.beforeAlignedPercent).toBeLessThan(RESIDUAL_THRESHOLD_PERCENT);
-    expect(check.afterAlignedPercent).toBeGreaterThanOrEqual(RESIDUAL_THRESHOLD_PERCENT);
-    expect(check.afterGeometryPercent).toBeGreaterThan(check.beforeGeometryPercent);
-  });
-});
+    expect(check.beforeAlignedPercent).toBeLessThan(RESIDUAL_THRESHOLD_PERCENT)
+    expect(check.afterAlignedPercent).toBeGreaterThanOrEqual(RESIDUAL_THRESHOLD_PERCENT)
+    expect(check.afterGeometryPercent).toBeGreaterThan(check.beforeGeometryPercent)
+  })
+})

@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { renderText } from '../src/text/render'
 
 const capture = (partyId: string, signerId: string) => ({
-  role: 'tenant', partyId, signerId, locationId: 'sign', type: 'signature', timestamp: '2026-07-12T10:30:00Z', method: 'drawn',
+  role: 'tenant',
+  partyId,
+  signerId,
+  locationId: 'sign',
+  type: 'signature',
+  timestamp: '2026-07-12T10:30:00Z',
+  method: 'drawn',
 })
 const template = '{{signature(parties.tenant, "sign")}} {{signatureDate(parties.tenant, "sign")}}'
 
@@ -19,8 +25,9 @@ describe('a person party signs for itself in signature marks', () => {
 
   it('names the party as its own signer in HTML marks', () => {
     const data = { parties: { tenant: { _role: 'tenant', id: 'tenant-0', name: 'Ada' } } }
-    expect(renderText({ template: '{{signature(parties.tenant, "sign")}}', data, mimeType: 'text/html' }))
-      .toContain('data-signer-id="tenant-0"')
+    expect(renderText({ template: '{{signature(parties.tenant, "sign")}}', data, mimeType: 'text/html' })).toContain(
+      'data-signer-id="tenant-0"',
+    )
   })
 
   it('reads a delegate signatory, not the party, when one is listed', () => {

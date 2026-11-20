@@ -8,4 +8,6 @@ import type { Formatter } from '@asterdoc/types'
  * `@asterdoc/format` defaults, with every lookup provider, so each layer
  * format an artifact can declare prints.
  */
-export const defaultFormatter: Formatter = createFormatter({ providers: { phone: phoneProvider, regions: regionsProvider } })
+export const defaultFormatter: Formatter = createFormatter({
+  providers: { phone: phoneProvider, regions: regionsProvider },
+})

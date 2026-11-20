@@ -94,7 +94,7 @@ describe('CLI render command', () => {
           species: 'dog',
           weight: 30,
           hasVaccination: true,
-        }
+        },
       })
 
       const result = await executeCliCommand(['render', fixture, '--data', data])
@@ -106,14 +106,17 @@ describe('CLI render command', () => {
 
     it('should render with data from file', async () => {
       const dataPath = path.join(tempDir, 'data.json')
-      await fs.writeFile(dataPath, JSON.stringify({
-        fields: {
-          name: 'Luna',
-          species: 'cat',
-          weight: 5,
-          hasVaccination: false,
-        }
-      }))
+      await fs.writeFile(
+        dataPath,
+        JSON.stringify({
+          fields: {
+            name: 'Luna',
+            species: 'cat',
+            weight: 5,
+            hasVaccination: false,
+          },
+        }),
+      )
 
       const result = await executeCliCommand(['render', fixture, '--data', dataPath])
 
@@ -124,44 +127,55 @@ describe('CLI render command', () => {
     it.each([
       ['PDF', 'pet-addendum-pdf.yaml', 'output.pdf', '%PDF'],
       ['DOCX', 'pet-addendum-docx.yaml', 'output.docx', 'PK'],
-    ])('should select the %s renderer from the layer MIME type', async (_format, fixtureName, outputName, signature) => {
-      const outPath = path.join(tempDir, outputName)
-      const data = JSON.stringify({
-        fields: {
-          name: 'Milo',
-          species: 'cat',
-          weight: 5,
-          hasVaccination: true,
-        },
-      })
+    ])(
+      'should select the %s renderer from the layer MIME type',
+      async (_format, fixtureName, outputName, signature) => {
+        const outPath = path.join(tempDir, outputName)
+        const data = JSON.stringify({
+          fields: {
+            name: 'Milo',
+            species: 'cat',
+            weight: 5,
+            hasVaccination: true,
+          },
+        })
+
+        const result = await executeCliCommand([
+          'render',
+          path.join(fixturesDir, fixtureName),
+          '--data',
+          data,
+          '--out',
+          outPath,
+        ])
+
+        expect(result.exitCode).toBe(0)
+        const content = await fs.readFile(outPath)
+        expect(content.subarray(0, signature.length).toString()).toBe(signature)
+      },
+    )
+
+    it("should fill a PDF through the layer's binding objects, each with its own format", async () => {
+      const outPath = path.join(tempDir, 'bound.pdf')
+      const data = JSON.stringify({ fields: { name: 'Milo', species: 'cat', weight: 5.5, hasVaccination: true } })
 
       const result = await executeCliCommand([
         'render',
-        path.join(fixturesDir, fixtureName),
+        path.join(fixturesDir, 'pet-addendum-pdf-bindings.yaml'),
         '--data',
         data,
         '--out',
         outPath,
       ])
 
-      expect(result.exitCode).toBe(0)
-      const content = await fs.readFile(outPath)
-      expect(content.subarray(0, signature.length).toString()).toBe(signature)
-    })
-
-    it('should fill a PDF through the layer\'s binding objects, each with its own format', async () => {
-      const outPath = path.join(tempDir, 'bound.pdf')
-      const data = JSON.stringify({ fields: { name: 'Milo', species: 'cat', weight: 5.5, hasVaccination: true } })
-
-      const result = await executeCliCommand([
-        'render', path.join(fixturesDir, 'pet-addendum-pdf-bindings.yaml'), '--data', data, '--out', outPath,
-      ])
-
       expect(result.stderr).toBe('')
       expect(result.exitCode).toBe(0)
       const { inspectAcroFormFields } = await import('@asterdoc/render/pdf')
       const fields = await inspectAcroFormFields(new Uint8Array(await fs.readFile(outPath)))
-      expect(Object.fromEntries(fields.map((field) => [field.name, field.value]))).toMatchObject({ pet_name: 'Milo', petWeight: '5,5' })
+      expect(Object.fromEntries(fields.map((field) => [field.name, field.value]))).toMatchObject({
+        pet_name: 'Milo',
+        petWeight: '5,5',
+      })
     })
 
     it.each([
@@ -171,7 +185,14 @@ describe('CLI render command', () => {
       const outPath = path.join(tempDir, 'def-bound.pdf')
       const data = JSON.stringify({ fields: { name: 'Milo', hasVaccination } })
 
-      const result = await executeCliCommand(['render', path.join(fixturesDir, 'pet-addendum-pdf-defs.yaml'), '--data', data, '--out', outPath])
+      const result = await executeCliCommand([
+        'render',
+        path.join(fixturesDir, 'pet-addendum-pdf-defs.yaml'),
+        '--data',
+        data,
+        '--out',
+        outPath,
+      ])
 
       expect(result.stderr).toBe('')
       expect(result.exitCode).toBe(0)
@@ -182,22 +203,25 @@ describe('CLI render command', () => {
 
     it('should print a phone style from the layer format with the bundled phone provider', async () => {
       const artifactPath = path.join(tempDir, 'phone.json')
-      await fs.writeFile(artifactPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'phone',
-        version: '1.0.0',
-        title: 'Phone',
-        fields: { phone: { type: 'phone', label: 'Phone' }, agreed: { type: 'boolean', label: 'Agreed' } },
-        layers: {
-          default: {
-            kind: 'inline',
-            mimeType: 'text/plain',
-            text: 'Call {{fields.phone}} ({{fields.agreed}})',
-            format: { phone: { style: 'national' }, boolean: { trueLabel: 'agreed' } },
+      await fs.writeFile(
+        artifactPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'phone',
+          version: '1.0.0',
+          title: 'Phone',
+          fields: { phone: { type: 'phone', label: 'Phone' }, agreed: { type: 'boolean', label: 'Agreed' } },
+          layers: {
+            default: {
+              kind: 'inline',
+              mimeType: 'text/plain',
+              text: 'Call {{fields.phone}} ({{fields.agreed}})',
+              format: { phone: { style: 'national' }, boolean: { trueLabel: 'agreed' } },
+            },
           },
-        },
-      }))
+        }),
+      )
       const data = JSON.stringify({ fields: { phone: { number: '+12125551234' }, agreed: true } })
 
       const result = await executeCliCommand(['render', artifactPath, '--data', data])
@@ -208,7 +232,16 @@ describe('CLI render command', () => {
     it('should take no --bindings: a PDF fills from the bindings its layer declares', async () => {
       const data = JSON.stringify({ fields: { name: 'Milo', species: 'cat', weight: 5, hasVaccination: true } })
 
-      const result = await executeCliCommand(['render', path.join(fixturesDir, 'pet-addendum-pdf-bindings.yaml'), '--data', data, '--bindings', '{"pet_name":"fields.species"}', '--out', path.join(tempDir, 'refused.pdf')])
+      const result = await executeCliCommand([
+        'render',
+        path.join(fixturesDir, 'pet-addendum-pdf-bindings.yaml'),
+        '--data',
+        data,
+        '--bindings',
+        '{"pet_name":"fields.species"}',
+        '--out',
+        path.join(tempDir, 'refused.pdf'),
+      ])
 
       expect(result.exitCode).not.toBe(0)
       expect(result.stderr).toContain("unknown option '--bindings'")
@@ -242,24 +275,25 @@ describe('CLI render command', () => {
 
     it('reports the same core error for a React layer with and without data', async () => {
       const artifactPath = path.join(tempDir, 'react-form.json')
-      await fs.writeFile(artifactPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'react-form',
-        version: '1.0.0',
-        title: 'React Form',
-        description: 'Exercises React layer errors.',
-        fields: {},
-        layers: {
-          composition: { kind: 'file', mimeType: 'text/tsx', path: 'composition.tsx' },
-        },
-        defaultLayer: 'composition',
-      }))
+      await fs.writeFile(
+        artifactPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'react-form',
+          version: '1.0.0',
+          title: 'React Form',
+          description: 'Exercises React layer errors.',
+          fields: {},
+          layers: {
+            composition: { kind: 'file', mimeType: 'text/tsx', path: 'composition.tsx' },
+          },
+          defaultLayer: 'composition',
+        }),
+      )
 
       const withoutData = await executeCliCommand(['render', artifactPath])
-      const withData = await executeCliCommand([
-        'render', artifactPath, '--data', JSON.stringify({ fields: {} }),
-      ])
+      const withData = await executeCliCommand(['render', artifactPath, '--data', JSON.stringify({ fields: {} })])
       const message = 'Layer "composition" has MIME type text/tsx and no renderer is registered for it'
 
       expect(withoutData).toMatchObject({ exitCode: 1 })
@@ -295,18 +329,21 @@ describe('CLI render command', () => {
 
     async function writeArtifact(layerPath: string): Promise<string> {
       const artifactPath = path.join(artifactDir, 'artifact.json')
-      await fs.writeFile(artifactPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'document',
-        name: 'resolver-test',
-        version: '1.0.0',
-        title: 'Resolver Test',
-        description: 'Exercises CLI file-layer resolution.',
-        defaultLayer: 'default',
-        layers: {
-          default: { kind: 'file', mimeType: 'text/markdown', path: layerPath },
-        },
-      }))
+      await fs.writeFile(
+        artifactPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'document',
+          name: 'resolver-test',
+          version: '1.0.0',
+          title: 'Resolver Test',
+          description: 'Exercises CLI file-layer resolution.',
+          defaultLayer: 'default',
+          layers: {
+            default: { kind: 'file', mimeType: 'text/markdown', path: layerPath },
+          },
+        }),
+      )
       return artifactPath
     }
 
@@ -335,18 +372,16 @@ describe('CLI render command', () => {
       expect(result).toMatchObject({ exitCode: 0, stdout: 'dot-prefixed layer' })
     })
 
-    it.each([
-      '../outside/sentinel.md',
-      '/tmp/outside/sentinel.md',
-      'C:/outside/sentinel.md',
-      'outside\\sentinel.md',
-    ])('rejects escape path %s without emitting outside bytes', async (layerPath) => {
-      const artifactPath = await writeArtifact(layerPath)
-      const result = await executeCliCommand(['render', artifactPath])
-      expect(result.exitCode).toBe(1)
-      expect(result.stdout).not.toContain('outside sentinel')
-      expect(result.stderr).toContain('Error:')
-    })
+    it.each(['../outside/sentinel.md', '/tmp/outside/sentinel.md', 'C:/outside/sentinel.md', 'outside\\sentinel.md'])(
+      'rejects escape path %s without emitting outside bytes',
+      async (layerPath) => {
+        const artifactPath = await writeArtifact(layerPath)
+        const result = await executeCliCommand(['render', artifactPath])
+        expect(result.exitCode).toBe(1)
+        expect(result.stdout).not.toContain('outside sentinel')
+        expect(result.stderr).toContain('Error:')
+      },
+    )
 
     it('rejects outward file and directory symlinks', async () => {
       await fs.symlink(path.join(outsideDir, 'sentinel.md'), path.join(artifactDir, 'outside-file'))
@@ -365,14 +400,12 @@ describe('CLI render command', () => {
       const artifactPath = await writeArtifact('templates/layer.md')
       const attachedPath = path.join(artifactDir, 'attached.md')
       await fs.writeFile(attachedPath, 'attached layer')
-      const attached = await executeCliCommand([
-        'attach', artifactPath, attachedPath, '--yes', '--name', 'attached',
-      ], { cwd: outsideDir })
+      const attached = await executeCliCommand(['attach', artifactPath, attachedPath, '--yes', '--name', 'attached'], {
+        cwd: outsideDir,
+      })
       expect(attached.exitCode).toBe(0)
 
-      const rendered = await executeCliCommand([
-        'render', artifactPath, '--layer', 'attached',
-      ], { cwd: outsideDir })
+      const rendered = await executeCliCommand(['render', artifactPath, '--layer', 'attached'], { cwd: outsideDir })
       expect(rendered).toMatchObject({ exitCode: 0, stdout: 'attached layer' })
     })
   })
@@ -397,7 +430,9 @@ describe('CLI render command', () => {
       rules: {
         realName: { expr: 'fields.name != "Nobody"', severity: 'error', message: 'Give a real name' },
       },
-      layers: { text: { kind: 'inline', mimeType: 'text/plain', text: 'Name: {{fields.name}}. Weight: {{fields.weight}}.' } },
+      layers: {
+        text: { kind: 'inline', mimeType: 'text/plain', text: 'Name: {{fields.name}}. Weight: {{fields.weight}}.' },
+      },
       defaultLayer: 'text',
     }
 
@@ -473,7 +508,10 @@ describe('CLI render command', () => {
       }
 
       beforeEach(async () => {
-        await fs.writeFile(formFile, JSON.stringify({ ...intake, parties: { owner: { label: 'Owner', partyType: 'person', min: 1, max: 1 } } }))
+        await fs.writeFile(
+          formFile,
+          JSON.stringify({ ...intake, parties: { owner: { label: 'Owner', partyType: 'person', min: 1, max: 1 } } }),
+        )
       })
 
       it('names a missing party, a missing field and a rule that is not met in one refusal', async () => {
@@ -495,7 +533,10 @@ describe('CLI render command', () => {
       })
 
       it('with --draft, still refuses more parties than the role allows', async () => {
-        const result = await renderWithParties({ fields: { name: 'Rex', weight: 30 }, parties: { owner: [owner, { name: 'Sam Ortiz' }] } }, '--draft')
+        const result = await renderWithParties(
+          { fields: { name: 'Rex', weight: 30 }, parties: { owner: [owner, { name: 'Sam Ortiz' }] } },
+          '--draft',
+        )
         expect(result.exitCode).toBe(1)
         expect(result.stderr).toContain('parties.owner')
         expect(existsSync(outFile)).toBe(false)
@@ -505,7 +546,10 @@ describe('CLI render command', () => {
     it('with --format json, gives the open items in the summary', async () => {
       const result = await render({ name: 'Rex' }, '--draft', '--format', 'json')
       expect(result.exitCode, result.stderr).toBe(0)
-      expect(JSON.parse(result.stdout)).toMatchObject({ success: true, draft: { open: ['fields.weight: Missing required field: fields.weight'] } })
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        success: true,
+        draft: { open: ['fields.weight: Missing required field: fields.weight'] },
+      })
     })
   })
 
@@ -551,27 +595,56 @@ describe('CLI render command', () => {
     })
 
     it('reads the PDF back and says in one line that every value equals the data', async () => {
-      const result = await render({ pet_name: 'fields.name', petWeight: 'fields.weight' }, '--data', data, '--out', outFile, '--check')
+      const result = await render(
+        { pet_name: 'fields.name', petWeight: 'fields.weight' },
+        '--data',
+        data,
+        '--out',
+        outFile,
+        '--check',
+      )
       expect(result.exitCode, result.stderr).toBe(0)
       expect(result.stdout).toContain(`Read back from ${outFile}: 2 values equal the data.\n`)
       expect(result.stdout).not.toContain('Not compared')
     })
 
     it('says nothing of a read-back without --check', async () => {
-      const result = await render({ pet_name: 'fields.name', petWeight: 'fields.weight' }, '--data', data, '--out', outFile)
+      const result = await render(
+        { pet_name: 'fields.name', petWeight: 'fields.weight' },
+        '--data',
+        data,
+        '--out',
+        outFile,
+      )
       expect(result.exitCode, result.stderr).toBe(0)
       expect(result.stdout).not.toContain('Read back')
     })
 
     it('exits 0 for values that print in a form that does not read back, and shows what the box holds', async () => {
-      const result = await render({ pet_name: { template: '{{fields.name}} {{fields.species}}' }, petWeight: 'fields.weight' }, '--data', data, '--out', outFile, '--check')
+      const result = await render(
+        { pet_name: { template: '{{fields.name}} {{fields.species}}' }, petWeight: 'fields.weight' },
+        '--data',
+        data,
+        '--out',
+        outFile,
+        '--check',
+      )
       expect(result.exitCode, result.stderr).toBe(0)
       expect(result.stdout).toContain('1 value equals the data.')
-      expect(result.stdout).toContain('  Not compared (2): each one prints in a form that does not read back as one value. This is not a fault.\n    - name: the PDF holds "Milo Rex cat"\n    - species: the PDF holds "Milo Rex cat"\n')
+      expect(result.stdout).toContain(
+        '  Not compared (2): each one prints in a form that does not read back as one value. This is not a fault.\n    - name: the PDF holds "Milo Rex cat"\n    - species: the PDF holds "Milo Rex cat"\n',
+      )
     })
 
     it('exits 1 and names the path when a box cannot be read back as the value, with the file still written', async () => {
-      const result = await render({ pet_name: 'fields.name', petWeight: { path: 'fields.name', format: { case: 'upper' } } }, '--data', data, '--out', outFile, '--check')
+      const result = await render(
+        { pet_name: 'fields.name', petWeight: { path: 'fields.name', format: { case: 'upper' } } },
+        '--data',
+        data,
+        '--out',
+        outFile,
+        '--check',
+      )
       expect(result.exitCode).toBe(1)
       expect(result.stdout).toContain('0 values equal the data, 1 cannot be read.')
       expect(result.stdout).toContain('    - name: The PDF fields that carry this path hold different values.')
@@ -585,13 +658,28 @@ describe('CLI render command', () => {
       )
       const result = await renderWith(definition, '--data', data, '--out', outFile, '--check', '--format', 'json')
       expect(result.exitCode, result.stderr).toBe(0)
-      expect(JSON.parse(result.stdout)).toMatchObject({ success: true, check: { passed: true, equal: 1, unreadable: [] } })
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        success: true,
+        check: { passed: true, equal: 1, unreadable: [] },
+      })
     })
 
     it('gives the result in the summary with --format json', async () => {
-      const result = await render({ pet_name: 'fields.name', petWeight: 'fields.weight' }, '--data', data, '--out', outFile, '--check', '--format', 'json')
+      const result = await render(
+        { pet_name: 'fields.name', petWeight: 'fields.weight' },
+        '--data',
+        data,
+        '--out',
+        outFile,
+        '--check',
+        '--format',
+        'json',
+      )
       expect(result.exitCode, result.stderr).toBe(0)
-      expect(JSON.parse(result.stdout)).toMatchObject({ success: true, check: { passed: true, equal: 2, differ: [], notPrinted: [], unreadable: [], notCompared: [] } })
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        success: true,
+        check: { passed: true, equal: 2, differ: [], notPrinted: [], unreadable: [], notCompared: [] },
+      })
     })
 
     it.each([
@@ -601,7 +689,9 @@ describe('CLI render command', () => {
     ])('refuses --check with %s and writes no file', async (_case, flags) => {
       const result = await render({ pet_name: 'fields.name' }, ...flags, '--check')
       expect(result.exitCode).toBe(1)
-      expect(result.stderr).toContain('--check reads a filled PDF back: it needs a form artifact, a PDF layer, --data and --out.')
+      expect(result.stderr).toContain(
+        '--check reads a filled PDF back: it needs a form artifact, a PDF layer, --data and --out.',
+      )
       expect(existsSync(outFile)).toBe(false)
     })
   })

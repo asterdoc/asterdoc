@@ -10,92 +10,88 @@
  * - {version}.json ($id: https://schema.asterdoc.com/{version}.json)
  */
 
-import { writeFile, mkdir } from 'node:fs/promises';
-import { join, dirname, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { z } from 'zod';
-import {
-	SCHEMA_VERSION,
-	SCHEMA_ROOT_ID,
-	SCHEMA_VERSIONED_ID,
-} from '../src/zod/config.js';
-import { buildDefs } from './lib/registry-export.js';
+import { writeFile, mkdir } from 'node:fs/promises'
+import { join, dirname, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { z } from 'zod'
+import { SCHEMA_VERSION, SCHEMA_ROOT_ID, SCHEMA_VERSIONED_ID } from '../src/zod/config.js'
+import { buildDefs } from './lib/registry-export.js'
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = dirname(__filename)
 
-const SCHEMAS_PKG_DIR = join(__dirname, '..');
-const OUTPUT_DIR = join(SCHEMAS_PKG_DIR, 'schemas');
+const SCHEMAS_PKG_DIR = join(__dirname, '..')
+const OUTPUT_DIR = join(SCHEMAS_PKG_DIR, 'schemas')
 
 /**
  * Generate the bundled JSON Schema using Zod's registry approach
  */
 export async function generateBundledSchema(schemaId: string, isLatest: boolean): Promise<Record<string, unknown>> {
-	// Import the registry (which has all schemas registered with IDs)
-	const { AsterdocRegistry } = await import('../src/zod/module.js');
+  // Import the registry (which has all schemas registered with IDs)
+  const { AsterdocRegistry } = await import('../src/zod/module.js')
 
-	// Use Zod's registry-based JSON Schema generation
-	// This automatically creates proper $refs between schemas
-	const result = z.toJSONSchema(AsterdocRegistry, {
-		target: 'draft-2020-12',
-	}) as { schemas: Record<string, Record<string, unknown>> };
+  // Use Zod's registry-based JSON Schema generation
+  // This automatically creates proper $refs between schemas
+  const result = z.toJSONSchema(AsterdocRegistry, {
+    target: 'draft-2020-12',
+  }) as { schemas: Record<string, Record<string, unknown>> }
 
-	// Get all schema names for ref transformation
-	const defNames = new Set(Object.keys(result.schemas));
+  // Get all schema names for ref transformation
+  const defNames = new Set(Object.keys(result.schemas))
 
-	// Build $defs from every registered schema, transforming refs to JSON Pointer format
-	const $defs = buildDefs(defNames, result.schemas, defNames);
+  // Build $defs from every registered schema, transforming refs to JSON Pointer format
+  const $defs = buildDefs(defNames, result.schemas, defNames)
 
-	// Build the final bundled schema
-	const description = isLatest
-		? 'Asterdoc JSON Schema specification (latest version)'
-		: `Asterdoc JSON Schema specification version ${SCHEMA_VERSION}`;
+  // Build the final bundled schema
+  const description = isLatest
+    ? 'Asterdoc JSON Schema specification (latest version)'
+    : `Asterdoc JSON Schema specification version ${SCHEMA_VERSION}`
 
-	return {
-		$schema: 'https://json-schema.org/draft/2020-12/schema',
-		$id: schemaId,
-		title: 'Asterdoc Schema',
-		description,
-		$ref: '#/$defs/Asterdoc',
-		$defs,
-	};
+  return {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: schemaId,
+    title: 'Asterdoc Schema',
+    description,
+    $ref: '#/$defs/Asterdoc',
+    $defs,
+  }
 }
 
 /**
  * Main export function
  */
 async function main() {
-	console.log('Exporting Asterdoc schemas to JSON Schema 2020-12...\n');
+  console.log('Exporting Asterdoc schemas to JSON Schema 2020-12...\n')
 
-	try {
-		// Ensure output directory exists
-		await mkdir(OUTPUT_DIR, { recursive: true });
+  try {
+    // Ensure output directory exists
+    await mkdir(OUTPUT_DIR, { recursive: true })
 
-		// Generate latest bundle (schema.json)
-		const latestSchema = await generateBundledSchema(SCHEMA_ROOT_ID, true);
-		const latestPath = join(OUTPUT_DIR, 'schema.json');
-		await writeFile(latestPath, JSON.stringify(latestSchema, null, 2), 'utf-8');
-		console.log(`Done: Latest bundle -> schema.json`);
-		console.log(`  $id: ${SCHEMA_ROOT_ID}`);
+    // Generate latest bundle (schema.json)
+    const latestSchema = await generateBundledSchema(SCHEMA_ROOT_ID, true)
+    const latestPath = join(OUTPUT_DIR, 'schema.json')
+    await writeFile(latestPath, JSON.stringify(latestSchema, null, 2), 'utf-8')
+    console.log(`Done: Latest bundle -> schema.json`)
+    console.log(`  $id: ${SCHEMA_ROOT_ID}`)
 
-		// Generate versioned bundle ({version}.json)
-		const versionedSchema = await generateBundledSchema(SCHEMA_VERSIONED_ID, false);
-		const versionedPath = join(OUTPUT_DIR, `${SCHEMA_VERSION}.json`);
-		await writeFile(versionedPath, JSON.stringify(versionedSchema, null, 2), 'utf-8');
-		console.log(`Done: Versioned bundle -> ${SCHEMA_VERSION}.json`);
-		console.log(`  $id: ${SCHEMA_VERSIONED_ID}`);
+    // Generate versioned bundle ({version}.json)
+    const versionedSchema = await generateBundledSchema(SCHEMA_VERSIONED_ID, false)
+    const versionedPath = join(OUTPUT_DIR, `${SCHEMA_VERSION}.json`)
+    await writeFile(versionedPath, JSON.stringify(versionedSchema, null, 2), 'utf-8')
+    console.log(`Done: Versioned bundle -> ${SCHEMA_VERSION}.json`)
+    console.log(`  $id: ${SCHEMA_VERSIONED_ID}`)
 
-		console.log('\nBundle export complete!');
-		console.log(`\nUpload contents of ${relative(SCHEMAS_PKG_DIR, OUTPUT_DIR)}/ to schema.asterdoc.com`);
-	} catch (error) {
-		console.error('Failed to export Asterdoc schema:', error);
-		process.exit(1);
-	}
+    console.log('\nBundle export complete!')
+    console.log(`\nUpload contents of ${relative(SCHEMAS_PKG_DIR, OUTPUT_DIR)}/ to schema.asterdoc.com`)
+  } catch (error) {
+    console.error('Failed to export Asterdoc schema:', error)
+    process.exit(1)
+  }
 }
 
 if (process.argv[1] === __filename) {
-	main().catch((error) => {
-		console.error('Unhandled error while exporting Asterdoc schema:', error);
-		process.exitCode = 1;
-	});
+  main().catch((error) => {
+    console.error('Unhandled error while exporting Asterdoc schema:', error)
+    process.exitCode = 1
+  })
 }

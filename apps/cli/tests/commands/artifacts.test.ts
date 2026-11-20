@@ -82,14 +82,17 @@ describe('CLI Artifact Commands', () => {
     it('should require repo for version command', async () => {
       // Create a form artifact outside a repo
       const formPath = path.join(tempDir, 'form.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'test-form',
-        title: 'Test Form',
-        version: '1.0.0',
-        fields: {},
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'test-form',
+          title: 'Test Form',
+          version: '1.0.0',
+          fields: {},
+        }),
+      )
 
       const result = await executeCliCommand(['version', formPath, 'patch'], { cwd: tempDir })
 
@@ -113,7 +116,7 @@ describe('CLI Artifact Commands', () => {
           title: 'Test Form',
           version: '1.0.0',
           fields: {},
-        })
+        }),
       )
 
       const result = await executeCliCommand(['version', formPath, 'patch'], { cwd: tempDir })
@@ -129,10 +132,17 @@ describe('CLI Artifact Commands', () => {
       await executeCliCommand(['init', '--yes', '--name', 'Test Project'], { cwd: tempDir })
 
       const formPath = path.join(tempDir, 'form.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form', name: 'test-form', title: 'Test', version: '1.2.3', fields: {},
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'test-form',
+          title: 'Test',
+          version: '1.2.3',
+          fields: {},
+        }),
+      )
 
       const result = await executeCliCommand(['version', formPath, 'major'], { cwd: tempDir })
 
@@ -144,10 +154,17 @@ describe('CLI Artifact Commands', () => {
       await executeCliCommand(['init', '--yes', '--name', 'Test Project'], { cwd: tempDir })
 
       const formPath = path.join(tempDir, 'form.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form', name: 'test-form', title: 'Test', version: '1.2.3', fields: {},
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'test-form',
+          title: 'Test',
+          version: '1.2.3',
+          fields: {},
+        }),
+      )
 
       const result = await executeCliCommand(['version', formPath, 'minor'], { cwd: tempDir })
 
@@ -159,10 +176,17 @@ describe('CLI Artifact Commands', () => {
       await executeCliCommand(['init', '--yes', '--name', 'Test Project'], { cwd: tempDir })
 
       const formPath = path.join(tempDir, 'form.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form', name: 'test-form', title: 'Test', version: '1.0.0', fields: {},
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'test-form',
+          title: 'Test',
+          version: '1.0.0',
+          fields: {},
+        }),
+      )
 
       const result = await executeCliCommand(['version', formPath, '5.0.0'], { cwd: tempDir })
 
@@ -174,10 +198,17 @@ describe('CLI Artifact Commands', () => {
       await executeCliCommand(['init', '--yes', '--name', 'Test Project'], { cwd: tempDir })
 
       const formPath = path.join(tempDir, 'form.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form', name: 'test-form', title: 'Test', version: '1.0.0', fields: {},
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'test-form',
+          title: 'Test',
+          version: '1.0.0',
+          fields: {},
+        }),
+      )
 
       const result = await executeCliCommand(['version', formPath, 'premajor'], { cwd: tempDir })
 
@@ -189,10 +220,17 @@ describe('CLI Artifact Commands', () => {
       await executeCliCommand(['init', '--yes', '--name', 'Test Project'], { cwd: tempDir })
 
       const formPath = path.join(tempDir, 'form.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form', name: 'test-form', title: 'Test', version: '1.0.0', fields: {},
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'test-form',
+          title: 'Test',
+          version: '1.0.0',
+          fields: {},
+        }),
+      )
 
       const result = await executeCliCommand(['version', formPath, 'invalid'], { cwd: tempDir })
 
@@ -204,14 +242,17 @@ describe('CLI Artifact Commands', () => {
       await executeCliCommand(['init', '--yes', '--name', 'Test Project'], { cwd: tempDir })
 
       const formPath = path.join(tempDir, 'form.yaml')
-      await fs.writeFile(formPath, [
-        `$schema: ${ASTERDOC_SCHEMA_URL}`,
-        'kind: form',
-        'name: test-form',
-        'title: Test',
-        'version: 1.0.0',
-        'fields: {}',
-      ].join('\n'))
+      await fs.writeFile(
+        formPath,
+        [
+          `$schema: ${ASTERDOC_SCHEMA_URL}`,
+          'kind: form',
+          'name: test-form',
+          'title: Test',
+          'version: 1.0.0',
+          'fields: {}',
+        ].join('\n'),
+      )
 
       const result = await executeCliCommand(['version', formPath, 'patch'], { cwd: tempDir })
 

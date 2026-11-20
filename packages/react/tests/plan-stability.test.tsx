@@ -1,4 +1,4 @@
-import { createFormatter } from "@asterdoc/format";
+import { createFormatter } from '@asterdoc/format'
 // @vitest-environment jsdom
 /**
  * The plan survives an equal re-render.
@@ -20,19 +20,19 @@ import { createFormatter } from "@asterdoc/format";
  * arithmetic; that is `plan.test.ts`.
  */
 
-import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Pages } from "../../components/src/components/pages";
-import { ProposalDocument } from "../../components/src/examples/proposal-document";
-import { overflowProposalData, shortProposalData } from "../../components/src/examples/proposal-data";
-import type { PagePlan } from "../src/lib/plan";
+import { act, useState } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Pages } from '../../components/src/components/pages'
+import { ProposalDocument } from '../../components/src/examples/proposal-document'
+import { overflowProposalData, shortProposalData } from '../../components/src/examples/proposal-data'
+import type { PagePlan } from '../src/lib/plan'
 
 /** Generous for work that settles in milliseconds. */
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 10_000
 
 /** More host renders than any settling preview needs, and far fewer than a loop. */
-const RENDER_BUDGET = 8;
+const RENDER_BUDGET = 8
 
 /**
  * A render budget the host spends.
@@ -41,71 +41,71 @@ const RENDER_BUDGET = 8;
  * Throwing from inside the render is what turns the loop into a test failure.
  */
 function renderBudget() {
-  let spent = 0;
+  let spent = 0
   return {
     spend() {
-      spent += 1;
+      spent += 1
       if (spent > RENDER_BUDGET) {
-        throw new Error(`the host rendered more than ${RENDER_BUDGET} times: the preview is looping`);
+        throw new Error(`the host rendered more than ${RENDER_BUDGET} times: the preview is looping`)
       }
     },
     get spent() {
-      return spent;
+      return spent
     },
-  };
+  }
 }
 
-let container: HTMLDivElement;
-let root: Root;
-let loadFonts: () => void;
+let container: HTMLDivElement
+let root: Root
+let loadFonts: () => void
 
 beforeEach(() => {
-  (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const ready = new Promise<void>((resolve) => {
-    loadFonts = resolve;
-  });
-  Object.defineProperty(document, "fonts", { value: { ready }, configurable: true });
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-});
+    loadFonts = resolve
+  })
+  Object.defineProperty(document, 'fonts', { value: { ready }, configurable: true })
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
 
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-});
+  act(() => root.unmount())
+  container.remove()
+})
 
 interface HostProps {
-  data: typeof shortProposalData;
+  data: typeof shortProposalData
   /** Called with every plan the preview publishes. */
-  onPaginate: (plan: PagePlan) => void;
+  onPaginate: (plan: PagePlan) => void
   /** Spent once per host render, to bound the work an equal re-render costs. */
-  onRender: () => void;
+  onRender: () => void
 }
 
 function Host({ data, onPaginate, onRender }: HostProps) {
   // The lab keeps the plan itself, which is the point: a plan is a fresh object,
   // so a host that is handed a new one on every render never settles.
-  const [plan, setPlan] = useState<PagePlan | null>(null);
-  onRender();
+  const [plan, setPlan] = useState<PagePlan | null>(null)
+  onRender()
 
   return (
     <div data-host-pages={plan?.pages.length ?? 0}>
       <Pages
         onPaginate={(next) => {
-          setPlan(next);
-          onPaginate(next);
+          setPlan(next)
+          onPaginate(next)
         }}
       >
-        <ProposalDocument data={data} format={{ formatter: createFormatter({ locale: "en-US" }) }} />
+        <ProposalDocument data={data} format={{ formatter: createFormatter({ locale: 'en-US' }) }} />
       </Pages>
     </div>
-  );
+  )
 }
 
 /** The sheet elements themselves, so a remount is visible as new nodes. */
 function sheets(): Element[] {
-  return [...container.querySelectorAll("[data-page]")];
+  return [...container.querySelectorAll('[data-page]')]
 }
 
 /**
@@ -115,101 +115,95 @@ function sheets(): Element[] {
  * is exactly what this has to tell apart.
  */
 function expectSameSheets(actual: Element[], expected: Element[]): void {
-  expect(actual).toHaveLength(expected.length);
-  for (const [index, sheet] of expected.entries()) expect(actual[index]).toBe(sheet);
+  expect(actual).toHaveLength(expected.length)
+  for (const [index, sheet] of expected.entries()) expect(actual[index]).toBe(sheet)
 }
 
-describe("a host that sets state from onPaginate and passes inline props", () => {
+describe('a host that sets state from onPaginate and passes inline props', () => {
   it(
-    "settles: one plan, published once, after a bounded number of renders",
+    'settles: one plan, published once, after a bounded number of renders',
     async () => {
-      const onPaginate = vi.fn();
-      const renders = renderBudget();
+      const onPaginate = vi.fn()
+      const renders = renderBudget()
 
       act(() => {
-        root.render(
-          <Host data={shortProposalData} onPaginate={onPaginate} onRender={renders.spend} />
-        );
-      });
+        root.render(<Host data={shortProposalData} onPaginate={onPaginate} onRender={renders.spend} />)
+      })
       await act(async () => {
-        loadFonts();
-      });
+        loadFonts()
+      })
 
-      expect(sheets()).toHaveLength(1);
-      expect(onPaginate).toHaveBeenCalledTimes(1);
+      expect(sheets()).toHaveLength(1)
+      expect(onPaginate).toHaveBeenCalledTimes(1)
       // Two renders is the honest count: the first, and the one that takes the
       // plan. The bound is what matters; a loop spends the budget instead.
-      expect(renders.spent).toBeLessThanOrEqual(4);
-      expect(container.querySelector("[data-host-pages]")?.getAttribute("data-host-pages")).toBe(
-        "1"
-      );
+      expect(renders.spent).toBeLessThanOrEqual(4)
+      expect(container.querySelector('[data-host-pages]')?.getAttribute('data-host-pages')).toBe('1')
     },
-    TIMEOUT_MS
-  );
+    TIMEOUT_MS,
+  )
 
   it(
-    "keeps the plan and the sheet elements across further equal renders",
+    'keeps the plan and the sheet elements across further equal renders',
     async () => {
-      const onPaginate = vi.fn();
-      const renders = renderBudget();
+      const onPaginate = vi.fn()
+      const renders = renderBudget()
       const render = () =>
-        root.render(
-          <Host data={shortProposalData} onPaginate={onPaginate} onRender={renders.spend} />
-        );
+        root.render(<Host data={shortProposalData} onPaginate={onPaginate} onRender={renders.spend} />)
 
-      act(render);
+      act(render)
       await act(async () => {
-        loadFonts();
-      });
-      const planted = sheets();
-      const settled = renders.spent;
+        loadFonts()
+      })
+      const planted = sheets()
+      const settled = renders.spent
 
       await act(async () => {
-        render();
-      });
+        render()
+      })
       await act(async () => {
-        render();
-      });
+        render()
+      })
 
-      expect(onPaginate).toHaveBeenCalledTimes(1);
-      expectSameSheets(sheets(), planted);
+      expect(onPaginate).toHaveBeenCalledTimes(1)
+      expectSameSheets(sheets(), planted)
       // Two more host renders, both asked for from outside; neither cost a third.
-      expect(renders.spent).toBe(settled + 2);
+      expect(renders.spent).toBe(settled + 2)
     },
-    TIMEOUT_MS
-  );
-});
+    TIMEOUT_MS,
+  )
+})
 
-describe("a genuine change", () => {
+describe('a genuine change', () => {
   it(
-    "repaginates once and leaves the surviving sheet mounted",
+    'repaginates once and leaves the surviving sheet mounted',
     async () => {
-      const onPaginate = vi.fn();
-      const renders = renderBudget();
+      const onPaginate = vi.fn()
+      const renders = renderBudget()
       const render = (data: typeof shortProposalData) =>
-        root.render(<Host data={data} onPaginate={onPaginate} onRender={renders.spend} />);
+        root.render(<Host data={data} onPaginate={onPaginate} onRender={renders.spend} />)
 
-      act(() => render(shortProposalData));
+      act(() => render(shortProposalData))
       await act(async () => {
-        loadFonts();
-      });
-      const short = onPaginate.mock.calls.at(-1)![0] as PagePlan;
-      const planted = sheets();
+        loadFonts()
+      })
+      const short = onPaginate.mock.calls.at(-1)![0] as PagePlan
+      const planted = sheets()
 
       await act(async () => {
-        render(overflowProposalData);
-      });
+        render(overflowProposalData)
+      })
 
-      expect(onPaginate).toHaveBeenCalledTimes(2);
-      const overflow = onPaginate.mock.calls.at(-1)![0] as PagePlan;
-      expect(overflow).not.toBe(short);
-      expect(overflow.pages.flat()).toContain("line-items:65");
-      expect(short.pages.flat()).not.toContain("line-items:65");
+      expect(onPaginate).toHaveBeenCalledTimes(2)
+      const overflow = onPaginate.mock.calls.at(-1)![0] as PagePlan
+      expect(overflow).not.toBe(short)
+      expect(overflow.pages.flat()).toContain('line-items:65')
+      expect(short.pages.flat()).not.toContain('line-items:65')
       // The document changed, the page it sits on did not, so the sheet is the
       // same element with new content rather than a new element.
-      expectSameSheets(sheets(), planted);
-      expect(sheets()[0]!.querySelector('[data-keep-id="line-items:65"]')).not.toBeNull();
+      expectSameSheets(sheets(), planted)
+      expect(sheets()[0]!.querySelector('[data-keep-id="line-items:65"]')).not.toBeNull()
     },
-    TIMEOUT_MS
-  );
-});
+    TIMEOUT_MS,
+  )
+})

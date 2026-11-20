@@ -5,25 +5,37 @@
  * in a format suitable for expression evaluation.
  */
 
-import type {
-  Form,
-  FormField,
-  FieldsetField,
-  Party,
-  Expression,
-  DefsSection,
-  WitnessParty,
-} from '@asterdoc/types'
+import type { Form, FormField, FieldsetField, Party, Expression, DefsSection, WitnessParty } from '@asterdoc/types'
 import { inferPartyType } from '@/primitives/party'
 import type { SigningState } from './signing-state'
-import { EVALUATION_CLOCK, FUNCTION_REGISTRY, HOST_FUNCTIONS, PARTY_ENTRIES, ROW_VISIBILITY, WITNESS_ENTRIES, type ContextRowVisibility, type EvaluationContext, type EvaluationIssue, type NestedFieldValues, type PartyContextEntry } from './types'
+import {
+  EVALUATION_CLOCK,
+  FUNCTION_REGISTRY,
+  HOST_FUNCTIONS,
+  PARTY_ENTRIES,
+  ROW_VISIBILITY,
+  WITNESS_ENTRIES,
+  type ContextRowVisibility,
+  type EvaluationContext,
+  type EvaluationIssue,
+  type NestedFieldValues,
+  type PartyContextEntry,
+} from './types'
 import type { RuntimeContext } from '@/artifacts/shared/runtime-context'
 import { topologicalSortDefsKeys } from '../../design-time/type-checking/build-type-environment'
 import { isRowVisible } from '../../shared/list-paths'
 import { defsDependencyExpressions } from '../../shared/defs-dependencies'
 import { formSensitivity } from '../../shared/sensitive-values'
 import { isScalarExpressionType } from '../../shared/expression-types'
-import { evaluateGate, evaluateExpressionValue, withRowReferences, fromExpressionValue, markEvaluationContextReusable, toExpressionContext, wrapExpressionValue } from './expression-evaluator'
+import {
+  evaluateGate,
+  evaluateExpressionValue,
+  withRowReferences,
+  fromExpressionValue,
+  markEvaluationContextReusable,
+  toExpressionContext,
+  wrapExpressionValue,
+} from './expression-evaluator'
 import { Values, type Value } from '@asterdoc/expr'
 import type { EvaluationContext as ExprEvaluationContext, HostFunction, Registry } from '@asterdoc/expr'
 
@@ -37,11 +49,11 @@ export interface FormDataPayload {
   witnesses?: readonly WitnessParty[]
   /** Who has signed; absent before signing. */
   signing?: SigningState
-	context?: RuntimeContext
-	/** Deterministic host functions available to artifact expressions. */
-	expressionFunctions?: Readonly<Record<string, HostFunction>>
-	/** Signatures corresponding to configured expression functions. */
-	expressionRegistry?: Registry
+  context?: RuntimeContext
+  /** Deterministic host functions available to artifact expressions. */
+  expressionFunctions?: Readonly<Record<string, HostFunction>>
+  /** Signatures corresponding to configured expression functions. */
+  expressionRegistry?: Registry
 }
 
 /**
@@ -58,7 +70,7 @@ export interface FormDataPayload {
  */
 function buildFieldsContext(
   fields: Record<string, FormField> | undefined,
-  data: Record<string, unknown> | undefined
+  data: Record<string, unknown> | undefined,
 ): NestedFieldValues {
   const result: NestedFieldValues = {}
 
@@ -135,23 +147,21 @@ function buildWitnessesContext(
 
 /** A computed value that failed with every input it reads present. */
 interface DefinitionFailure {
-	readonly expression: string
-	readonly error: string
+  readonly expression: string
+  readonly error: string
 }
 
-type DefinitionOutcome =
-	| { readonly value: Value }
-	| { readonly failure: DefinitionFailure }
+type DefinitionOutcome = { readonly value: Value } | { readonly failure: DefinitionFailure }
 
 /**
  * Evaluates one expression of a computed value. An input with no value makes
  * the result missing (null), not a failure.
  */
 function evaluateDefinitionPart(expression: string, context: EvaluationContext): DefinitionOutcome {
-	const evaluated = evaluateExpressionValue(expression, context)
-	if (evaluated.success) return { value: evaluated.value }
-	if (evaluated.code === 'missing-input') return { value: Values.null }
-	return { failure: { expression, error: evaluated.code ? `${evaluated.code}: ${evaluated.error}` : evaluated.error } }
+  const evaluated = evaluateExpressionValue(expression, context)
+  if (evaluated.success) return { value: evaluated.value }
+  if (evaluated.code === 'missing-input') return { value: Values.null }
+  return { failure: { expression, error: evaluated.code ? `${evaluated.code}: ${evaluated.error}` : evaluated.error } }
 }
 
 /**
@@ -162,11 +172,11 @@ function evaluateDefinitionPart(expression: string, context: EvaluationContext):
  * the result object; a property whose inputs are missing is null.
  */
 function evaluateDefsExpression(expr: Expression, context: EvaluationContext): DefinitionOutcome {
-	if (isScalarExpressionType(expr.type)) {
-		return evaluateDefinitionPart(expr.value as string, context)
-	}
+  if (isScalarExpressionType(expr.type)) {
+    return evaluateDefinitionPart(expr.value as string, context)
+  }
 
-	return evaluateDefinitionMembers(expr.value as unknown as Record<string, unknown>, context)
+  return evaluateDefinitionMembers(expr.value as unknown as Record<string, unknown>, context)
 }
 
 /**
@@ -174,16 +184,17 @@ function evaluateDefsExpression(expr: Expression, context: EvaluationContext): D
  * an object, such as a bbox corner, becomes a nested object value.
  */
 function evaluateDefinitionMembers(members: Record<string, unknown>, context: EvaluationContext): DefinitionOutcome {
-	const result: Array<[string, Value]> = []
-	for (const [propKey, member] of Object.entries(members)) {
-		if (member === undefined) continue
-		const outcome = typeof member === 'string'
-			? evaluateDefinitionPart(member, context)
-			: evaluateDefinitionMembers(member as Record<string, unknown>, context)
-		if ('failure' in outcome) return outcome
-		result.push([propKey, outcome.value])
-	}
-	return { value: Values.object(result) }
+  const result: Array<[string, Value]> = []
+  for (const [propKey, member] of Object.entries(members)) {
+    if (member === undefined) continue
+    const outcome =
+      typeof member === 'string'
+        ? evaluateDefinitionPart(member, context)
+        : evaluateDefinitionMembers(member as Record<string, unknown>, context)
+    if ('failure' in outcome) return outcome
+    result.push([propKey, outcome.value])
+  }
+  return { value: Values.object(result) }
 }
 
 /**
@@ -199,52 +210,54 @@ function evaluateDefinitionMembers(members: Record<string, unknown>, context: Ev
  * @returns Each key's evaluated value, and the keys that failed
  */
 function evaluateDefsKeys(
-	form: Form,
-	baseContext: EvaluationContext
+  form: Form,
+  baseContext: EvaluationContext,
 ): { values: Map<string, Value>; issues: EvaluationIssue[] } {
-	const { defs, fields } = form
-	const values = new Map<string, Value>()
-	const issues: EvaluationIssue[] = []
-	let sensitivity: ReturnType<typeof formSensitivity> | undefined
+  const { defs, fields } = form
+  const values = new Map<string, Value>()
+  const issues: EvaluationIssue[] = []
+  let sensitivity: ReturnType<typeof formSensitivity> | undefined
 
-	if (!defs || Object.keys(defs).length === 0) {
-		return { values, issues }
-	}
+  if (!defs || Object.keys(defs).length === 0) {
+    return { values, issues }
+  }
 
-	// Extract expression strings for dependency sorting
-	const expressionsForSorting = defsDependencyExpressions(defs, fields)
+  // Extract expression strings for dependency sorting
+  const expressionsForSorting = defsDependencyExpressions(defs, fields)
 
-	// Sort defs keys in dependency order
-	const { sorted: sortedKeys } = topologicalSortDefsKeys(expressionsForSorting)
+  // Sort defs keys in dependency order
+  const { sorted: sortedKeys } = topologicalSortDefsKeys(expressionsForSorting)
 
-	// Build up context incrementally as we evaluate
-	const context: EvaluationContext = { ...baseContext }
-	markEvaluationContextReusable(context)
+  // Build up context incrementally as we evaluate
+  const context: EvaluationContext = { ...baseContext }
+  markEvaluationContextReusable(context)
 
-	for (const key of sortedKeys) {
-		const expr = defs[key]
-		if (!expr) continue
-		const outcome = evaluateDefsExpression(expr, context)
-		let value: Value
-		if ('failure' in outcome) {
-			sensitivity ??= formSensitivity(form)
-			const hidden = sensitivity.isDerived(key)
-			issues.push({
-				message: hidden ? `Failed to evaluate computed value "${key}"` : `Failed to evaluate computed value "${key}": ${outcome.failure.error}`,
-				path: ['defs', key],
-				expression: outcome.failure.expression,
-				...(!hidden && { originalError: outcome.failure.error }),
-			})
-			value = Values.null
-		} else {
-			value = outcome.value
-		}
-		values.set(key, value)
-		// Add to context for subsequent evaluations
-		;(context as Record<string, unknown>)[key] = wrapExpressionValue(value)
-	}
+  for (const key of sortedKeys) {
+    const expr = defs[key]
+    if (!expr) continue
+    const outcome = evaluateDefsExpression(expr, context)
+    let value: Value
+    if ('failure' in outcome) {
+      sensitivity ??= formSensitivity(form)
+      const hidden = sensitivity.isDerived(key)
+      issues.push({
+        message: hidden
+          ? `Failed to evaluate computed value "${key}"`
+          : `Failed to evaluate computed value "${key}": ${outcome.failure.error}`,
+        path: ['defs', key],
+        expression: outcome.failure.expression,
+        ...(!hidden && { originalError: outcome.failure.error }),
+      })
+      value = Values.null
+    } else {
+      value = outcome.value
+    }
+    values.set(key, value)
+    // Add to context for subsequent evaluations
+    ;(context as Record<string, unknown>)[key] = wrapExpressionValue(value)
+  }
 
-	return { values, issues }
+  return { values, issues }
 }
 
 /**
@@ -360,20 +373,20 @@ export function buildFormBaseContext(form: Form, data: FormDataPayload): Evaluat
   const witnesses = buildWitnessesContext(data.witnesses, data.signing?.witnesses)
 
   // Create base context with fields, parties, and witnesses
-	return {
-		fields,
-		parties: { ...(data.parties ?? {}) },
-		[PARTY_ENTRIES]: parties,
-		[WITNESS_ENTRIES]: witnesses,
-		...(data.context?.asOf && { [EVALUATION_CLOCK]: data.context.asOf }),
-		...(data.expressionFunctions && { [HOST_FUNCTIONS]: data.expressionFunctions }),
-		...(data.expressionRegistry && { [FUNCTION_REGISTRY]: data.expressionRegistry }),
-		[ROW_VISIBILITY]: formRowVisibility(form),
-	}
+  return {
+    fields,
+    parties: { ...(data.parties ?? {}) },
+    [PARTY_ENTRIES]: parties,
+    [WITNESS_ENTRIES]: witnesses,
+    ...(data.context?.asOf && { [EVALUATION_CLOCK]: data.context.asOf }),
+    ...(data.expressionFunctions && { [HOST_FUNCTIONS]: data.expressionFunctions }),
+    ...(data.expressionRegistry && { [FUNCTION_REGISTRY]: data.expressionRegistry }),
+    [ROW_VISIBILITY]: formRowVisibility(form),
+  }
 }
 
 export function buildFormContext(form: Form, data: FormDataPayload): EvaluationContext {
-	return evaluateFormContext(form, data).context
+  return evaluateFormContext(form, data).context
 }
 
 /**
@@ -382,18 +395,18 @@ export function buildFormContext(form: Form, data: FormDataPayload): EvaluationC
  * still evaluates against it.
  */
 export function evaluateFormContext(
-	form: Form,
-	data: FormDataPayload,
+  form: Form,
+  data: FormDataPayload,
 ): { context: EvaluationContext; issues: EvaluationIssue[] } {
-	const context = buildFormBaseContext(form, data)
-	const { values, issues } = evaluateDefsKeys(form, context)
+  const context = buildFormBaseContext(form, data)
+  const { values, issues } = evaluateDefsKeys(form, context)
 
-	// Merge public defs values into the same complete context used by downstream gates.
-	for (const [key, value] of values) {
-		;(context as Record<string, unknown>)[key] = fromExpressionValue(value)
-	}
+  // Merge public defs values into the same complete context used by downstream gates.
+  for (const [key, value] of values) {
+    ;(context as Record<string, unknown>)[key] = fromExpressionValue(value)
+  }
 
-	return { context, issues }
+  return { context, issues }
 }
 
 /**

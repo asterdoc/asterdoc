@@ -12,11 +12,7 @@ describe('ChecklistInstance', () => {
   // ============================================================================
 
   const createMinimalChecklist = () =>
-    checklist()
-      .name('minimal-checklist')
-      .version('1.0.0')
-      .title('Minimal Checklist')
-      .build()
+    checklist().name('minimal-checklist').version('1.0.0').title('Minimal Checklist').build()
 
   const createChecklistWithItems = () =>
     checklist()
@@ -237,16 +233,12 @@ describe('ChecklistInstance', () => {
   describe('render()', () => {
     test('throws error when checklist has no layers', async () => {
       const instance = createMinimalChecklist()
-      await expect(instance.render()).rejects.toThrow(
-        'Checklist has no layers defined'
-      )
+      await expect(instance.render()).rejects.toThrow('Checklist has no layers defined')
     })
 
     test('throws error when specified layer not found', async () => {
       const instance = createChecklistWithLayers()
-      await expect(instance.render({ layer: 'nonexistent' })).rejects.toThrow(
-        'Layer "nonexistent" not found'
-      )
+      await expect(instance.render({ layer: 'nonexistent' })).rejects.toThrow('Layer "nonexistent" not found')
     })
 
     test('evaluates a template with the built-in engine when no renderer is given', async () => {
@@ -299,6 +291,5 @@ describe('ChecklistInstance', () => {
 
       await expect(instance.render()).rejects.toThrow(UnboundResolverError)
     })
-
   })
 })

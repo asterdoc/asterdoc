@@ -1,10 +1,10 @@
-import { defineConfig } from "vitest/config";
-import { workerBudget } from "./index.js";
+import { defineConfig } from 'vitest/config'
+import { workerBudget } from './index.js'
 
 export default defineConfig({
-	test: {
-		...workerBudget(),
-		include: ["tests/**/*.test.ts"],
-		environment: "node",
-	},
-});
+  test: {
+    ...workerBudget(),
+    include: ['tests/**/*.test.ts'],
+    environment: 'node',
+  },
+})

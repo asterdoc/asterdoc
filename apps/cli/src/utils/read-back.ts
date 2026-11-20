@@ -24,7 +24,10 @@ export interface ReadBack {
 }
 
 function segmentsOf(path: string): string[] {
-  return path.replace(/\[(\d+)\]/g, '.$1').split('.').filter((segment) => segment !== '')
+  return path
+    .replace(/\[(\d+)\]/g, '.$1')
+    .split('.')
+    .filter((segment) => segment !== '')
 }
 
 function valueAt(payload: { fields?: unknown; parties?: unknown }, path: string): unknown {
@@ -44,8 +47,10 @@ function isGiven(value: unknown): boolean {
 }
 
 function same(given: unknown, read: unknown, lossy: boolean): boolean {
-  if (typeof given === 'string' && typeof read === 'string') return lossy ? given.toLocaleLowerCase() === read.toLocaleLowerCase() : given === read
-  if (Array.isArray(given) && Array.isArray(read)) return given.length === read.length && given.every((item, index) => same(item, read[index], lossy))
+  if (typeof given === 'string' && typeof read === 'string')
+    return lossy ? given.toLocaleLowerCase() === read.toLocaleLowerCase() : given === read
+  if (Array.isArray(given) && Array.isArray(read))
+    return given.length === read.length && given.every((item, index) => same(item, read[index], lossy))
   if (given !== null && read !== null && typeof given === 'object' && typeof read === 'object') {
     const left = given as Record<string, unknown>
     const right = read as Record<string, unknown>
@@ -65,7 +70,10 @@ export function readBack(extraction: FormExtraction, data: FilledPayload): ReadB
   for (const entry of extraction.report.entries) {
     const given = valueAt(data, entry.path)
     if (entry.status === 'unparseable') {
-      result.unreadable.push({ path: entry.path, reason: entry.reason ?? 'The box holds text that is not a value of this field.' })
+      result.unreadable.push({
+        path: entry.path,
+        reason: entry.reason ?? 'The box holds text that is not a value of this field.',
+      })
     } else if (entry.status === 'recovered') {
       if (given === undefined || given === null) continue
       const read = valueAt(extraction.data, entry.path)
@@ -73,7 +81,11 @@ export function readBack(extraction: FormExtraction, data: FilledPayload): ReadB
       else result.differ.push({ path: entry.path, given, read })
     } else if (isGiven(given)) {
       if (entry.status === 'empty') result.notPrinted.push(entry.path)
-      else result.notCompared.push({ path: entry.path, holds: entry.sources.flatMap((source) => (source.value === undefined ? [] : [source.value])) })
+      else
+        result.notCompared.push({
+          path: entry.path,
+          holds: entry.sources.flatMap((source) => (source.value === undefined ? [] : [source.value])),
+        })
     }
   }
   return result
@@ -95,10 +107,13 @@ export function readBackLines(file: string, result: ReadBack): string[] {
     ...(result.notPrinted.length > 0 ? [count(result.notPrinted.length, 'did not print', 'did not print')] : []),
     ...(result.unreadable.length > 0 ? [count(result.unreadable.length, 'cannot be read', 'cannot be read')] : []),
   ]
-  const lines = [`Read back from ${file}: ${count(result.equal, 'value equals', 'values equal')} the data${faults.length > 0 ? `, ${faults.join(', ')}` : ''}.`]
+  const lines = [
+    `Read back from ${file}: ${count(result.equal, 'value equals', 'values equal')} the data${faults.length > 0 ? `, ${faults.join(', ')}` : ''}.`,
+  ]
   if (result.differ.length > 0) {
     lines.push('  Differ (the data has one value, the PDF holds another):')
-    for (const item of result.differ) lines.push(`    - ${item.path}: data ${JSON.stringify(item.given)}, PDF ${JSON.stringify(item.read)}`)
+    for (const item of result.differ)
+      lines.push(`    - ${item.path}: data ${JSON.stringify(item.given)}, PDF ${JSON.stringify(item.read)}`)
   }
   if (result.notPrinted.length > 0) {
     lines.push('  Did not print (the data has a value, the box is empty):')
@@ -109,8 +124,13 @@ export function readBackLines(file: string, result: ReadBack): string[] {
     for (const item of result.unreadable) lines.push(`    - ${item.path}: ${item.reason}`)
   }
   if (result.notCompared.length > 0) {
-    lines.push(`  Not compared (${result.notCompared.length}): ${result.notCompared.length === 1 ? 'it prints' : 'each one prints'} in a form that does not read back as one value. This is not a fault.`)
-    for (const item of result.notCompared) lines.push(`    - ${item.path}: ${item.holds.length === 0 ? 'the box is empty' : `the PDF holds ${item.holds.map((text) => JSON.stringify(text)).join(' and ')}`}`)
+    lines.push(
+      `  Not compared (${result.notCompared.length}): ${result.notCompared.length === 1 ? 'it prints' : 'each one prints'} in a form that does not read back as one value. This is not a fault.`,
+    )
+    for (const item of result.notCompared)
+      lines.push(
+        `    - ${item.path}: ${item.holds.length === 0 ? 'the box is empty' : `the PDF holds ${item.holds.map((text) => JSON.stringify(text)).join(' and ')}`}`,
+      )
   }
   return lines
 }

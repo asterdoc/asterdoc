@@ -35,7 +35,7 @@ export class BundleResolverError extends LoadError {
   constructor() {
     super(
       'A bundle takes no resolver: its parts are artifact instances that each carry the ' +
-        'resolver they were constructed with. Bind the resolver on each part instead.'
+        'resolver they were constructed with. Bind the resolver on each part instead.',
     )
     this.name = 'BundleResolverError'
   }
@@ -109,21 +109,24 @@ export function isChecklistInstance(instance: AnyArtifactInstance): instance is 
  * if (artifact.kind === 'checklist') artifact.items
  * ```
  */
-export function load<_K extends 'form'>(input: unknown, options?: ArtifactInstanceOptions): Promise<FormInstance<Form>>;
-export function load<_K extends 'document'>(input: unknown, options?: ArtifactInstanceOptions): Promise<DocumentInstance<Document>>;
-export function load<_K extends 'bundle'>(input: unknown, options?: SchemaReadOptions): Promise<BundleInstance<Bundle>>;
-export function load<_K extends 'checklist'>(input: unknown, options?: ArtifactInstanceOptions): Promise<ChecklistInstance<Checklist>>;
-export function load(input: unknown, options?: ArtifactInstanceOptions): Promise<AnyArtifactInstance>;
+export function load<_K extends 'form'>(input: unknown, options?: ArtifactInstanceOptions): Promise<FormInstance<Form>>
+export function load<_K extends 'document'>(
+  input: unknown,
+  options?: ArtifactInstanceOptions,
+): Promise<DocumentInstance<Document>>
+export function load<_K extends 'bundle'>(input: unknown, options?: SchemaReadOptions): Promise<BundleInstance<Bundle>>
+export function load<_K extends 'checklist'>(
+  input: unknown,
+  options?: ArtifactInstanceOptions,
+): Promise<ChecklistInstance<Checklist>>
+export function load(input: unknown, options?: ArtifactInstanceOptions): Promise<AnyArtifactInstance>
 export async function load(input: unknown, options?: ArtifactInstanceOptions): Promise<AnyArtifactInstance> {
   if (typeof input !== 'string') return loadArtifactObject(input, options, { required: false })
   let parsed: unknown
   try {
     parsed = parse(input)
   } catch (err) {
-    throw new LoadError(
-      'Failed to parse content as YAML or JSON',
-      err instanceof Error ? err : new Error(String(err))
-    )
+    throw new LoadError('Failed to parse content as YAML or JSON', err instanceof Error ? err : new Error(String(err)))
   }
   return loadArtifactObject(parsed, options, { required: true })
 }
@@ -162,7 +165,7 @@ async function loadArtifactObject(
   try {
     switch (kind) {
       case 'form':
-        return await form.load(obj as never, options) as FormInstance<Form>
+        return (await form.load(obj as never, options)) as FormInstance<Form>
 
       case 'document':
         return document.from(obj, options) as DocumentInstance<Document>
@@ -184,7 +187,7 @@ async function loadArtifactObject(
     }
     throw new LoadError(
       `Failed to load ${kind} artifact: ${err instanceof Error ? err.message : String(err)}`,
-      err instanceof Error ? err : undefined
+      err instanceof Error ? err : undefined,
     )
   }
 }
@@ -192,12 +195,30 @@ async function loadArtifactObject(
 /**
  * {@link load}, with the failure as a result instead of a thrown error.
  */
-export function safeLoad<_K extends 'form'>(input: unknown, options?: ArtifactInstanceOptions): Promise<{ success: true; data: FormInstance<Form> } | { success: false; error: LoadError }>;
-export function safeLoad<_K extends 'document'>(input: unknown, options?: ArtifactInstanceOptions): Promise<{ success: true; data: DocumentInstance<Document> } | { success: false; error: LoadError }>;
-export function safeLoad<_K extends 'bundle'>(input: unknown, options?: SchemaReadOptions): Promise<{ success: true; data: BundleInstance<Bundle> } | { success: false; error: LoadError }>;
-export function safeLoad<_K extends 'checklist'>(input: unknown, options?: ArtifactInstanceOptions): Promise<{ success: true; data: ChecklistInstance<Checklist> } | { success: false; error: LoadError }>;
-export function safeLoad(input: unknown, options?: ArtifactInstanceOptions): Promise<{ success: true; data: AnyArtifactInstance } | { success: false; error: LoadError }>;
-export async function safeLoad(input: unknown, options?: ArtifactInstanceOptions): Promise<{ success: true; data: AnyArtifactInstance } | { success: false; error: LoadError }> {
+export function safeLoad<_K extends 'form'>(
+  input: unknown,
+  options?: ArtifactInstanceOptions,
+): Promise<{ success: true; data: FormInstance<Form> } | { success: false; error: LoadError }>
+export function safeLoad<_K extends 'document'>(
+  input: unknown,
+  options?: ArtifactInstanceOptions,
+): Promise<{ success: true; data: DocumentInstance<Document> } | { success: false; error: LoadError }>
+export function safeLoad<_K extends 'bundle'>(
+  input: unknown,
+  options?: SchemaReadOptions,
+): Promise<{ success: true; data: BundleInstance<Bundle> } | { success: false; error: LoadError }>
+export function safeLoad<_K extends 'checklist'>(
+  input: unknown,
+  options?: ArtifactInstanceOptions,
+): Promise<{ success: true; data: ChecklistInstance<Checklist> } | { success: false; error: LoadError }>
+export function safeLoad(
+  input: unknown,
+  options?: ArtifactInstanceOptions,
+): Promise<{ success: true; data: AnyArtifactInstance } | { success: false; error: LoadError }>
+export async function safeLoad(
+  input: unknown,
+  options?: ArtifactInstanceOptions,
+): Promise<{ success: true; data: AnyArtifactInstance } | { success: false; error: LoadError }> {
   try {
     return { success: true, data: await load(input, options) }
   } catch (err) {

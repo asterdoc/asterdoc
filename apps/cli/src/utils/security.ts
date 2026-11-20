@@ -120,9 +120,8 @@ export function sanitizePath(baseDir: string, filePath: string): string | null {
   // 2. If relative path equals '..' exactly, it escapes
   // 3. If relative path is absolute (on Windows starts with drive letter), it's outside
   // Note: '...' is a valid filename, so we specifically check for '../' or '..' exactly
-  const isTraversal = relativePath === '..' ||
-    relativePath.startsWith('..' + sep) ||
-    relativePath.startsWith('..' + '/')  // Handle both separators
+  const isTraversal =
+    relativePath === '..' || relativePath.startsWith('..' + sep) || relativePath.startsWith('..' + '/') // Handle both separators
   const isAbsolute = isAbsolutePath(relativePath)
 
   if (isTraversal || isAbsolute) {
@@ -149,7 +148,7 @@ function isAbsolutePath(p: string): boolean {
 export class SymlinkError extends Error {
   constructor(
     message: string,
-    public filePath: string
+    public filePath: string,
   ) {
     super(message)
     this.name = 'SymlinkError'
@@ -183,10 +182,7 @@ export async function assertNotSymlink(filePath: string): Promise<void> {
     throw error
   }
   if (isSymlink) {
-    throw new SymlinkError(
-      `Refusing to write to symlink: ${filePath}. This could be a security risk.`,
-      filePath
-    )
+    throw new SymlinkError(`Refusing to write to symlink: ${filePath}. This could be a security risk.`, filePath)
   }
 }
 
@@ -216,7 +212,7 @@ export interface ArtifactValidationResult {
  */
 export function validateDownloadedArtifact(
   artifact: Record<string, unknown>,
-  expectedName?: string
+  expectedName?: string,
 ): ArtifactValidationResult {
   const warnings: string[] = []
 

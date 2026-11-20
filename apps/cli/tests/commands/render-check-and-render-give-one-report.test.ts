@@ -66,11 +66,30 @@ describe('data validation and the render check of a layer', () => {
   it('refuses it on the PDF layer with --render-check, and render refuses with the same report', async () => {
     const checked = await runCli(['data', 'validate', formFile, LONG, '--render-check', 'pdf', '--json'])
     expect(checked.exitCode).toBe(1)
-    const check = JSON.parse(checked.stdout) as { success: boolean; renderProblems: Array<{ field: string; layer: string; pdfField: string; message: string }> }
+    const check = JSON.parse(checked.stdout) as {
+      success: boolean
+      renderProblems: Array<{ field: string; layer: string; pdfField: string; message: string }>
+    }
     expect(check.success).toBe(false)
-    expect(check.renderProblems).toEqual([expect.objectContaining({ field: 'fields.name', layer: 'pdf', pdfField: 'name', message: expect.stringContaining('does not fit at the minimum size') })])
+    expect(check.renderProblems).toEqual([
+      expect.objectContaining({
+        field: 'fields.name',
+        layer: 'pdf',
+        pdfField: 'name',
+        message: expect.stringContaining('does not fit at the minimum size'),
+      }),
+    ])
 
-    const rendered = await runCli(['render', formFile, '--data', LONG, '--out', path.join(dir, 'out.pdf'), '--format', 'json'])
+    const rendered = await runCli([
+      'render',
+      formFile,
+      '--data',
+      LONG,
+      '--out',
+      path.join(dir, 'out.pdf'),
+      '--format',
+      'json',
+    ])
     expect(rendered.exitCode).toBe(1)
     expect(JSON.parse(rendered.stdout)).toEqual({ success: false, layer: 'pdf', renderProblems: check.renderProblems })
     await expect(fs.access(path.join(dir, 'out.pdf'))).rejects.toThrow()

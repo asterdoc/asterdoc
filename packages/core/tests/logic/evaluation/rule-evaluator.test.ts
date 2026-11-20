@@ -26,11 +26,12 @@ describe('rule-evaluator', () => {
     hobby: null,
   })
 
-  const createBasicDefsValues = () => new Map<string, unknown>([
-    ['isAdult', true],
-    ['hasSSN', true],
-    ['hasEIN', false],
-  ])
+  const createBasicDefsValues = () =>
+    new Map<string, unknown>([
+      ['isAdult', true],
+      ['hasSSN', true],
+      ['hasEIN', false],
+    ])
 
   const createBasicContext = (): EvaluationContext => ({
     fields: {
@@ -218,12 +219,7 @@ describe('rule-evaluator', () => {
 
   describe('evaluateRules', () => {
     test('returns valid when no rules defined', () => {
-      const result = evaluateRules(
-        undefined,
-        createBasicFieldValues(),
-        createBasicDefsValues(),
-        createBasicContext()
-      )
+      const result = evaluateRules(undefined, createBasicFieldValues(), createBasicDefsValues(), createBasicContext())
 
       expect(result.valid).toBe(true)
       expect(result.rules).toHaveLength(0)
@@ -232,12 +228,7 @@ describe('rule-evaluator', () => {
     })
 
     test('returns valid when empty rules object', () => {
-      const result = evaluateRules(
-        {},
-        createBasicFieldValues(),
-        createBasicDefsValues(),
-        createBasicContext()
-      )
+      const result = evaluateRules({}, createBasicFieldValues(), createBasicDefsValues(), createBasicContext())
 
       expect(result.valid).toBe(true)
     })
@@ -249,15 +240,10 @@ describe('rule-evaluator', () => {
         'rule-3': { expr: 'age >= 18', message: 'Must be adult' },
       }
 
-      const result = evaluateRules(
-        rules,
-        createBasicFieldValues(),
-        createBasicDefsValues(),
-        createBasicContext()
-      )
+      const result = evaluateRules(rules, createBasicFieldValues(), createBasicDefsValues(), createBasicContext())
 
       expect(result.rules).toHaveLength(3)
-      expect(result.rules.every(r => r.passed)).toBe(true)
+      expect(result.rules.every((r) => r.passed)).toBe(true)
       expect(result.valid).toBe(true)
       expect(result.errors).toHaveLength(0)
     })
@@ -269,12 +255,7 @@ describe('rule-evaluator', () => {
         'passing-rule': { expr: 'true', message: 'Not shown' },
       }
 
-      const result = evaluateRules(
-        rules,
-        createBasicFieldValues(),
-        createBasicDefsValues(),
-        createBasicContext()
-      )
+      const result = evaluateRules(rules, createBasicFieldValues(), createBasicDefsValues(), createBasicContext())
 
       expect(result.valid).toBe(false) // error makes it invalid
       expect(result.errors).toHaveLength(1)
@@ -289,12 +270,7 @@ describe('rule-evaluator', () => {
         'passing-rule': { expr: 'true', message: 'Not shown' },
       }
 
-      const result = evaluateRules(
-        rules,
-        createBasicFieldValues(),
-        createBasicDefsValues(),
-        createBasicContext()
-      )
+      const result = evaluateRules(rules, createBasicFieldValues(), createBasicDefsValues(), createBasicContext())
 
       expect(result.valid).toBe(true) // warnings don't block
       expect(result.warnings).toHaveLength(1)
@@ -306,12 +282,7 @@ describe('rule-evaluator', () => {
         'use-logic': { expr: 'isAdult and hasSSN', message: 'Adult needs SSN' },
       }
 
-      const result = evaluateRules(
-        rules,
-        createBasicFieldValues(),
-        createBasicDefsValues(),
-        createBasicContext()
-      )
+      const result = evaluateRules(rules, createBasicFieldValues(), createBasicDefsValues(), createBasicContext())
 
       expect(result.valid).toBe(true)
       expect(result.rules[0]!.passed).toBe(true)
@@ -332,30 +303,21 @@ describe('rule-evaluator', () => {
       }
 
       // Has SSN
-      let result = evaluateRules(
-        rules,
-        { ssn: '123-45-6789', ein: null },
-        new Map(),
-        { fields: { ssn: { value: '123-45-6789' }, ein: { value: null } } }
-      )
+      let result = evaluateRules(rules, { ssn: '123-45-6789', ein: null }, new Map(), {
+        fields: { ssn: { value: '123-45-6789' }, ein: { value: null } },
+      })
       expect(result.valid).toBe(true)
 
       // Has EIN
-      result = evaluateRules(
-        rules,
-        { ssn: null, ein: '12-3456789' },
-        new Map(),
-        { fields: { ssn: { value: null }, ein: { value: '12-3456789' } } }
-      )
+      result = evaluateRules(rules, { ssn: null, ein: '12-3456789' }, new Map(), {
+        fields: { ssn: { value: null }, ein: { value: '12-3456789' } },
+      })
       expect(result.valid).toBe(true)
 
       // Has neither - fails
-      result = evaluateRules(
-        rules,
-        { ssn: null, ein: null },
-        new Map(),
-        { fields: { ssn: { value: null }, ein: { value: null } } }
-      )
+      result = evaluateRules(rules, { ssn: null, ein: null }, new Map(), {
+        fields: { ssn: { value: null }, ein: { value: null } },
+      })
       expect(result.valid).toBe(false)
       expect(result.errors[0]!.message).toBe('Please provide either SSN or EIN')
     })
@@ -370,12 +332,9 @@ describe('rule-evaluator', () => {
       }
 
       // Has both - warning
-      const result = evaluateRules(
-        rules,
-        { ssn: '123-45-6789', ein: '12-3456789' },
-        new Map(),
-        { fields: { ssn: { value: '123-45-6789' }, ein: { value: '12-3456789' } } }
-      )
+      const result = evaluateRules(rules, { ssn: '123-45-6789', ein: '12-3456789' }, new Map(), {
+        fields: { ssn: { value: '123-45-6789' }, ein: { value: '12-3456789' } },
+      })
       expect(result.valid).toBe(true) // warning doesn't block
       expect(result.warnings).toHaveLength(1)
     })
@@ -389,30 +348,21 @@ describe('rule-evaluator', () => {
       }
 
       // LLC without code - error
-      let result = evaluateRules(
-        rules,
-        { taxClass: 'llc', llcCode: null },
-        new Map(),
-        { fields: { taxClass: { value: 'llc' }, llcCode: { value: null } } }
-      )
+      let result = evaluateRules(rules, { taxClass: 'llc', llcCode: null }, new Map(), {
+        fields: { taxClass: { value: 'llc' }, llcCode: { value: null } },
+      })
       expect(result.valid).toBe(false)
 
       // LLC with code - valid
-      result = evaluateRules(
-        rules,
-        { taxClass: 'llc', llcCode: 'S' },
-        new Map(),
-        { fields: { taxClass: { value: 'llc' }, llcCode: { value: 'S' } } }
-      )
+      result = evaluateRules(rules, { taxClass: 'llc', llcCode: 'S' }, new Map(), {
+        fields: { taxClass: { value: 'llc' }, llcCode: { value: 'S' } },
+      })
       expect(result.valid).toBe(true)
 
       // Not LLC - valid regardless
-      result = evaluateRules(
-        rules,
-        { taxClass: 'individual', llcCode: null },
-        new Map(),
-        { fields: { taxClass: { value: 'individual' }, llcCode: { value: null } } }
-      )
+      result = evaluateRules(rules, { taxClass: 'individual', llcCode: null }, new Map(), {
+        fields: { taxClass: { value: 'individual' }, llcCode: { value: null } },
+      })
       expect(result.valid).toBe(true)
     })
 
@@ -425,30 +375,17 @@ describe('rule-evaluator', () => {
       }
 
       // Individual adult - valid
-      let result = evaluateRules(
-        rules,
-        { age: 25 },
-        new Map([['isIndividual', true]]),
-        { fields: { age: { value: 25 } } }
-      )
+      let result = evaluateRules(rules, { age: 25 }, new Map([['isIndividual', true]]), {
+        fields: { age: { value: 25 } },
+      })
       expect(result.valid).toBe(true)
 
       // Individual minor - invalid
-      result = evaluateRules(
-        rules,
-        { age: 16 },
-        new Map([['isIndividual', true]]),
-        { fields: { age: { value: 16 } } }
-      )
+      result = evaluateRules(rules, { age: 16 }, new Map([['isIndividual', true]]), { fields: { age: { value: 16 } } })
       expect(result.valid).toBe(false)
 
       // Non-individual minor - valid (rule doesn't apply)
-      result = evaluateRules(
-        rules,
-        { age: 16 },
-        new Map([['isIndividual', false]]),
-        { fields: { age: { value: 16 } } }
-      )
+      result = evaluateRules(rules, { age: 16 }, new Map([['isIndividual', false]]), { fields: { age: { value: 16 } } })
       expect(result.valid).toBe(true)
     })
   })

@@ -16,24 +16,28 @@ const pdf = new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'large-contr
 const adapter: SealAdapter = { convert: async () => ({ pdf }) }
 
 const draftWithLayerKey = async (key: string) =>
-	await (await form.load(form()
-		.name('f')
-		.version('1.0.0')
-		.title('F')
-		.fields({ a: { type: 'text', label: 'A' } })
-		.parties({ client: { label: 'Client', partyType: 'person', signature: { required: true } } })
-		.inlineLayer(key, { mimeType: 'text/markdown', text: 'Hello' })
-		.defaultLayer(key)
-		.build()))
-		.fill({ fields: { a: 'x' }, parties: { client: { id: 'client-0', name: 'C' } } })
-		.addSigner('sg', { person: { name: 'C' } })
-		.addSignatory('client', 'client-0', { signerId: 'sg' })
+  await (
+    await form.load(
+      form()
+        .name('f')
+        .version('1.0.0')
+        .title('F')
+        .fields({ a: { type: 'text', label: 'A' } })
+        .parties({ client: { label: 'Client', partyType: 'person', signature: { required: true } } })
+        .inlineLayer(key, { mimeType: 'text/markdown', text: 'Hello' })
+        .defaultLayer(key)
+        .build(),
+    )
+  )
+    .fill({ fields: { a: 'x' }, parties: { client: { id: 'client-0', name: 'C' } } })
+    .addSigner('sg', { person: { name: 'C' } })
+    .addSignatory('client', 'client-0', { signerId: 'sg' })
 
 test.each(['markdown', 'body'])('a markdown layer keyed "%s" seals with an adapter', async (key) => {
-	const sealed = await (await draftWithLayerKey(key)).seal({ adapter })
-	expect(sealed.canonicalPdfHash).toMatch(/^sha256:/)
+  const sealed = await (await draftWithLayerKey(key)).seal({ adapter })
+  expect(sealed.canonicalPdfHash).toMatch(/^sha256:/)
 })
 
 test.each(['markdown', 'body'])('a markdown layer keyed "%s" refuses to seal without an adapter', async (key) => {
-	await expect((async () => (await draftWithLayerKey(key)).seal())()).rejects.toThrow(SealConfigError)
+  await expect((async () => (await draftWithLayerKey(key)).seal())()).rejects.toThrow(SealConfigError)
 })

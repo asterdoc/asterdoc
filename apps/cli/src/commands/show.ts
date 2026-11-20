@@ -5,12 +5,7 @@ import { formatArtifactCoordinate, parseArtifactCoordinate } from '@asterdoc/sch
 import { LocalFileSystem } from '../utils/local-fs.js'
 import { resolveArtifactTarget } from '../utils/io.js'
 
-import {
-  findRepoRoot,
-  parseAndValidateArtifact,
-  detectFileDependencies,
-  fileExists,
-} from '../utils/project.js'
+import { findRepoRoot, parseAndValidateArtifact, detectFileDependencies, fileExists } from '../utils/project.js'
 
 /**
  * Create the 'show' command
@@ -91,14 +86,18 @@ export function createShowCommand(): Command {
             { key: 'agentInstructions', label: 'Agent instructions' },
           ] as const
           for (const { key, label } of contentRefFields) {
-            const ref = artifactRecord[key] as { kind: string; text?: string; path?: string; mimeType?: string; checksum?: string } | undefined
+            const ref = artifactRecord[key] as
+              | { kind: string; text?: string; path?: string; mimeType?: string; checksum?: string }
+              | undefined
             if (!ref) continue
             if (ref.kind === 'inline') {
               const preview = ref.text && ref.text.length > 60 ? ref.text.slice(0, 60) + '...' : ref.text
               console.log(kleur.gray(`${label}:`) + ` ${kleur.dim('[inline]')} ${preview}`)
             } else if (ref.kind === 'file') {
               const checkInfo = ref.checksum ? kleur.green('checksum') : kleur.yellow('no checksum')
-              console.log(kleur.gray(`${label}:`) + ` ${ref.path} ${kleur.dim(`[${ref.mimeType ?? 'unknown'}, ${checkInfo}]`)}`)
+              console.log(
+                kleur.gray(`${label}:`) + ` ${ref.path} ${kleur.dim(`[${ref.mimeType ?? 'unknown'}, ${checkInfo}]`)}`,
+              )
             }
           }
 

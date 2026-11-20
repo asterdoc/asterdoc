@@ -22,26 +22,57 @@ afterEach(() => {
 describe('one artifact file-reference walker', () => {
   it('walks layers, fonts, content refs, bundle paths, and nested inline artifacts', () => {
     const artifact = {
-      kind: 'bundle', name: 'packet', version: '1.0.0', title: 'Packet',
+      kind: 'bundle',
+      name: 'packet',
+      version: '1.0.0',
+      title: 'Packet',
       instructions: { kind: 'file', path: 'packet.md', checksum: 'sha256:x' },
       contents: [
         { type: 'path', key: 'external', path: 'forms/a.yaml' },
-        { type: 'inline', key: 'inline', artifact: {
-          kind: 'form', name: 'form', version: '1.0.0', title: 'Form', fields: {},
-          layers: { pdf: { kind: 'file', path: 'form.pdf', mimeType: 'application/pdf', font: { path: 'font.ttf', checksum: 'sha256:y' } } },
-        } },
+        {
+          type: 'inline',
+          key: 'inline',
+          artifact: {
+            kind: 'form',
+            name: 'form',
+            version: '1.0.0',
+            title: 'Form',
+            fields: {},
+            layers: {
+              pdf: {
+                kind: 'file',
+                path: 'form.pdf',
+                mimeType: 'application/pdf',
+                font: { path: 'font.ttf', checksum: 'sha256:y' },
+              },
+            },
+          },
+        },
       ],
     }
 
     expect([...fileReferencesOf(artifact as never)].map((reference) => reference.path)).toEqual([
-      'packet.md', 'forms/a.yaml', 'form.pdf', 'font.ttf',
+      'packet.md',
+      'forms/a.yaml',
+      'form.pdf',
+      'font.ttf',
     ])
   })
 
   it('fails schema-invalid artifacts in checksum-only scope', async () => {
     const root = scratch()
     const file = path.join(root, 'bad.json')
-    writeFileSync(file, JSON.stringify({ $schema: schema, kind: 'form', name: 'bad', title: 'Bad', version: '1.0.0', fields: { a: { type: 'nope', label: 'A' } } }))
+    writeFileSync(
+      file,
+      JSON.stringify({
+        $schema: schema,
+        kind: 'form',
+        name: 'bad',
+        title: 'Bad',
+        version: '1.0.0',
+        fields: { a: { type: 'nope', label: 'A' } },
+      }),
+    )
 
     const result = await runCli(['validate', file, '--checksum-only', '--json'], { cwd: root })
     expect(result.exitCode).toBe(1)
@@ -62,14 +93,42 @@ describe('one artifact file-reference walker', () => {
     const font = path.join(root, 'font.ttf')
     const instructions = path.join(root, 'instructions.md')
     copyFileSync(path.resolve(import.meta.dirname, '../fixtures/pet-addendum.pdf'), pdf)
-    copyFileSync(path.resolve(import.meta.dirname, '../../../../packages/core/tests/artifacts/form/fixtures/cyrillic-boxes.ttf'), font)
+    copyFileSync(
+      path.resolve(import.meta.dirname, '../../../../packages/core/tests/artifacts/form/fixtures/cyrillic-boxes.ttf'),
+      font,
+    )
     writeFileSync(instructions, '# Instructions')
     const file = path.join(root, 'form.json')
-    writeFileSync(file, JSON.stringify({
-      $schema: schema, kind: 'form', name: 'form', version: '1.0.0', title: 'Form', fields: {},
-      instructions: { kind: 'file', path: 'instructions.md', mimeType: 'text/markdown', checksum: `sha256:${'0'.repeat(64)}` },
-      layers: { pdf: { kind: 'file', path: 'form.pdf', mimeType: 'application/pdf', checksum: checksum(pdf), font: { path: 'font.ttf', checksum: `sha256:${'0'.repeat(64)}` } } },
-    }, null, 2))
+    writeFileSync(
+      file,
+      JSON.stringify(
+        {
+          $schema: schema,
+          kind: 'form',
+          name: 'form',
+          version: '1.0.0',
+          title: 'Form',
+          fields: {},
+          instructions: {
+            kind: 'file',
+            path: 'instructions.md',
+            mimeType: 'text/markdown',
+            checksum: `sha256:${'0'.repeat(64)}`,
+          },
+          layers: {
+            pdf: {
+              kind: 'file',
+              path: 'form.pdf',
+              mimeType: 'application/pdf',
+              checksum: checksum(pdf),
+              font: { path: 'font.ttf', checksum: `sha256:${'0'.repeat(64)}` },
+            },
+          },
+        },
+        null,
+        2,
+      ),
+    )
 
     expect((await runCli(['validate', file], { cwd: root })).exitCode).toBe(1)
     const dryRun = await runCli(['fix', file, '--dry-run'], { cwd: root, timeout: 10_000 })

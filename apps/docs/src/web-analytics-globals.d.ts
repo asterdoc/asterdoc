@@ -1,1 +1,1 @@
-declare const __WEB_ANALYTICS__: boolean;
+declare const __WEB_ANALYTICS__: boolean

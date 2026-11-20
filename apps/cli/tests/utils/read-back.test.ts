@@ -4,7 +4,10 @@ import { readBack, readBackLines, readBackPasses } from '../../src/utils/read-ba
 
 type Entry = FormExtraction['report']['entries'][number]
 
-const extraction = (data: FormExtraction['data'], entries: Array<Partial<Entry> & Pick<Entry, 'path' | 'status'>>): FormExtraction => ({
+const extraction = (
+  data: FormExtraction['data'],
+  entries: Array<Partial<Entry> & Pick<Entry, 'path' | 'status'>>,
+): FormExtraction => ({
   layer: 'pdf',
   data,
   report: { entries: entries.map((entry) => ({ sources: [], ...entry })), unbound: [] },
@@ -14,14 +17,20 @@ describe('readBack', () => {
   it('counts a value the PDF holds that equals the data, in fields, list rows and parties', () => {
     const result = readBack(
       extraction(
-        { fields: { city: 'Kumasi', children: [{ familyName: 'Amankwah' }] }, parties: { applicant: { firstName: 'Kwesi' } } },
+        {
+          fields: { city: 'Kumasi', children: [{ familyName: 'Amankwah' }] },
+          parties: { applicant: { firstName: 'Kwesi' } },
+        },
         [
           { path: 'city', status: 'recovered', lossy: false },
           { path: 'children[0].familyName', status: 'recovered', lossy: false },
           { path: 'parties.applicant.firstName', status: 'recovered', lossy: false },
         ],
       ),
-      { fields: { city: 'Kumasi', children: [{ familyName: 'Amankwah' }] }, parties: { applicant: { id: 'applicant-0', name: 'Kwesi Amankwah', firstName: 'Kwesi' } } },
+      {
+        fields: { city: 'Kumasi', children: [{ familyName: 'Amankwah' }] },
+        parties: { applicant: { id: 'applicant-0', name: 'Kwesi Amankwah', firstName: 'Kwesi' } },
+      },
     )
     expect(result).toEqual({ equal: 3, differ: [], notPrinted: [], unreadable: [], notCompared: [] })
     expect(readBackPasses(result)).toBe(true)
@@ -29,7 +38,10 @@ describe('readBack', () => {
   })
 
   it('names a value the PDF holds that is not the value the data gives', () => {
-    const result = readBack(extraction({ fields: { city: 'Accra' } }, [{ path: 'city', status: 'recovered', lossy: false }]), { fields: { city: 'Kumasi' } })
+    const result = readBack(
+      extraction({ fields: { city: 'Accra' } }, [{ path: 'city', status: 'recovered', lossy: false }]),
+      { fields: { city: 'Kumasi' } },
+    )
     expect(result.differ).toEqual([{ path: 'city', given: 'Kumasi', read: 'Accra' }])
     expect(readBackPasses(result)).toBe(false)
     expect(readBackLines('filled.pdf', result)).toEqual([
@@ -41,8 +53,14 @@ describe('readBack', () => {
 
   it('takes a difference of case as equal only when the print drops case', () => {
     const data = { fields: { city: 'Kumasi' } }
-    expect(readBack(extraction({ fields: { city: 'KUMASI' } }, [{ path: 'city', status: 'recovered', lossy: true }]), data).equal).toBe(1)
-    expect(readBack(extraction({ fields: { city: 'KUMASI' } }, [{ path: 'city', status: 'recovered', lossy: false }]), data).differ).toHaveLength(1)
+    expect(
+      readBack(extraction({ fields: { city: 'KUMASI' } }, [{ path: 'city', status: 'recovered', lossy: true }]), data)
+        .equal,
+    ).toBe(1)
+    expect(
+      readBack(extraction({ fields: { city: 'KUMASI' } }, [{ path: 'city', status: 'recovered', lossy: false }]), data)
+        .differ,
+    ).toHaveLength(1)
   })
 
   it('names a value the data gives whose box is empty, and passes an empty box for false or for no value', () => {
@@ -60,7 +78,12 @@ describe('readBack', () => {
   })
 
   it('names a box whose text cannot be read as a value, with the reason', () => {
-    const result = readBack(extraction({ fields: {} }, [{ path: 'born', status: 'unparseable', reason: 'The date parts name no calendar date.' }]), { fields: { born: '2020-02-30' } })
+    const result = readBack(
+      extraction({ fields: {} }, [
+        { path: 'born', status: 'unparseable', reason: 'The date parts name no calendar date.' },
+      ]),
+      { fields: { born: '2020-02-30' } },
+    )
     expect(result.unreadable).toEqual([{ path: 'born', reason: 'The date parts name no calendar date.' }])
     expect(readBackPasses(result)).toBe(false)
   })
@@ -84,7 +107,10 @@ describe('readBack', () => {
   })
 
   it('does not compare a value the form computes, which the data does not give', () => {
-    const result = readBack(extraction({ fields: { total: 12 } }, [{ path: 'total', status: 'recovered', lossy: false }]), { fields: {} })
+    const result = readBack(
+      extraction({ fields: { total: 12 } }, [{ path: 'total', status: 'recovered', lossy: false }]),
+      { fields: {} },
+    )
     expect(result).toEqual({ equal: 0, differ: [], notPrinted: [], unreadable: [], notCompared: [] })
   })
 })

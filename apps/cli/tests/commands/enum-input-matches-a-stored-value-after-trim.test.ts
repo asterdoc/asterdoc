@@ -40,7 +40,10 @@ describe('an enum whose stored values have a space', () => {
 
     const next = await runCli(['data', 'next', form, '--data', data, '--json'])
     expect(next.exitCode, next.stderr).toBe(0)
-    expect((JSON.parse(next.stdout) as { problems: unknown[]; complete: boolean })).toMatchObject({ problems: [], complete: true })
+    expect(JSON.parse(next.stdout) as { problems: unknown[]; complete: boolean }).toMatchObject({
+      problems: [],
+      complete: true,
+    })
 
     const out = path.join(dir, 'filled.json')
     const filled = await runCli(['data', 'fill', form, '--data', data, '--out', out])

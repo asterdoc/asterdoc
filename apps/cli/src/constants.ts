@@ -6,8 +6,7 @@
 declare const __VERSION__: string | undefined
 
 /** CLI version from package.json, injected at build time */
-export const VERSION: string =
-  typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev'
+export const VERSION: string = typeof __VERSION__ !== 'undefined' ? __VERSION__ : 'dev'
 
 /**
  * Brand color using ANSI 256 color code

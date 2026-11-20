@@ -55,13 +55,23 @@ function noValueIssues(loaded: LayerLoad): LayerValidationIssue[] {
   if (layers.length === 0) return []
   const draft = loaded.instance.safeFill({} as never)
   if (!draft.success) {
-    return [{ message: `The form with no values given could not be filled: ${draft.error.message}`, path: ['fields'], severity: 'error' }]
+    return [
+      {
+        message: `The form with no values given could not be filled: ${draft.error.message}`,
+        path: ['fields'],
+        severity: 'error',
+      },
+    ]
   }
-  return layers.flatMap((layer) => draft.data.renderProblems(layer).map((error): LayerValidationIssue => ({
-    message: `Layer "${layer}", with no values given: ${error.message.replace(/^Layer "[^"]*": /, '')}`,
-    path: issuePath(error.field),
-    severity: 'error',
-  })))
+  return layers.flatMap((layer) =>
+    draft.data.renderProblems(layer).map(
+      (error): LayerValidationIssue => ({
+        message: `Layer "${layer}", with no values given: ${error.message.replace(/^Layer "[^"]*": /, '')}`,
+        path: issuePath(error.field),
+        severity: 'error',
+      }),
+    ),
+  )
 }
 
 type ReportedIssue = { path?: ReadonlyArray<unknown>; severity?: string }
@@ -76,7 +86,13 @@ function sameCause(issue: ReportedIssue, layer: string, error: Error): boolean {
 function unreadLayerIssues(loaded: LayerLoad, reported: readonly ReportedIssue[]): LayerValidationIssue[] {
   return [...loaded.failures].flatMap(([layer, error]): LayerValidationIssue[] => {
     if (reported.some((issue) => sameCause(issue, layer, error))) return []
-    return [{ message: `Layer "${layer}" cannot be read for the render check: ${error.message}`, path: ['layers', layer], severity: 'error' }]
+    return [
+      {
+        message: `Layer "${layer}" cannot be read for the render check: ${error.message}`,
+        path: ['layers', layer],
+        severity: 'error',
+      },
+    ]
   })
 }
 
@@ -154,7 +170,8 @@ export async function validateLayers<T = unknown>(
   const artifact: unknown = result.value
   const reader = readOnce(resolver)
   const fileIssues = await validateFileReferences(artifact, reader)
-  const templateIssues = validateOptions.logic === false || !hasTemplateLayers(artifact) ? [] : await validateFileTemplates(artifact, reader)
+  const templateIssues =
+    validateOptions.logic === false || !hasTemplateLayers(artifact) ? [] : await validateFileTemplates(artifact, reader)
   const isForm = hasTemplateLayers(artifact) && artifact.kind === 'form'
   const pdfLayers = isForm ? await validatePdfLayers(artifact as unknown as Form, reader) : { issues: [], checked: [] }
   const loaded = isForm ? await loadFormEachLayer(artifact as unknown as Form, { resolver: reader }) : undefined
@@ -163,9 +180,12 @@ export async function validateLayers<T = unknown>(
   const defaults = loaded ? noValueIssues(loaded) : []
   const pdf = [...pdfLayers.issues, ...unread, ...testFonts, ...defaults]
   const errors = [...fileIssues, ...templateIssues, ...pdf.filter((issue) => issue.severity === 'error')]
-  const places = hasTemplateLayers(artifact) && artifact.kind === 'form' ? validatePlaceFormats(artifact as unknown as Form) : []
-  const formats = hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateValueFormats(artifact as unknown as Form) : []
-  const presence = hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateListPresence(artifact as unknown as Form) : []
+  const places =
+    hasTemplateLayers(artifact) && artifact.kind === 'form' ? validatePlaceFormats(artifact as unknown as Form) : []
+  const formats =
+    hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateValueFormats(artifact as unknown as Form) : []
+  const presence =
+    hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateListPresence(artifact as unknown as Form) : []
   const warnings = [...pdf.filter((issue) => issue.severity === 'warning'), ...places, ...formats, ...presence]
   const outcome: StandardSchemaV1.Result<T> = errors.length > 0 ? { issues: errors } : result
   return warnings.length > 0 ? { ...outcome, warnings } : outcome

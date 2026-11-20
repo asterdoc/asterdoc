@@ -1,19 +1,19 @@
 interface MethodItem {
-  name: string;
-  params: string;
-  returns: string;
-  description: string;
+  name: string
+  params: string
+  returns: string
+  description: string
 }
 
 interface MethodTableProps {
-  methods: MethodItem[];
+  methods: MethodItem[]
 }
 
 export const MethodTable = ({ methods }: MethodTableProps) => {
-  if (!methods || methods.length === 0) return null;
+  if (!methods || methods.length === 0) return null
 
   // Strip leading dot from method name if present
-  const formatName = (name: string) => name.replace(/^\./, '');
+  const formatName = (name: string) => name.replace(/^\./, '')
 
   return (
     <div className="-space-y-[1px]">
@@ -25,7 +25,9 @@ export const MethodTable = ({ methods }: MethodTableProps) => {
           {/* Method signature */}
           <div className="flex flex-wrap items-center gap-y-0.5 font-mono">
             <span className="font-semibold">{formatName(method.name)}</span>
-            <span className="text-muted-foreground">: ({method.params}) {'=>'} {method.returns}</span>
+            <span className="text-muted-foreground">
+              : ({method.params}) {'=>'} {method.returns}
+            </span>
           </div>
 
           {/* Description */}
@@ -33,5 +35,5 @@ export const MethodTable = ({ methods }: MethodTableProps) => {
         </div>
       ))}
     </div>
-  );
-};
+  )
+}

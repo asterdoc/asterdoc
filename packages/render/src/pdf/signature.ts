@@ -70,14 +70,27 @@ const name = (value: string): PdfValue => ({ kind: 'name', value })
 
 function pdfDate(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0')
-  return `D:${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`
-    + `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`
+  return (
+    `D:${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}` +
+    `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`
+  )
 }
 
 function parsePdfDate(value: string): Date | undefined {
   const match = /^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(?:([Zz+-])(\d{2})?'?(\d{2})?'?)?/.exec(value)
   if (!match) return undefined
-  const [, year, month = '01', day = '01', hour = '00', minute = '00', second = '00', sign, offsetHours = '00', offsetMinutes = '00'] = match
+  const [
+    ,
+    year,
+    month = '01',
+    day = '01',
+    hour = '00',
+    minute = '00',
+    second = '00',
+    sign,
+    offsetHours = '00',
+    offsetMinutes = '00',
+  ] = match
   const utc = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second))
   const offset = (Number(offsetHours) * 60 + Number(offsetMinutes)) * 60_000
   return new Date(sign === '+' ? utc - offset : sign === '-' ? utc + offset : utc)
@@ -98,7 +111,10 @@ function editableArray(model: PdfModel, holder: PdfObject, dict: PdfDict, key: s
 }
 
 /** The AcroForm dictionary, created on the catalog when the file has none, and the object holding it. */
-function editableAcroForm(model: PdfModel, catalog: PdfObject & { value: PdfDict }): { holder: PdfObject; form: PdfDict } {
+function editableAcroForm(
+  model: PdfModel,
+  catalog: PdfObject & { value: PdfDict },
+): { holder: PdfObject; form: PdfDict } {
   const value = catalog.value.entries.get('AcroForm')
   const indirect = model.record(value)
   if (indirect && isDict(indirect.value)) return { holder: indirect, form: indirect.value }
@@ -134,7 +150,10 @@ function indexOf(haystack: Uint8Array, needle: string, from: number): number {
  * is final; sign `signedBytes(prepared)` and pass the container to
  * `embedPdfSignature`.
  */
-export async function preparePdfSignature(pdf: Uint8Array, options: PdfSignatureOptions): Promise<PreparedPdfSignature> {
+export async function preparePdfSignature(
+  pdf: Uint8Array,
+  options: PdfSignatureOptions,
+): Promise<PreparedPdfSignature> {
   if (!Number.isInteger(options.contentsSize) || options.contentsSize < 1) {
     throw new Error('contentsSize must be a positive whole number of bytes')
   }
@@ -229,11 +248,13 @@ function isSignatureDictionary(value: PdfValue | undefined): value is PdfDict {
   if (!isDict(value)) return false
   const type = value.entries.get('Type')
   const byteRange = value.entries.get('ByteRange')
-  return (type === undefined || (isName(type) && (type.value === 'Sig' || type.value === 'DocTimeStamp')))
-    && Array.isArray(byteRange)
-    && byteRange.length === 4
-    && byteRange.every((entry) => typeof entry === 'number' && Number.isInteger(entry) && entry >= 0)
-    && typeof value.entries.get('Contents') === 'string'
+  return (
+    (type === undefined || (isName(type) && (type.value === 'Sig' || type.value === 'DocTimeStamp'))) &&
+    Array.isArray(byteRange) &&
+    byteRange.length === 4 &&
+    byteRange.every((entry) => typeof entry === 'number' && Number.isInteger(entry) && entry >= 0) &&
+    typeof value.entries.get('Contents') === 'string'
+  )
 }
 
 function textEntry(dict: PdfDict, key: string): string | undefined {
@@ -272,9 +293,10 @@ export async function readPdfSignature(pdf: Uint8Array): Promise<PdfSignatureRec
   }
   const gap = byteString(pdf.subarray(start + length, gapEnd))
   const gapHex = /^<([0-9A-Fa-f]*)>$/.exec(gap)?.[1]
-  const gapIsContents = gapHex !== undefined
-    && gapHex.length === contents.length * 2
-    && contents.every((byte, index) => Number.parseInt(gapHex.slice(index * 2, index * 2 + 2), 16) === byte)
+  const gapIsContents =
+    gapHex !== undefined &&
+    gapHex.length === contents.length * 2 &&
+    contents.every((byte, index) => Number.parseInt(gapHex.slice(index * 2, index * 2 + 2), 16) === byte)
 
   const signingTime = newest.entries.get('M')
   return {

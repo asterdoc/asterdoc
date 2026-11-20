@@ -20,6 +20,7 @@ describe('package manifest', () => {
   })
 
   it('depends on sibling @asterdoc packages through the workspace protocol', () => {
-    for (const [name, range] of siblings(manifest.dependencies)) expect({ name, range }).toEqual({ name, range: 'workspace:^' })
+    for (const [name, range] of siblings(manifest.dependencies))
+      expect({ name, range }).toEqual({ name, range: 'workspace:^' })
   })
 })

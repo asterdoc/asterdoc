@@ -60,42 +60,38 @@ describe('CLI startup (built)', () => {
  * CPU contention inflates spawn and boot time. Run it with `pnpm test:perf`
  * (sets ASTERDOC_PERF_TESTS=1) on a quiet machine.
  */
-describe.runIf(process.env.ASTERDOC_PERF_TESTS === '1')(
-  'CLI startup performance (built)',
-  { timeout: 60_000 },
-  () => {
-    const BUILT_MAX_P95_MS = 500
+describe.runIf(process.env.ASTERDOC_PERF_TESTS === '1')('CLI startup performance (built)', { timeout: 60_000 }, () => {
+  const BUILT_MAX_P95_MS = 500
 
-    it('--version starts quickly (built)', async () => {
-      const times: number[] = []
+  it('--version starts quickly (built)', async () => {
+    const times: number[] = []
 
-      for (let i = 0; i < ITERATIONS; i++) {
-        const { ms, exitCode } = await runCommand(['--version'])
-        expect(exitCode).toBe(0)
-        times.push(ms)
-      }
+    for (let i = 0; i < ITERATIONS; i++) {
+      const { ms, exitCode } = await runCommand(['--version'])
+      expect(exitCode).toBe(0)
+      times.push(ms)
+    }
 
-      const s = stats(times)
-      console.log(
-        `built --version (${ITERATIONS} runs): min=${s.min.toFixed(0)}ms avg=${s.avg.toFixed(0)}ms p95=${s.p95.toFixed(0)}ms max=${s.max.toFixed(0)}ms`,
-      )
-      expect(s.p95).toBeLessThan(BUILT_MAX_P95_MS)
-    })
+    const s = stats(times)
+    console.log(
+      `built --version (${ITERATIONS} runs): min=${s.min.toFixed(0)}ms avg=${s.avg.toFixed(0)}ms p95=${s.p95.toFixed(0)}ms max=${s.max.toFixed(0)}ms`,
+    )
+    expect(s.p95).toBeLessThan(BUILT_MAX_P95_MS)
+  })
 
-    it('--help starts quickly (built)', async () => {
-      const times: number[] = []
+  it('--help starts quickly (built)', async () => {
+    const times: number[] = []
 
-      for (let i = 0; i < ITERATIONS; i++) {
-        const { ms, exitCode } = await runCommand(['--help'])
-        expect(exitCode).toBe(0)
-        times.push(ms)
-      }
+    for (let i = 0; i < ITERATIONS; i++) {
+      const { ms, exitCode } = await runCommand(['--help'])
+      expect(exitCode).toBe(0)
+      times.push(ms)
+    }
 
-      const s = stats(times)
-      console.log(
-        `built --help (${ITERATIONS} runs): min=${s.min.toFixed(0)}ms avg=${s.avg.toFixed(0)}ms p95=${s.p95.toFixed(0)}ms max=${s.max.toFixed(0)}ms`,
-      )
-      expect(s.p95).toBeLessThan(BUILT_MAX_P95_MS)
-    })
-  },
-)
+    const s = stats(times)
+    console.log(
+      `built --help (${ITERATIONS} runs): min=${s.min.toFixed(0)}ms avg=${s.avg.toFixed(0)}ms p95=${s.p95.toFixed(0)}ms max=${s.max.toFixed(0)}ms`,
+    )
+    expect(s.p95).toBeLessThan(BUILT_MAX_P95_MS)
+  })
+})

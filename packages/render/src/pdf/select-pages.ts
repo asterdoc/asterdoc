@@ -16,10 +16,7 @@ import { isDict, isName, isRef, PdfModel, type PdfObject, type PdfRef, type PdfV
 import { collectRefs, renumber, writePdf } from './writer'
 
 /** Return a PDF containing the requested one-based pages in source order. */
-export async function selectPdfPages(
-  template: BinaryContent,
-  requestedPages: readonly number[],
-): Promise<Uint8Array> {
+export async function selectPdfPages(template: BinaryContent, requestedPages: readonly number[]): Promise<Uint8Array> {
   if (requestedPages.length === 0) throw new Error('At least one PDF page must be selected')
   if (requestedPages.some((page) => !Number.isSafeInteger(page) || page < 1)) {
     throw new Error('PDF pages must be positive one-based integers')
@@ -79,7 +76,8 @@ export async function selectPdfPages(
   for (const [object, number] of mapping) {
     if (keptPages.has(object) || number <= PAGE_TREE) continue
     const record = model.objects.get(object)
-    if (record) objects.push({ object: number, generation: 0, value: renumber(record.value, mapping), stream: record.stream })
+    if (record)
+      objects.push({ object: number, generation: 0, value: renumber(record.value, mapping), stream: record.stream })
   }
 
   const newCatalog = renumber({ kind: 'dict', entries: catalogEntries }, mapping)
@@ -92,7 +90,10 @@ export async function selectPdfPages(
       kind: 'dict',
       entries: new Map<string, PdfValue>([
         ['Type', { kind: 'name', value: 'Pages' }],
-        ['Kids', kept.map((page) => ({ kind: 'ref', object: mapping.get(page.ref.object)!, generation: 0 }) satisfies PdfRef)],
+        [
+          'Kids',
+          kept.map((page) => ({ kind: 'ref', object: mapping.get(page.ref.object)!, generation: 0 }) satisfies PdfRef),
+        ],
         ['Count', kept.length],
       ]),
     },
@@ -127,7 +128,12 @@ function droppedObjects(
     const value = isDict(page.record.value) ? model.resolve(page.record.value.entries.get('Annots')) : undefined
     return Array.isArray(value) ? value : []
   }
-  const keptAnnotations = new Set(kept.flatMap(annotations).filter(isRef).map((ref) => ref.object))
+  const keptAnnotations = new Set(
+    kept
+      .flatMap(annotations)
+      .filter(isRef)
+      .map((ref) => ref.object),
+  )
   for (const annotation of dropped.flatMap(annotations)) {
     if (isRef(annotation) && !keptAnnotations.has(annotation.object)) excluded.add(annotation.object)
   }

@@ -10,12 +10,22 @@ afterAll(() => rm(root, { recursive: true, force: true }))
 
 describe('payload YAML has no artifact schema modeline', () => {
   it('omits the modeline from template and fill output', async () => {
-    await writeFile(path.join(root, 'form.json'), JSON.stringify({
-      $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'form-121', version: '1.0.0', title: 'Form',
-      fields: { a: { type: 'text', label: 'A' } },
-    }))
+    await writeFile(
+      path.join(root, 'form.json'),
+      JSON.stringify({
+        $schema: ASTERDOC_SCHEMA_URL,
+        kind: 'form',
+        name: 'form-121',
+        version: '1.0.0',
+        title: 'Form',
+        fields: { a: { type: 'text', label: 'A' } },
+      }),
+    )
     expect((await runCli(['data', 'template', 'form.json', '--out', 'template.yaml'], { cwd: root })).exitCode).toBe(0)
-    expect((await runCli(['data', 'fill', 'form.json', '--data', '{"a":"x"}', '--out', 'filled.yaml'], { cwd: root })).exitCode).toBe(0)
+    expect(
+      (await runCli(['data', 'fill', 'form.json', '--data', '{"a":"x"}', '--out', 'filled.yaml'], { cwd: root }))
+        .exitCode,
+    ).toBe(0)
     expect(await readFile(path.join(root, 'template.yaml'), 'utf8')).not.toContain('yaml-language-server')
     expect(await readFile(path.join(root, 'filled.yaml'), 'utf8')).not.toContain('yaml-language-server')
   })

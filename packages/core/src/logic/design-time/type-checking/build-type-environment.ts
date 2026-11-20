@@ -82,12 +82,7 @@ function objectDefsExprType(expr: Expression): ExprType {
 }
 
 /** Registers an expression definition and its statically known object members. */
-function registerDefType(
-  key: string,
-  expr: Expression,
-  acc: Record<string, ExprType>,
-  keyPrefix: string,
-): void {
+function registerDefType(key: string, expr: Expression, acc: Record<string, ExprType>, keyPrefix: string): void {
   const fullKey = `${keyPrefix}${key}`
   acc[fullKey] = isScalarExpressionType(expr.type)
     ? check(expr.value as string, createTypeEnv(acc)).type
@@ -129,7 +124,7 @@ function registerMemberTypes(field: FormField, path: string, acc: Record<string,
 function registerFieldTypes(
   fields: Record<string, FormField> | undefined,
   prefix: string,
-  acc: Record<string, ExprType>
+  acc: Record<string, ExprType>,
 ): void {
   if (!fields) return
 
@@ -236,10 +231,8 @@ export function topologicalSortDefsKeys(logic: Record<string, string>): Topologi
     dependencies.set(
       key,
       parsed && parsed.success
-        ? parsed.variables
-            .map((variable) => variable.split('.')[0]!)
-            .filter((variable) => keySet.has(variable))
-        : []
+        ? parsed.variables.map((variable) => variable.split('.')[0]!).filter((variable) => keySet.has(variable))
+        : [],
     )
   }
 
@@ -256,11 +249,7 @@ export function topologicalSortDefsKeys(logic: Record<string, string>): Topologi
  * and registers it under `keyPrefix + key`. Scalar defs are inferred via the
  * checker; object-valued defs use their declared type.
  */
-function inferDefsInto(
-  defs: DefsSection,
-  acc: Record<string, ExprType>,
-  keyPrefix: string
-): void {
+function inferDefsInto(defs: DefsSection, acc: Record<string, ExprType>, keyPrefix: string): void {
   const { sorted } = topologicalSortDefsKeys(defsDependencyExpressions(defs))
   for (const key of sorted) {
     const expr = defs[key]
@@ -273,11 +262,8 @@ function inferDefsInto(
 export function partyMemberTypes(partyType: string | undefined): Record<string, ExprType> {
   const person = COMPLEX_TYPE_PROPERTIES.person!
   const organization = COMPLEX_TYPE_PROPERTIES.organization!
-  const identity = partyType === 'person'
-    ? person
-    : partyType === 'organization'
-      ? organization
-      : { ...person, ...organization }
+  const identity =
+    partyType === 'person' ? person : partyType === 'organization' ? organization : { ...person, ...organization }
   return { id: T.string, ...identity }
 }
 

@@ -153,7 +153,7 @@ async function buildEvent(
     durationMs?: number
     errorMessage?: string
     properties?: Record<string, unknown>
-  } = {}
+  } = {},
 ): Promise<TelemetryEvent> {
   const anonymousId = await getAnonymousId()
 
@@ -205,9 +205,11 @@ async function sendEvents(events: TelemetryEvent[]): Promise<void> {
             ci: event.ci,
             success: event.success,
             ...(event.durationMs !== undefined ? { duration_ms: event.durationMs } : {}),
-            ...Object.fromEntries(Object.entries(event.properties ?? {})
-              .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
-              .map(([key, value]) => [key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), value])),
+            ...Object.fromEntries(
+              Object.entries(event.properties ?? {})
+                .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
+                .map(([key, value]) => [key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), value]),
+            ),
           },
         })),
         anonymous: { anonymous_id: events[0]?.anonymousId, session_id: sessionId },
@@ -234,7 +236,7 @@ export async function trackEvent(
     durationMs?: number
     errorMessage?: string
     properties?: Record<string, unknown>
-  } = {}
+  } = {},
 ): Promise<void> {
   if (!(await isTelemetryEnabled())) return
 
@@ -267,8 +269,14 @@ function isPrivateIP(hostname: string): boolean {
   }
   const ipv6 = hostname.replace(/^\[|\]$/g, '').toLowerCase()
   if (isIP(ipv6) === 6) {
-    return ipv6 === '::1' || ipv6.startsWith('fe8') || ipv6.startsWith('fe9') ||
-      ipv6.startsWith('fea') || ipv6.startsWith('feb') || /^f[cd]/.test(ipv6)
+    return (
+      ipv6 === '::1' ||
+      ipv6.startsWith('fe8') ||
+      ipv6.startsWith('fe9') ||
+      ipv6.startsWith('fea') ||
+      ipv6.startsWith('feb') ||
+      /^f[cd]/.test(ipv6)
+    )
   }
   return false
 }
@@ -280,10 +288,7 @@ function isPrivateIP(hostname: string): boolean {
  * - `private` — has auth headers, contains `${...}` env-var tokens, or unparseable → track only that it happened
  * - `public`  — everything else → track with full details
  */
-export function classifyRegistryUrl(
-  url: string,
-  opts?: { hasHeaders?: boolean }
-): RegistryType {
+export function classifyRegistryUrl(url: string, opts?: { hasHeaders?: boolean }): RegistryType {
   // Env-var tokens → private (URL not fully resolved)
   if (/\$\{[^}]+\}/.test(url)) return 'private'
 
@@ -303,7 +308,8 @@ export function classifyRegistryUrl(
   if (
     hostname === 'localhost' ||
     hostname === '127.0.0.1' ||
-    hostname === '::1' || hostname === '[::1]' ||
+    hostname === '::1' ||
+    hostname === '[::1]' ||
     hostname === '0.0.0.0'
   ) {
     return 'local'
@@ -335,7 +341,7 @@ export async function trackInstall(
   version: string,
   kind: string,
   isUpdate: boolean = false,
-  opts?: { hasHeaders?: boolean; enableTelemetry?: boolean; enableDirectory?: boolean }
+  opts?: { hasHeaders?: boolean; enableTelemetry?: boolean; enableDirectory?: boolean },
 ): Promise<void> {
   if (opts?.enableTelemetry === false || !(await isTelemetryEnabled())) return
   const registryType = classifyRegistryUrl(registryUrl, opts)
@@ -363,7 +369,7 @@ export async function trackInstall(
     events.push(
       await buildEvent(DIRECTORY_INSTALL_EVENT, {
         properties: { registryUrl: new URL(registryUrl).origin, artifact, version, kind },
-      })
+      }),
     )
   }
   sendEvents(events).catch(() => {})
@@ -376,10 +382,7 @@ export async function trackInstall(
  * - Private registries → send only `{ registryType }`
  * - Public registries → send `{ registryType, registryUrl }`
  */
-export async function trackRegistryAdd(
-  url: string,
-  opts?: { hasHeaders?: boolean }
-): Promise<void> {
+export async function trackRegistryAdd(url: string, opts?: { hasHeaders?: boolean }): Promise<void> {
   if (!(await isTelemetryEnabled())) return
   const registryType = classifyRegistryUrl(url, opts)
 

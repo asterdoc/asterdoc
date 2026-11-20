@@ -34,44 +34,44 @@
  */
 
 /** The levels, in order, so a step has a direction. */
-export const TYPOGRAPHY_LEVELS = ["compact", "regular", "roomy"] as const;
+export const TYPOGRAPHY_LEVELS = ['compact', 'regular', 'roomy'] as const
 
 /** How far a document's rhythm sits from today's. */
-export type TypographyLevel = (typeof TYPOGRAPHY_LEVELS)[number];
+export type TypographyLevel = (typeof TYPOGRAPHY_LEVELS)[number]
 
 /** What a caller may set. Either knob may be named alone. */
 export interface TypographyInput {
   /** The size of every text role, with its leading. */
-  scale?: TypographyLevel;
+  scale?: TypographyLevel
   /** The space between blocks at the document root. */
-  flow?: TypographyLevel;
+  flow?: TypographyLevel
 }
 
 /** One document's rhythm, complete. */
 export interface Typography {
-  scale: TypographyLevel;
-  flow: TypographyLevel;
+  scale: TypographyLevel
+  flow: TypographyLevel
 }
 
 /** Today's document. */
-export const DEFAULT_TYPOGRAPHY: Typography = { scale: "regular", flow: "regular" };
+export const DEFAULT_TYPOGRAPHY: Typography = { scale: 'regular', flow: 'regular' }
 
 /** The knobs, listed once so validation cannot skip one. */
-export const TYPOGRAPHY_KEYS = ["scale", "flow"] as const;
+export const TYPOGRAPHY_KEYS = ['scale', 'flow'] as const
 
 /** True when `value` names a level. */
 export function isTypographyLevel(value: unknown): value is TypographyLevel {
-  return typeof value === "string" && (TYPOGRAPHY_LEVELS as readonly string[]).includes(value);
+  return typeof value === 'string' && (TYPOGRAPHY_LEVELS as readonly string[]).includes(value)
 }
 
 /** True when two resolved rhythms describe the same document. */
 export function sameTypography(a: Typography, b: Typography): boolean {
-  return a.scale === b.scale && a.flow === b.flow;
+  return a.scale === b.scale && a.flow === b.flow
 }
 
 /** How many steps a level is from `regular`: -1, 0, or +1. */
 function stepOf(level: TypographyLevel): number {
-  return TYPOGRAPHY_LEVELS.indexOf(level) - TYPOGRAPHY_LEVELS.indexOf("regular");
+  return TYPOGRAPHY_LEVELS.indexOf(level) - TYPOGRAPHY_LEVELS.indexOf('regular')
 }
 
 /**
@@ -79,35 +79,36 @@ function stepOf(level: TypographyLevel): number {
  * vocabulary names, in the order Tailwind defines them.
  */
 export const TYPOGRAPHY_CLASS_SCALE = {
-  textSizes: ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl", "8xl", "9xl"],
-  namedLeadings: ["none", "tight", "snug", "relaxed", "loose"],
+  textSizes: ['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl', '9xl'],
+  namedLeadings: ['none', 'tight', 'snug', 'relaxed', 'loose'],
   spacingMin: 0,
   spacingMax: 999.5,
   spacingStep: 0.5,
   gapStep: 2,
-} as const;
+} as const
 
 /** Tailwind source patterns generated from the public scale above. */
-const SPACING_INTEGER_MAX = Math.floor(TYPOGRAPHY_CLASS_SCALE.spacingMax);
-const SPACING_PATTERN = `{${TYPOGRAPHY_CLASS_SCALE.spacingMin}..${SPACING_INTEGER_MAX}}`;
+const SPACING_INTEGER_MAX = Math.floor(TYPOGRAPHY_CLASS_SCALE.spacingMax)
+const SPACING_PATTERN = `{${TYPOGRAPHY_CLASS_SCALE.spacingMin}..${SPACING_INTEGER_MAX}}`
 const FRACTIONAL_SPACING_PATTERNS = Array.from(
   { length: Math.ceil(1 / TYPOGRAPHY_CLASS_SCALE.spacingStep) - 1 },
-  (_unused, index) => `{${TYPOGRAPHY_CLASS_SCALE.spacingMin}..${SPACING_INTEGER_MAX}}${String((index + 1) * TYPOGRAPHY_CLASS_SCALE.spacingStep).slice(1)}`
-);
-const NUMERIC_SPACING_PATTERNS = [SPACING_PATTERN, ...FRACTIONAL_SPACING_PATTERNS].join(",");
+  (_unused, index) =>
+    `{${TYPOGRAPHY_CLASS_SCALE.spacingMin}..${SPACING_INTEGER_MAX}}${String((index + 1) * TYPOGRAPHY_CLASS_SCALE.spacingStep).slice(1)}`,
+)
+const NUMERIC_SPACING_PATTERNS = [SPACING_PATTERN, ...FRACTIONAL_SPACING_PATTERNS].join(',')
 export const TYPOGRAPHY_SAFELIST_PATTERNS = [
-  `text-{${TYPOGRAPHY_CLASS_SCALE.textSizes.join(",")}}`,
-  `leading-{${TYPOGRAPHY_CLASS_SCALE.namedLeadings.join(",")},${NUMERIC_SPACING_PATTERNS}}`,
+  `text-{${TYPOGRAPHY_CLASS_SCALE.textSizes.join(',')}}`,
+  `leading-{${TYPOGRAPHY_CLASS_SCALE.namedLeadings.join(',')},${NUMERIC_SPACING_PATTERNS}}`,
   `gap-{${NUMERIC_SPACING_PATTERNS}} gap-x-{${NUMERIC_SPACING_PATTERNS}} gap-y-{${NUMERIC_SPACING_PATTERNS}}`,
-] as const;
-const TEXT_SIZES = TYPOGRAPHY_CLASS_SCALE.textSizes;
+] as const
+const TEXT_SIZES = TYPOGRAPHY_CLASS_SCALE.textSizes
 
 /**
  * The named leadings, tightest first: every `leading-<name>` the vocabulary
  * verifies. `normal` is not among them, which is why a step from `relaxed`
  * lands on `snug` rather than a sixteenth of an em away.
  */
-const LEADINGS = TYPOGRAPHY_CLASS_SCALE.namedLeadings;
+const LEADINGS = TYPOGRAPHY_CLASS_SCALE.namedLeadings
 
 /**
  * The spacing scale's bounds, in the quarter-rem units Tailwind counts in.
@@ -115,7 +116,7 @@ const LEADINGS = TYPOGRAPHY_CLASS_SCALE.namedLeadings;
  * The vocabulary admits up to three digits with an optional half, so the
  * ceiling is the largest such value and the floor is zero.
  */
-const SPACING_MAX = TYPOGRAPHY_CLASS_SCALE.spacingMax;
+const SPACING_MAX = TYPOGRAPHY_CLASS_SCALE.spacingMax
 
 /**
  * How far one step moves a gap, in spacing units.
@@ -124,25 +125,25 @@ const SPACING_MAX = TYPOGRAPHY_CLASS_SCALE.spacingMax;
  * next gap a reader notices; one unit at this size is under a quarter of a
  * line and reads as nothing.
  */
-const GAP_STEP = TYPOGRAPHY_CLASS_SCALE.gapStep;
+const GAP_STEP = TYPOGRAPHY_CLASS_SCALE.gapStep
 
 function stepAlong<T extends string>(scale: readonly T[], current: T, steps: number): T {
-  const index = scale.indexOf(current);
-  if (index < 0) return current;
-  const next = Math.min(scale.length - 1, Math.max(0, index + steps));
-  return scale[next] as T;
+  const index = scale.indexOf(current)
+  if (index < 0) return current
+  const next = Math.min(scale.length - 1, Math.max(0, index + steps))
+  return scale[next] as T
 }
 
 /** A spacing value stepped and clamped to the vocabulary's own bounds. */
 function stepSpacing(value: string, steps: number): string {
-  const next = Math.min(SPACING_MAX, Math.max(0, Number(value) + steps));
-  return String(next);
+  const next = Math.min(SPACING_MAX, Math.max(0, Number(value) + steps))
+  return String(next)
 }
 
-const TEXT_SIZE_CLASS = /^text-(xs|sm|base|lg|xl|[2-9]xl)$/u;
-const NAMED_LEADING_CLASS = /^leading-(none|tight|snug|relaxed|loose)$/u;
-const SPACING_LEADING_CLASS = /^leading-(\d{1,3}(?:\.5)?)$/u;
-const GAP_CLASS = /^(gap(?:-[xy])?)-(\d{1,3}(?:\.5)?)$/u;
+const TEXT_SIZE_CLASS = /^text-(xs|sm|base|lg|xl|[2-9]xl)$/u
+const NAMED_LEADING_CLASS = /^leading-(none|tight|snug|relaxed|loose)$/u
+const SPACING_LEADING_CLASS = /^leading-(\d{1,3}(?:\.5)?)$/u
+const GAP_CLASS = /^(gap(?:-[xy])?)-(\d{1,3}(?:\.5)?)$/u
 
 /** Applies `rewrite` to each class in `classes`, preserving order. */
 function rewriteClasses(classes: string, rewrite: (name: string) => string): string {
@@ -150,7 +151,7 @@ function rewriteClasses(classes: string, rewrite: (name: string) => string): str
     .split(/\s+/u)
     .filter((name) => name.length > 0)
     .map(rewrite)
-    .join(" ");
+    .join(' ')
 }
 
 /**
@@ -163,19 +164,19 @@ function rewriteClasses(classes: string, rewrite: (name: string) => string): str
  * always had.
  */
 export function scaleTextClasses(classes: string, scale: TypographyLevel): string {
-  const steps = stepOf(scale);
-  if (steps === 0) return classes;
+  const steps = stepOf(scale)
+  if (steps === 0) return classes
   return rewriteClasses(classes, (name) => {
-    const size = TEXT_SIZE_CLASS.exec(name);
-    if (size) return `text-${stepAlong(TEXT_SIZES, size[1] as (typeof TEXT_SIZES)[number], steps)}`;
-    const leading = NAMED_LEADING_CLASS.exec(name);
+    const size = TEXT_SIZE_CLASS.exec(name)
+    if (size) return `text-${stepAlong(TEXT_SIZES, size[1] as (typeof TEXT_SIZES)[number], steps)}`
+    const leading = NAMED_LEADING_CLASS.exec(name)
     if (leading) {
-      return `leading-${stepAlong(LEADINGS, leading[1] as (typeof LEADINGS)[number], steps)}`;
+      return `leading-${stepAlong(LEADINGS, leading[1] as (typeof LEADINGS)[number], steps)}`
     }
-    const spacing = SPACING_LEADING_CLASS.exec(name);
-    if (spacing) return `leading-${stepSpacing(spacing[1] as string, steps)}`;
-    return name;
-  });
+    const spacing = SPACING_LEADING_CLASS.exec(name)
+    if (spacing) return `leading-${stepSpacing(spacing[1] as string, steps)}`
+    return name
+  })
 }
 
 /**
@@ -187,11 +188,11 @@ export function scaleTextClasses(classes: string, scale: TypographyLevel): strin
  * is left alone. `regular` returns the string unchanged.
  */
 export function flowGapClasses(classes: string, flow: TypographyLevel): string {
-  const steps = stepOf(flow);
-  if (steps === 0) return classes;
+  const steps = stepOf(flow)
+  if (steps === 0) return classes
   return rewriteClasses(classes, (name) => {
-    const gap = GAP_CLASS.exec(name);
-    if (!gap) return name;
-    return `${gap[1]}-${stepSpacing(gap[2] as string, steps * GAP_STEP)}`;
-  });
+    const gap = GAP_CLASS.exec(name)
+    if (!gap) return name
+    return `${gap[1]}-${stepSpacing(gap[2] as string, steps * GAP_STEP)}`
+  })
 }

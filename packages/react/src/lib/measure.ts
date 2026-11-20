@@ -6,18 +6,18 @@
  * about pages; the plan knows nothing about the DOM.
  */
 
-import { FURNITURE_BAND_ATTRIBUTES, type FurnitureBandSlot } from "./furniture";
-import type { MeasuredKeep } from "./plan";
-import { RENDER_ATTRIBUTES } from "./furniture";
+import { FURNITURE_BAND_ATTRIBUTES, type FurnitureBandSlot } from './furniture'
+import type { MeasuredKeep } from './plan'
+import { RENDER_ATTRIBUTES } from './furniture'
 
 /** The sections enclosing `node`, outermost first, within `root`. */
 function sectionChain(node: HTMLElement, root: HTMLElement): string[] {
-  const chain: string[] = [];
+  const chain: string[] = []
   for (let current = node.parentElement; current && current !== root; current = current.parentElement) {
-    const section = current.getAttribute(RENDER_ATTRIBUTES.section);
-    if (section !== null) chain.unshift(section);
+    const section = current.getAttribute(RENDER_ATTRIBUTES.section)
+    if (section !== null) chain.unshift(section)
   }
-  return chain;
+  return chain
 }
 
 /**
@@ -29,36 +29,36 @@ function sectionChain(node: HTMLElement, root: HTMLElement): string[] {
  * rather than two.
  */
 export function measureKeeps(root: HTMLElement): MeasuredKeep[] {
-  const origin = root.getBoundingClientRect().top;
+  const origin = root.getBoundingClientRect().top
 
   return [...root.querySelectorAll<HTMLElement>(`[${RENDER_ATTRIBUTES.keepId}]`)].map((node) => {
-    const rect = node.getBoundingClientRect();
-    const header = node.getAttribute(RENDER_ATTRIBUTES.tableHeader);
-    const row = node.getAttribute(RENDER_ATTRIBUTES.tableRow);
-    const breakBefore = node.getAttribute(RENDER_ATTRIBUTES.breakBefore);
-    const footer = node.getAttribute(RENDER_ATTRIBUTES.tableFooter);
-    const keepWithNext = node.getAttribute(RENDER_ATTRIBUTES.keepWithNext);
+    const rect = node.getBoundingClientRect()
+    const header = node.getAttribute(RENDER_ATTRIBUTES.tableHeader)
+    const row = node.getAttribute(RENDER_ATTRIBUTES.tableRow)
+    const breakBefore = node.getAttribute(RENDER_ATTRIBUTES.breakBefore)
+    const footer = node.getAttribute(RENDER_ATTRIBUTES.tableFooter)
+    const keepWithNext = node.getAttribute(RENDER_ATTRIBUTES.keepWithNext)
 
     return {
-      id: node.getAttribute(RENDER_ATTRIBUTES.keepId) ?? "",
+      id: node.getAttribute(RENDER_ATTRIBUTES.keepId) ?? '',
       top: rect.top - origin,
       bottom: rect.bottom - origin,
       sections: sectionChain(node, root),
       table: header ?? row ?? footer ?? undefined,
       tableHeader: header !== null,
       keepWithNext: keepWithNext !== null,
-      breakBefore: breakBefore === "page" ? "page" : undefined,
+      breakBefore: breakBefore === 'page' ? 'page' : undefined,
       tableFooter: footer !== null,
-    };
-  });
+    }
+  })
 }
 
 /** One band of page furniture as it laid out. */
 export interface MeasuredFurnitureBand {
   /** The slot the band is drawn in. */
-  slot: FurnitureBandSlot;
+  slot: FurnitureBandSlot
   /** The height it laid out to, in CSS pixels. */
-  heightPx: number;
+  heightPx: number
 }
 
 /**
@@ -69,10 +69,10 @@ export interface MeasuredFurnitureBand {
  * layout box, which a transform would shrink.
  */
 export function measureFurnitureBands(root: HTMLElement): MeasuredFurnitureBand[] {
-  const bands: MeasuredFurnitureBand[] = [];
-  for (const slot of ["header", "footer"] as const) {
-    const node = root.querySelector<HTMLElement>(`[${FURNITURE_BAND_ATTRIBUTES[slot]}]`);
-    if (node !== null) bands.push({ slot, heightPx: node.getBoundingClientRect().height });
+  const bands: MeasuredFurnitureBand[] = []
+  for (const slot of ['header', 'footer'] as const) {
+    const node = root.querySelector<HTMLElement>(`[${FURNITURE_BAND_ATTRIBUTES[slot]}]`)
+    if (node !== null) bands.push({ slot, heightPx: node.getBoundingClientRect().height })
   }
-  return bands;
+  return bands
 }

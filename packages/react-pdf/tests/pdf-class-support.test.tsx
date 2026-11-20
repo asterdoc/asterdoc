@@ -13,16 +13,11 @@
  * assumption behind admitting it was wrong.
  */
 
-import type { ReactNode } from "react";
-import { render } from "takumi-pdf";
-import { describe, expect, it } from "vitest";
-import { PDF_RESET_STYLESHEET } from "../src/reset";
-import {
-  INITIAL_VALUE_CLASSES,
-  isSupportedClass,
-  SUPPORTED_CLASS_FAMILIES,
-  type ProbeHarness,
-} from "../src/tailwind";
+import type { ReactNode } from 'react'
+import { render } from 'takumi-pdf'
+import { describe, expect, it } from 'vitest'
+import { PDF_RESET_STYLESHEET } from '../src/reset'
+import { INITIAL_VALUE_CLASSES, isSupportedClass, SUPPORTED_CLASS_FAMILIES, type ProbeHarness } from '../src/tailwind'
 
 /**
  * A wide row inside a fixed column, painted so its box geometry is drawn, with
@@ -38,7 +33,7 @@ const layout = (tw: string): ReactNode => (
       <span tw="text-sm">filler</span>
     </div>
   </div>
-);
+)
 
 /** The same row too narrow for its children, where wrapping and gaps show. */
 const narrow = (tw: string): ReactNode => (
@@ -51,16 +46,16 @@ const narrow = (tw: string): ReactNode => (
       <span tw="text-sm">filler</span>
     </div>
   </div>
-);
+)
 
 /** A keep of wrapping text with a hard newline in it. */
 const text = (tw: string): ReactNode => (
   <div tw="flex flex-col" style={{ width: 300 }}>
     <div tw={`flex ${tw}`}>
-      <span>{"Alpha bravo charlie delta echo foxtrot golf\nsecond line"}</span>
+      <span>{'Alpha bravo charlie delta echo foxtrot golf\nsecond line'}</span>
     </div>
   </div>
-);
+)
 
 /**
  * The same text, with the class on the text-bearing `span` itself rather than
@@ -73,9 +68,9 @@ const text = (tw: string): ReactNode => (
  */
 const inline = (tw: string): ReactNode => (
   <div tw="flex flex-col" style={{ width: 300 }}>
-    <span tw={tw}>{"Alpha bravo charlie delta echo foxtrot golf\nsecond line"}</span>
+    <span tw={tw}>{'Alpha bravo charlie delta echo foxtrot golf\nsecond line'}</span>
   </div>
-);
+)
 
 /**
  * A page stamp: a line of large text centred on a layer, with the class on the
@@ -85,7 +80,7 @@ const stamp = (tw: string): ReactNode => (
   <div tw="flex items-center justify-center" style={{ width: 600, height: 400 }}>
     <span tw={`text-6xl text-neutral-300 ${tw}`}>DRAFT</span>
   </div>
-);
+)
 
 const HARNESSES: Record<ProbeHarness, (tw: string) => ReactNode> = {
   layout,
@@ -93,73 +88,77 @@ const HARNESSES: Record<ProbeHarness, (tw: string) => ReactNode> = {
   text,
   inline,
   stamp,
-};
+}
 
 async function bytes(element: ReactNode): Promise<Buffer> {
   return Buffer.from(
     await render(element, {
-      size: "letter",
+      size: 'letter',
       margin: 24,
       fonts: [],
-      fontFamilies: ["sans-serif"],
+      fontFamilies: ['sans-serif'],
       stylesheets: [PDF_RESET_STYLESHEET],
-    })
-  );
+    }),
+  )
 }
 
-const baselines = new Map<ProbeHarness, Promise<Buffer>>();
+const baselines = new Map<ProbeHarness, Promise<Buffer>>()
 
 function baseline(harness: ProbeHarness): Promise<Buffer> {
-  const cached = baselines.get(harness);
-  if (cached) return cached;
-  const pending = bytes(HARNESSES[harness](""));
-  baselines.set(harness, pending);
-  return pending;
+  const cached = baselines.get(harness)
+  if (cached) return cached
+  const pending = bytes(HARNESSES[harness](''))
+  baselines.set(harness, pending)
+  return pending
 }
 
-describe("every allow-listed family changes the PDF", () => {
+describe('every allow-listed family changes the PDF', () => {
   it.each(SUPPORTED_CLASS_FAMILIES.map((family) => [family.name, family] as const))(
-    "%s",
+    '%s',
     async (_name, family) => {
       const [base, probed] = await Promise.all([
         baseline(family.harness),
         bytes(HARNESSES[family.harness](family.probe)),
-      ]);
+      ])
       expect(
         probed.equals(base),
-        `"${family.probe}" changed nothing, so the engine does not honour the ${family.name} family`
-      ).toBe(false);
+        `"${family.probe}" changed nothing, so the engine does not honour the ${family.name} family`,
+      ).toBe(false)
     },
-    60_000
-  );
-});
+    60_000,
+  )
+})
 
-describe("every class admitted as an engine default really is one", () => {
-  it.each(INITIAL_VALUE_CLASSES)("%s", async (name) => {
-    expect(isSupportedClass(name), `${name} is not covered by any family`).toBe(true);
-    const [base, probed] = await Promise.all([baseline("layout"), bytes(layout(name))]);
-    expect(
-      probed.equals(base),
-      `"${name}" changed the output, so it is not the value the engine already applies`
-    ).toBe(true);
-  }, 60_000);
-});
+describe('every class admitted as an engine default really is one', () => {
+  it.each(INITIAL_VALUE_CLASSES)(
+    '%s',
+    async (name) => {
+      expect(isSupportedClass(name), `${name} is not covered by any family`).toBe(true)
+      const [base, probed] = await Promise.all([baseline('layout'), bytes(layout(name))])
+      expect(
+        probed.equals(base),
+        `"${name}" changed the output, so it is not the value the engine already applies`,
+      ).toBe(true)
+    },
+    60_000,
+  )
+})
 
-it("no-underline is supported and cancels underline without a visible effect on its own", async () => {
-  expect(isSupportedClass("no-underline")).toBe(true);
+it('no-underline is supported and cancels underline without a visible effect on its own', async () => {
+  expect(isSupportedClass('no-underline')).toBe(true)
   const [base, probed, sensitivityControl] = await Promise.all([
-    bytes(inline("")),
-    bytes(inline("no-underline")),
+    bytes(inline('')),
+    bytes(inline('no-underline')),
     // The harness itself has to be capable of showing a decoration change, or
     // "no-underline changed nothing" proves nothing about no-underline.
-    bytes(inline("underline")),
-  ]);
-  expect(probed.equals(base), '"no-underline" changed a page with no underline to remove').toBe(true);
+    bytes(inline('underline')),
+  ])
+  expect(probed.equals(base), '"no-underline" changed a page with no underline to remove').toBe(true)
   expect(
     sensitivityControl.equals(base),
-    "the inline harness did not register underline either, so it cannot show no-underline's absence of effect"
-  ).toBe(false);
-}, 60_000);
+    "the inline harness did not register underline either, so it cannot show no-underline's absence of effect",
+  ).toBe(false)
+}, 60_000)
 
 /**
  * A run of inline text with a nested span, so vertical-align has a line box to
@@ -174,12 +173,12 @@ it("no-underline is supported and cancels underline without a visible effect on 
 const supersub = (className: string): ReactNode => (
   <div tw="flex flex-col" style={{ width: 300 }}>
     <span>
-      {"Value E=mc"}
-      <span tw={className}>{"2"}</span>
-      {" continues after"}
+      {'Value E=mc'}
+      <span tw={className}>{'2'}</span>
+      {' continues after'}
     </span>
   </div>
-);
+)
 
 /**
  * Re-probes the classes the module doc names as excluded, against the current
@@ -193,58 +192,63 @@ const supersub = (className: string): ReactNode => (
  * classes against the Chromium adapter, which renders every one of them: the
  * engine, not the class, is what is unsupported.
  */
-describe("classes the specification asked to re-probe, still excluded on takumi", () => {
+describe('classes the specification asked to re-probe, still excluded on takumi', () => {
   it.each([
-    ["border-dashed", layout, "border-4"],
-    ["border-dotted", layout, "border-4"],
-  ] as const)("%s stays byte-identical", async (name, harness, control) => {
-    expect(isSupportedClass(name), `${name} should not be covered by any family`).toBe(false);
-    const [base, probed, sensitivityControl] = await Promise.all([
-      bytes(harness("")),
-      bytes(harness(name)),
-      bytes(harness(control)),
-    ]);
-    expect(
-      probed.equals(base),
-      `"${name}" changed the output; takumi-pdf may now honour it — update tailwind.ts and safe-classes.md`
-    ).toBe(true);
-    expect(
-      sensitivityControl.equals(base),
-      `the "${harness.name}" harness did not register "${control}" either, so it cannot show "${name}"'s absence of effect`
-    ).toBe(false);
-  }, 60_000);
+    ['border-dashed', layout, 'border-4'],
+    ['border-dotted', layout, 'border-4'],
+  ] as const)(
+    '%s stays byte-identical',
+    async (name, harness, control) => {
+      expect(isSupportedClass(name), `${name} should not be covered by any family`).toBe(false)
+      const [base, probed, sensitivityControl] = await Promise.all([
+        bytes(harness('')),
+        bytes(harness(name)),
+        bytes(harness(control)),
+      ])
+      expect(
+        probed.equals(base),
+        `"${name}" changed the output; takumi-pdf may now honour it — update tailwind.ts and safe-classes.md`,
+      ).toBe(true)
+      expect(
+        sensitivityControl.equals(base),
+        `the "${harness.name}" harness did not register "${control}" either, so it cannot show "${name}"'s absence of effect`,
+      ).toBe(false)
+    },
+    60_000,
+  )
 
-  it.each(["align-super", "align-sub"] as const)("%s stays byte-identical", async (name) => {
-    expect(isSupportedClass(name), `${name} should not be covered by any family`).toBe(false);
-    const [base, probed, sensitivityControl] = await Promise.all([
-      bytes(supersub("")),
-      bytes(supersub(name)),
-      // `text-2xl` on the same nested span, known to move the bytes: proof
-      // the harness can register a change in the superscript span itself.
-      bytes(supersub("text-2xl")),
-    ]);
-    expect(
-      probed.equals(base),
-      `"${name}" changed the output; takumi-pdf may now honour vertical-align — update tailwind.ts and safe-classes.md`
-    ).toBe(true);
-    expect(
-      sensitivityControl.equals(base),
-      "the supersub harness did not register text-2xl either, so it cannot show vertical-align's absence of effect"
-    ).toBe(false);
-  }, 60_000);
-});
+  it.each(['align-super', 'align-sub'] as const)(
+    '%s stays byte-identical',
+    async (name) => {
+      expect(isSupportedClass(name), `${name} should not be covered by any family`).toBe(false)
+      const [base, probed, sensitivityControl] = await Promise.all([
+        bytes(supersub('')),
+        bytes(supersub(name)),
+        // `text-2xl` on the same nested span, known to move the bytes: proof
+        // the harness can register a change in the superscript span itself.
+        bytes(supersub('text-2xl')),
+      ])
+      expect(
+        probed.equals(base),
+        `"${name}" changed the output; takumi-pdf may now honour vertical-align — update tailwind.ts and safe-classes.md`,
+      ).toBe(true)
+      expect(
+        sensitivityControl.equals(base),
+        "the supersub harness did not register text-2xl either, so it cannot show vertical-align's absence of effect",
+      ).toBe(false)
+    },
+    60_000,
+  )
+})
 
 /**
  * The family probe shows `-rotate-45` changes the page. A stamp turned the
  * other way has to change it differently, or the engine is drawing one fixed
  * turn for any rotation and the class would be a silent loss in one direction.
  */
-describe("rotation, probed as a stamp", () => {
-  it("draws rotate-45 and -rotate-45 as two different pages", async () => {
-    const [clockwise, anticlockwise] = await Promise.all([
-      bytes(stamp("rotate-45")),
-      bytes(stamp("-rotate-45")),
-    ]);
-    expect(clockwise.equals(anticlockwise)).toBe(false);
-  }, 60_000);
-});
+describe('rotation, probed as a stamp', () => {
+  it('draws rotate-45 and -rotate-45 as two different pages', async () => {
+    const [clockwise, anticlockwise] = await Promise.all([bytes(stamp('rotate-45')), bytes(stamp('-rotate-45'))])
+    expect(clockwise.equals(anticlockwise)).toBe(false)
+  }, 60_000)
+})

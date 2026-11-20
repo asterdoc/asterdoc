@@ -43,13 +43,10 @@ export function renderText(options: RenderTextOptions): string {
 function renderTextWithValues(options: RenderTextOptions): string {
   const callerFormatter = options.formatter ?? defaultFormatter
   const formatter = formatterFor(callerFormatter, options.format)
-  const progressive: FieldFormattingOptions | undefined = options.progressive === undefined
-    ? undefined
-    : { progressive: options.progressive }
+  const progressive: FieldFormattingOptions | undefined =
+    options.progressive === undefined ? undefined : { progressive: options.progressive }
   const formattingOptions = options.format ? formatFieldOptions(options.format, progressive) : progressive
-  const data = options.form
-    ? formatFieldData(options.data, options.form, formatter, formattingOptions)
-    : options.data
+  const data = options.form ? formatFieldData(options.data, options.form, formatter, formattingOptions) : options.data
   const { context, resolveData, resolveRaw } = templateData(options.data, data, options.form, options.expressions)
   return renderTemplate(options.template, {
     context,

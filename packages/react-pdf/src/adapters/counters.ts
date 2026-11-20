@@ -1,8 +1,8 @@
-import type { PageCounter } from "@asterdoc/react";
+import type { PageCounter } from '@asterdoc/react'
 export const PAGE_COUNTER_CLASSES: Readonly<Record<PageCounter, string>> = {
-  current: "pageNumber",
-  total: "totalPages",
-};
+  current: 'pageNumber',
+  total: 'totalPages',
+}
 export function isPageCounter(value: string | undefined): value is PageCounter {
-  return value !== undefined && value in PAGE_COUNTER_CLASSES;
+  return value !== undefined && value in PAGE_COUNTER_CLASSES
 }

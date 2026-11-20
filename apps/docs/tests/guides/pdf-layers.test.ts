@@ -39,11 +39,11 @@ describe('PDF Layers Guide', () => {
       }
 
       // W-9 has text fields (name, address, etc.)
-      const textFields = fields.filter(f => f.type === 'text')
+      const textFields = fields.filter((f) => f.type === 'text')
       expect(textFields.length).toBeGreaterThan(0)
 
       // W-9 has checkbox fields (tax classification)
-      const checkboxFields = fields.filter(f => f.type === 'checkbox')
+      const checkboxFields = fields.filter((f) => f.type === 'checkbox')
       expect(checkboxFields.length).toBeGreaterThan(0)
     })
   })
@@ -55,50 +55,59 @@ describe('PDF Layers Guide', () => {
   describe('form with PDF layer and bindings', async () => {
     const resolver = createFsResolver({ root: fixturesRoot })
 
-    const w9Form = await a.form.load({
-      name: 'w9-tax-form',
-      fields: {
-        name: { type: 'text', label: 'Name', required: true },
-        businessName: { type: 'text', label: 'Business Name' },
-        taxClassification: {
-          type: 'enum',
-          label: 'Tax Classification',
-          enum: [{ value: 'individual' }, { value: 'c_corp' }, { value: 's_corp' }, { value: 'partnership' }, { value: 'llc' }],
-          required: true,
+    const w9Form = await a.form.load(
+      {
+        name: 'w9-tax-form',
+        fields: {
+          name: { type: 'text', label: 'Name', required: true },
+          businessName: { type: 'text', label: 'Business Name' },
+          taxClassification: {
+            type: 'enum',
+            label: 'Tax Classification',
+            enum: [
+              { value: 'individual' },
+              { value: 'c_corp' },
+              { value: 's_corp' },
+              { value: 'partnership' },
+              { value: 'llc' },
+            ],
+            required: true,
+          },
+          llcTaxCode: { type: 'text', label: 'LLC Tax Code' },
+          address: { type: 'address', label: 'Address', required: true },
+          ssn: { type: 'text', label: 'SSN' },
+          ein: { type: 'text', label: 'EIN' },
         },
-        llcTaxCode: { type: 'text', label: 'LLC Tax Code' },
-        address: { type: 'address', label: 'Address', required: true },
-        ssn: { type: 'text', label: 'SSN' },
-        ein: { type: 'text', label: 'EIN' },
-      },
-      defaultLayer: 'pdf',
-      layers: {
-        pdf: {
-          kind: 'file',
-          mimeType: 'application/pdf',
-          path: 'pdfs/w9.pdf',
-          bindings: {
-            'topmostSubform[0].Page1[0].f1_01[0]': 'name',
-            'topmostSubform[0].Page1[0].f1_02[0]': 'businessName',
-            'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[0]': 'taxClassification:individual',
-            'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[1]': 'taxClassification:c_corp',
-            'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[2]': 'taxClassification:s_corp',
-            'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[3]': 'taxClassification:partnership',
-            'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[5]': 'taxClassification:llc',
-            'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].f1_03[0]': 'llcTaxCode',
-            'topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_07[0]': 'address.line1',
-            'topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_08[0]': {
-              template: '{{fields.address.locality}}, {{fields.address.region}} {{fields.address.postalCode}}',
+        defaultLayer: 'pdf',
+        layers: {
+          pdf: {
+            kind: 'file',
+            mimeType: 'application/pdf',
+            path: 'pdfs/w9.pdf',
+            bindings: {
+              'topmostSubform[0].Page1[0].f1_01[0]': 'name',
+              'topmostSubform[0].Page1[0].f1_02[0]': 'businessName',
+              'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[0]': 'taxClassification:individual',
+              'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[1]': 'taxClassification:c_corp',
+              'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[2]': 'taxClassification:s_corp',
+              'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[3]': 'taxClassification:partnership',
+              'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].c1_1[5]': 'taxClassification:llc',
+              'topmostSubform[0].Page1[0].Boxes3a-b_ReadOrder[0].f1_03[0]': 'llcTaxCode',
+              'topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_07[0]': 'address.line1',
+              'topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_08[0]': {
+                template: '{{fields.address.locality}}, {{fields.address.region}} {{fields.address.postalCode}}',
+              },
+              'topmostSubform[0].Page1[0].f1_11[0]': 'ssn:1',
+              'topmostSubform[0].Page1[0].f1_12[0]': 'ssn:2',
+              'topmostSubform[0].Page1[0].f1_13[0]': 'ssn:3',
+              'topmostSubform[0].Page1[0].f1_14[0]': 'ein:1',
+              'topmostSubform[0].Page1[0].f1_15[0]': 'ein:2',
             },
-            'topmostSubform[0].Page1[0].f1_11[0]': 'ssn:1',
-            'topmostSubform[0].Page1[0].f1_12[0]': 'ssn:2',
-            'topmostSubform[0].Page1[0].f1_13[0]': 'ssn:3',
-            'topmostSubform[0].Page1[0].f1_14[0]': 'ein:1',
-            'topmostSubform[0].Page1[0].f1_15[0]': 'ein:2',
           },
         },
       },
-    }, { resolver })
+      { resolver },
+    )
 
     test('defines form with PDF layer and bindings', () => {
       expect(w9Form.kind).toBe('form')

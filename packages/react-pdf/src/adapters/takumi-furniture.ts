@@ -36,9 +36,9 @@
  * is refused by name: it would be cut off at the paper's edge on every page.
  */
 
-import type { Node } from "@takumi-rs/helpers";
-import { fromJsx } from "@takumi-rs/helpers/jsx";
-import type { ReactNode } from "react";
+import type { Node } from '@takumi-rs/helpers'
+import { fromJsx } from '@takumi-rs/helpers/jsx'
+import type { ReactNode } from 'react'
 
 import {
   assertFurnitureBandFits,
@@ -47,25 +47,25 @@ import {
   PAGE_COUNTER_ATTRIBUTE,
   type FurnitureBandSlot,
   type PageFurniture,
-} from "@asterdoc/react";
-import type { PdfPageGeometry } from "../adapter";
-import { preparePdfTree, recordOnce } from "../tree";
-import { isPageCounter, PAGE_COUNTER_CLASSES } from "./counters";
+} from '@asterdoc/react'
+import type { PdfPageGeometry } from '../adapter'
+import { preparePdfTree, recordOnce } from '../tree'
+import { isPageCounter, PAGE_COUNTER_CLASSES } from './counters'
 
 /** The class this engine fills with each counter a component marked. */
 
 /** The bands, and everything translating them turned up. */
 export interface TranslatedFurniture {
   /** The top band, without the stamp layer. */
-  header?: BandNode;
+  header?: BandNode
   /** The bottom band. */
-  footer?: BandNode;
+  footer?: BandNode
   /** The stamp's content, which is drawn on a whole-sheet layer once it is measured. */
-  stamp?: Node;
+  stamp?: Node
   /** Classes outside the verified vocabulary, unique and in document order. */
-  unsupportedClasses: string[];
+  unsupportedClasses: string[]
   /** Image `src` values the caller supplied no bytes for. */
-  missingImages: string[];
+  missingImages: string[]
   /**
    * Stylesheets the slots' own markup carried, in the order they were found.
    *
@@ -74,7 +74,7 @@ export interface TranslatedFurniture {
    * would be a band that renders without the rules it was written against and
    * says nothing, so they join the render's stylesheets with the tree's.
    */
-  stylesheets: string[];
+  stylesheets: string[]
 }
 
 /** Nothing declared, nothing to draw. */
@@ -82,14 +82,14 @@ const NO_FURNITURE: TranslatedFurniture = {
   unsupportedClasses: [],
   missingImages: [],
   stylesheets: [],
-};
+}
 
 /** What a slot needs to be resolved and checked the way the document tree is. */
 export interface TranslateFurnitureOptions {
   /** The page both outputs are measured against. */
-  geometry: PdfPageGeometry;
+  geometry: PdfPageGeometry
   /** `src` values the caller supplied bytes for. */
-  imageSources: Iterable<string>;
+  imageSources: Iterable<string>
 }
 
 /**
@@ -101,29 +101,27 @@ export interface TranslateFurnitureOptions {
  * here.
  */
 function withCounterHooks(node: Node): Node {
-  const counter = node.attributes?.[PAGE_COUNTER_ATTRIBUTE];
-  const hooked: Node = isPageCounter(counter)
-    ? { ...node, className: PAGE_COUNTER_CLASSES[counter] }
-    : node;
-  if (hooked.type !== "container" || hooked.children === undefined) return hooked;
-  return { ...hooked, children: hooked.children.map(withCounterHooks) };
+  const counter = node.attributes?.[PAGE_COUNTER_ATTRIBUTE]
+  const hooked: Node = isPageCounter(counter) ? { ...node, className: PAGE_COUNTER_CLASSES[counter] } : node
+  if (hooked.type !== 'container' || hooked.children === undefined) return hooked
+  return { ...hooked, children: hooked.children.map(withCounterHooks) }
 }
 
 /** A node that holds children, which every band is. */
-type BandNode = Extract<Node, { type: "container" }>;
+type BandNode = Extract<Node, { type: 'container' }>
 
 /** One band: the slot's content, indented to the document's own margin. */
 function band(content: Node, geometry: PdfPageGeometry): BandNode {
   return {
-    type: "container",
-    tagName: "div",
+    type: 'container',
+    tagName: 'div',
     style: {
-      position: "relative",
+      position: 'relative',
       paddingLeft: geometry.marginPx,
       paddingRight: geometry.marginPx,
     },
     children: [content],
-  };
+  }
 }
 
 /**
@@ -135,16 +133,16 @@ function band(content: Node, geometry: PdfPageGeometry): BandNode {
  */
 function stampRow(content: Node, geometry: PdfPageGeometry): BandNode {
   return {
-    type: "container",
-    tagName: "div",
+    type: 'container',
+    tagName: 'div',
     style: {
       width: geometry.widthPx,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     children: [content],
-  };
+  }
 }
 
 /**
@@ -156,9 +154,9 @@ function stampRow(content: Node, geometry: PdfPageGeometry): BandNode {
  * row breaks, so the copy grows taller than the stamp only when one is.
  */
 function breakAnywhere(node: Node): Node {
-  const broken = { ...node, style: { ...node.style, textWrapMode: "wrap", overflowWrap: "anywhere" } } as Node;
-  if (broken.type !== "container" || broken.children === undefined) return broken;
-  return { ...broken, children: broken.children.map(breakAnywhere) };
+  const broken = { ...node, style: { ...node.style, textWrapMode: 'wrap', overflowWrap: 'anywhere' } } as Node
+  if (broken.type !== 'container' || broken.children === undefined) return broken
+  return { ...broken, children: broken.children.map(breakAnywhere) }
 }
 
 /**
@@ -169,33 +167,33 @@ function breakAnywhere(node: Node): Node {
  * inside it is centred on the page.
  */
 function stampLayer(content: Node, geometry: PdfPageGeometry): BandNode {
-  const row = stampRow(content, geometry);
+  const row = stampRow(content, geometry)
   return {
     ...row,
     style: {
       ...row.style,
-      position: "absolute",
+      position: 'absolute',
       top: -FURNITURE_EDGE_INSET_PX,
       left: 0,
       height: geometry.heightPx,
     },
-  };
+  }
 }
 
 /** Resolves and checks one slot, collecting what the walk found. */
 async function translateSlot(
   content: ReactNode,
   into: TranslatedFurniture,
-  options: TranslateFurnitureOptions
+  options: TranslateFurnitureOptions,
 ): Promise<Node> {
-  const { node, stylesheets } = await fromJsx(content);
-  for (const sheet of stylesheets) recordOnce(into.stylesheets, sheet);
+  const { node, stylesheets } = await fromJsx(content)
+  for (const sheet of stylesheets) recordOnce(into.stylesheets, sheet)
   const prepared = preparePdfTree(node, {
     imageSources: options.imageSources,
-  });
-  for (const name of prepared.unsupportedClasses) recordOnce(into.unsupportedClasses, name);
-  for (const src of prepared.missingImages) recordOnce(into.missingImages, src);
-  return withCounterHooks(prepared.node);
+  })
+  for (const name of prepared.unsupportedClasses) recordOnce(into.unsupportedClasses, name)
+  for (const src of prepared.missingImages) recordOnce(into.missingImages, src)
+  return withCounterHooks(prepared.node)
 }
 
 /**
@@ -207,35 +205,35 @@ async function translateSlot(
  */
 export async function translateFurniture(
   furniture: PageFurniture | undefined,
-  options: TranslateFurnitureOptions
+  options: TranslateFurnitureOptions,
 ): Promise<TranslatedFurniture> {
-  if (furniture === undefined) return NO_FURNITURE;
+  if (furniture === undefined) return NO_FURNITURE
   const translated: TranslatedFurniture = {
     unsupportedClasses: [],
     missingImages: [],
     stylesheets: [],
-  };
+  }
   if (furniture.header !== undefined) {
-    translated.header = band(await translateSlot(furniture.header, translated, options), options.geometry);
+    translated.header = band(await translateSlot(furniture.header, translated, options), options.geometry)
   }
   if (furniture.footer !== undefined) {
-    translated.footer = band(await translateSlot(furniture.footer, translated, options), options.geometry);
+    translated.footer = band(await translateSlot(furniture.footer, translated, options), options.geometry)
   }
   if (furniture.stamp !== undefined) {
-    translated.stamp = await translateSlot(furniture.stamp, translated, options);
+    translated.stamp = await translateSlot(furniture.stamp, translated, options)
   }
-  return translated;
+  return translated
 }
 
 /** Lays a band out at the page width and answers its height in CSS pixels. */
-export type MeasureBand = (node: Node) => Promise<number>;
+export type MeasureBand = (node: Node) => Promise<number>
 
 /** The bands this render hands the engine. */
 export interface FurnitureBands {
   /** Repeated at the top of every page, and the stamp's layer when there is one. */
-  header?: BandNode;
+  header?: BandNode
   /** Repeated at the bottom of every page. */
-  footer?: BandNode;
+  footer?: BandNode
 }
 
 /**
@@ -251,35 +249,35 @@ export interface FurnitureBands {
 export async function measureFurnitureBands(
   translated: TranslatedFurniture,
   geometry: PdfPageGeometry,
-  measure: MeasureBand
+  measure: MeasureBand,
 ): Promise<FurnitureBands> {
-  const bands: FurnitureBands = {};
+  const bands: FurnitureBands = {}
   const slots: readonly [FurnitureBandSlot, BandNode | undefined][] = [
-    ["header", translated.header],
-    ["footer", translated.footer],
-  ];
+    ['header', translated.header],
+    ['footer', translated.footer],
+  ]
   for (const [slot, node] of slots) {
-    if (node === undefined) continue;
-    assertFurnitureBandFits(slot, Math.ceil(await measure(node)), geometry.marginPx);
-    bands[slot] = node;
+    if (node === undefined) continue
+    assertFurnitureBandFits(slot, Math.ceil(await measure(node)), geometry.marginPx)
+    bands[slot] = node
   }
   if (translated.stamp !== undefined) {
-    const row = stampRow(translated.stamp, geometry);
+    const row = stampRow(translated.stamp, geometry)
     assertFurnitureStampFits(
       { heightPx: await measure(row), brokenHeightPx: await measure(breakAnywhere(row)) },
-      geometry
-    );
+      geometry,
+    )
     bands.header = {
-      type: "container",
-      tagName: "div",
+      type: 'container',
+      tagName: 'div',
       style: {
-        position: "relative",
+        position: 'relative',
         // A column, so the layer is taken out of the flow. Without it, the
         // engine lays the layer out in line with a sibling that is a bare span
         // or an empty box: the stamp lands in the page's top corner and its
         // rotation is dropped. `tests/pdf-stamp.test.tsx` holds it centred.
-        display: "flex",
-        flexDirection: "column",
+        display: 'flex',
+        flexDirection: 'column',
         // The band clips what overflows it, and a band is a line or two tall, so
         // a whole-sheet layer inside one is drawn and then cut away to nothing.
         // The band that carries the stamp is therefore given the height of the
@@ -288,11 +286,8 @@ export async function measureFurnitureBands(
         // margin rather than by a band, so nothing moves.
         height: geometry.heightPx,
       },
-      children: [
-        stampLayer(translated.stamp, geometry),
-        ...(bands.header === undefined ? [] : [bands.header]),
-      ],
-    };
+      children: [stampLayer(translated.stamp, geometry), ...(bands.header === undefined ? [] : [bands.header])],
+    }
   }
-  return bands;
+  return bands
 }

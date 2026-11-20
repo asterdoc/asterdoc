@@ -31,7 +31,9 @@ export function createInitCommand(): Command {
     .option('-y, --yes', 'Non-interactive mode (skip prompts)')
     .option('--name <name>', 'Project title (required in non-interactive mode)')
     .option('--description <desc>', 'Project description')
-    .addOption(new Option('--visibility <visibility>', 'Project visibility (default: private)').choices(['public', 'private']))
+    .addOption(
+      new Option('--visibility <visibility>', 'Project visibility (default: private)').choices(['public', 'private']),
+    )
     .option('--nested', 'Allow creating nested project inside existing project')
     .option('--dry-run', 'Preview without creating files')
     .action(async (directory?: string, options: InitOptions = {}) => {
@@ -157,10 +159,7 @@ export function createInitCommand(): Command {
           if (yes) {
             // Non-interactive mode: error if nested not explicitly allowed
             console.log()
-            console.log(
-              kleur.yellow('⚠️  Found an existing Asterdoc project at:'),
-              kleur.cyan(parentConfig)
-            )
+            console.log(kleur.yellow('⚠️  Found an existing Asterdoc project at:'), kleur.cyan(parentConfig))
             console.log()
             console.log(kleur.gray("You're inside another Asterdoc project."))
             console.log(kleur.gray('To create a nested project, add the --nested flag:'))
@@ -172,10 +171,7 @@ export function createInitCommand(): Command {
           } else {
             // Interactive mode: prompt user
             console.log()
-            console.log(
-              kleur.yellow('⚠️  Found an existing Asterdoc project at:'),
-              kleur.cyan(parentConfig)
-            )
+            console.log(kleur.yellow('⚠️  Found an existing Asterdoc project at:'), kleur.cyan(parentConfig))
             console.log()
             const { confirmNested } = await prompts({
               type: 'confirm',
@@ -217,7 +213,9 @@ export function createInitCommand(): Command {
         })
         const parsedTemplate = ManifestSchema.safeParse(template)
         if (!parsedTemplate.success) {
-          throw new Error(`Invalid project manifest: ${parsedTemplate.error.issues.map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`).join(', ')}`)
+          throw new Error(
+            `Invalid project manifest: ${parsedTemplate.error.issues.map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`).join(', ')}`,
+          )
         }
 
         // Show summary in interactive mode
@@ -241,7 +239,7 @@ export function createInitCommand(): Command {
             await storage.mkdir(storage.joinPath('.asterdoc'), true)
           } catch (error) {
             throw new Error(
-              `Failed to create .asterdoc directory: ${error instanceof Error ? error.message : String(error)}`
+              `Failed to create .asterdoc directory: ${error instanceof Error ? error.message : String(error)}`,
             )
           }
         }
@@ -270,10 +268,7 @@ export function createInitCommand(): Command {
         }
       } catch (error: any) {
         // Handle user cancellation (Ctrl+C)
-        if (
-          error.message?.includes('force closed') ||
-          error.message?.includes('User force closed')
-        ) {
+        if (error.message?.includes('force closed') || error.message?.includes('User force closed')) {
           console.log()
           console.log(kleur.yellow('Cancelled. Nothing was created.'))
           console.log()

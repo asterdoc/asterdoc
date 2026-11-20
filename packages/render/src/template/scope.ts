@@ -45,14 +45,7 @@ import {
 } from './format-modifiers'
 import type { FormatModifiers } from './markers'
 import { frameFor, referenceSegments } from './paths'
-import {
-  contextTarget,
-  declaredTarget,
-  pathContexts,
-  printedBranches,
-  syntacticKind,
-  type RowContext,
-} from './targets'
+import { contextTarget, declaredTarget, pathContexts, printedBranches, syntacticKind, type RowContext } from './targets'
 import type { DeclaredValue, TemplateValueResolver } from './values'
 
 export { frameFor, referenceSegments } from './paths'
@@ -61,9 +54,30 @@ const DEFAULT_REGISTRY = buildRegistry()
 
 /** Loop-only functions, available to expressions inside a loop and nowhere else. */
 export const LOOP_FUNCTIONS: readonly FnSignature[] = [
-  { name: 'index', category: 'collection', params: [{ name: 'row', type: T.unknown }], returns: { kind: 'fixed', type: T.number }, hostInjected: true, deterministic: true },
-  { name: 'first', category: 'collection', params: [{ name: 'row', type: T.unknown }], returns: { kind: 'fixed', type: T.boolean }, hostInjected: true, deterministic: true },
-  { name: 'last', category: 'collection', params: [{ name: 'row', type: T.unknown }], returns: { kind: 'fixed', type: T.boolean }, hostInjected: true, deterministic: true },
+  {
+    name: 'index',
+    category: 'collection',
+    params: [{ name: 'row', type: T.unknown }],
+    returns: { kind: 'fixed', type: T.number },
+    hostInjected: true,
+    deterministic: true,
+  },
+  {
+    name: 'first',
+    category: 'collection',
+    params: [{ name: 'row', type: T.unknown }],
+    returns: { kind: 'fixed', type: T.boolean },
+    hostInjected: true,
+    deterministic: true,
+  },
+  {
+    name: 'last',
+    category: 'collection',
+    params: [{ name: 'row', type: T.unknown }],
+    returns: { kind: 'fixed', type: T.boolean },
+    hostInjected: true,
+    deterministic: true,
+  },
 ]
 
 export const LOOP_FUNCTION_NAMES: ReadonlySet<string> = new Set(LOOP_FUNCTIONS.map((signature) => signature.name))
@@ -125,14 +139,17 @@ export interface TemplateEnvironment {
 
 function runtimeTarget(value: Value, node: Expr, registry: Registry | undefined): ModifierTarget {
   switch (value.kind) {
-    case 'array': return { kind: 'list' }
+    case 'array':
+      return { kind: 'list' }
     case 'object': {
       const amount = value.value.get('amount')
       const currency = value.value.get('currency')
       return { kind: amount?.kind === 'number' && currency?.kind === 'string' ? 'money' : 'object' }
     }
-    case 'string': return { kind: stringReturnKind(node, registry) ?? 'string' }
-    default: return { kind: value.kind }
+    case 'string':
+      return { kind: stringReturnKind(node, registry) ?? 'string' }
+    default:
+      return { kind: value.kind }
   }
 }
 
@@ -146,18 +163,29 @@ const CASE_KEEPING_KINDS = new Set(['email', 'uri', 'uuid'])
 
 const VALUE_KINDS = new Set(['number', 'date', 'datetime', 'money', 'boolean'])
 
-function formatDeclared(formatter: Formatter, declared: DeclaredValue, raw: unknown, options: FieldFormattingOptions, owner?: unknown): unknown {
+function formatDeclared(
+  formatter: Formatter,
+  declared: DeclaredValue,
+  raw: unknown,
+  options: FieldFormattingOptions,
+  owner?: unknown,
+): unknown {
   if (declared.source === 'member' && declared.owner.kind === 'address') {
     const text = formatAddressMember(formatter, owner, declared.owner.path, declared.member, options)
     if (text !== undefined) return text
   }
   switch (declared.source) {
-    case 'field': return formatFieldValue(formatter, declared.field, raw, declared.path, options)
-    case 'definition': return formatDefinitionValue(formatter, declared.kind, raw, declared.path, options)
-    case 'party': return formatPartyValue(formatter, declared.party.partyType, raw, declared.path, options)
-    case 'annex': return formatAttachmentValue(formatter, raw, declared.path, options)
+    case 'field':
+      return formatFieldValue(formatter, declared.field, raw, declared.path, options)
+    case 'definition':
+      return formatDefinitionValue(formatter, declared.kind, raw, declared.path, options)
+    case 'party':
+      return formatPartyValue(formatter, declared.party.partyType, raw, declared.path, options)
+    case 'annex':
+      return formatAttachmentValue(formatter, raw, declared.path, options)
     case 'member':
-      if (VALUE_KINDS.has(declared.kind)) return formatDefinitionValue(formatter, declared.kind, raw, declared.path, options)
+      if (VALUE_KINDS.has(declared.kind))
+        return formatDefinitionValue(formatter, declared.kind, raw, declared.path, options)
       return typeof raw === 'string' && options.case === 'upper' ? raw.toLocaleUpperCase(formatter.locale) : raw
   }
 }
@@ -175,7 +203,8 @@ const blocked = new Set(['__proto__', 'constructor', 'prototype'])
 export function dataPath(value: unknown, segments: readonly string[]): unknown {
   let current = value
   for (const [index, segment] of segments.entries()) {
-    if (!(current instanceof FormattedFieldValue && Object.hasOwn(current, segment))) current = unwrapFormattedValue(current)
+    if (!(current instanceof FormattedFieldValue && Object.hasOwn(current, segment)))
+      current = unwrapFormattedValue(current)
     if (blocked.has(segment) || current === null || current === undefined) return undefined
     if (typeof current !== 'object') return undefined
     current = (current as Record<string, unknown>)[segment]
@@ -187,12 +216,17 @@ export function dataPath(value: unknown, segments: readonly string[]): unknown {
 /** Plain JavaScript for an expression value, for directives that read records. */
 export function fromValue(value: Value): unknown {
   switch (value.kind) {
-    case 'number': return value.value.toNumber()
+    case 'number':
+      return value.value.toNumber()
     case 'string':
-    case 'boolean': return value.value
-    case 'null': return null
-    case 'array': return value.value.map(fromValue)
-    case 'object': return Object.fromEntries([...value.value].map(([key, member]) => [key, fromValue(member)]))
+    case 'boolean':
+      return value.value
+    case 'null':
+      return null
+    case 'array':
+      return value.value.map(fromValue)
+    case 'object':
+      return Object.fromEntries([...value.value].map(([key, member]) => [key, fromValue(member)]))
   }
 }
 
@@ -222,11 +256,13 @@ export class TemplateScope {
 
   context(): EvaluationContext {
     if (this.frames.length === 0) return this.root
-    const rowFunction = (answer: (frame: Frame) => Value): HostFunction => (args) => {
-      const frame = this.frames.find((candidate) => candidate.value === args[0])
-      if (!frame) throw new EvaluationError('type-error', 'index, first, and last take a loop row, such as item')
-      return answer(frame)
-    }
+    const rowFunction =
+      (answer: (frame: Frame) => Value): HostFunction =>
+      (args) => {
+        const frame = this.frames.find((candidate) => candidate.value === args[0])
+        if (!frame) throw new EvaluationError('type-error', 'index, first, and last take a loop row, such as item')
+        return answer(frame)
+      }
     const rowVisible = this.root.rowVisible
     return {
       lookup: (name) => this.frameFor(name)?.value ?? this.root.lookup(name),
@@ -238,13 +274,15 @@ export class TemplateScope {
         first: rowFunction((frame) => Values.boolean(frame.index === 0)),
         last: rowFunction((frame) => Values.boolean(frame.index === frame.count - 1)),
       },
-      rowVisible: rowVisible && ((listPath, indices) => {
-        const [head, ...rest] = listPath.split('.')
-        const frame = head ? this.frameFor(head) : undefined
-        if (!frame) return rowVisible(listPath, indices)
-        if (!frame.origin) return true
-        return rowVisible([frame.origin.listPath, ...rest].join('.'), [...frame.origin.indices, ...indices])
-      }),
+      rowVisible:
+        rowVisible &&
+        ((listPath, indices) => {
+          const [head, ...rest] = listPath.split('.')
+          const frame = head ? this.frameFor(head) : undefined
+          if (!frame) return rowVisible(listPath, indices)
+          if (!frame.origin) return true
+          return rowVisible([frame.origin.listPath, ...rest].join('.'), [...frame.origin.indices, ...indices])
+        }),
     }
   }
 
@@ -261,7 +299,11 @@ export class TemplateScope {
   /** The branch of a conditional or `coalesce` that prints, or undefined when every `coalesce` argument is missing. */
   chosenBranch(node: Expr, source: string, position: TemplatePosition): Expr | undefined {
     if (node.kind === 'Conditional') {
-      return this.chosenBranch(truthy(this.evaluate(node.test, source, position)) ? node.consequent : node.alternate, source, position)
+      return this.chosenBranch(
+        truthy(this.evaluate(node.test, source, position)) ? node.consequent : node.alternate,
+        source,
+        position,
+      )
     }
     if (node.kind === 'Call' && node.callee === 'coalesce') {
       for (const arg of node.args) {
@@ -340,17 +382,29 @@ export class TemplateScope {
     if (this.environment.format?.case !== 'upper') return text
     const context = pathContexts(node, this.frames, true)?.[0]
     const declared = context && 'path' in context ? this.environment.values?.describe(context.path) : undefined
-    return declared && CASE_KEEPING_KINDS.has(declared.kind) ? text : text.toLocaleUpperCase(this.environment.formatter.locale)
+    return declared && CASE_KEEPING_KINDS.has(declared.kind)
+      ? text
+      : text.toLocaleUpperCase(this.environment.formatter.locale)
   }
 
   private presentModified(node: Expr, source: string, position: TemplatePosition, modifiers: FormatModifiers): string {
     const chosenNode = this.chosenBranch(node, source, position)
     const chosen = chosenNode ? this.chosenValue(chosenNode, source, position) : undefined
-    const targets = printedBranches(node).flatMap((branch) => branch === chosenNode
-      ? this.possibleTargets(branch).map((target) => target ?? chosen?.target)
-      : this.possibleTargets(branch))
+    const targets = printedBranches(node).flatMap((branch) =>
+      branch === chosenNode
+        ? this.possibleTargets(branch).map((target) => target ?? chosen?.target)
+        : this.possibleTargets(branch),
+    )
     const fail = (problem: ModifierProblem): never => {
-      throw new TemplateError({ code: 'format-modifier', message: problem.message, expression: modifiers.text, position: problem.entry.position }, this.environment.layer)
+      throw new TemplateError(
+        {
+          code: 'format-modifier',
+          message: problem.message,
+          expression: modifiers.text,
+          position: problem.entry.position,
+        },
+        this.environment.layer,
+      )
     }
     const problem = inapplicableModifier(modifiers.entries, targets)
     if (problem) fail(problem)
@@ -364,35 +418,63 @@ export class TemplateScope {
     const placeholderCase = applied.entries.some((entry) => entry.key === 'case')
     if (placeholderCase) delete options.case
     const part = applied.entries.find((entry) => entry.key === PART_MODIFIER)?.value as ValuePart | undefined
-    const printed = part !== undefined
-      ? this.presentPart(formatter, chosen, part, source, options)
-      : this.printModified(chosenNode, chosen, source, position, formatter, options)
+    const printed =
+      part !== undefined
+        ? this.presentPart(formatter, chosen, part, source, options)
+        : this.printModified(chosenNode, chosen, source, position, formatter, options)
     return placeholderCase && effective?.case === 'upper' ? printed.toLocaleUpperCase(formatter.locale) : printed
   }
 
-  private printModified(chosenNode: Expr, chosen: ChosenValue, source: string, position: TemplatePosition, formatter: Formatter, options: FieldFormattingOptions): string {
+  private printModified(
+    chosenNode: Expr,
+    chosen: ChosenValue,
+    source: string,
+    position: TemplatePosition,
+    formatter: Formatter,
+    options: FieldFormattingOptions,
+  ): string {
     const modified = { path: source, options }
     if (chosen.declared) {
-      const formatted = formatDeclared(formatter, chosen.declared, this.environment.resolveRaw(chosen.path!), options, chosen.target?.owner?.value)
+      const formatted = formatDeclared(
+        formatter,
+        chosen.declared,
+        this.environment.resolveRaw(chosen.path!),
+        options,
+        chosen.target?.owner?.value,
+      )
       if (formatted === null || formatted === undefined) return ''
       if (!isPlainRecord(formatted) && !Array.isArray(formatted)) return String(formatted)
       return this.formatValue(this.evaluate(chosenNode, source, position), chosenNode, formatter, modified)
     }
     const value = chosen.value!
-    if (value.kind !== 'null' && VALUE_KINDS.has(chosen.target!.kind) && chosen.target!.kind !== runtimeTarget(value, chosenNode, this.root.registry).kind) {
+    if (
+      value.kind !== 'null' &&
+      VALUE_KINDS.has(chosen.target!.kind) &&
+      chosen.target!.kind !== runtimeTarget(value, chosenNode, this.root.registry).kind
+    ) {
       return String(formatDefinitionValue(formatter, chosen.target!.kind, fromValue(value), source, options))
     }
     return this.formatValue(value, chosenNode, formatter, modified)
   }
 
   /** The digits a `part` modifier prints, read from the raw value; a missing declared value prints as the artifact prints it missing. */
-  private presentPart(formatter: Formatter, chosen: ChosenValue, part: ValuePart, source: string, options: FieldFormattingOptions): string {
+  private presentPart(
+    formatter: Formatter,
+    chosen: ChosenValue,
+    part: ValuePart,
+    source: string,
+    options: FieldFormattingOptions,
+  ): string {
     const raw = chosen.declared ? this.environment.resolveRaw(chosen.path!) : fromValue(chosen.value!)
     if ((raw === null || raw === undefined) && chosen.declared) {
       const missing = formatDeclared(formatter, chosen.declared, raw, options)
       return missing === null || missing === undefined ? '' : String(missing)
     }
-    return printValuePart(formatter, chosen.target!.kind, raw, part, chosen.declared?.path ?? source, { ...(options.phone && { phone: options.phone }) }) ?? ''
+    return (
+      printValuePart(formatter, chosen.target!.kind, raw, part, chosen.declared?.path ?? source, {
+        ...(options.phone && { phone: options.phone }),
+      }) ?? ''
+    )
   }
 
   private chosenValue(node: Expr, source: string, position: TemplatePosition): ChosenValue {
@@ -417,19 +499,29 @@ export class TemplateScope {
     return [kind === undefined ? undefined : { kind }]
   }
 
-  private formatValue(value: Value, node: Expr, formatter = this.environment.formatter, modified?: { path: string; options: FieldFormattingOptions }): string {
+  private formatValue(
+    value: Value,
+    node: Expr,
+    formatter = this.environment.formatter,
+    modified?: { path: string; options: FieldFormattingOptions },
+  ): string {
     switch (value.kind) {
-      case 'null': return ''
-      case 'boolean': return formatter.formatBoolean(value.value, modified?.options.boolean)
-      case 'number': return formatter.formatNumber(value.value.toNumber())
+      case 'null':
+        return ''
+      case 'boolean':
+        return formatter.formatBoolean(value.value, modified?.options.boolean)
+      case 'number':
+        return formatter.formatNumber(value.value.toNumber())
       case 'string': {
         const returns = stringReturnKind(node, this.root.registry)
-        if (returns && modified) return String(formatDefinitionValue(formatter, returns, value.value, modified.path, modified.options))
+        if (returns && modified)
+          return String(formatDefinitionValue(formatter, returns, value.value, modified.path, modified.options))
         if (returns === 'date') return formatter.formatDate(value.value)
         if (returns === 'datetime') return formatter.formatDatetime(value.value)
         return value.value
       }
-      case 'array': return value.value.map((element) => this.formatValue(element, node, formatter, modified)).join(', ')
+      case 'array':
+        return value.value.map((element) => this.formatValue(element, node, formatter, modified)).join(', ')
       case 'object': {
         const amount = value.value.get('amount')
         const currency = value.value.get('currency')

@@ -9,18 +9,38 @@ const text = { key: 'body', type: 'text', mimeType: 'text/plain', content: 'Hell
 
 describe('FormData renders and a fields value must be a record', () => {
   it('renders FormData', () => {
-    expect(textRenderer().render({ kind: 'form', template: text, data: { fields: { name: 'Ada' } } } as never)).toBe('Hello Ada')
+    expect(textRenderer().render({ kind: 'form', template: text, data: { fields: { name: 'Ada' } } } as never)).toBe(
+      'Hello Ada',
+    )
   })
 
   it.each([
     ['text', () => textRenderer().render({ kind: 'form', template: text, data: { name: 'Ada' } } as never)],
-    ['docx', () => docxRenderer().render({ kind: 'form', template: { key: 'body', type: 'docx', content: new Uint8Array() }, data: { name: 'Ada' } } as never)],
-    ['pdf', () => pdfRenderer().render({ kind: 'form', template: { key: 'body', type: 'pdf', content: new Uint8Array() }, data: { name: 'Ada' } } as never)],
+    [
+      'docx',
+      () =>
+        docxRenderer().render({
+          kind: 'form',
+          template: { key: 'body', type: 'docx', content: new Uint8Array() },
+          data: { name: 'Ada' },
+        } as never),
+    ],
+    [
+      'pdf',
+      () =>
+        pdfRenderer().render({
+          kind: 'form',
+          template: { key: 'body', type: 'pdf', content: new Uint8Array() },
+          data: { name: 'Ada' },
+        } as never),
+    ],
   ])('the %s renderer rejects data without a fields record', (_, render) => {
     expect(render).toThrow(/`fields` record/)
   })
 
   it('rejects a fields value that is not a record', () => {
-    expect(() => textRenderer().render({ kind: 'form', template: text, data: { fields: ['Ada'] } } as never)).toThrow(TypeError)
+    expect(() => textRenderer().render({ kind: 'form', template: text, data: { fields: ['Ada'] } } as never)).toThrow(
+      TypeError,
+    )
   })
 })

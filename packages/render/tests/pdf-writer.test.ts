@@ -15,15 +15,25 @@ const latin1 = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
 const lastTrailer = (bytes: Uint8Array) => latin1(bytes).slice(latin1(bytes).lastIndexOf('trailer'))
 
 const appearance = new TextEncoder().encode('BT /Helv 10 Tf 2 4 Td (Ada) Tj ET')
-const form = assemblePdf([
-  { id: 1, body: '<< /Type /Catalog /Pages 2 0 R /AcroForm 5 0 R >>' },
-  { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
-  { id: 3, body: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [4 0 R] >>' },
-  { id: 4, body: '<< /FT /Tx /T (name) /Subtype /Widget /Rect [20 20 120 40] /P 3 0 R /V (Ada) /AP << /N 6 0 R >> >>' },
-  { id: 5, body: '<< /Fields [4 0 R] /DA (/Helv 0 Tf 0 g) >>' },
-  { id: 6, body: `<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Length ${appearance.length} >>\nstream\n`, stream: appearance },
-  { id: 7, body: '<< /Title (Kept title) >>' },
-], ' /Info 7 0 R /ID [<0123456789abcdef> <fedcba9876543210>]')
+const form = assemblePdf(
+  [
+    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R /AcroForm 5 0 R >>' },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+    { id: 3, body: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [4 0 R] >>' },
+    {
+      id: 4,
+      body: '<< /FT /Tx /T (name) /Subtype /Widget /Rect [20 20 120 40] /P 3 0 R /V (Ada) /AP << /N 6 0 R >> >>',
+    },
+    { id: 5, body: '<< /Fields [4 0 R] /DA (/Helv 0 Tf 0 g) >>' },
+    {
+      id: 6,
+      body: `<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Length ${appearance.length} >>\nstream\n`,
+      stream: appearance,
+    },
+    { id: 7, body: '<< /Title (Kept title) >>' },
+  ],
+  ' /Info 7 0 R /ID [<0123456789abcdef> <fedcba9876543210>]',
+)
 
 describe('incremental saves', () => {
   it.each([
@@ -56,10 +66,12 @@ describe('incremental saves', () => {
   it('numbers new objects past every entry the previous section counted', async () => {
     // Free entries at the end of the table still count toward /Size; reusing
     // their numbers would collide with objects a reader believes deleted.
-    const text = latin1(assemblePdf([
-      { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
-      { id: 2, body: '<< /Type /Pages /Kids [] /Count 0 >>' },
-    ])).replace('/Size 3', '/Size 9')
+    const text = latin1(
+      assemblePdf([
+        { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+        { id: 2, body: '<< /Type /Pages /Kids [] /Count 0 >>' },
+      ]),
+    ).replace('/Size 3', '/Size 9')
     const model = await PdfModel.load(new TextEncoder().encode(text))
     expect(model.addObject(null).object).toBe(9)
     expect(lastTrailer(model.save())).toMatch(/\/Size 10 /)
@@ -68,13 +80,16 @@ describe('incremental saves', () => {
 
 describe('whole rewrites', () => {
   it('keeps /Info and /ID, drops objects nothing reaches, and writes one revision', async () => {
-    const withOrphan = assemblePdf([
-      { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
-      { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
-      { id: 3, body: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>' },
-      { id: 4, body: '<< /Orphan (left behind) >>' },
-      { id: 5, body: '<< /Title (Kept title) >>' },
-    ], ' /Info 5 0 R /ID [<0123456789abcdef> <fedcba9876543210>]')
+    const withOrphan = assemblePdf(
+      [
+        { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+        { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+        { id: 3, body: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>' },
+        { id: 4, body: '<< /Orphan (left behind) >>' },
+        { id: 5, body: '<< /Title (Kept title) >>' },
+      ],
+      ' /Info 5 0 R /ID [<0123456789abcdef> <fedcba9876543210>]',
+    )
     const model = await PdfModel.load(withOrphan)
     const output = model.rewrite()
     const text = latin1(output)
@@ -91,10 +106,16 @@ describe('whole rewrites', () => {
   })
 
   it('records each object at the generation it carries', async () => {
-    const pdf = new TextEncoder().encode(latin1(assemblePdf([
-      { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
-      { id: 2, body: '<< /Type /Pages /Kids [] /Count 0 >>' },
-    ])).replace('2 0 obj', '2 3 obj').replace('/Pages 2 0 R', '/Pages 2 3 R'))
+    const pdf = new TextEncoder().encode(
+      latin1(
+        assemblePdf([
+          { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+          { id: 2, body: '<< /Type /Pages /Kids [] /Count 0 >>' },
+        ]),
+      )
+        .replace('2 0 obj', '2 3 obj')
+        .replace('/Pages 2 0 R', '/Pages 2 3 R'),
+    )
     const output = (await PdfModel.load(pdf)).rewrite()
     const xref = latin1(output).slice(latin1(output).indexOf('xref'))
     expect(xref).toMatch(/\d{10} 00003 n /)

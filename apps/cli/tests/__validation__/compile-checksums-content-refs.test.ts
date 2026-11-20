@@ -13,6 +13,8 @@ describe('compile checksums content refs', () => {
       const artifact = JSON.parse(await readFile(path.join(root, 'out/w9/1.0.0/w9.json'), 'utf8'))
       const bytes = await readFile(path.join(root, 'forms/instr.md'))
       expect(artifact.instructions.checksum).toBe(`sha256:${createHash('sha256').update(bytes).digest('hex')}`)
-    } finally { await rm(root, { recursive: true, force: true }) }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })

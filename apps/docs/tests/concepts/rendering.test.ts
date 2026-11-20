@@ -57,14 +57,9 @@ Total: {{fields.total}}
         tenant: { type: 'text' },
       })
       .layers({
-        pdf: a
-          .layer()
-          .file()
-          .mimeType('application/pdf')
-          .path('templates/lease.pdf')
-          .bindings({
-            PDFFieldName: 'formFieldName',
-          }),
+        pdf: a.layer().file().mimeType('application/pdf').path('templates/lease.pdf').bindings({
+          PDFFieldName: 'formFieldName',
+        }),
       })
       .build()
 
@@ -89,11 +84,7 @@ Total: {{fields.total}}
       })
       .defaultLayer('markdown')
       .layers({
-        markdown: a
-          .layer()
-          .inline()
-          .mimeType('text/markdown')
-          .text('Hello {{fields.name}}'),
+        markdown: a.layer().inline().mimeType('text/markdown').text('Hello {{fields.name}}'),
       })
       .build()
 

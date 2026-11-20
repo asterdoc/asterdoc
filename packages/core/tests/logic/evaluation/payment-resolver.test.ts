@@ -105,9 +105,7 @@ describe('resolvePartyPayment', () => {
 
     // total is missing from the filled data → the amount is unresolvable. A
     // payment must never be created with a silently-coerced amount.
-    expect(() =>
-      resolvePartyPayment(form, payment, { fields: { currencyCode: 'USD' } })
-    ).toThrow(/amount/i)
+    expect(() => resolvePartyPayment(form, payment, { fields: { currencyCode: 'USD' } })).toThrow(/amount/i)
   })
 
   test('throws when a variable currency does not resolve to an ISO 4217 code', () => {
@@ -122,7 +120,7 @@ describe('resolvePartyPayment', () => {
     expect(() =>
       resolvePartyPayment(form, payment, {
         fields: { total: 100, currencyCode: 'dollars' },
-      })
+      }),
     ).toThrow(/currency/i)
   })
 })

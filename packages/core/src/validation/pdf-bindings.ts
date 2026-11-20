@@ -14,8 +14,25 @@ import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { isPdfMimeType } from '@asterdoc/schemas'
 import type { BindingValue, Form } from '@asterdoc/types'
 import { parseMask } from '@asterdoc/format'
-import { bindingFormatProblem, bindingPartProblem, fieldDefinition, layerPrintProblems, parseBinding, PdfBindingSyntaxError, resolveLayerBindings, splitPartIndex, type ParsedPdfBinding } from '@asterdoc/render'
-import { ArtifactFieldFormatError, checkTextTemplate, formValueResolver, validateFieldBindings, type TemplateCheckOptions, type TemplateDiagnostic } from '@asterdoc/render/text'
+import {
+  bindingFormatProblem,
+  bindingPartProblem,
+  fieldDefinition,
+  layerPrintProblems,
+  parseBinding,
+  PdfBindingSyntaxError,
+  resolveLayerBindings,
+  splitPartIndex,
+  type ParsedPdfBinding,
+} from '@asterdoc/render'
+import {
+  ArtifactFieldFormatError,
+  checkTextTemplate,
+  formValueResolver,
+  validateFieldBindings,
+  type TemplateCheckOptions,
+  type TemplateDiagnostic,
+} from '@asterdoc/render/text'
 import type { TypeEnv } from '@asterdoc/expr'
 import { buildTemplateTypeEnvironment, type TemplateArtifact } from '@/logic/design-time/validation/validate-templates'
 
@@ -27,7 +44,7 @@ interface TemplateChecks {
 function templateChecks(form: Form): TemplateChecks {
   let env: TypeEnv | undefined
   return {
-    env: () => env ??= buildTemplateTypeEnvironment(form as unknown as TemplateArtifact),
+    env: () => (env ??= buildTemplateTypeEnvironment(form as unknown as TemplateArtifact)),
     options: { values: formValueResolver(form) },
   }
 }
@@ -46,7 +63,10 @@ function bindingProblems(form: Form, bindingKey: string, value: BindingValue, ch
     if (!(error instanceof PdfBindingSyntaxError)) throw error
     return [error.message.replace(/\.$/, '')]
   }
-  if (parsed.template) return checkTextTemplate(parsed.template.source, checks.env(), checks.options).filter((diagnostic) => diagnostic.code !== 'print').map(templateProblem)
+  if (parsed.template)
+    return checkTextTemplate(parsed.template.source, checks.env(), checks.options)
+      .filter((diagnostic) => diagnostic.code !== 'print')
+      .map(templateProblem)
   for (const { source } of parsed.parts) {
     try {
       validateFieldBindings(form, { [bindingKey]: source })
@@ -57,13 +77,16 @@ function bindingProblems(form: Form, bindingKey: string, value: BindingValue, ch
     }
   }
   const problem = bindingFormatProblem(form, parsed) ?? bindingPartProblem(form, parsed)
-  const found = problem ? `Binding ${JSON.stringify(parsed.path)} ${problem}` : maskGroupProblem(form, parsed) ?? defOptionProblem(form, parsed)
+  const found = problem
+    ? `Binding ${JSON.stringify(parsed.path)} ${problem}`
+    : (maskGroupProblem(form, parsed) ?? defOptionProblem(form, parsed))
   return found ? [found] : []
 }
 
 function defOptionProblem(form: Form, parsed: ParsedPdfBinding): string | undefined {
   for (const part of parsed.parts) {
-    if (part.qualifier === undefined || splitPartIndex(part.qualifier) !== undefined || !part.path.startsWith('defs.')) continue
+    if (part.qualifier === undefined || splitPartIndex(part.qualifier) !== undefined || !part.path.startsWith('defs.'))
+      continue
     const name = part.path.slice('defs.'.length)
     if (form.defs?.[name]?.type === 'boolean') continue
     return `Binding ${JSON.stringify(parsed.path)} tests the option ${JSON.stringify(part.qualifier)} of the computed value ${part.path}, and a box bound so never prints: only an enum or multiselect field has options. Bind the box to a boolean def instead, such as { "type": "boolean", "value": "<the expression of ${name}> == '${part.qualifier}'" }`
@@ -77,7 +100,8 @@ function maskGroupProblem(form: Form, parsed: ParsedPdfBinding): string | undefi
     const field = index === undefined ? undefined : fieldDefinition(form, part.path)
     if (index === undefined || field?.type !== 'text' || field.mask === undefined) continue
     const groups = parseMask(field.mask).groups.length
-    if (index >= groups) return `"${part.source}:${part.qualifier}" names group ${index + 1}, but the mask ${field.mask} has ${groups} group${groups === 1 ? '' : 's'}`
+    if (index >= groups)
+      return `"${part.source}:${part.qualifier}" names group ${index + 1}, but the mask ${field.mask} has ${groups} group${groups === 1 ? '' : 's'}`
   }
   return undefined
 }
@@ -100,7 +124,10 @@ export function validatePdfBindingPaths(form: Form): StandardSchemaV1.Issue[] {
         ? ` The key "${bindingKey}" is a field of this artifact: bindings map AcroForm field names (keys) to Asterdoc paths (values).`
         : ''
       for (const problem of bindingProblems(form, bindingKey, value, checks)) {
-        issues.push({ message: `Layer "${layerKey}", binding "${bindingKey}": ${problem}.${inverted}`, path: ['layers', layerKey, 'bindings', bindingKey] })
+        issues.push({
+          message: `Layer "${layerKey}", binding "${bindingKey}": ${problem}.${inverted}`,
+          path: ['layers', layerKey, 'bindings', bindingKey],
+        })
       }
     }
   }
@@ -127,10 +154,21 @@ function validatePdfLayerPrints(form: Form): StandardSchemaV1.Issue[] {
     }
     const reused = layer.bindings ? undefined : layer.bindingsFrom
     for (const { binding, rows, problem } of layerPrintProblems(form, bindings, layer.format)) {
-      const where = binding !== undefined ? `, binding "${binding}"${reused ? ` (from layer "${reused}")` : ''}` : rows ? '' : ', fields filled by id'
+      const where =
+        binding !== undefined
+          ? `, binding "${binding}"${reused ? ` (from layer "${reused}")` : ''}`
+          : rows
+            ? ''
+            : ', fields filled by id'
       issues.push({
         message: `Layer "${layerKey}"${where}: ${problem}.`,
-        path: reused ? ['layers', layerKey, 'bindingsFrom'] : binding !== undefined ? ['layers', layerKey, 'bindings', binding] : rows ? ['layers', layerKey, 'bindings'] : ['layers', layerKey, 'format'],
+        path: reused
+          ? ['layers', layerKey, 'bindingsFrom']
+          : binding !== undefined
+            ? ['layers', layerKey, 'bindings', binding]
+            : rows
+              ? ['layers', layerKey, 'bindings']
+              : ['layers', layerKey, 'format'],
       })
     }
   }

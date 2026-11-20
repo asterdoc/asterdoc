@@ -70,10 +70,7 @@ describe('telling a component from an artifact', () => {
     // The CLI ships on its own and cannot import the registry manifest, so the
     // item list is repeated here. This is what keeps the copy honest: it reads
     // the index the docs site serves and fails when the two drift.
-    const indexPath = join(
-      __dirname,
-      '../../../../apps/docs/public/r/registry.json',
-    )
+    const indexPath = join(__dirname, '../../../../apps/docs/public/r/registry.json')
     const index = JSON.parse(await fs.readFile(indexPath, 'utf8')) as {
       name: string
       items: { name: string }[]

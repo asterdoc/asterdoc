@@ -1,20 +1,11 @@
 import { LocalFileSystem } from './local-fs.js'
 import { GlobalConfigSchema, ManifestSchema, SCHEMA_BASE, type GlobalConfig } from '@asterdoc/schemas'
 
-import type {
-  ProjectManifest,
-  RegistryEntry,
-  OutputFormat,
-  CacheConfig,
-  RegistryCacheConfig,
-} from '../types.js'
+import type { ProjectManifest, RegistryEntry, OutputFormat, CacheConfig, RegistryCacheConfig } from '../types.js'
 import { DEFAULT_CACHE_TTL, defaultCacheDir } from './cache.js'
 import { userHomeDir } from './home.js'
 import path from 'node:path'
-import {
-  DEFAULT_ALLOWED_CONTENT_TYPES,
-  isBlockedContentType,
-} from './constants.js'
+import { DEFAULT_ALLOWED_CONTENT_TYPES, isBlockedContentType } from './constants.js'
 import { PROJECT_REQUIRED_MESSAGE } from './user-copy.js'
 
 // Default paths (relative to the home directory)
@@ -174,9 +165,7 @@ export class ConfigManager {
     try {
       data = JSON.parse(content)
     } catch (error) {
-      throw new Error(
-        `Invalid JSON in ${configPath}: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      throw new Error(`Invalid JSON in ${configPath}: ${error instanceof Error ? error.message : String(error)}`)
     }
 
     const result = GlobalConfigSchema.safeParse(data)
@@ -237,9 +226,7 @@ export class ConfigManager {
     try {
       data = JSON.parse(content)
     } catch (error) {
-      throw new Error(
-        `Invalid JSON in ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      throw new Error(`Invalid JSON in ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`)
     }
 
     const result = ManifestSchema.safeParse(data)

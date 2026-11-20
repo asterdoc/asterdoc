@@ -1,14 +1,8 @@
-export const Logo = ({
-  variant = "default",
-  className,
-}: {
-  variant?: "default" | "logo";
-  className?: string;
-}) => {
-  if (variant === "logo") {
+export const Logo = ({ variant = 'default', className }: { variant?: 'default' | 'logo'; className?: string }) => {
+  if (variant === 'logo') {
     return (
       <svg
-        className={className ?? "h-8 w-auto"}
+        className={className ?? 'h-8 w-auto'}
         viewBox="0 0 94.4444 100"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
@@ -19,12 +13,12 @@ export const Logo = ({
           fill="currentColor"
         />
       </svg>
-    );
+    )
   }
 
   return (
     <svg
-      className={className ?? "h-[22px] w-auto"}
+      className={className ?? 'h-[22px] w-auto'}
       viewBox="0 0 509 100"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -39,5 +33,5 @@ export const Logo = ({
         fill="currentColor"
       />
     </svg>
-  );
-};
+  )
+}

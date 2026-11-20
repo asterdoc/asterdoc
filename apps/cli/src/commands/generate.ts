@@ -120,9 +120,13 @@ export function createGenerateCommand(): Command {
             // Convert YAML to JSON
             jsonFileName = `${baseFileName}.json`
             jsonPath = storage.joinPath(dir, jsonFileName)
-            if (await storage.exists(jsonPath) && !options.force) {
+            if ((await storage.exists(jsonPath)) && !options.force) {
               let existing: unknown
-              try { existing = JSON.parse(await storage.readFile(jsonPath, 'utf-8')) } catch { existing = undefined }
+              try {
+                existing = JSON.parse(await storage.readFile(jsonPath, 'utf-8'))
+              } catch {
+                existing = undefined
+              }
               if (!isDeepStrictEqual(existing, artifact)) {
                 throw new Error(`${jsonPath} already exists with different content; pass --force to overwrite it`)
               }

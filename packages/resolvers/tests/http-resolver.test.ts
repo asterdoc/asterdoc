@@ -18,10 +18,7 @@ describe('createHttpResolver', () => {
     await expect(resolver.read('w-9.pdf')).resolves.toEqual(new Uint8Array([1, 2, 3]))
     await resolver.read('/templates/form.pdf')
 
-    expect(urls).toEqual([
-      'https://example.com/forms/w-9/w-9.pdf',
-      'https://example.com/forms/w-9/templates/form.pdf',
-    ])
+    expect(urls).toEqual(['https://example.com/forms/w-9/w-9.pdf', 'https://example.com/forms/w-9/templates/form.pdf'])
   })
 
   test('drops the base query and fragment and encodes each path segment', async () => {
@@ -51,13 +48,16 @@ describe('createHttpResolver', () => {
     expect(urls).toEqual(['https://example.com/r/x.pdf'])
   })
 
-  test.each(['../x.pdf', 'nested/../../x.pdf', '/../r2/x.pdf'])('rejects %j outside the base URL without fetching', async (path) => {
-    const { urls, fetch } = recordingFetch()
-    const resolver = createHttpResolver({ baseUrl: 'https://example.com/r/', fetch })
+  test.each(['../x.pdf', 'nested/../../x.pdf', '/../r2/x.pdf'])(
+    'rejects %j outside the base URL without fetching',
+    async (path) => {
+      const { urls, fetch } = recordingFetch()
+      const resolver = createHttpResolver({ baseUrl: 'https://example.com/r/', fetch })
 
-    await expect(resolver.read(path)).rejects.toMatchObject({ code: 'ERR_RESOLVER_OUTSIDE_ROOT' })
-    expect(urls).toEqual([])
-  })
+      await expect(resolver.read(path)).rejects.toMatchObject({ code: 'ERR_RESOLVER_OUTSIDE_ROOT' })
+      expect(urls).toEqual([])
+    },
+  )
 
   test('keeps a percent-encoded dot segment as a file name', async () => {
     const { urls, fetch } = recordingFetch()
@@ -68,13 +68,16 @@ describe('createHttpResolver', () => {
     expect(urls).toEqual(['https://example.com/r/%252e%252e/x.pdf'])
   })
 
-  test.each(['', '\0', '//evil.example/x', 'C:/file', 'nested\\x.pdf', '/', '.', 'a/..'])('rejects malformed path %j without fetching', async (path) => {
-    const { urls, fetch } = recordingFetch()
-    const resolver = createHttpResolver({ baseUrl: 'https://example.com/r/', fetch })
+  test.each(['', '\0', '//evil.example/x', 'C:/file', 'nested\\x.pdf', '/', '.', 'a/..'])(
+    'rejects malformed path %j without fetching',
+    async (path) => {
+      const { urls, fetch } = recordingFetch()
+      const resolver = createHttpResolver({ baseUrl: 'https://example.com/r/', fetch })
 
-    await expect(resolver.read(path)).rejects.toMatchObject({ code: 'ERR_RESOLVER_INVALID_PATH' })
-    expect(urls).toEqual([])
-  })
+      await expect(resolver.read(path)).rejects.toMatchObject({ code: 'ERR_RESOLVER_INVALID_PATH' })
+      expect(urls).toEqual([])
+    },
+  )
 
   test('maps a 404 to ERR_RESOLVER_NOT_FOUND and other failures to ERR_RESOLVER_FETCH_FAILED', async () => {
     const { fetch } = recordingFetch((url) => new Response(null, { status: url.endsWith('missing.pdf') ? 404 : 500 }))

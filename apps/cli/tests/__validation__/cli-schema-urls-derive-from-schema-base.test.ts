@@ -5,12 +5,7 @@ import { SCHEMA_BASE } from '@asterdoc/schemas'
 import { describe, expect, it } from 'vitest'
 
 const cliSource = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src')
-const schemaUrlFiles = [
-  'utils/lock.ts',
-  'utils/config.ts',
-  'utils/templates.ts',
-  'utils/registry-build.ts',
-]
+const schemaUrlFiles = ['utils/lock.ts', 'utils/config.ts', 'utils/templates.ts', 'utils/registry-build.ts']
 
 describe('CLI schema URLs derive from SCHEMA_BASE', () => {
   it('exports the expected schema origin', () => {

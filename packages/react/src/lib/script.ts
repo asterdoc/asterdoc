@@ -20,29 +20,29 @@
  */
 
 /** Which way the document's lines run. The HTML `dir` values, and no others. */
-export type TextDirection = "ltr" | "rtl";
+export type TextDirection = 'ltr' | 'rtl'
 
 /** The direction a document is laid out in when it declares none. */
-export const DEFAULT_TEXT_DIRECTION: TextDirection = "ltr";
+export const DEFAULT_TEXT_DIRECTION: TextDirection = 'ltr'
 
 /** The language a document is written in when it declares none. */
-export const DEFAULT_DOCUMENT_LANG = "en";
+export const DEFAULT_DOCUMENT_LANG = 'en'
 
 /** The script a language is written in, as an ISO 15924 code. */
 export function scriptOf(lang: string): string {
   try {
     // `maximize` fills in the script the CLDR records for the language, which
     // is the one fact this module needs and the one it should not restate.
-    return new Intl.Locale(lang).maximize().script ?? "Latn";
+    return new Intl.Locale(lang).maximize().script ?? 'Latn'
   } catch {
     // An unparsable tag is not a script this package can reason about. Latin is
     // what every registered family carries, so it is the answer that adds no
     // requirement rather than one that invents a failure.
-    return "Latn";
+    return 'Latn'
   }
 }
 
 /** True when `value` is one of the two directions HTML's `dir` admits here. */
 export function isTextDirection(value: unknown): value is TextDirection {
-  return value === "ltr" || value === "rtl";
+  return value === 'ltr' || value === 'rtl'
 }

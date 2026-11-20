@@ -4,19 +4,19 @@
  * These interfaces define the contract for Asterdoc renderer plugins.
  */
 
-import type { Checklist, Document, Form } from "../schemas/artifacts";
-import type { Formatter, FormatterProgressivePolicy } from "./formatter";
-import type { Bindings, LayerFormat, StandardPdfFont } from "../schemas/artifacts/shared";
-import type { ChecklistData, FormData } from "../runtime";
+import type { Checklist, Document, Form } from '../schemas/artifacts'
+import type { Formatter, FormatterProgressivePolicy } from './formatter'
+import type { Bindings, LayerFormat, StandardPdfFont } from '../schemas/artifacts/shared'
+import type { ChecklistData, FormData } from '../runtime'
 
 /**
  * Binary content type for templates.
  * In Node.js, Buffer is assignable to Uint8Array, so this stays platform-agnostic.
  */
-export type BinaryContent = Uint8Array;
+export type BinaryContent = Uint8Array
 
 /** The logical template types a renderer can receive. */
-export type RendererLayerType = "text" | "docx" | "pdf" | "react";
+export type RendererLayerType = 'text' | 'docx' | 'pdf' | 'react'
 
 /**
  * Runtime representation of a template that a renderer operates on.
@@ -24,7 +24,7 @@ export type RendererLayerType = "text" | "docx" | "pdf" | "react";
  */
 export interface RendererLayer {
   /** Logical template type. A React layer is `react`; core passes every other layer as `text`. */
-  type: RendererLayerType;
+  type: RendererLayerType
 
   /**
    * Template payload in memory: either text or binary.
@@ -33,55 +33,55 @@ export interface RendererLayer {
    * composition is the case that exists today: its module is bound at render
    * time from `path`, and reading the source would tell a renderer nothing.
    */
-  content?: string | BinaryContent;
+  content?: string | BinaryContent
 
   /**
    * Original media type, when known.
    * e.g. 'text/markdown', 'application/pdf', 'text/tsx', etc.
    */
-  mimeType?: string;
+  mimeType?: string
 
   /**
    * Key the artifact declares this layer under, when it came from one.
    * A renderer that binds a module may key its lookup on it.
    */
-  key?: string;
+  key?: string
 
   /**
    * Path of a file-backed layer, exactly as the artifact declares it.
    * It is a pointer: nothing here reads or executes it.
    */
-  path?: string;
+  path?: string
 
   /**
    * A PDF layer's bindings: AcroForm field name -> Asterdoc path, as a string
    * or a binding object with its own format. Other layers carry none; their
    * templates name values as `{{fields.x}}`.
    */
-  bindings?: Bindings;
+  bindings?: Bindings
 
   /**
    * The TrueType font the layer declares, read through the same resolver as
    * its file. A PDF renderer draws filled values and overlay text with it.
    */
-  font?: RendererLayerFont;
+  font?: RendererLayerFont
 
   /** The standard font the layer declares for every field it fills. */
-  standardFont?: StandardPdfFont;
+  standardFont?: StandardPdfFont
 
   /**
    * How the layer declares its values print. A renderer applies it over the
    * formatter it renders with, and a PDF binding's own format over it.
    */
-  format?: LayerFormat;
+  format?: LayerFormat
 }
 
 /** A layer's declared font, loaded. */
 export interface RendererLayerFont {
   /** The font program's bytes. */
-  content: BinaryContent;
+  content: BinaryContent
   /** The path the layer declares it at; errors name the font by it. */
-  path: string;
+  path: string
 }
 
 /**
@@ -98,42 +98,39 @@ export interface RendererLayerFont {
 export type RenderRequest<Input extends RendererLayer = RendererLayer> =
   | FormRenderRequest<Input>
   | ChecklistRenderRequest<Input>
-  | DocumentRenderRequest<Input>;
+  | DocumentRenderRequest<Input>
 
 /** The members every render request carries, whatever the artifact kind. */
 export interface RenderRequestBase<Input extends RendererLayer = RendererLayer> {
   /** The layer to render. */
-  template: Input;
+  template: Input
   /** What the caller supplies beside the artifact: formatter, expressions, signing markers. */
-  ctx?: AsterdocRendererContext;
+  ctx?: AsterdocRendererContext
 }
 
 /** A request to render a form's layer. */
-export interface FormRenderRequest<Input extends RendererLayer = RendererLayer>
-  extends RenderRequestBase<Input> {
-  kind: "form";
+export interface FormRenderRequest<Input extends RendererLayer = RendererLayer> extends RenderRequestBase<Input> {
+  kind: 'form'
   /** The form definition that declares the layer. */
-  artifact: Form;
+  artifact: Form
   /** The form's filled values. */
-  data: FormData;
+  data: FormData
 }
 
 /** A request to render a checklist's layer. */
-export interface ChecklistRenderRequest<Input extends RendererLayer = RendererLayer>
-  extends RenderRequestBase<Input> {
-  kind: "checklist";
+export interface ChecklistRenderRequest<Input extends RendererLayer = RendererLayer> extends RenderRequestBase<Input> {
+  kind: 'checklist'
   /** The checklist definition that declares the layer. */
-  artifact: Checklist;
+  artifact: Checklist
   /** The checklist's item statuses. */
-  data: ChecklistData;
+  data: ChecklistData
 }
 
 /** A request to render a document's layer. A document has content, not data. */
-export interface DocumentRenderRequest<Input extends RendererLayer = RendererLayer>
-  extends RenderRequestBase<Input> {
-  kind: "document";
+export interface DocumentRenderRequest<Input extends RendererLayer = RendererLayer> extends RenderRequestBase<Input> {
+  kind: 'document'
   /** The document definition that declares the layer. */
-  artifact: Document;
+  artifact: Document
 }
 
 /**
@@ -143,13 +140,13 @@ export interface DocumentRenderRequest<Input extends RendererLayer = RendererLay
  */
 export interface RendererExpressionContext {
   /** Resolve a top-level identifier (`fields`, `parties`, a defs key), or undefined. */
-  lookup(name: string): unknown;
+  lookup(name: string): unknown
 }
 
 /** What a template's expressions read, supplied by `@asterdoc/core`. */
 export interface RendererExpressions {
   /** The artifact's expression context, the same one its field logic reads. */
-  context: RendererExpressionContext;
+  context: RendererExpressionContext
 }
 
 /**
@@ -166,13 +163,13 @@ export interface RendererExpressions {
  */
 export interface SigningMarker {
   /** Slot id, exactly as the layer's `signatures` map keys it. */
-  slot: string;
+  slot: string
   /** Party role the slot binds to. */
-  role: string;
+  role: string
   /** 0-based index of the party within the role. */
-  index: number;
+  index: number
   /** Kind of signing field. Flow placement supports these two. */
-  type: "signature" | "initials";
+  type: 'signature' | 'initials'
   /**
    * The invisible marker itself: eight braille codepoints encoding the signer
    * index and the field type. Write it immediately before the slot's visible
@@ -181,7 +178,7 @@ export interface SigningMarker {
    * A renderer must embed a face that covers the codepoints. Without one an
    * engine writes U+0000 for each and the marker is lost with nothing saying so.
    */
-  marker: string;
+  marker: string
 }
 
 /**
@@ -194,7 +191,7 @@ export interface SigningMarker {
  */
 export interface SigningMarkerRequest {
   /** Every flow slot on the layer being sealed, in slot declaration order. */
-  markers: readonly SigningMarker[];
+  markers: readonly SigningMarker[]
 }
 
 /**
@@ -207,19 +204,19 @@ export interface AsterdocRendererContext {
    * policy for field-aware value presentation instead of constructing their
    * own locale or serializer registry.
    */
-  formatter?: Formatter;
+  formatter?: Formatter
   /** Explicit missing/incomplete value policy for progressive previews. */
-  progressive?: FormatterProgressivePolicy;
+  progressive?: FormatterProgressivePolicy
   /**
    * Set by the seal on the render pass that must carry flow markers, and only
    * then. See {@link SigningMarkerRequest}.
    */
-  signing?: SigningMarkerRequest;
+  signing?: SigningMarkerRequest
   /**
    * What template expressions read: the artifact's expression context, supplied
    * by `@asterdoc/core`. Renderers without templates ignore it.
    */
-  expressions?: RendererExpressions;
+  expressions?: RendererExpressions
 }
 
 /**
@@ -230,18 +227,15 @@ export interface AsterdocRendererContext {
  *   - @asterdoc/render/docx
  *   - @asterdoc/render/pdf
  */
-export interface AsterdocRenderer<
-  Input extends RendererLayer = RendererLayer,
-  Output = unknown
-> {
+export interface AsterdocRenderer<Input extends RendererLayer = RendererLayer, Output = unknown> {
   /**
    * Unique ID for this renderer (e.g. 'text', 'docx', 'pdf').
    */
-  id: string;
+  id: string
 
   /**
    * Perform the actual rendering.
    * @param request - The render request: the template, the artifact with its payload, and optional context
    */
-  render(request: RenderRequest<Input>): Promise<Output> | Output;
+  render(request: RenderRequest<Input>): Promise<Output> | Output
 }

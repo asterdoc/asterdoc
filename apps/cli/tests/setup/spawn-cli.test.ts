@@ -8,19 +8,27 @@ import { ASTERDOC_SCHEMA_URL } from '@asterdoc/schemas'
 import { promptReplies, runCli } from './spawn-cli'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const packageVersion = (JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as { version: string }).version
+const packageVersion = (JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as { version: string })
+  .version
 
 let root: string
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'asterdoc-cli-spawn-'))
-  await writeFile(path.join(root, 'form.json'), JSON.stringify({
-    $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'spawn-replies', version: '1.0.0', title: 'Replies',
-    fields: {
-      first: { type: 'text', label: 'First answer' },
-      second: { type: 'text', label: 'Second answer' },
-    },
-  }))
+  await writeFile(
+    path.join(root, 'form.json'),
+    JSON.stringify({
+      $schema: ASTERDOC_SCHEMA_URL,
+      kind: 'form',
+      name: 'spawn-replies',
+      version: '1.0.0',
+      title: 'Replies',
+      fields: {
+        first: { type: 'text', label: 'First answer' },
+        second: { type: 'text', label: 'Second answer' },
+      },
+    }),
+  )
 })
 
 afterAll(() => rm(root, { recursive: true, force: true }))
@@ -33,7 +41,10 @@ describe('shared CLI spawn helper', () => {
   it('writes each reply after its prompt shows, in order', async () => {
     const result = await runCli(['data', 'fill', 'form.json', '--out', 'replies.json'], {
       cwd: root,
-      input: [{ prompt: 'First answer', reply: 'one\r' }, { prompt: 'Second answer', reply: 'two\r' }],
+      input: [
+        { prompt: 'First answer', reply: 'one\r' },
+        { prompt: 'Second answer', reply: 'two\r' },
+      ],
     })
     expect(result.exitCode, result.stdout + result.stderr).toBe(0)
     const output = JSON.parse(await readFile(path.join(root, 'replies.json'), 'utf8'))
@@ -41,25 +52,35 @@ describe('shared CLI spawn helper', () => {
   }, 30_000)
 
   it('fails naming the prompt when the command exits before it shows', async () => {
-    await expect(runCli(['data', 'fill', 'form.json', '--out', 'never.json'], {
-      cwd: root,
-      input: [{ prompt: 'First answer', reply: '\r' }, { prompt: 'Second answer', reply: '\r' }, { prompt: 'Third answer', reply: '\r' }],
-    })).rejects.toThrow('Command exited before the prompt "Third answer" showed')
+    await expect(
+      runCli(['data', 'fill', 'form.json', '--out', 'never.json'], {
+        cwd: root,
+        input: [
+          { prompt: 'First answer', reply: '\r' },
+          { prompt: 'Second answer', reply: '\r' },
+          { prompt: 'Third answer', reply: '\r' },
+        ],
+      }),
+    ).rejects.toThrow('Command exited before the prompt "Third answer" showed')
   }, 30_000)
 
   it('fails naming the prompt when its own timeout passes before the prompt shows', async () => {
-    await expect(runCli(['data', 'fill', 'form.json', '--out', 'timeout.json'], {
-      cwd: root,
-      timeout: 1_000,
-      input: [{ prompt: 'Never shown', reply: '\r' }],
-    })).rejects.toThrow('Command timed out after 1000ms, waiting for the prompt "Never shown"')
+    await expect(
+      runCli(['data', 'fill', 'form.json', '--out', 'timeout.json'], {
+        cwd: root,
+        timeout: 1_000,
+        input: [{ prompt: 'Never shown', reply: '\r' }],
+      }),
+    ).rejects.toThrow('Command timed out after 1000ms, waiting for the prompt "Never shown"')
   })
 
   it('fails naming the prompt when the command closes its input before the reply is written', async () => {
-    await expect(runCli([], {
-      nodeArgs: ['-e', "require('node:fs').closeSync(0); console.log('Ready?'); setTimeout(() => {}, 5000)"],
-      input: [{ prompt: 'Ready?', reply: 'yes\r' }],
-    })).rejects.toThrow('Could not write the input to the prompt "Ready?"')
+    await expect(
+      runCli([], {
+        nodeArgs: ['-e', "require('node:fs').closeSync(0); console.log('Ready?'); setTimeout(() => {}, 5000)"],
+        input: [{ prompt: 'Ready?', reply: 'yes\r' }],
+      }),
+    ).rejects.toThrow('Could not write the input to the prompt "Ready?"')
   })
 
   describe('a command its test leaves running', () => {
@@ -67,7 +88,9 @@ describe('shared CLI spawn helper', () => {
     let errors: string[] = []
 
     it.fails('fails the test', () => {
-      onTestFinished((result) => { errors = (result.errors ?? []).map((error) => error.message) })
+      onTestFinished((result) => {
+        errors = (result.errors ?? []).map((error) => error.message)
+      })
       left = runCli(['data', 'fill', 'form.json', '--out', 'left.json'], {
         cwd: root,
         input: [{ prompt: 'Never shown', reply: '\r' }],
@@ -85,14 +108,18 @@ describe('shared CLI spawn helper', () => {
   it('turns telemetry off for the spawned CLI unless a test turns it on', async () => {
     const printSetting = ['--print', 'process.env.ASTERDOC_TELEMETRY_DISABLED ?? "unset"']
     await expect(runCli([], { nodeArgs: printSetting })).resolves.toMatchObject({ stdout: '1\n' })
-    await expect(runCli([], { nodeArgs: printSetting, env: { ASTERDOC_TELEMETRY_DISABLED: undefined } }))
-      .resolves.toMatchObject({ stdout: 'unset\n' })
+    await expect(
+      runCli([], { nodeArgs: printSetting, env: { ASTERDOC_TELEMETRY_DISABLED: undefined } }),
+    ).resolves.toMatchObject({ stdout: 'unset\n' })
   })
 })
 
 describe('prompt replies', () => {
   it('gives no reply before its prompt shows, then each reply once', () => {
-    const replies = promptReplies([{ prompt: 'First answer', reply: '1' }, { prompt: 'Second answer', reply: '2' }])
+    const replies = promptReplies([
+      { prompt: 'First answer', reply: '1' },
+      { prompt: 'Second answer', reply: '2' },
+    ])
     expect(replies.take('Loading')).toBeUndefined()
     expect(replies.take('Loading\n? First answer')).toBe('1')
     expect(replies.take('Loading\n? First answer')).toBeUndefined()
@@ -101,14 +128,20 @@ describe('prompt replies', () => {
   })
 
   it('reads a prompt with the same text again only from output after the last reply', () => {
-    const replies = promptReplies([{ prompt: 'Answer', reply: 'one' }, { prompt: 'Answer', reply: 'two' }])
+    const replies = promptReplies([
+      { prompt: 'Answer', reply: 'one' },
+      { prompt: 'Answer', reply: 'two' },
+    ])
     expect(replies.take('Form\n? Answer')).toBe('one')
     expect(replies.take('Form\n? Answer')).toBeUndefined()
     expect(replies.take('Form\n? Answer\n? Answer')).toBe('two')
   })
 
   it('waits past the echo of the answered prompt for the line that confirms it', () => {
-    const replies = promptReplies([{ prompt: 'Answer', reply: 'one\r' }, { prompt: 'Answer', reply: 'two\r' }])
+    const replies = promptReplies([
+      { prompt: 'Answer', reply: 'one\r' },
+      { prompt: 'Answer', reply: 'two\r' },
+    ])
     let stdout = '\u001b[2K\u001b[1G? Answer › '
     expect(replies.take(stdout)).toBe('one\r')
     stdout += '\u001b[2K\u001b[1G? Answer › o'
@@ -125,7 +158,10 @@ describe('prompt replies', () => {
   })
 
   it('finds a prompt right after output that ended inside an ANSI sequence', () => {
-    const replies = promptReplies([{ prompt: 'First answer', reply: '1' }, { prompt: 'Second answer', reply: '2' }])
+    const replies = promptReplies([
+      { prompt: 'First answer', reply: '1' },
+      { prompt: 'Second answer', reply: '2' },
+    ])
     expect(replies.take('? First answer\u001b[')).toBe('1')
     expect(replies.take('? First answer\u001b[2K\nSecond answer')).toBe('2')
   })

@@ -10,17 +10,16 @@ import { createNextCommand } from './next.js'
  * Contains subcommands for data operations
  */
 export function createDataCommand(): Command {
-	const dataCmd = new Command('data')
+  const dataCmd = new Command('data')
 
-	dataCmd.description('Data operations for Asterdoc artifacts')
+  dataCmd.description('Data operations for Asterdoc artifacts')
 
-	// Add all data subcommands
-	dataCmd.addCommand(createTemplateCommand())
-	dataCmd.addCommand(createValidateCommand())
-	dataCmd.addCommand(createFillCommand())
-	dataCmd.addCommand(createExtractCommand())
-	dataCmd.addCommand(createNextCommand())
+  // Add all data subcommands
+  dataCmd.addCommand(createTemplateCommand())
+  dataCmd.addCommand(createValidateCommand())
+  dataCmd.addCommand(createFillCommand())
+  dataCmd.addCommand(createExtractCommand())
+  dataCmd.addCommand(createNextCommand())
 
-	return dataCmd
+  return dataCmd
 }
-

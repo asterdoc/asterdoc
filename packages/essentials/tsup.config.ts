@@ -1,13 +1,8 @@
-import { defineConfig } from "tsup";
+import { defineConfig } from 'tsup'
 
 export default defineConfig({
-  entry: [
-    "src/index.ts",
-    "src/tax/index.ts",
-    "src/banking/index.ts",
-    "src/employment/index.ts",
-  ],
-  format: ["esm"],
+  entry: ['src/index.ts', 'src/tax/index.ts', 'src/banking/index.ts', 'src/employment/index.ts'],
+  format: ['esm'],
   dts: {
     resolve: true,
   },
@@ -17,8 +12,5 @@ export default defineConfig({
   splitting: true,
   sourcemap: false,
   clean: true,
-  external: [
-    "@asterdoc/core",
-    "@asterdoc/types",
-  ],
-});
+  external: ['@asterdoc/core', '@asterdoc/types'],
+})

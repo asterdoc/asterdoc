@@ -17,7 +17,7 @@
  * - Numbers, booleans, or null also allowed
  */
 export interface Metadata {
-	[key: string]: string | number | boolean | null
+  [key: string]: string | number | boolean | null
 }
 
 /**
@@ -29,15 +29,15 @@ export interface Metadata {
  * ```
  */
 export interface Money {
-	/** Amount expressed in decimal form (supports negative values). */
-	amount: number
-	/**
-	 * ISO 4217 alpha-3 currency code (e.g., USD, EUR, GBP).
-	 * @pattern ^[A-Z]{3}$
-	 * @minLength 3
-	 * @maxLength 3
-	 */
-	currency: string
+  /** Amount expressed in decimal form (supports negative values). */
+  amount: number
+  /**
+   * ISO 4217 alpha-3 currency code (e.g., USD, EUR, GBP).
+   * @pattern ^[A-Z]{3}$
+   * @minLength 3
+   * @maxLength 3
+   */
+  currency: string
 }
 
 /**
@@ -55,42 +55,42 @@ export interface Money {
  * ```
  */
 export interface Address {
-	/**
-	 * Primary address line (street address, PO box, company name).
-	 * @minLength 1
-	 * @maxLength 200
-	 */
-	line1: string
-	/**
-	 * Secondary address line (apartment, suite, unit, building).
-	 * @maxLength 200
-	 */
-	line2?: string
-	/**
-	 * City, town, or locality.
-	 * @minLength 1
-	 * @maxLength 200
-	 */
-	locality: string
-	/**
-	 * State, province, or region.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	region: string
-	/**
-	 * Postal or ZIP code.
-	 * @pattern ^[A-Z0-9\s-]+$
-	 * @minLength 3
-	 * @maxLength 20
-	 */
-	postalCode: string
-	/**
-	 * ISO 3166-1 country code (e.g., "US", "GB") or full country name.
-	 * @minLength 2
-	 * @maxLength 100
-	 */
-	country: string
+  /**
+   * Primary address line (street address, PO box, company name).
+   * @minLength 1
+   * @maxLength 200
+   */
+  line1: string
+  /**
+   * Secondary address line (apartment, suite, unit, building).
+   * @maxLength 200
+   */
+  line2?: string
+  /**
+   * City, town, or locality.
+   * @minLength 1
+   * @maxLength 200
+   */
+  locality: string
+  /**
+   * State, province, or region.
+   * @minLength 1
+   * @maxLength 100
+   */
+  region: string
+  /**
+   * Postal or ZIP code.
+   * @pattern ^[A-Z0-9\s-]+$
+   * @minLength 3
+   * @maxLength 20
+   */
+  postalCode: string
+  /**
+   * ISO 3166-1 country code (e.g., "US", "GB") or full country name.
+   * @minLength 2
+   * @maxLength 100
+   */
+  country: string
 }
 
 /**
@@ -102,25 +102,25 @@ export interface Address {
  * ```
  */
 export interface Phone {
-	/**
-	 * Phone number in international E.164 format (e.g., +14155552671).
-	 * @pattern ^\+[1-9]\d{1,14}$
-	 * @minLength 8
-	 * @maxLength 16
-	 */
-	number: string
-	/**
-	 * Category/usage of the number (mobile, work, home, etc.).
-	 * @minLength 1
-	 * @maxLength 50
-	 */
-	type?: string
-	/**
-	 * Optional extension digits.
-	 * @minLength 1
-	 * @maxLength 20
-	 */
-	extension?: string
+  /**
+   * Phone number in international E.164 format (e.g., +14155552671).
+   * @pattern ^\+[1-9]\d{1,14}$
+   * @minLength 8
+   * @maxLength 16
+   */
+  number: string
+  /**
+   * Category/usage of the number (mobile, work, home, etc.).
+   * @minLength 1
+   * @maxLength 50
+   */
+  type?: string
+  /**
+   * Optional extension digits.
+   * @minLength 1
+   * @maxLength 20
+   */
+  extension?: string
 }
 
 /**
@@ -138,42 +138,42 @@ export interface Phone {
  * ```
  */
 export interface Person {
-	/**
-	 * Full name as a single string.
-	 * @minLength 1
-	 * @maxLength 200
-	 */
-	name: string
-	/**
-	 * Optional prefix or honorific (Mr., Dr., etc.).
-	 * @minLength 1
-	 * @maxLength 50
-	 */
-	title?: string
-	/**
-	 * First/given name.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	firstName?: string
-	/**
-	 * Middle name or initial.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	middleName?: string
-	/**
-	 * Last/family name.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	lastName?: string
-	/**
-	 * Suffix (Jr., Sr., III, etc.).
-	 * @minLength 1
-	 * @maxLength 50
-	 */
-	suffix?: string
+  /**
+   * Full name as a single string.
+   * @minLength 1
+   * @maxLength 200
+   */
+  name: string
+  /**
+   * Optional prefix or honorific (Mr., Dr., etc.).
+   * @minLength 1
+   * @maxLength 50
+   */
+  title?: string
+  /**
+   * First/given name.
+   * @minLength 1
+   * @maxLength 100
+   */
+  firstName?: string
+  /**
+   * Middle name or initial.
+   * @minLength 1
+   * @maxLength 100
+   */
+  middleName?: string
+  /**
+   * Last/family name.
+   * @minLength 1
+   * @maxLength 100
+   */
+  lastName?: string
+  /**
+   * Suffix (Jr., Sr., III, etc.).
+   * @minLength 1
+   * @maxLength 50
+   */
+  suffix?: string
 }
 
 /**
@@ -190,42 +190,42 @@ export interface Person {
  * ```
  */
 export interface Organization {
-	/**
-	 * Common or trade name.
-	 * @minLength 1
-	 * @maxLength 200
-	 */
-	name: string
-	/**
-	 * Registered/legal name.
-	 * @minLength 1
-	 * @maxLength 200
-	 */
-	legalName?: string
-	/**
-	 * Country/region of domicile.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	domicile?: string
-	/**
-	 * Legal entity type (corporation, LLC, etc.).
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	entityType?: string
-	/**
-	 * Business identification number.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	entityId?: string
-	/**
-	 * Tax identification number.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	taxId?: string
+  /**
+   * Common or trade name.
+   * @minLength 1
+   * @maxLength 200
+   */
+  name: string
+  /**
+   * Registered/legal name.
+   * @minLength 1
+   * @maxLength 200
+   */
+  legalName?: string
+  /**
+   * Country/region of domicile.
+   * @minLength 1
+   * @maxLength 100
+   */
+  domicile?: string
+  /**
+   * Legal entity type (corporation, LLC, etc.).
+   * @minLength 1
+   * @maxLength 100
+   */
+  entityType?: string
+  /**
+   * Business identification number.
+   * @minLength 1
+   * @maxLength 100
+   */
+  entityId?: string
+  /**
+   * Tax identification number.
+   * @minLength 1
+   * @maxLength 100
+   */
+  taxId?: string
 }
 
 /**
@@ -237,18 +237,18 @@ export interface Organization {
  * ```
  */
 export interface Coordinate {
-	/**
-	 * Latitude in decimal degrees, range -90 to 90.
-	 * @minimum -90
-	 * @maximum 90
-	 */
-	lat: number
-	/**
-	 * Longitude in decimal degrees, range -180 to 180.
-	 * @minimum -180
-	 * @maximum 180
-	 */
-	lon: number
+  /**
+   * Latitude in decimal degrees, range -90 to 90.
+   * @minimum -90
+   * @maximum 90
+   */
+  lat: number
+  /**
+   * Longitude in decimal degrees, range -180 to 180.
+   * @minimum -180
+   * @maximum 180
+   */
+  lon: number
 }
 
 /**
@@ -263,10 +263,10 @@ export interface Coordinate {
  * ```
  */
 export interface Bbox {
-	/** Southwest corner coordinate, representing minimum latitude/longitude. */
-	southWest: Coordinate
-	/** Northeast corner coordinate, representing maximum latitude/longitude. */
-	northEast: Coordinate
+  /** Southwest corner coordinate, representing minimum latitude/longitude. */
+  southWest: Coordinate
+  /** Northeast corner coordinate, representing maximum latitude/longitude. */
+  northEast: Coordinate
 }
 
 /**
@@ -301,34 +301,34 @@ export type Duration = string
  * ```
  */
 export interface Identification {
-	/**
-	 * Identification type (passport, ssn, license, etc.).
-	 * @minLength 1
-	 * @maxLength 50
-	 */
-	type: string
-	/**
-	 * Document/identifier number.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	number: string
-	/**
-	 * Issuing authority, country, or state.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	issuer?: string
-	/**
-	 * Issue date in ISO 8601 format (YYYY-MM-DD).
-	 * @format date
-	 */
-	issueDate?: string
-	/**
-	 * Expiration date in ISO 8601 format (YYYY-MM-DD).
-	 * @format date
-	 */
-	expiryDate?: string
+  /**
+   * Identification type (passport, ssn, license, etc.).
+   * @minLength 1
+   * @maxLength 50
+   */
+  type: string
+  /**
+   * Document/identifier number.
+   * @minLength 1
+   * @maxLength 100
+   */
+  number: string
+  /**
+   * Issuing authority, country, or state.
+   * @minLength 1
+   * @maxLength 100
+   */
+  issuer?: string
+  /**
+   * Issue date in ISO 8601 format (YYYY-MM-DD).
+   * @format date
+   */
+  issueDate?: string
+  /**
+   * Expiration date in ISO 8601 format (YYYY-MM-DD).
+   * @format date
+   */
+  expiryDate?: string
 }
 
 /**
@@ -347,27 +347,27 @@ export interface Identification {
  * ```
  */
 export interface Attachment {
-	/**
-	 * Original file name.
-	 * @minLength 1
-	 * @maxLength 255
-	 */
-	name: string;
-	/**
-	 * MIME type of the attached file.
-	 * @minLength 1
-	 * @maxLength 100
-	 */
-	mimeType: string;
-	/**
-	 * SHA-256 checksum for integrity verification.
-	 * @pattern ^sha256:[a-f0-9]{64}$
-	 */
-	checksum?: string;
+  /**
+   * Original file name.
+   * @minLength 1
+   * @maxLength 255
+   */
+  name: string
+  /**
+   * MIME type of the attached file.
+   * @minLength 1
+   * @maxLength 100
+   */
+  mimeType: string
+  /**
+   * SHA-256 checksum for integrity verification.
+   * @pattern ^sha256:[a-f0-9]{64}$
+   */
+  checksum?: string
 }
 
 /** How a signature or initials image was captured. */
-export type SignatureMethod = 'drawn' | 'typed' | 'uploaded' | 'certificate';
+export type SignatureMethod = 'drawn' | 'typed' | 'uploaded' | 'certificate'
 
 /**
  * Signature
@@ -385,23 +385,23 @@ export type SignatureMethod = 'drawn' | 'typed' | 'uploaded' | 'certificate';
  * ```
  */
 export interface Signature {
-	/**
-	 * Base64-encoded signature image or data URI.
-	 * @minLength 1
-	 */
-	image?: string;
-	/**
-	 * ISO 8601 date-time when the signature was captured.
-	 * @format date-time
-	 */
-	timestamp: string;
-	/** Method used to capture the signature. */
-	method: SignatureMethod;
-	/**
-	 * Whether this is a full signature or initials.
-	 * @default "signature"
-	 */
-	type?: 'signature' | 'initials';
-	/** Additional metadata (IP address, device info, etc.). */
-	metadata?: Record<string, unknown>;
+  /**
+   * Base64-encoded signature image or data URI.
+   * @minLength 1
+   */
+  image?: string
+  /**
+   * ISO 8601 date-time when the signature was captured.
+   * @format date-time
+   */
+  timestamp: string
+  /** Method used to capture the signature. */
+  method: SignatureMethod
+  /**
+   * Whether this is a full signature or initials.
+   * @default "signature"
+   */
+  type?: 'signature' | 'initials'
+  /** Additional metadata (IP address, device info, etc.). */
+  metadata?: Record<string, unknown>
 }

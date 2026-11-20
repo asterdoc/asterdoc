@@ -29,6 +29,8 @@ describe('the font of a binding object', () => {
 
   it.each(['Times-Roman', 'helvetica', 12])('refuses %s, naming the two fonts it takes', (font) => {
     expect(() => parseBinding({ path: 'fields.name', font } as never)).toThrow(PdfBindingSyntaxError)
-    expect(() => parseBinding({ path: 'fields.name', font } as never)).toThrow('has a font that is neither "Helvetica" nor "Courier"')
+    expect(() => parseBinding({ path: 'fields.name', font } as never)).toThrow(
+      'has a font that is neither "Helvetica" nor "Courier"',
+    )
   })
 })

@@ -1,13 +1,13 @@
-import { Tab, Tabs } from "fumadocs-ui/components/tabs";
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs'
 
-import { getPreviewSource } from "@/lib/component-registry-content";
-import { LiveFrame } from "./live-frame";
-import { COMPONENT_DEMOS } from "./preview-registry";
-import { RegistryCodeBlock } from "./registry-code-block";
+import { getPreviewSource } from '@/lib/component-registry-content'
+import { LiveFrame } from './live-frame'
+import { COMPONENT_DEMOS } from './preview-registry'
+import { RegistryCodeBlock } from './registry-code-block'
 
 export interface ComponentPreviewProps {
   /** Registry name of the component, e.g. "field". */
-  name: string;
+  name: string
 }
 
 /**
@@ -18,16 +18,16 @@ export interface ComponentPreviewProps {
  * composition map.
  */
 export function ComponentPreview({ name }: ComponentPreviewProps) {
-  const Demo = COMPONENT_DEMOS[name];
+  const Demo = COMPONENT_DEMOS[name]
   if (!Demo) {
     throw new Error(
       `No live preview registered for component "${name}". Add it to COMPONENT_DEMOS in src/components/component-docs/preview-registry.tsx.`,
-    );
+    )
   }
-  const code = getPreviewSource(name);
+  const code = getPreviewSource(name)
 
   return (
-    <Tabs items={["Preview", "Code"]}>
+    <Tabs items={['Preview', 'Code']}>
       <Tab value="Preview">
         <LiveFrame>
           <Demo />
@@ -37,5 +37,5 @@ export function ComponentPreview({ name }: ComponentPreviewProps) {
         <RegistryCodeBlock lang="tsx" code={code} />
       </Tab>
     </Tabs>
-  );
+  )
 }

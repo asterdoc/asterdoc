@@ -64,16 +64,17 @@ describe('findRepoRoot', () => {
 })
 
 describe('detectFileDependencies', () => {
-  const form = (pdf: Record<string, unknown>) => ({
-    kind: 'form',
-    name: 'w9',
-    version: '1.0.0',
-    title: 'W-9',
-    fields: {},
-    layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'w9.pdf', ...pdf } },
-  }) as unknown as Parameters<typeof detectFileDependencies>[0]
+  const form = (pdf: Record<string, unknown>) =>
+    ({
+      kind: 'form',
+      name: 'w9',
+      version: '1.0.0',
+      title: 'W-9',
+      fields: {},
+      layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'w9.pdf', ...pdf } },
+    }) as unknown as Parameters<typeof detectFileDependencies>[0]
 
-  it('lists a PDF layer\'s declared font beside its file', () => {
+  it("lists a PDF layer's declared font beside its file", () => {
     expect(detectFileDependencies(form({ font: { path: 'fonts/noto.ttf' } }))).toEqual(['w9.pdf', 'fonts/noto.ttf'])
   })
 

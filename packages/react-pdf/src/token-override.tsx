@@ -9,7 +9,7 @@ import {
   type PageFurniture,
   type DocumentTokens,
   type DocumentTokensInput,
-} from "@asterdoc/react";
+} from '@asterdoc/react'
 /**
  * What `renderPdf` puts around the element before an engine sees it.
  *
@@ -28,16 +28,12 @@ import {
  * a React layer performs.
  */
 
-import type { ReactNode } from "react";
-
+import type { ReactNode } from 'react'
 
 /** Puts one render's tokens above the document, or leaves the tree alone. */
-export function withTokenOverride(
-  element: ReactNode,
-  tokens: DocumentTokensInput | undefined
-): ReactNode {
-  if (tokens === undefined) return element;
-  return <TokenOverrideProvider tokens={tokens}>{element}</TokenOverrideProvider>;
+export function withTokenOverride(element: ReactNode, tokens: DocumentTokensInput | undefined): ReactNode {
+  if (tokens === undefined) return element
+  return <TokenOverrideProvider tokens={tokens}>{element}</TokenOverrideProvider>
 }
 
 /**
@@ -49,17 +45,17 @@ export function withTokenOverride(
  * an engine lays out is byte for byte the tree it always was.
  */
 export function withPartialValues(element: ReactNode, partial: boolean | undefined): ReactNode {
-  if (partial !== true) return element;
-  return <PartialValuesProvider partial>{element}</PartialValuesProvider>;
+  if (partial !== true) return element
+  return <PartialValuesProvider partial>{element}</PartialValuesProvider>
 }
 
 /** Tells the document below what this render resolved, so it can check itself. */
 export function withDrawnPaper(element: ReactNode, tokens: DocumentTokens): ReactNode {
-  return <DrawnPaperProvider value={drawnPaper(tokens)}>{element}</DrawnPaperProvider>;
+  return <DrawnPaperProvider value={drawnPaper(tokens)}>{element}</DrawnPaperProvider>
 }
 
 export function withFormatter(element: ReactNode, options: ArtifactFormatting): ReactNode {
-  return <FormatterProvider {...options}>{element}</FormatterProvider>;
+  return <FormatterProvider {...options}>{element}</FormatterProvider>
 }
 
 /**
@@ -76,16 +72,15 @@ function withDocumentTokens(content: ReactNode, tokens: DocumentTokens): ReactNo
     <DrawnPaperProvider value={drawnPaper(tokens)}>
       <DocumentTokensProvider tokens={tokens}>{content}</DocumentTokensProvider>
     </DrawnPaperProvider>
-  );
+  )
 }
 
 /** Every declared slot, in the document's own tokens. */
 export function withFurnitureTokens(
   furniture: PageFurniture | undefined,
-  tokens: DocumentTokens
+  tokens: DocumentTokens,
 ): PageFurniture | undefined {
-  if (furniture === undefined) return undefined;
-  const slot = (content: ReactNode) =>
-    content === undefined ? undefined : withDocumentTokens(content, tokens);
-  return { header: slot(furniture.header), footer: slot(furniture.footer), stamp: slot(furniture.stamp) };
+  if (furniture === undefined) return undefined
+  const slot = (content: ReactNode) => (content === undefined ? undefined : withDocumentTokens(content, tokens))
+  return { header: slot(furniture.header), footer: slot(furniture.footer), stamp: slot(furniture.stamp) }
 }

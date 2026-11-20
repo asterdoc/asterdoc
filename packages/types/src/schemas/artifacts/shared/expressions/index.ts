@@ -2,7 +2,7 @@
  * Expression types for conditional expressions and defs sections
  */
 
-export type { CondExpr } from "./cond-expr";
+export type { CondExpr } from './cond-expr'
 export type {
   // Base types
   BaseExpression,
@@ -43,5 +43,5 @@ export type {
   ScalarExpressionType,
   ObjectExpressionType,
   ExpressionType,
-} from "./expression";
-export type { DefsSection } from "./defs-section";
+} from './expression'
+export type { DefsSection } from './defs-section'

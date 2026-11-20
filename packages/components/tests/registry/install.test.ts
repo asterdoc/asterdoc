@@ -26,8 +26,8 @@
  * declare.
  */
 
-import { createServer, type Server } from "node:http";
-import { execFile } from "node:child_process";
+import { createServer, type Server } from 'node:http'
+import { execFile } from 'node:child_process'
 import {
   cpSync,
   existsSync,
@@ -39,145 +39,140 @@ import {
   rmSync,
   symlinkSync,
   writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { buildRegistry, packageVersion, registryFileNames } from "../../scripts/build-registry";
-import {
-  ARTIFACT_DIR,
-  INSTALL_DIR,
-  REGISTRY_ITEMS,
-  REGISTRY_NAMESPACE,
-} from "../../scripts/registry/manifest";
+import { buildRegistry, packageVersion, registryFileNames } from '../../scripts/build-registry'
+import { ARTIFACT_DIR, INSTALL_DIR, REGISTRY_ITEMS, REGISTRY_NAMESPACE } from '../../scripts/registry/manifest'
 
-const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 /** Package managers the CLI might reach for, and the stub that answers. */
-const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
+const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const
 
 /** Packages the scratch project resolves from this package's own tree. */
 const LINKED = [
-  "react",
-  "react-dom",
-  "typescript",
-  "@types/react",
-  "@types/react-dom",
-  "@asterdoc/react",
-  "@asterdoc/core",
-  "@asterdoc/types",
-  "qrcode.react",
-] as const;
+  'react',
+  'react-dom',
+  'typescript',
+  '@types/react',
+  '@types/react-dom',
+  '@asterdoc/react',
+  '@asterdoc/core',
+  '@asterdoc/types',
+  'qrcode.react',
+] as const
 
-let workspace: string;
-let project: string;
-let stubBin: string;
-let installLog: string;
-let server: Server;
-let origin: string;
+let workspace: string
+let project: string
+let stubBin: string
+let installLog: string
+let server: Server
+let origin: string
 
 /** Serves the emitted registry as the docs app does, at `/r/{name}.json`. */
 function serveRegistry(directory: string): Promise<{ server: Server; origin: string }> {
   return new Promise((resolve) => {
     const created = createServer((request, response) => {
-      const name = path.basename(new URL(request.url ?? "/", "http://localhost").pathname);
-      const file = path.join(directory, name);
-      if (!name.endsWith(".json") || !existsSync(file)) {
-        response.writeHead(404).end();
-        return;
+      const name = path.basename(new URL(request.url ?? '/', 'http://localhost').pathname)
+      const file = path.join(directory, name)
+      if (!name.endsWith('.json') || !existsSync(file)) {
+        response.writeHead(404).end()
+        return
       }
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(readFileSync(file));
-    });
-    created.listen(0, "127.0.0.1", () => {
-      const address = created.address();
-      const port = typeof address === "object" && address ? address.port : 0;
-      resolve({ server: created, origin: `http://127.0.0.1:${port}` });
-    });
-  });
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(readFileSync(file))
+    })
+    created.listen(0, '127.0.0.1', () => {
+      const address = created.address()
+      const port = typeof address === 'object' && address ? address.port : 0
+      resolve({ server: created, origin: `http://127.0.0.1:${port}` })
+    })
+  })
 }
 
 /** Resolves one of the scratch project's dependencies to a real directory on disk. */
 function linkTarget(name: string): string {
   // The substrate is this working tree, so the suite measures the components as
   // they are now rather than a published version of them.
-  if (name === "@asterdoc/react") return path.resolve(packageRoot, "../react");
-  return realpathSync(path.join(packageRoot, "node_modules", name));
+  if (name === '@asterdoc/react') return path.resolve(packageRoot, '../react')
+  return realpathSync(path.join(packageRoot, 'node_modules', name))
 }
 
 /** Leaves a Vite-shaped TypeScript project ready for `shadcn add`. */
-function scaffold(directory: string, registryOrigin: string, alias = "@"): void {
-  mkdirSync(path.join(directory, "src"), { recursive: true });
+function scaffold(directory: string, registryOrigin: string, alias = '@'): void {
+  mkdirSync(path.join(directory, 'src'), { recursive: true })
 
   // Every package the installed files import is already declared, which is what
   // makes the CLI's dependency step a no-op: it skips what package.json has.
   writeFileSync(
-    path.join(directory, "package.json"),
+    path.join(directory, 'package.json'),
     `${JSON.stringify(
       {
-        name: "asterdoc-registry-consumer",
+        name: 'asterdoc-registry-consumer',
         private: true,
-        version: "0.0.0",
-        type: "module",
+        version: '0.0.0',
+        type: 'module',
         dependencies: {
-          "@asterdoc/core": "workspace:*",
-          "@asterdoc/react": "workspace:*",
-          "@asterdoc/types": "workspace:*",
-          "qrcode.react": "4.2.0",
-          react: "^19",
-          "react-dom": "^19",
+          '@asterdoc/core': 'workspace:*',
+          '@asterdoc/react': 'workspace:*',
+          '@asterdoc/types': 'workspace:*',
+          'qrcode.react': '4.2.0',
+          react: '^19',
+          'react-dom': '^19',
         },
         devDependencies: {
-          "@types/react": "^19",
-          "@types/react-dom": "^19",
-          typescript: "^5",
+          '@types/react': '^19',
+          '@types/react-dom': '^19',
+          typescript: '^5',
         },
       },
       null,
-      2
-    )}\n`
-  );
+      2,
+    )}\n`,
+  )
 
   writeFileSync(
-    path.join(directory, "tsconfig.json"),
+    path.join(directory, 'tsconfig.json'),
     `${JSON.stringify(
       {
         compilerOptions: {
-          target: "ES2022",
-          lib: ["ES2022", "DOM", "DOM.Iterable"],
-          module: "ESNext",
-          moduleResolution: "Bundler",
-          jsx: "react-jsx",
+          target: 'ES2022',
+          lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+          module: 'ESNext',
+          moduleResolution: 'Bundler',
+          jsx: 'react-jsx',
           strict: true,
           noEmit: true,
           skipLibCheck: true,
           isolatedModules: true,
           verbatimModuleSyntax: true,
-          baseUrl: ".",
-          paths: { [`${alias}/*`]: ["./src/*"] },
+          baseUrl: '.',
+          paths: { [`${alias}/*`]: ['./src/*'] },
         },
-        include: ["src"],
+        include: ['src'],
       },
       null,
-      2
-    )}\n`
-  );
+      2,
+    )}\n`,
+  )
 
   writeFileSync(
-    path.join(directory, "components.json"),
+    path.join(directory, 'components.json'),
     `${JSON.stringify(
       {
-        $schema: "https://ui.shadcn.com/schema.json",
-        style: "new-york",
+        $schema: 'https://ui.shadcn.com/schema.json',
+        style: 'new-york',
         rsc: false,
         tsx: true,
         tailwind: {
-          config: "",
-          css: "src/index.css",
-          baseColor: "neutral",
+          config: '',
+          css: 'src/index.css',
+          baseColor: 'neutral',
           cssVariables: true,
         },
         aliases: {
@@ -190,17 +185,17 @@ function scaffold(directory: string, registryOrigin: string, alias = "@"): void 
         registries: { [REGISTRY_NAMESPACE]: `${registryOrigin}/r/{name}.json` },
       },
       null,
-      2
-    )}\n`
-  );
+      2,
+    )}\n`,
+  )
 
-  writeFileSync(path.join(directory, "src/index.css"), '@import "tailwindcss";\n');
+  writeFileSync(path.join(directory, 'src/index.css'), '@import "tailwindcss";\n')
 
-  const modules = path.join(directory, "node_modules");
-  mkdirSync(path.join(modules, "@asterdoc"), { recursive: true });
-  mkdirSync(path.join(modules, "@types"), { recursive: true });
+  const modules = path.join(directory, 'node_modules')
+  mkdirSync(path.join(modules, '@asterdoc'), { recursive: true })
+  mkdirSync(path.join(modules, '@types'), { recursive: true })
   for (const name of LINKED) {
-    symlinkSync(linkTarget(name), path.join(modules, name), "dir");
+    symlinkSync(linkTarget(name), path.join(modules, name), 'dir')
   }
 }
 
@@ -211,19 +206,19 @@ function scaffold(directory: string, registryOrigin: string, alias = "@"): void 
  * served from this same process, so a synchronous child would hold the event
  * loop and the CLI would wait forever on a request nothing was left to answer.
  */
-const run = promisify(execFile);
+const run = promisify(execFile)
 
 function node(script: string, args: string[], cwd = project) {
   return run(process.execPath, [script, ...args], {
     cwd,
-    encoding: "utf8",
-    env: { ...process.env, CI: "true", PATH: `${stubBin}${path.delimiter}${process.env.PATH ?? ""}` },
-  });
+    encoding: 'utf8',
+    env: { ...process.env, CI: 'true', PATH: `${stubBin}${path.delimiter}${process.env.PATH ?? ''}` },
+  })
 }
 
 /** Runs the stock shadcn CLI the way a consumer does. */
 function shadcn(args: string[], cwd = project) {
-  return node(path.join(packageRoot, "node_modules/shadcn/dist/index.js"), args, cwd);
+  return node(path.join(packageRoot, 'node_modules/shadcn/dist/index.js'), args, cwd)
 }
 
 /**
@@ -233,200 +228,181 @@ function shadcn(args: string[], cwd = project) {
  * step neither reaches the network nor hides what it wanted.
  */
 function stubPackageManagers(directory: string, log: string): void {
-  mkdirSync(directory, { recursive: true });
+  mkdirSync(directory, { recursive: true })
   for (const manager of PACKAGE_MANAGERS) {
-    const bin = path.join(directory, manager);
+    const bin = path.join(directory, manager)
     writeFileSync(bin, `#!/bin/sh\necho "${manager} $@" >> "${log}"\nexit 0\n`, {
-      encoding: "utf8",
+      encoding: 'utf8',
       mode: 0o755,
-    });
+    })
   }
 }
 
 beforeAll(async () => {
-  workspace = mkdtempSync(path.join(realpathSync(tmpdir()), "asterdoc-registry-"));
+  workspace = mkdtempSync(path.join(realpathSync(tmpdir()), 'asterdoc-registry-'))
 
   // The suite installs from a fresh build rather than the committed output, so
   // a component change is measured before it is committed, not after.
-  const registryDir = path.join(workspace, "registry");
-  mkdirSync(registryDir, { recursive: true });
+  const registryDir = path.join(workspace, 'registry')
+  mkdirSync(registryDir, { recursive: true })
   for (const [name, content] of registryFileNames(buildRegistry(packageRoot))) {
-    writeFileSync(path.join(registryDir, name), content, "utf8");
+    writeFileSync(path.join(registryDir, name), content, 'utf8')
   }
 
-  const served = await serveRegistry(registryDir);
-  server = served.server;
-  origin = served.origin;
+  const served = await serveRegistry(registryDir)
+  server = served.server
+  origin = served.origin
 
-  project = path.join(workspace, "consumer");
-  scaffold(project, origin);
+  project = path.join(workspace, 'consumer')
+  scaffold(project, origin)
 
-  stubBin = path.join(workspace, "bin");
-  installLog = path.join(workspace, "install.log");
-  stubPackageManagers(stubBin, installLog);
-}, 300_000);
+  stubBin = path.join(workspace, 'bin')
+  installLog = path.join(workspace, 'install.log')
+  stubPackageManagers(stubBin, installLog)
+}, 300_000)
 
 afterAll(() => {
-  server?.close();
-  if (workspace) rmSync(workspace, { recursive: true, force: true });
-});
+  server?.close()
+  if (workspace) rmSync(workspace, { recursive: true, force: true })
+})
 
-describe("the registry installs into a fresh project", () => {
-  it("writes every item where the manifest says", async () => {
-    await shadcn([
-      "add",
-      ...REGISTRY_ITEMS.map((item) => `${REGISTRY_NAMESPACE}/${item.name}`),
-      "--yes",
-    ]);
+describe('the registry installs into a fresh project', () => {
+  it('writes every item where the manifest says', async () => {
+    await shadcn(['add', ...REGISTRY_ITEMS.map((item) => `${REGISTRY_NAMESPACE}/${item.name}`), '--yes'])
 
     // The CLI puts a project's files under `src/` when it has one, target and
     // all, which is why a block's artifact lands beside the components rather
     // than at the repository root.
     const missing = REGISTRY_ITEMS.flatMap((item) => item.files)
       .map((file) => file.target)
-      .filter((target) => !existsSync(path.join(project, "src", target)));
-    expect(missing).toEqual([]);
+      .filter((target) => !existsSync(path.join(project, 'src', target)))
+    expect(missing).toEqual([])
 
-    const installed = path.join(project, "src", INSTALL_DIR);
+    const installed = path.join(project, 'src', INSTALL_DIR)
     expect(readdirSync(installed).sort()).toEqual(
       REGISTRY_ITEMS.flatMap((item) => item.files)
         .filter((file) => file.target.startsWith(`${INSTALL_DIR}/`))
         .map((file) => path.basename(file.target))
-        .sort()
-    );
-  });
+        .sort(),
+    )
+  })
 
   it("installs a block's artifact under a name no item answers to", () => {
     // shadcn resolves an import by the item it appears to name, so an artifact
     // installed as `purchase-order.ts` would be reached at
     // `@/components/asterdoc/purchase-order`, which is the composition. The
     // generator refuses that; this is the install it would have broken.
-    const packet = readFileSync(
-      path.join(project, "src", ARTIFACT_DIR, "vendor-packet.artifact.ts"),
-      "utf8"
-    );
-    expect(packet).toContain(`from "@/${ARTIFACT_DIR}/purchase-order.artifact"`);
-  });
+    const packet = readFileSync(path.join(project, 'src', ARTIFACT_DIR, 'vendor-packet.artifact.ts'), 'utf8')
+    expect(packet).toContain(`from "@/${ARTIFACT_DIR}/purchase-order.artifact"`)
+  })
 
-  it("installs the annex as bytes, so the packet is self-contained", () => {
-    const annex = readFileSync(
-      path.join(project, "src", ARTIFACT_DIR, "vendor-packet.annex.ts"),
-      "utf8"
-    );
-    expect(annex).toContain("export const vendorPacketAnnexBytes: Uint8Array");
-    expect(annex).toContain('"JVBERi0');
-  });
+  it('installs the annex as bytes, so the packet is self-contained', () => {
+    const annex = readFileSync(path.join(project, 'src', ARTIFACT_DIR, 'vendor-packet.annex.ts'), 'utf8')
+    expect(annex).toContain('export const vendorPacketAnnexBytes: Uint8Array')
+    expect(annex).toContain('"JVBERi0')
+  })
 
-  it("keeps an aliased import aliased", () => {
-    const packet = readFileSync(
-      path.join(project, "src", INSTALL_DIR, "vendor-packet.tsx"),
-      "utf8"
-    );
-    expect(packet).toContain("purchaseOrderData as defaultPurchaseOrderData");
-  });
+  it('keeps an aliased import aliased', () => {
+    const packet = readFileSync(path.join(project, 'src', INSTALL_DIR, 'vendor-packet.tsx'), 'utf8')
+    expect(packet).toContain('purchaseOrderData as defaultPurchaseOrderData')
+  })
 
-  it("type-checks what it installed", async () => {
+  it('type-checks what it installed', async () => {
     // Something has to use the components, or an unreferenced file could carry
     // a broken import and `include` alone would still pass.
-    cpSync(
-      path.join(packageRoot, "tests/registry/fixtures/consumer.tsx"),
-      path.join(project, "src/consumer.tsx")
-    );
+    cpSync(path.join(packageRoot, 'tests/registry/fixtures/consumer.tsx'), path.join(project, 'src/consumer.tsx'))
 
-    const check = await node(path.join(project, "node_modules/typescript/bin/tsc"), [
-      "--noEmit",
-    ]).catch((error: { stdout?: string; stderr?: string }) => ({
-      stdout: error.stdout ?? "",
-      stderr: error.stderr ?? "",
-      failed: true as const,
-    }));
+    const check = await node(path.join(project, 'node_modules/typescript/bin/tsc'), ['--noEmit']).catch(
+      (error: { stdout?: string; stderr?: string }) => ({
+        stdout: error.stdout ?? '',
+        stderr: error.stderr ?? '',
+        failed: true as const,
+      }),
+    )
 
-    expect(`${check.stdout}${check.stderr}`.trim()).toBe("");
-    expect("failed" in check).toBe(false);
-  });
+    expect(`${check.stdout}${check.stderr}`.trim()).toBe('')
+    expect('failed' in check).toBe(false)
+  })
 
-  it("asks the package manager for the substrate at the version the item declares", () => {
-    const asked = existsSync(installLog) ? readFileSync(installLog, "utf8") : "";
-    const version = packageVersion(packageRoot);
+  it('asks the package manager for the substrate at the version the item declares', () => {
+    const asked = existsSync(installLog) ? readFileSync(installLog, 'utf8') : ''
+    const version = packageVersion(packageRoot)
 
-    expect(asked).toContain(`@asterdoc/react@^${version}`);
-    expect(asked).toContain(`@asterdoc/core@^${version}`);
+    expect(asked).toContain(`@asterdoc/react@^${version}`)
+    expect(asked).toContain(`@asterdoc/core@^${version}`)
     // The packet block declares it without importing it: the W-9 is one of the
     // packet's parts, and nothing can fill or seal it without that artifact.
-    expect(asked).toContain(`@asterdoc/essentials@^${version}`);
-  });
+    expect(asked).toContain(`@asterdoc/essentials@^${version}`)
+  })
 
   it("keeps each component's own explanation in the installed file", () => {
-    const field = readFileSync(
-      path.join(project, "src", INSTALL_DIR, "field.tsx"),
-      "utf8"
-    );
+    const field = readFileSync(path.join(project, 'src', INSTALL_DIR, 'field.tsx'), 'utf8')
     // The CLI drops everything above a file's first import, which is why the
     // generator moves the module comment below them.
-    expect(field).toContain("A copy-owned field row");
-  });
+    expect(field).toContain('A copy-owned field row')
+  })
 
-  it("requires the explicit overwrite flag to replace a component", async () => {
-    const fieldPath = path.join(project, "src", INSTALL_DIR, "field.tsx");
-    const edited = `${readFileSync(fieldPath, "utf8")}\n// consumer edit\n`;
-    writeFileSync(fieldPath, edited);
+  it('requires the explicit overwrite flag to replace a component', async () => {
+    const fieldPath = path.join(project, 'src', INSTALL_DIR, 'field.tsx')
+    const edited = `${readFileSync(fieldPath, 'utf8')}\n// consumer edit\n`
+    writeFileSync(fieldPath, edited)
 
-    const help = await shadcn(["add", "--help"]);
-    expect(help.stdout).toContain("--overwrite");
-    expect(readFileSync(fieldPath, "utf8")).toBe(edited);
+    const help = await shadcn(['add', '--help'])
+    expect(help.stdout).toContain('--overwrite')
+    expect(readFileSync(fieldPath, 'utf8')).toBe(edited)
 
-    await shadcn(["add", `${REGISTRY_NAMESPACE}/field`, "--yes", "--overwrite"]);
-    expect(readFileSync(fieldPath, "utf8")).not.toContain("// consumer edit");
-  });
+    await shadcn(['add', `${REGISTRY_NAMESPACE}/field`, '--yes', '--overwrite'])
+    expect(readFileSync(fieldPath, 'utf8')).not.toContain('// consumer edit')
+  })
 
-  it("rewrites sibling imports for an alternate components alias", async () => {
-    const alternate = path.join(workspace, "alternate-alias");
-    scaffold(alternate, origin, "~");
+  it('rewrites sibling imports for an alternate components alias', async () => {
+    const alternate = path.join(workspace, 'alternate-alias')
+    scaffold(alternate, origin, '~')
 
-    await shadcn(["add", `${REGISTRY_NAMESPACE}/field`, "--yes"], alternate);
+    await shadcn(['add', `${REGISTRY_NAMESPACE}/field`, '--yes'], alternate)
 
-    const field = readFileSync(path.join(alternate, "src", INSTALL_DIR, "field.tsx"), "utf8");
-    expect(field).toContain('from "~/components/asterdoc/keep-together"');
-    const check = await node(path.join(packageRoot, "node_modules/typescript/bin/tsc"), ["--noEmit"], alternate);
-    expect(`${check.stdout}${check.stderr}`.trim()).toBe("");
-  });
+    const field = readFileSync(path.join(alternate, 'src', INSTALL_DIR, 'field.tsx'), 'utf8')
+    expect(field).toContain('from "~/components/asterdoc/keep-together"')
+    const check = await node(path.join(packageRoot, 'node_modules/typescript/bin/tsc'), ['--noEmit'], alternate)
+    expect(`${check.stdout}${check.stderr}`.trim()).toBe('')
+  })
 
-  it("type-checks the canonical source when copied manually", async () => {
-    const manual = path.join(workspace, "manual-copy");
-    scaffold(manual, origin);
-    const target = path.join(manual, "src", INSTALL_DIR);
-    mkdirSync(target, { recursive: true });
-    cpSync(path.join(packageRoot, "src/components/field.tsx"), path.join(target, "field.tsx"));
-    cpSync(path.join(packageRoot, "src/components/keep-together.tsx"), path.join(target, "keep-together.tsx"));
+  it('type-checks the canonical source when copied manually', async () => {
+    const manual = path.join(workspace, 'manual-copy')
+    scaffold(manual, origin)
+    const target = path.join(manual, 'src', INSTALL_DIR)
+    mkdirSync(target, { recursive: true })
+    cpSync(path.join(packageRoot, 'src/components/field.tsx'), path.join(target, 'field.tsx'))
+    cpSync(path.join(packageRoot, 'src/components/keep-together.tsx'), path.join(target, 'keep-together.tsx'))
     writeFileSync(
-      path.join(manual, "src/manual.tsx"),
-      'import { Field } from "@/components/asterdoc/field";\nexport const example = <Field path="name" />;\n'
-    );
+      path.join(manual, 'src/manual.tsx'),
+      'import { Field } from "@/components/asterdoc/field";\nexport const example = <Field path="name" />;\n',
+    )
 
-    const check = await node(path.join(packageRoot, "node_modules/typescript/bin/tsc"), ["--noEmit"], manual);
-    expect(`${check.stdout}${check.stderr}`.trim()).toBe("");
-  });
+    const check = await node(path.join(packageRoot, 'node_modules/typescript/bin/tsc'), ['--noEmit'], manual)
+    expect(`${check.stdout}${check.stderr}`.trim()).toBe('')
+  })
 
-  it("type-checks installed components against the packed React runtime", async () => {
-    const packed = path.join(workspace, "packed-runtime");
-    mkdirSync(packed, { recursive: true });
-    const runtimeRoot = path.resolve(packageRoot, "../react");
-    const pnpm = process.env.npm_execpath;
-    if (!pnpm) throw new Error("The registry suite requires npm_execpath to pack the runtime.");
-    await run(pnpm, ["pack", "--pack-destination", packed], {
+  it('type-checks installed components against the packed React runtime', async () => {
+    const packed = path.join(workspace, 'packed-runtime')
+    mkdirSync(packed, { recursive: true })
+    const runtimeRoot = path.resolve(packageRoot, '../react')
+    const pnpm = process.env.npm_execpath
+    if (!pnpm) throw new Error('The registry suite requires npm_execpath to pack the runtime.')
+    await run(pnpm, ['pack', '--pack-destination', packed], {
       cwd: runtimeRoot,
-      encoding: "utf8",
-    });
-    const archive = readdirSync(packed).find((name) => name.endsWith(".tgz"));
-    if (!archive) throw new Error("pnpm pack produced no React tarball.");
-    await run("/usr/bin/tar", ["-xzf", path.join(packed, archive), "-C", packed]);
+      encoding: 'utf8',
+    })
+    const archive = readdirSync(packed).find((name) => name.endsWith('.tgz'))
+    if (!archive) throw new Error('pnpm pack produced no React tarball.')
+    await run('/usr/bin/tar', ['-xzf', path.join(packed, archive), '-C', packed])
 
-    const extracted = path.join(packed, "package");
-    const installedRuntime = path.join(project, "node_modules/@asterdoc/react");
-    rmSync(installedRuntime, { recursive: true, force: true });
-    cpSync(extracted, installedRuntime, { recursive: true });
+    const extracted = path.join(packed, 'package')
+    const installedRuntime = path.join(project, 'node_modules/@asterdoc/react')
+    rmSync(installedRuntime, { recursive: true, force: true })
+    cpSync(extracted, installedRuntime, { recursive: true })
 
-    const check = await node(path.join(packageRoot, "node_modules/typescript/bin/tsc"), ["--noEmit"]);
-    expect(`${check.stdout}${check.stderr}`.trim()).toBe("");
-  });
-});
+    const check = await node(path.join(packageRoot, 'node_modules/typescript/bin/tsc'), ['--noEmit'])
+    expect(`${check.stdout}${check.stderr}`.trim()).toBe('')
+  })
+})

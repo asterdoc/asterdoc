@@ -81,11 +81,11 @@ describe('form-evaluator', () => {
       isAdult: { type: 'boolean', value: 'fields.age >= 18' },
     },
     annexes: {
-      'idProof': {
+      idProof: {
         title: 'ID Proof',
         required: true,
       },
-      'driversLicense': {
+      driversLicense: {
         title: 'Drivers License',
         visible: 'isAdult',
         required: 'isAdult',
@@ -103,22 +103,24 @@ describe('form-evaluator', () => {
   // ============================================================================
 
   describe('evaluateFormDefs', () => {
-		test('creates indexed runtime states for fields inside recursive list items', () => {
-			const form: Form = {
-				kind: 'form', name: 'items', fields: {
-					items: {
-						type: 'list',
-						item: { type: 'fieldset', fields: { name: { type: 'text', required: true } } },
-					},
-				},
-			}
-			const result = evaluateFormDefs(form, { fields: { items: [{ name: 'A' }, {}] } })
-			expect('value' in result).toBe(true)
-			if ('value' in result) {
-				expect(result.value.fields.get('items[0].name')?.value).toBe('A')
-				expect(result.value.fields.get('items[1].name')?.required).toBe(true)
-			}
-		})
+    test('creates indexed runtime states for fields inside recursive list items', () => {
+      const form: Form = {
+        kind: 'form',
+        name: 'items',
+        fields: {
+          items: {
+            type: 'list',
+            item: { type: 'fieldset', fields: { name: { type: 'text', required: true } } },
+          },
+        },
+      }
+      const result = evaluateFormDefs(form, { fields: { items: [{ name: 'A' }, {}] } })
+      expect('value' in result).toBe(true)
+      if ('value' in result) {
+        expect(result.value.fields.get('items[0].name')?.value).toBe('A')
+        expect(result.value.fields.get('items[1].name')?.required).toBe(true)
+      }
+    })
 
     describe('basic field evaluation', () => {
       test('evaluates form with boolean literal conditions', () => {
@@ -483,7 +485,7 @@ describe('cascade — fieldset visibility', () => {
     expect(fieldsFor(false).get('section.detail')?.required).toBe(false)
   })
 
-  test('a visible fieldset shows its children; required follows the child\'s own gate', () => {
+  test("a visible fieldset shows its children; required follows the child's own gate", () => {
     const f = fieldsFor(true)
     expect(f.get('section')?.visible).toBe(true)
     expect(f.get('section.detail')?.visible).toBe(true)

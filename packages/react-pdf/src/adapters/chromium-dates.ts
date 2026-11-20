@@ -15,7 +15,7 @@
  */
 
 /** A PDF date entry in a dictionary: the key and its literal string value. */
-const DATE_ENTRY = /\/(?:CreationDate|ModDate)\s*\([^()\\]*\)/gu;
+const DATE_ENTRY = /\/(?:CreationDate|ModDate)\s*\([^()\\]*\)/gu
 
 /**
  * `bytes` with the information dictionary's date entries blanked.
@@ -26,24 +26,24 @@ const DATE_ENTRY = /\/(?:CreationDate|ModDate)\s*\([^()\\]*\)/gu;
 export function withoutPrintDates(bytes: Uint8Array): Uint8Array {
   // latin1 maps every byte to one code unit and back, so string offsets are
   // byte offsets and the round trip is lossless for binary streams.
-  const text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
+  const text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1')
 
-  const trailer = text.lastIndexOf("trailer");
-  if (trailer === -1) return bytes;
-  const info = /\/Info\s+(\d+)\s+(\d+)\s+R/u.exec(text.slice(trailer));
-  if (info === null) return bytes;
+  const trailer = text.lastIndexOf('trailer')
+  if (trailer === -1) return bytes
+  const info = /\/Info\s+(\d+)\s+(\d+)\s+R/u.exec(text.slice(trailer))
+  if (info === null) return bytes
 
-  const header = new RegExp(`(?:^|[\\r\\n])${info[1]}\\s+${info[2]}\\s+obj\\b`, "u").exec(text);
-  if (header === null) return bytes;
-  const start = header.index + header[0].length;
-  const end = text.indexOf("endobj", start);
-  if (end === -1) return bytes;
+  const header = new RegExp(`(?:^|[\\r\\n])${info[1]}\\s+${info[2]}\\s+obj\\b`, 'u').exec(text)
+  if (header === null) return bytes
+  const start = header.index + header[0].length
+  const end = text.indexOf('endobj', start)
+  if (end === -1) return bytes
 
-  const dictionary = text.slice(start, end);
-  const blanked = dictionary.replaceAll(DATE_ENTRY, (entry) => " ".repeat(entry.length));
-  if (blanked === dictionary) return bytes;
+  const dictionary = text.slice(start, end)
+  const blanked = dictionary.replaceAll(DATE_ENTRY, (entry) => ' '.repeat(entry.length))
+  if (blanked === dictionary) return bytes
 
-  const out = new Uint8Array(bytes);
-  out.set(Buffer.from(blanked, "latin1"), start);
-  return out;
+  const out = new Uint8Array(bytes)
+  out.set(Buffer.from(blanked, 'latin1'), start)
+  return out
 }

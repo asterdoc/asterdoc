@@ -52,9 +52,7 @@ export function createDetachCommand(): Command {
         const artifactRecord = artifact as unknown as Record<string, unknown>
 
         // Build list of detachable items: layers + ContentRef fields
-        const layers = ('layers' in artifact && artifact.layers)
-          ? artifact.layers as Record<string, Layer>
-          : {}
+        const layers = 'layers' in artifact && artifact.layers ? (artifact.layers as Record<string, Layer>) : {}
         const layerKeys = Object.keys(layers)
 
         // ContentRef fields present on the artifact
@@ -141,7 +139,7 @@ export function createDetachCommand(): Command {
             throw new Error(`Cannot detach layer "${targetKey}": defaultLayer names it.`)
           }
           const bindingOwner = Object.entries(layers).find(
-            ([key, layer]) => key !== targetKey && 'bindingsFrom' in layer && layer.bindingsFrom === targetKey
+            ([key, layer]) => key !== targetKey && 'bindingsFrom' in layer && layer.bindingsFrom === targetKey,
           )
           if (bindingOwner) {
             throw new Error(`Cannot detach layer "${targetKey}": layer "${bindingOwner[0]}" names it in bindingsFrom.`)
@@ -152,7 +150,13 @@ export function createDetachCommand(): Command {
         console.log()
         if (isContentRef) {
           const fieldName = contentRefMap[targetKey]!
-          const ref = artifactRecord[fieldName] as { kind: string; path?: string; mimeType?: string; text?: string; title?: string }
+          const ref = artifactRecord[fieldName] as {
+            kind: string
+            path?: string
+            mimeType?: string
+            text?: string
+            title?: string
+          }
           console.log(kleur.cyan('Content reference to remove:'))
           console.log(kleur.white(`  ${fieldName}:`))
           console.log(kleur.gray(`    kind: ${ref.kind}`))

@@ -1,10 +1,5 @@
 import { defaultFormatter } from '../default-formatter'
-import type {
-  Formatter,
-  AsterdocRenderer,
-  RendererLayer,
-  RenderRequest,
-} from '@asterdoc/types'
+import type { Formatter, AsterdocRenderer, RendererLayer, RenderRequest } from '@asterdoc/types'
 import { requestRenderData } from '../render-data'
 import { renderDocx } from './render'
 import type { DocxSignatureOptions } from './signatures'

@@ -1,13 +1,13 @@
 import type {
-	Bundle,
-	BundleContentItem,
-	CondExpr,
-	Expression,
-	Form,
-	Party,
-	Attestation,
-	SignatureCapture,
-	WitnessParty,
+  Bundle,
+  BundleContentItem,
+  CondExpr,
+  Expression,
+  Form,
+  Party,
+  Attestation,
+  SignatureCapture,
+  WitnessParty,
 } from '@asterdoc/types'
 import { buildFormContext, evaluateExpression, type EvaluationContext } from '@/logic/runtime/evaluation'
 import { EVALUATION_CLOCK } from '@/logic/runtime/evaluation/types'
@@ -24,37 +24,37 @@ export type BundleInclusionStatus = 'included' | 'excluded' | 'unresolved'
 
 /** The result of evaluating one bundle member's optional include condition. */
 export interface BundleInclusionDecision {
-	/** The bundle member key. */
-	readonly key: string
-	/** The condition as authored, when one was supplied. */
-	readonly include?: CondExpr
-	/** The resolved membership status. */
-	readonly status: BundleInclusionStatus
-	/** The evaluated boolean, when the condition resolved. */
-	readonly value?: boolean
-	/** Why an unresolved or invalid condition could not be used. */
-	readonly reason?: string
-	/** Nested membership state for an included nested bundle. */
-	readonly nested?: BundleInclusionState
+  /** The bundle member key. */
+  readonly key: string
+  /** The condition as authored, when one was supplied. */
+  readonly include?: CondExpr
+  /** The resolved membership status. */
+  readonly status: BundleInclusionStatus
+  /** The evaluated boolean, when the condition resolved. */
+  readonly value?: boolean
+  /** Why an unresolved or invalid condition could not be used. */
+  readonly reason?: string
+  /** Nested membership state for an included nested bundle. */
+  readonly nested?: BundleInclusionState
 }
 
 /** The complete membership state for one bundle instance. */
 export interface BundleInclusionState {
-	/** One decision for every declared bundle member, in declaration order. */
-	readonly decisions: readonly BundleInclusionDecision[]
-	/**
-	 * Keys whose members belong in the resulting packet, whether or not their
-	 * content has been supplied yet.
-	 */
-	readonly includedKeys: readonly string[]
-	/** Keys retained in the definition and draft but omitted from output. */
-	readonly excludedKeys: readonly string[]
-	/** Keys whose conditions still need data before completion. */
-	readonly unresolvedKeys: readonly string[]
-	/** Invalid expression or nested-evaluation errors. */
-	readonly errors: readonly string[]
-	/** Whether every condition needed by packet production has resolved. */
-	readonly resolved: boolean
+  /** One decision for every declared bundle member, in declaration order. */
+  readonly decisions: readonly BundleInclusionDecision[]
+  /**
+   * Keys whose members belong in the resulting packet, whether or not their
+   * content has been supplied yet.
+   */
+  readonly includedKeys: readonly string[]
+  /** Keys retained in the definition and draft but omitted from output. */
+  readonly excludedKeys: readonly string[]
+  /** Keys whose conditions still need data before completion. */
+  readonly unresolvedKeys: readonly string[]
+  /** Invalid expression or nested-evaluation errors. */
+  readonly errors: readonly string[]
+  /** Whether every condition needed by packet production has resolved. */
+  readonly resolved: boolean
 }
 
 /**
@@ -63,179 +63,186 @@ export interface BundleInclusionState {
  * checklist and document members carry no values an include can read.
  */
 export interface BundleRuntimeMember {
-	readonly form?: Form
-	readonly fields?: Record<string, unknown>
-	readonly parties?: Record<string, unknown>
-	readonly annexes?: Record<string, unknown>
-	readonly witnesses?: readonly WitnessParty[]
-	readonly captures?: readonly SignatureCapture[]
-	readonly attestations?: readonly Attestation[]
-	readonly context?: RuntimeContext
-	readonly bundle?: Bundle
-	readonly phase?: string
-	getAllContents?: () => Record<string, BundleEvaluationMember>
+  readonly form?: Form
+  readonly fields?: Record<string, unknown>
+  readonly parties?: Record<string, unknown>
+  readonly annexes?: Record<string, unknown>
+  readonly witnesses?: readonly WitnessParty[]
+  readonly captures?: readonly SignatureCapture[]
+  readonly attestations?: readonly Attestation[]
+  readonly context?: RuntimeContext
+  readonly bundle?: Bundle
+  readonly phase?: string
+  getAllContents?: () => Record<string, BundleEvaluationMember>
 }
 
 /** A bytes entry carries no declared instance data. */
 export interface BundleBytesMember {
-	readonly kind: 'bytes'
+  readonly kind: 'bytes'
 }
 
 export type BundleEvaluationMember = BundleRuntimeMember | BundleBytesMember | undefined
 
 interface BundleContextBuild {
-	readonly context: EvaluationContext
-	readonly errors: string[]
-	readonly reveals: (expression: string) => boolean
+  readonly context: EvaluationContext
+  readonly errors: string[]
+  readonly reveals: (expression: string) => boolean
 }
 
 interface BundleSensitivity {
-	pathReveals(path: string): boolean
-	isList(path: string): boolean
-	reveals(expression: string): boolean
+  pathReveals(path: string): boolean
+  isList(path: string): boolean
+  reveals(expression: string): boolean
 }
 
 function scalarOrLeaves(expression: Expression): string[] {
-	return isScalarExpression(expression)
-		? [String(expression.value)]
-		: definitionExpressionLeaves(expression.value).map((leaf) => leaf.expression)
+  return isScalarExpression(expression)
+    ? [String(expression.value)]
+    : definitionExpressionLeaves(expression.value).map((leaf) => leaf.expression)
 }
 
 function bundleSensitivity(bundle: Bundle, contents: Record<string, BundleEvaluationMember>): BundleSensitivity {
-	const forms = new Map<string, FormSensitivity>()
-	const bundles = new Map<string, BundleSensitivity>()
-	const derived = new Map<string, boolean>()
-	const memberOf = (key: string): BundleRuntimeMember | undefined => {
-		const member = Object.prototype.hasOwnProperty.call(contents, key) ? contents[key] : undefined
-		return member && !('kind' in member) ? member : undefined
-	}
-	const formOf = (key: string): FormSensitivity | undefined => {
-		const member = memberOf(key)
-		if (!member?.form) return undefined
-		if (!forms.has(key)) forms.set(key, formSensitivity(member.form))
-		return forms.get(key)
-	}
-	const bundleOf = (key: string): BundleSensitivity | undefined => {
-		const member = memberOf(key)
-		if (!member?.bundle || !member.getAllContents) return undefined
-		if (!bundles.has(key)) bundles.set(key, bundleSensitivity(member.bundle, member.getAllContents()))
-		return bundles.get(key)
-	}
-	const anyMemberSensitive = (): boolean => Object.keys(contents).some((key) => formOf(key)?.holdsSensitive() === true || bundleOf(key) !== undefined)
-	const route = (path: string): { reveals: boolean; list: boolean } => {
-		const [root = '', key = '', ...rest] = path.split('.')
-		const inner = rest.join('.')
-		if ((root === 'forms' || root === 'bundles') && key === '') return { reveals: anyMemberSensitive(), list: false }
-		if (root === 'forms') {
-			const form = formOf(key)
-			if (!form) return { reveals: false, list: false }
-			return inner === '' ? { reveals: form.holdsSensitive(), list: false } : { reveals: form.pathReveals(inner), list: form.isList(inner) }
-		}
-		if (root === 'bundles') {
-			const nested = bundleOf(key)
-			if (!nested) return { reveals: false, list: false }
-			return inner === '' ? { reveals: true, list: false } : { reveals: nested.pathReveals(inner), list: nested.isList(inner) }
-		}
-		return { reveals: defDerived(root), list: false }
-	}
-	const isList = (path: string): boolean => route(path).list
-	const reveals = (expression: string): boolean => revealingReads(expression, isList).some((read) => route(read).reveals)
-	const defDerived = (key: string): boolean => {
-		const definition = bundle.defs && Object.prototype.hasOwnProperty.call(bundle.defs, key) ? bundle.defs[key] : undefined
-		if (!definition) return false
-		const known = derived.get(key)
-		if (known !== undefined) return known
-		derived.set(key, false)
-		const result = scalarOrLeaves(definition).some(reveals)
-		derived.set(key, result)
-		return result
-	}
-	return { pathReveals: (path) => route(path).reveals, isList, reveals }
+  const forms = new Map<string, FormSensitivity>()
+  const bundles = new Map<string, BundleSensitivity>()
+  const derived = new Map<string, boolean>()
+  const memberOf = (key: string): BundleRuntimeMember | undefined => {
+    const member = Object.prototype.hasOwnProperty.call(contents, key) ? contents[key] : undefined
+    return member && !('kind' in member) ? member : undefined
+  }
+  const formOf = (key: string): FormSensitivity | undefined => {
+    const member = memberOf(key)
+    if (!member?.form) return undefined
+    if (!forms.has(key)) forms.set(key, formSensitivity(member.form))
+    return forms.get(key)
+  }
+  const bundleOf = (key: string): BundleSensitivity | undefined => {
+    const member = memberOf(key)
+    if (!member?.bundle || !member.getAllContents) return undefined
+    if (!bundles.has(key)) bundles.set(key, bundleSensitivity(member.bundle, member.getAllContents()))
+    return bundles.get(key)
+  }
+  const anyMemberSensitive = (): boolean =>
+    Object.keys(contents).some((key) => formOf(key)?.holdsSensitive() === true || bundleOf(key) !== undefined)
+  const route = (path: string): { reveals: boolean; list: boolean } => {
+    const [root = '', key = '', ...rest] = path.split('.')
+    const inner = rest.join('.')
+    if ((root === 'forms' || root === 'bundles') && key === '') return { reveals: anyMemberSensitive(), list: false }
+    if (root === 'forms') {
+      const form = formOf(key)
+      if (!form) return { reveals: false, list: false }
+      return inner === ''
+        ? { reveals: form.holdsSensitive(), list: false }
+        : { reveals: form.pathReveals(inner), list: form.isList(inner) }
+    }
+    if (root === 'bundles') {
+      const nested = bundleOf(key)
+      if (!nested) return { reveals: false, list: false }
+      return inner === ''
+        ? { reveals: true, list: false }
+        : { reveals: nested.pathReveals(inner), list: nested.isList(inner) }
+    }
+    return { reveals: defDerived(root), list: false }
+  }
+  const isList = (path: string): boolean => route(path).list
+  const reveals = (expression: string): boolean =>
+    revealingReads(expression, isList).some((read) => route(read).reveals)
+  const defDerived = (key: string): boolean => {
+    const definition =
+      bundle.defs && Object.prototype.hasOwnProperty.call(bundle.defs, key) ? bundle.defs[key] : undefined
+    if (!definition) return false
+    const known = derived.get(key)
+    if (known !== undefined) return known
+    derived.set(key, false)
+    const result = scalarOrLeaves(definition).some(reveals)
+    derived.set(key, result)
+    return result
+  }
+  return { pathReveals: (path) => route(path).reveals, isList, reveals }
 }
 
 function isScalarExpression(expr: Expression): boolean {
-	return isScalarExpressionType(expr.type)
+  return isScalarExpressionType(expr.type)
 }
 
 function valueAtPath(root: unknown, path: string): { present: boolean; value: unknown } {
-	let value: unknown = root
-	for (const segment of path.split('.')) {
-		if (value === null || value === undefined || (typeof value !== 'object' && typeof value !== 'function')) {
-			return { present: false, value: undefined }
-		}
-		if (Array.isArray(value) && !/^\d+$/.test(segment)) return { present: true, value }
-		if (!Object.prototype.hasOwnProperty.call(value, segment)) {
-			return { present: false, value: undefined }
-		}
-		value = (value as Record<string, unknown>)[segment]
-	}
-	return { present: value !== undefined, value }
+  let value: unknown = root
+  for (const segment of path.split('.')) {
+    if (value === null || value === undefined || (typeof value !== 'object' && typeof value !== 'function')) {
+      return { present: false, value: undefined }
+    }
+    if (Array.isArray(value) && !/^\d+$/.test(segment)) return { present: true, value }
+    if (!Object.prototype.hasOwnProperty.call(value, segment)) {
+      return { present: false, value: undefined }
+    }
+    value = (value as Record<string, unknown>)[segment]
+  }
+  return { present: value !== undefined, value }
 }
 
-function expressionValue(expression: string, context: EvaluationContext, reveals: (expression: string) => boolean):
-	| { status: 'value'; value: unknown }
-	| { status: 'unresolved'; reason: string }
-	| { status: 'error'; reason: string } {
-	const parsed = parseExpression(expression)
-	if (!parsed.success) {
-		return { status: 'error', reason: `Invalid include expression "${expression}": ${parsed.error ?? 'syntax error'}` }
-	}
-	const knownRoots = new Set([
-		'fields',
-		'parties',
-		'witnesses',
-		'forms',
-		'bundles',
-		...Object.keys(context),
-	])
-	const unknownRoots = parsed.variables
-		.map((variable) => variable.split('.')[0]!)
-		.filter((root, index, roots) => !knownRoots.has(root) && roots.indexOf(root) === index)
-	if (unknownRoots.length > 0) {
-		return {
-			status: 'error',
-			reason: `Unknown variable(s) in include expression "${expression}": ${unknownRoots.join(', ')}`,
-		}
-	}
-	if (/(?:^|[^\w])(today|now)\s*\(/.test(expression) && context[EVALUATION_CLOCK] === undefined) {
-		return {
-			status: 'unresolved',
-			reason: `Include expression "${expression}" reads today() or now(), and the bundle has no clock.`,
-		}
-	}
+function expressionValue(
+  expression: string,
+  context: EvaluationContext,
+  reveals: (expression: string) => boolean,
+):
+  | { status: 'value'; value: unknown }
+  | { status: 'unresolved'; reason: string }
+  | { status: 'error'; reason: string } {
+  const parsed = parseExpression(expression)
+  if (!parsed.success) {
+    return { status: 'error', reason: `Invalid include expression "${expression}": ${parsed.error ?? 'syntax error'}` }
+  }
+  const knownRoots = new Set(['fields', 'parties', 'witnesses', 'forms', 'bundles', ...Object.keys(context)])
+  const unknownRoots = parsed.variables
+    .map((variable) => variable.split('.')[0]!)
+    .filter((root, index, roots) => !knownRoots.has(root) && roots.indexOf(root) === index)
+  if (unknownRoots.length > 0) {
+    return {
+      status: 'error',
+      reason: `Unknown variable(s) in include expression "${expression}": ${unknownRoots.join(', ')}`,
+    }
+  }
+  if (/(?:^|[^\w])(today|now)\s*\(/.test(expression) && context[EVALUATION_CLOCK] === undefined) {
+    return {
+      status: 'unresolved',
+      reason: `Include expression "${expression}" reads today() or now(), and the bundle has no clock.`,
+    }
+  }
 
-	const missing = parsed.variables.filter((variable) => !valueAtPath(context, variable).present)
-	if (missing.length > 0) {
-		return {
-			status: 'unresolved',
-			reason: `Include expression "${expression}" needs unresolved data: ${missing.join(', ')}`,
-		}
-	}
+  const missing = parsed.variables.filter((variable) => !valueAtPath(context, variable).present)
+  if (missing.length > 0) {
+    return {
+      status: 'unresolved',
+      reason: `Include expression "${expression}" needs unresolved data: ${missing.join(', ')}`,
+    }
+  }
 
-	const result = evaluateExpression(expression, context)
-	if (!result.success) {
-		if (reveals(expression)) return { status: 'error', reason: `Invalid include expression "${expression}"` }
-		return { status: 'error', reason: `Invalid include expression "${expression}": ${result.error ?? 'evaluation failed'}` }
-	}
-	return { status: 'value', value: result.value }
+  const result = evaluateExpression(expression, context)
+  if (!result.success) {
+    if (reveals(expression)) return { status: 'error', reason: `Invalid include expression "${expression}"` }
+    return {
+      status: 'error',
+      reason: `Invalid include expression "${expression}": ${result.error ?? 'evaluation failed'}`,
+    }
+  }
+  return { status: 'value', value: result.value }
 }
 
 function buildRuntimeContext(member: BundleRuntimeMember): EvaluationContext | undefined {
-	if (member.form) {
-		return buildFormContext(member.form, {
-			fields: member.fields,
-			parties: member.parties as Record<string, Party | Party[]> | undefined,
-			witnesses: member.witnesses,
-			signing: signingStateOf(member.captures ?? [], member.attestations ?? []),
-			context: member.context,
-		})
-	}
+  if (member.form) {
+    return buildFormContext(member.form, {
+      fields: member.fields,
+      parties: member.parties as Record<string, Party | Party[]> | undefined,
+      witnesses: member.witnesses,
+      signing: signingStateOf(member.captures ?? [], member.attestations ?? []),
+      context: member.context,
+    })
+  }
 
-	if (member.bundle && member.getAllContents) {
-		return buildBundleContext(member.bundle, member.getAllContents(), member.context).context
-	}
+  if (member.bundle && member.getAllContents) {
+    return buildBundleContext(member.bundle, member.getAllContents(), member.context).context
+  }
 
-	return undefined
+  return undefined
 }
 
 /**
@@ -244,83 +251,81 @@ function buildRuntimeContext(member: BundleRuntimeMember): EvaluationContext | u
  * decides inclusion, so members filled at different instants agree.
  */
 function buildBundleContext(
-	bundle: Bundle,
-	contents: Record<string, BundleEvaluationMember>,
-	bundleContext: RuntimeContext | undefined,
+  bundle: Bundle,
+  contents: Record<string, BundleEvaluationMember>,
+  bundleContext: RuntimeContext | undefined,
 ): BundleContextBuild {
-	const forms: Record<string, unknown> = {}
-	const bundles: Record<string, unknown> = {}
-	const errors: string[] = []
-	const { reveals } = bundleSensitivity(bundle, contents)
+  const forms: Record<string, unknown> = {}
+  const bundles: Record<string, unknown> = {}
+  const errors: string[] = []
+  const { reveals } = bundleSensitivity(bundle, contents)
 
-	for (const item of bundle.contents) {
-		const member = contents[item.key]
-		if (!member || 'kind' in member) continue
-		const childContext = buildRuntimeContext(member)
-		if (!childContext) continue
-		if (member.form) forms[item.key] = childContext
-		else if (member.bundle) bundles[item.key] = childContext
-	}
+  for (const item of bundle.contents) {
+    const member = contents[item.key]
+    if (!member || 'kind' in member) continue
+    const childContext = buildRuntimeContext(member)
+    if (!childContext) continue
+    if (member.form) forms[item.key] = childContext
+    else if (member.bundle) bundles[item.key] = childContext
+  }
 
-	const context: EvaluationContext = {
-		fields: {},
-		forms,
-		bundles,
-		...(bundleContext && { [EVALUATION_CLOCK]: bundleContext.asOf }),
-	}
+  const context: EvaluationContext = {
+    fields: {},
+    forms,
+    bundles,
+    ...(bundleContext && { [EVALUATION_CLOCK]: bundleContext.asOf }),
+  }
 
-	if (!bundle.defs || Object.keys(bundle.defs).length === 0) return { context, errors, reveals }
+  if (!bundle.defs || Object.keys(bundle.defs).length === 0) return { context, errors, reveals }
 
-	const { sorted } = topologicalSortDefsKeys(defsDependencyExpressions(bundle.defs))
+  const { sorted } = topologicalSortDefsKeys(defsDependencyExpressions(bundle.defs))
 
-	for (const key of sorted) {
-		const expression = bundle.defs[key]
-		if (!expression) continue
-		if (isScalarExpression(expression)) {
-			const result = expressionValue(String(expression.value), context, reveals)
-			if (result.status === 'value') {
-				;(context as Record<string, unknown>)[key] = result.value
-			} else {
-				;(context as Record<string, unknown>)[key] = undefined
-				if (result.status === 'error') errors.push(`Bundle definition "${key}": ${result.reason}`)
-			}
-			continue
-		}
+  for (const key of sorted) {
+    const expression = bundle.defs[key]
+    if (!expression) continue
+    if (isScalarExpression(expression)) {
+      const result = expressionValue(String(expression.value), context, reveals)
+      if (result.status === 'value') {
+        ;(context as Record<string, unknown>)[key] = result.value
+      } else {
+        ;(context as Record<string, unknown>)[key] = undefined
+        if (result.status === 'error') errors.push(`Bundle definition "${key}": ${result.reason}`)
+      }
+      continue
+    }
 
-		// An object definition resolves member by member, nested members too
-		// (a bbox's `southWest.lat`), and reads as missing until all resolve.
-		const values: Record<string, unknown> = {}
-		let unresolved = false
-		for (const leaf of definitionExpressionLeaves(expression.value)) {
-			const result = expressionValue(leaf.expression, context, reveals)
-			if (result.status === 'value') setAtPath(values, leaf.path, result.value)
-			else {
-				unresolved = true
-				if (result.status === 'error') errors.push(`Bundle definition "${[key, ...leaf.path].join('.')}": ${result.reason}`)
-			}
-		}
-		;(context as Record<string, unknown>)[key] = unresolved ? undefined : values
-	}
+    // An object definition resolves member by member, nested members too
+    // (a bbox's `southWest.lat`), and reads as missing until all resolve.
+    const values: Record<string, unknown> = {}
+    let unresolved = false
+    for (const leaf of definitionExpressionLeaves(expression.value)) {
+      const result = expressionValue(leaf.expression, context, reveals)
+      if (result.status === 'value') setAtPath(values, leaf.path, result.value)
+      else {
+        unresolved = true
+        if (result.status === 'error')
+          errors.push(`Bundle definition "${[key, ...leaf.path].join('.')}": ${result.reason}`)
+      }
+    }
+    ;(context as Record<string, unknown>)[key] = unresolved ? undefined : values
+  }
 
-	return { context, errors, reveals }
+  return { context, errors, reveals }
 }
 
 function setAtPath(target: Record<string, unknown>, path: readonly string[], value: unknown): void {
-	let node = target
-	for (const segment of path.slice(0, -1)) {
-		const next = node[segment]
-		node = (next && typeof next === 'object' ? next : (node[segment] = {})) as Record<string, unknown>
-	}
-	node[path[path.length - 1]!] = value
+  let node = target
+  for (const segment of path.slice(0, -1)) {
+    const next = node[segment]
+    node = (next && typeof next === 'object' ? next : (node[segment] = {})) as Record<string, unknown>
+  }
+  node[path[path.length - 1]!] = value
 }
 
-function nestedState(
-	item: BundleContentItem,
-	member: BundleEvaluationMember,
-	): BundleInclusionState | undefined {
-	if (item.type !== 'inline' || item.artifact.kind !== 'bundle') return undefined
-	if (!member || 'kind' in member || !member.bundle || !member.getAllContents) return undefined
-	return evaluateBundleInclusion(member.bundle, member.getAllContents(), member.context)
+function nestedState(item: BundleContentItem, member: BundleEvaluationMember): BundleInclusionState | undefined {
+  if (item.type !== 'inline' || item.artifact.kind !== 'bundle') return undefined
+  if (!member || 'kind' in member || !member.bundle || !member.getAllContents) return undefined
+  return evaluateBundleInclusion(member.bundle, member.getAllContents(), member.context)
 }
 
 /**
@@ -330,98 +335,100 @@ function nestedState(
  * `today()` or `now()` stays unresolved.
  */
 export function evaluateBundleInclusion(
-	bundle: Bundle,
-	contents: Record<string, BundleEvaluationMember> = {},
-	context?: RuntimeContext,
+  bundle: Bundle,
+  contents: Record<string, BundleEvaluationMember> = {},
+  context?: RuntimeContext,
 ): BundleInclusionState {
-	const { context: evaluationContext, errors, reveals } = buildBundleContext(bundle, contents, context)
-	const decisions: BundleInclusionDecision[] = []
+  const { context: evaluationContext, errors, reveals } = buildBundleContext(bundle, contents, context)
+  const decisions: BundleInclusionDecision[] = []
 
-	for (const item of bundle.contents) {
-		const include = item.include
-		let decision: BundleInclusionDecision
-		if (include === undefined || include === true) {
-			decision = { key: item.key, ...(include !== undefined && { include }), status: 'included', value: true }
-		} else if (include === false) {
-			decision = { key: item.key, include, status: 'excluded', value: false }
-		} else {
-			const result = expressionValue(include, evaluationContext, reveals)
-			if (result.status === 'value') {
-				if (typeof result.value !== 'boolean') {
-					decision = {
-						key: item.key,
-						include,
-						status: 'unresolved',
-						reason: `Include expression "${include}" must evaluate to a boolean.`,
-					}
-					errors.push(`Content "${item.key}": ${decision.reason}`)
-				} else {
-					decision = {
-						key: item.key,
-						include,
-						status: result.value ? 'included' : 'excluded',
-						value: result.value,
-					}
-				}
-			} else {
-				decision = { key: item.key, include, status: 'unresolved', reason: result.reason }
-				if (result.status === 'error') errors.push(`Content "${item.key}": ${result.reason}`)
-			}
-		}
+  for (const item of bundle.contents) {
+    const include = item.include
+    let decision: BundleInclusionDecision
+    if (include === undefined || include === true) {
+      decision = { key: item.key, ...(include !== undefined && { include }), status: 'included', value: true }
+    } else if (include === false) {
+      decision = { key: item.key, include, status: 'excluded', value: false }
+    } else {
+      const result = expressionValue(include, evaluationContext, reveals)
+      if (result.status === 'value') {
+        if (typeof result.value !== 'boolean') {
+          decision = {
+            key: item.key,
+            include,
+            status: 'unresolved',
+            reason: `Include expression "${include}" must evaluate to a boolean.`,
+          }
+          errors.push(`Content "${item.key}": ${decision.reason}`)
+        } else {
+          decision = {
+            key: item.key,
+            include,
+            status: result.value ? 'included' : 'excluded',
+            value: result.value,
+          }
+        }
+      } else {
+        decision = { key: item.key, include, status: 'unresolved', reason: result.reason }
+        if (result.status === 'error') errors.push(`Content "${item.key}": ${result.reason}`)
+      }
+    }
 
-		const member = contents[item.key]
-		const child = decision.status === 'included' ? nestedState(item, member) : undefined
-		if (child) decision = { ...decision, nested: child }
-		decisions.push(decision)
-	}
+    const member = contents[item.key]
+    const child = decision.status === 'included' ? nestedState(item, member) : undefined
+    if (child) decision = { ...decision, nested: child }
+    decisions.push(decision)
+  }
 
-	const includedKeys = decisions.filter((decision) => decision.status === 'included').map((decision) => decision.key)
-	const excludedKeys = decisions.filter((decision) => decision.status === 'excluded').map((decision) => decision.key)
-	const unresolvedKeys = decisions
-		.filter((decision) => decision.status === 'unresolved')
-		.map((decision) => decision.key)
+  const includedKeys = decisions.filter((decision) => decision.status === 'included').map((decision) => decision.key)
+  const excludedKeys = decisions.filter((decision) => decision.status === 'excluded').map((decision) => decision.key)
+  const unresolvedKeys = decisions
+    .filter((decision) => decision.status === 'unresolved')
+    .map((decision) => decision.key)
 
-	for (const decision of decisions) {
-		if (decision.status === 'included' && decision.nested && !decision.nested.resolved) {
-			unresolvedKeys.push(decision.key)
-		}
-		errors.push(...(decision.nested?.errors ?? []).map((error) => `Content "${decision.key}": ${error}`))
-	}
+  for (const decision of decisions) {
+    if (decision.status === 'included' && decision.nested && !decision.nested.resolved) {
+      unresolvedKeys.push(decision.key)
+    }
+    errors.push(...(decision.nested?.errors ?? []).map((error) => `Content "${decision.key}": ${error}`))
+  }
 
-	return {
-		decisions,
-		includedKeys,
-		excludedKeys,
-		unresolvedKeys: [...new Set(unresolvedKeys)],
-		errors: [...new Set(errors)],
-		resolved: unresolvedKeys.length === 0 && errors.length === 0,
-	}
+  return {
+    decisions,
+    includedKeys,
+    excludedKeys,
+    unresolvedKeys: [...new Set(unresolvedKeys)],
+    errors: [...new Set(errors)],
+    resolved: unresolvedKeys.length === 0 && errors.length === 0,
+  }
 }
 
 /** Return the decision for one member, or an unresolved decision for an unknown key. */
 export function decisionForKey(state: BundleInclusionState, key: string): BundleInclusionDecision {
-	return state.decisions.find((decision) => decision.key === key) ?? {
-		key,
-		status: 'unresolved',
-		reason: `Content key "${key}" is not declared in the bundle.`,
-	}
+  return (
+    state.decisions.find((decision) => decision.key === key) ?? {
+      key,
+      status: 'unresolved',
+      reason: `Content key "${key}" is not declared in the bundle.`,
+    }
+  )
 }
 
 /** Throw a packet-boundary error when inclusion has not fully resolved. */
 export function assertBundleInclusionResolved(state: BundleInclusionState): void {
-	if (state.resolved) return
-	const details = [...state.errors, ...state.unresolvedKeys.map((key) => `Content "${key}" has unresolved inclusion.`)]
-	throw new Error(`Cannot produce a completed bundle packet: ${details.join('; ')}`)
+  if (state.resolved) return
+  const details = [...state.errors, ...state.unresolvedKeys.map((key) => `Content "${key}" has unresolved inclusion.`)]
+  throw new Error(`Cannot produce a completed bundle packet: ${details.join('; ')}`)
 }
 
 /** Return a runtime-content map containing only members included by the state. */
 export function includedRuntimeContents<T>(
-	state: BundleInclusionState,
-	contents: Record<string, T>,
+  state: BundleInclusionState,
+  contents: Record<string, T>,
 ): Record<string, T> {
-	const included: Record<string, T> = {}
-	for (const key of state.includedKeys) {
-		if (key in contents) included[key] = contents[key]!
-	}
-	return included
+  const included: Record<string, T> = {}
+  for (const key of state.includedKeys) {
+    if (key in contents) included[key] = contents[key]!
+  }
+  return included
 }

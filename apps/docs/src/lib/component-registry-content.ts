@@ -14,19 +14,19 @@ import {
   REGISTRY_CONTENT,
   USAGE_SNIPPETS,
   VARIANT_SOURCES,
-} from "@/generated/component-docs-content";
-import type { PropRow, RegistryFile, RegistryItem } from "@/lib/registry-types";
+} from '@/generated/component-docs-content'
+import type { PropRow, RegistryFile, RegistryItem } from '@/lib/registry-types'
 
 export function getRegistryItem(name: string): RegistryItem {
-  const item = REGISTRY_CONTENT[name];
+  const item = REGISTRY_CONTENT[name]
   if (!item) {
     throw new Error(
       `No shadcn registry item named "${name}". Run \`pnpm registry:build\` in ` +
-        "framework/packages/components, then `pnpm sync:component-docs` (or `pnpm dev` / " +
-        "`pnpm build`, which run it automatically) in framework/apps/docs.",
-    );
+        'framework/packages/components, then `pnpm sync:component-docs` (or `pnpm dev` / ' +
+        '`pnpm build`, which run it automatically) in framework/apps/docs.',
+    )
   }
-  return item;
+  return item
 }
 
 /**
@@ -34,52 +34,51 @@ export function getRegistryItem(name: string): RegistryItem {
  * Preview's Code tab shows next to the same demo rendered live.
  */
 export function getPreviewSource(name: string): string {
-  const source = PREVIEW_SOURCES[name];
+  const source = PREVIEW_SOURCES[name]
   if (!source) {
     throw new Error(
       `No preview source for "${name}". Add it to DEMO_FILES in ` +
-        "scripts/sync-component-docs-content.ts and to framework/packages/components/src/examples/.",
-    );
+        'scripts/sync-component-docs-content.ts and to framework/packages/components/src/examples/.',
+    )
   }
-  return source;
+  return source
 }
 
 /** The minimal import-and-call snippet Usage shows above the props table. */
 export function getUsageSnippet(name: string): string {
-  const snippet = USAGE_SNIPPETS[name];
+  const snippet = USAGE_SNIPPETS[name]
   if (!snippet) {
-    throw new Error(`No usage snippet for "${name}". Run \`pnpm sync:component-docs\`.`);
+    throw new Error(`No usage snippet for "${name}". Run \`pnpm sync:component-docs\`.`)
   }
-  return snippet;
+  return snippet
 }
 
 /** Usage's props table, derived from the component's own exported props interface. */
 export function getPropsTable(name: string): PropRow[] {
-  const props = PROPS_TABLES[name];
+  const props = PROPS_TABLES[name]
   if (!props) {
     throw new Error(
-      `No props table for "${name}". Add it to PROPS_INTERFACES in ` +
-        "scripts/sync-component-docs-content.ts.",
-    );
+      `No props table for "${name}". Add it to PROPS_INTERFACES in ` + 'scripts/sync-component-docs-content.ts.',
+    )
   }
-  return props;
+  return props
 }
 
 /** One Variant's rewritten source, keyed by component name then variant key. */
 export function getVariantSource(name: string, variant: string): string {
-  const source = VARIANT_SOURCES[name]?.[variant];
+  const source = VARIANT_SOURCES[name]?.[variant]
   if (!source) {
     throw new Error(
       `No variant source for "${name}"/"${variant}". Add it to VARIANT_FILES in ` +
-        "scripts/sync-component-docs-content.ts and to framework/packages/components/src/examples/.",
-    );
+        'scripts/sync-component-docs-content.ts and to framework/packages/components/src/examples/.',
+    )
   }
-  return source;
+  return source
 }
 
 export interface BlockUsageFiles {
-  composition: RegistryFile;
-  data: RegistryFile;
+  composition: RegistryFile
+  data: RegistryFile
 }
 
 /**
@@ -91,15 +90,15 @@ export interface BlockUsageFiles {
  * currently-shipping files in full instead.
  */
 export function getBlockUsageFiles(name: string): BlockUsageFiles {
-  const item = getRegistryItem(name);
-  const composition = item.files.find((file) => file.type === "registry:component");
-  const data = item.files.find((file) => file.path.endsWith(".data.ts"));
+  const item = getRegistryItem(name)
+  const composition = item.files.find((file) => file.type === 'registry:component')
+  const data = item.files.find((file) => file.path.endsWith('.data.ts'))
   if (!composition?.content || !data?.content) {
     throw new Error(
       `Block "${name}" is missing its composition or sample-data file content. Run ` +
-        "`pnpm registry:build` in framework/packages/components, then `pnpm sync:component-docs` " +
-        "(or `pnpm dev` / `pnpm build`, which run it automatically) in framework/apps/docs.",
-    );
+        '`pnpm registry:build` in framework/packages/components, then `pnpm sync:component-docs` ' +
+        '(or `pnpm dev` / `pnpm build`, which run it automatically) in framework/apps/docs.',
+    )
   }
-  return { composition, data };
+  return { composition, data }
 }

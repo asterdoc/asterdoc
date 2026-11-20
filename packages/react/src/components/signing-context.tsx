@@ -23,8 +23,8 @@
  * one.
  */
 
-import { createContext, useContext, type ReactNode } from "react";
-import type { SigningMarker } from "@asterdoc/types";
+import { createContext, useContext, type ReactNode } from 'react'
+import type { SigningMarker } from '@asterdoc/types'
 
 /**
  * Flow markers for one seal pass, keyed by slot id.
@@ -33,46 +33,46 @@ import type { SigningMarker } from "@asterdoc/types";
  * owns what it draws, and the marker goes in front of it. Empty for every render
  * that is not a seal's marker pass, which is every render but one.
  */
-export type SigningMarks = Record<string, SigningMarker>;
+export type SigningMarks = Record<string, SigningMarker>
 
 /** The kinds of signing field flow placement supports. */
-export type SigningMarkType = SigningMarker["type"];
+export type SigningMarkType = SigningMarker['type']
 
 /** No marks: the ordinary render, and the seal's clean pass. */
-const NO_MARKS: SigningMarks = {};
+const NO_MARKS: SigningMarks = {}
 
-const SigningContext = createContext<SigningMarks>(NO_MARKS);
+const SigningContext = createContext<SigningMarks>(NO_MARKS)
 
 /** What the provider takes. `children` is optional so `createElement` can pass them positionally. */
 export interface SigningMarkerProviderProps {
   /** The marks this render carries, keyed by slot id. */
-  marks: SigningMarks;
-  children?: ReactNode;
+  marks: SigningMarks
+  children?: ReactNode
 }
 
 /** Supplies the flow markers to the tree below. The React layer's renderer sets it. */
 export function SigningMarkerProvider({ marks, children }: SigningMarkerProviderProps) {
-  return <SigningContext.Provider value={marks}>{children}</SigningContext.Provider>;
+  return <SigningContext.Provider value={marks}>{children}</SigningContext.Provider>
 }
 
 /** The flow markers this render carries. Empty outside a seal's marker pass. */
 export function useSigningMarks(): SigningMarks {
-  return useContext(SigningContext);
+  return useContext(SigningContext)
 }
 
 /** Thrown when two flow slots on one party claim the same field type. */
 export class AmbiguousSigningMarkError extends Error {
   /** The slot ids that collided. */
-  readonly slots: readonly string[];
+  readonly slots: readonly string[]
 
   constructor(role: string, index: number, type: SigningMarkType, slots: readonly string[]) {
     super(
-      `Slots ${slots.join(" and ")} both place a ${type} in flow for ${role}[${index}], so neither can be ` +
-        "drawn without guessing which block is which. A party may carry one flow slot per field type; " +
-        "give the extra one absolute or anchor placement, or bind it to a different party index."
-    );
-    this.name = "AmbiguousSigningMarkError";
-    this.slots = slots;
+      `Slots ${slots.join(' and ')} both place a ${type} in flow for ${role}[${index}], so neither can be ` +
+        'drawn without guessing which block is which. A party may carry one flow slot per field type; ' +
+        'give the extra one absolute or anchor placement, or bind it to a different party index.',
+    )
+    this.name = 'AmbiguousSigningMarkError'
+    this.slots = slots
   }
 }
 
@@ -87,13 +87,13 @@ export function findSigningMark(
   marks: SigningMarks,
   role: string,
   index: number,
-  type: SigningMarkType
+  type: SigningMarkType,
 ): string | undefined {
-  let found: SigningMarker | undefined;
+  let found: SigningMarker | undefined
   for (const mark of Object.values(marks)) {
-    if (mark.role !== role || mark.index !== index || mark.type !== type) continue;
-    if (found) throw new AmbiguousSigningMarkError(role, index, type, [found.slot, mark.slot]);
-    found = mark;
+    if (mark.role !== role || mark.index !== index || mark.type !== type) continue
+    if (found) throw new AmbiguousSigningMarkError(role, index, type, [found.slot, mark.slot])
+    found = mark
   }
-  return found?.marker;
+  return found?.marker
 }

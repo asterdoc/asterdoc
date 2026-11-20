@@ -9,17 +9,17 @@ import { parse } from '@asterdoc/core'
 import { readTextInput } from './io.js'
 
 export interface DataInputResult {
-	data: Record<string, unknown>
-	source: 'file' | 'inline' | 'stdin'
-	sourcePath?: string
+  data: Record<string, unknown>
+  source: 'file' | 'inline' | 'stdin'
+  sourcePath?: string
 }
 
 /**
  * Determines if a string looks like inline JSON (starts with { or [)
  */
 function looksLikeInlineJson(value: string): boolean {
-	const trimmed = value.trim()
-	return trimmed.startsWith('{') || trimmed.startsWith('[')
+  const trimmed = value.trim()
+  return trimmed.startsWith('{') || trimmed.startsWith('[')
 }
 
 /**
@@ -35,55 +35,55 @@ function looksLikeInlineJson(value: string): boolean {
  * @throws Error if parsing fails or data is not an object
  */
 export async function parseDataInput(value: string): Promise<DataInputResult> {
-	// Handle stdin
-	if (value === '-') {
-		const { raw } = await readTextInput('-', '--data')
-		const parsed = parse(raw)
+  // Handle stdin
+  if (value === '-') {
+    const { raw } = await readTextInput('-', '--data')
+    const parsed = parse(raw)
 
-		if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-			throw new Error('Data from stdin must be a JSON/YAML object')
-		}
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new Error('Data from stdin must be a JSON/YAML object')
+    }
 
-		return {
-			data: parsed as Record<string, unknown>,
-			source: 'stdin',
-		}
-	}
+    return {
+      data: parsed as Record<string, unknown>,
+      source: 'stdin',
+    }
+  }
 
-	// Handle inline JSON
-	if (looksLikeInlineJson(value)) {
-		try {
-			const parsed = JSON.parse(value)
+  // Handle inline JSON
+  if (looksLikeInlineJson(value)) {
+    try {
+      const parsed = JSON.parse(value)
 
-			if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-				throw new Error('Inline data must be a JSON object')
-			}
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        throw new Error('Inline data must be a JSON object')
+      }
 
-			return {
-				data: parsed as Record<string, unknown>,
-				source: 'inline',
-			}
-		} catch (err) {
-			if (err instanceof SyntaxError) {
-				throw new Error(`Invalid inline JSON: ${err.message}`)
-			}
-			throw err
-		}
-	}
+      return {
+        data: parsed as Record<string, unknown>,
+        source: 'inline',
+      }
+    } catch (err) {
+      if (err instanceof SyntaxError) {
+        throw new Error(`Invalid inline JSON: ${err.message}`)
+      }
+      throw err
+    }
+  }
 
-	// Handle file path
-	const { raw, sourcePath } = await readTextInput(value)
-	const parsed = parse(raw)
+  // Handle file path
+  const { raw, sourcePath } = await readTextInput(value)
+  const parsed = parse(raw)
 
-	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-		throw new Error('Data file must contain a JSON/YAML object')
-	}
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Data file must contain a JSON/YAML object')
+  }
 
-	return {
-		data: parsed as Record<string, unknown>,
-		source: 'file',
-		sourcePath,
-	}
+  return {
+    data: parsed as Record<string, unknown>,
+    source: 'file',
+    sourcePath,
+  }
 }
 
 /**
@@ -102,6 +102,6 @@ export async function parseDataInput(value: string): Promise<DataInputResult> {
  * top-level keys with its normal validation errors.
  */
 export function toFormPayload(data: Record<string, unknown>): Record<string, unknown> {
-	const isPayload = 'fields' in data || 'parties' in data || 'annexes' in data
-	return isPayload ? data : { fields: data }
+  const isPayload = 'fields' in data || 'parties' in data || 'annexes' in data
+  return isPayload ? data : { fields: data }
 }

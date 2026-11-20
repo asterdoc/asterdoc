@@ -5,21 +5,21 @@
  * type to import without pulling in the generator itself.
  */
 export interface RegistryFile {
-  path: string;
-  type: string;
-  target?: string;
-  content?: string;
+  path: string
+  type: string
+  target?: string
+  content?: string
 }
 
 export interface RegistryItem {
-  $schema?: string;
-  name: string;
-  type: string;
-  title?: string;
-  description?: string;
-  dependencies?: string[];
-  registryDependencies?: string[];
-  files: RegistryFile[];
+  $schema?: string
+  name: string
+  type: string
+  title?: string
+  description?: string
+  dependencies?: string[]
+  registryDependencies?: string[]
+  files: RegistryFile[]
 }
 
 /**
@@ -28,11 +28,11 @@ export interface RegistryItem {
  * never hand-typed.
  */
 export interface PropRow {
-  name: string;
-  type: string;
-  optional: boolean;
+  name: string
+  type: string
+  optional: boolean
   /** The `@default` JSDoc tag's text, when the prop declares one. */
-  defaultValue: string | null;
+  defaultValue: string | null
   /** The property's JSDoc description, when it has one. */
-  description: string;
+  description: string
 }

@@ -25,12 +25,7 @@ interface FillOptions {
 /**
  * Prompt user for a field value based on field type
  */
-async function promptForField(
-  fieldId: string,
-  field: FormField,
-  defaultValue: unknown,
-  prefix = ''
-): Promise<unknown> {
+async function promptForField(fieldId: string, field: FormField, defaultValue: unknown, prefix = ''): Promise<unknown> {
   const label = field.label || fieldId
   const description = field.description
   const isRequired = field.required === true
@@ -119,7 +114,7 @@ async function promptForField(
           nestedFieldId,
           nestedField,
           nestedDefault,
-          `${prefix}${label} >`
+          `${prefix}${label} >`,
         )
       }
     }
@@ -185,18 +180,10 @@ async function promptForField(
       if (isRequired && !val.trim()) {
         return 'This field is required'
       }
-      if (
-        'minLength' in field &&
-        field.minLength !== undefined &&
-        val.length < field.minLength
-      ) {
+      if ('minLength' in field && field.minLength !== undefined && val.length < field.minLength) {
         return `Must be at least ${field.minLength} characters`
       }
-      if (
-        'maxLength' in field &&
-        field.maxLength !== undefined &&
-        val.length > field.maxLength
-      ) {
+      if ('maxLength' in field && field.maxLength !== undefined && val.length > field.maxLength) {
         return `Must be at most ${field.maxLength} characters`
       }
       if ('pattern' in field && field.pattern && val) {
@@ -318,8 +305,7 @@ export function createFillCommand(): Command {
         const format = outputFormatOf({ ...options, filePath: options.out, fallback: 'yaml' })
 
         // Serialize data
-        const serialized =
-          format === 'json' ? JSON.stringify(data, null, 2) : toYAML(data, { includeSchema: false })
+        const serialized = format === 'json' ? JSON.stringify(data, null, 2) : toYAML(data, { includeSchema: false })
 
         // Ensure trailing newline
         const content = serialized.endsWith('\n') ? serialized : serialized + '\n'

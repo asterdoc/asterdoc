@@ -36,7 +36,10 @@ async function fillAndRead(template: Uint8Array, values: Record<string, unknown>
 async function fillError(template: Uint8Array, values: Record<string, unknown>): Promise<PdfFieldFillError> {
   const bindings = Object.fromEntries(Object.keys(values).map((name, index) => [name, `v${index}`]))
   const data = Object.fromEntries(Object.values(values).map((value, index) => [`v${index}`, value]))
-  const error = await renderPdf({ template, data, bindings }).then(() => undefined, (caught: unknown) => caught)
+  const error = await renderPdf({ template, data, bindings }).then(
+    () => undefined,
+    (caught: unknown) => caught,
+  )
   expect(error).toBeInstanceOf(PdfFieldFillError)
   return error as PdfFieldFillError
 }
@@ -116,7 +119,9 @@ describe('size', () => {
   it('shrinks a value that is too wide for its declared size, and keeps it inside the field', async () => {
     const rect: FixtureField['rect'] = [100, 600, 200, 620]
     const text = 'Wider than ninety-six points'
-    const [item] = await fillAndRead(acroFieldsPdf([field({ name: 'wide', rect, da: '/Helv 12 Tf 0 g' })]), { wide: text })
+    const [item] = await fillAndRead(acroFieldsPdf([field({ name: 'wide', rect, da: '/Helv 12 Tf 0 g' })]), {
+      wide: text,
+    })
     expect(item!.text).toBe(text)
     expect(item!.size).toBeLessThan(12)
     expect(item!.size).toBeGreaterThanOrEqual(6)
@@ -184,7 +189,9 @@ describe('multiline', () => {
 
   it('shrinks when the wrapped text is too tall at the declared size', async () => {
     const template = acroFieldsPdf([field({ name: 'notes', rect, flags: MULTILINE, da: '/Helv 12 Tf 0 g' })])
-    const items = await fillAndRead(template, { notes: 'one two three four five six seven eight nine ten eleven twelve thirteen '.repeat(2).trim() })
+    const items = await fillAndRead(template, {
+      notes: 'one two three four five six seven eight nine ten eleven twelve thirteen '.repeat(2).trim(),
+    })
     expect(items[0]!.size).toBeLessThan(12)
     items.forEach((item) => expect(inside(item, rect)).toBe(true))
   })
@@ -197,12 +204,22 @@ describe('multiline', () => {
 })
 
 describe('choice', () => {
-  const options: Array<[string, string]> = [['red', 'Red'], ['green', 'Green'], ['blue', 'Blue']]
+  const options: Array<[string, string]> = [
+    ['red', 'Red'],
+    ['green', 'Green'],
+    ['blue', 'Blue'],
+  ]
 
   it('shows every selected value of a multi-select list and records the selection', async () => {
-    const template = acroFieldsPdf([field({
-      name: 'colors', type: 'Ch', rect: [100, 500, 220, 560], flags: MULTI_SELECT, options,
-    })])
+    const template = acroFieldsPdf([
+      field({
+        name: 'colors',
+        type: 'Ch',
+        rect: [100, 500, 220, 560],
+        flags: MULTI_SELECT,
+        options,
+      }),
+    ])
     const filled = await renderPdf({ template, data: { colors: ['blue', 'red'] }, bindings: { colors: 'colors' } })
     expect((await inspectAcroFormFields(filled))[0]?.value).toEqual(['blue', 'red'])
     expect(new TextDecoder('latin1').decode(filled)).toMatch(/\/I \[0 2\]/)
@@ -223,7 +240,8 @@ describe('flattening and hashing', () => {
       field({ name: 'name' }),
       field({ name: 'tin', rect: [100, 560, 190, 580], flags: COMB, maxLen: 9 }),
     ])
-    const fill = () => renderPdf({ template, data: { name: 'Jane', tin: '123456789' }, bindings: { name: 'name', tin: 'tin' } })
+    const fill = () =>
+      renderPdf({ template, data: { name: 'Jane', tin: '123456789' }, bindings: { name: 'name', tin: 'tin' } })
     const [first, second] = [await fill(), await fill()]
     expect(second).toEqual(first)
     const flat = await flattenPdf(first)

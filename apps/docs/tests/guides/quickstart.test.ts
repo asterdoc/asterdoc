@@ -12,16 +12,17 @@ import { fillSchemaVersion } from '@/lib/schema-version'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const fixturesRoot = path.resolve(__dirname, '../fixtures/templates')
-const page = fillSchemaVersion(
-  readFileSync(path.resolve(__dirname, '../../content/docs/quickstart.mdx'), 'utf8'),
-)
+const page = fillSchemaVersion(readFileSync(path.resolve(__dirname, '../../content/docs/quickstart.mdx'), 'utf8'))
 
 /** The body of the page's one fenced block in `lang`, with the tab indent removed. */
 function pageBlock(lang: string): string {
   const match = page.match(new RegExp('\\n( *)```' + lang + '\\n([\\s\\S]*?)\\n\\1```'))
   if (!match) throw new Error(`quickstart.mdx has no ${lang} block`)
   const indent = match[1]!
-  return match[2]!.split('\n').map((line) => line.slice(indent.length)).join('\n')
+  return match[2]!
+    .split('\n')
+    .map((line) => line.slice(indent.length))
+    .join('\n')
 }
 
 describe('Quickstart Guide', async () => {
@@ -31,25 +32,28 @@ describe('Quickstart Guide', async () => {
 
   const resolver = createFsResolver({ root: fixturesRoot })
 
-  const purchaseAgreement = await a.form.load(a
-    .form()
-    .name('purchase-agreement')
-    .title('Purchase Agreement')
-    .version('1.0.0')
-    .parties({
-      buyer: a.party().label('Buyer').partyType('person').signature({ required: true }),
-      seller: a.party().label('Seller').partyType('person').signature({ required: true }),
-    })
-    .fields({
-      quantity: a.field.number().label('Quantity').required(),
-      price: a.field.money().label('Price').required(),
-      date: a.field.date().label('Date').required(),
-    })
-    .layers({
-      markdown: a.layer().file().mimeType('text/markdown').path('purchase-agreement.md'),
-    })
-    .defaultLayer('markdown')
-    .build(), { resolver })
+  const purchaseAgreement = await a.form.load(
+    a
+      .form()
+      .name('purchase-agreement')
+      .title('Purchase Agreement')
+      .version('1.0.0')
+      .parties({
+        buyer: a.party().label('Buyer').partyType('person').signature({ required: true }),
+        seller: a.party().label('Seller').partyType('person').signature({ required: true }),
+      })
+      .fields({
+        quantity: a.field.number().label('Quantity').required(),
+        price: a.field.money().label('Price').required(),
+        date: a.field.date().label('Date').required(),
+      })
+      .layers({
+        markdown: a.layer().file().mimeType('text/markdown').path('purchase-agreement.md'),
+      })
+      .defaultLayer('markdown')
+      .build(),
+    { resolver },
+  )
 
   test('defines the form correctly', () => {
     expect(purchaseAgreement).toBeDefined()

@@ -1,39 +1,35 @@
-import { a } from "@/index";
+import { a } from '@/index'
 
 const myForm = a
   .form()
-  .name("pet-addendum")
-  .title("Pet Addendum")
-  .code("PET-123")
-  .edition({ key: "2025-01", label: "Rev. January 2025", date: "2025-01" })
-  .description("This is a simple pet addendum.")
+  .name('pet-addendum')
+  .title('Pet Addendum')
+  .code('PET-123')
+  .edition({ key: '2025-01', label: 'Rev. January 2025', date: '2025-01' })
+  .description('This is a simple pet addendum.')
   .fields({
     name: a.field
       .text()
-      .label("Name")
-      .description("The name of the pet")
+      .label('Name')
+      .description('The name of the pet')
       .minLength(1)
       .maxLength(100)
       .required(true)
       .build(),
     type: a.field
       .enum()
-      .options([{ value: "dog" }, { value: "cat" }, { value: "bird" }, { value: "turtle" }])
-      .label("Species")
-      .description("The species of the pet")
+      .options([{ value: 'dog' }, { value: 'cat' }, { value: 'bird' }, { value: 'turtle' }])
+      .label('Species')
+      .description('The species of the pet')
       .required(true)
       .build(),
-    age: a.field
-      .number()
-      .label("Age")
-      .description("The age of the pet")
-      .required(false)
-      .min(0)
-      .max(100)
-      .build(),
+    age: a.field.number().label('Age').description('The age of the pet').required(false).min(0).max(100).build(),
   })
-  .inlineLayer('default', { mimeType: 'text/plain', text: `The pet is a {{fields.name}} of type {{fields.type}} and is {{fields.age}} years old.` })
+  .inlineLayer('default', {
+    mimeType: 'text/plain',
+    text: `The pet is a {{fields.name}} of type {{fields.type}} and is {{fields.age}} years old.`,
+  })
   .defaultLayer('default')
-  .build();
+  .build()
 
-console.log(myForm);
+console.log(myForm)

@@ -71,10 +71,12 @@ function xrefStreamPdf(encrypt: boolean): Uint8Array {
 }
 
 async function refusal(run: () => Promise<unknown>): Promise<PdfEncryptedError> {
-  const error = await Promise.resolve().then(run).then(
-    () => undefined,
-    (caught: unknown) => caught,
-  )
+  const error = await Promise.resolve()
+    .then(run)
+    .then(
+      () => undefined,
+      (caught: unknown) => caught,
+    )
   expect(error).toBeInstanceOf(PdfEncryptedError)
   expect((error as PdfEncryptedError).code).toBe('encrypted_pdf')
   expect((error as Error).message).toMatch(/encrypted/)
@@ -104,7 +106,9 @@ describe('encrypted PDFs', () => {
 
   it.each(entryPoints)('%s does not refuse the same file unencrypted', async (_, run) => {
     // locate throws for an anchor the page does not carry; that is not a refusal.
-    const outcome = await Promise.resolve().then(() => run(plain)).catch((error: unknown) => error)
+    const outcome = await Promise.resolve()
+      .then(() => run(plain))
+      .catch((error: unknown) => error)
     expect(outcome).not.toBeInstanceOf(PdfEncryptedError)
   })
 
@@ -142,7 +146,9 @@ describe('encrypted PDFs', () => {
   })
 
   it('is refused by extraction and merging with the shared error, not their own', async () => {
-    const extraction = await extractPdfData({ pdf: encrypted, form, bindings: { name: 'name' } }).catch((error: unknown) => error)
+    const extraction = await extractPdfData({ pdf: encrypted, form, bindings: { name: 'name' } }).catch(
+      (error: unknown) => error,
+    )
     expect(extraction).not.toBeInstanceOf(PdfExtractionError)
     const merge = await mergePdfs([encrypted, encrypted]).catch((error: unknown) => error)
     expect(merge).not.toBeInstanceOf(PdfMergeError)

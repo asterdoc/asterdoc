@@ -10,38 +10,38 @@
  */
 const serviceBoundary = [
   {
-    files: ["**/service.ts"],
+    files: ['**/service.ts'],
     rules: {
-      "no-restricted-imports": [
-        "error",
+      'no-restricted-imports': [
+        'error',
         {
           patterns: [
             {
               group: [
-                "./contracts",
-                "./contracts/**",
-                "../contracts",
-                "../contracts/**",
-                "../../contracts",
-                "../../contracts/**",
-                "../../../contracts",
-                "../../../contracts/**",
-                "../../../../contracts",
-                "../../../../contracts/**",
+                './contracts',
+                './contracts/**',
+                '../contracts',
+                '../contracts/**',
+                '../../contracts',
+                '../../contracts/**',
+                '../../../contracts',
+                '../../../contracts/**',
+                '../../../../contracts',
+                '../../../../contracts/**',
               ],
               message:
-                "A service.ts is api-free: it must not import its co-located ./contracts (the wire/router layer). Keep business logic decoupled from the contract; move shared types to a service-neutral module.",
+                'A service.ts is api-free: it must not import its co-located ./contracts (the wire/router layer). Keep business logic decoupled from the contract; move shared types to a service-neutral module.',
             },
             {
-              group: ["@shared/api-kernel", "@shared/api-kernel/**"],
+              group: ['@shared/api-kernel', '@shared/api-kernel/**'],
               message:
-                "A service.ts is api-free: it must not import @shared/api-kernel (auth/policy/middleware/procedure). That belongs in the router layer, not the service.",
+                'A service.ts is api-free: it must not import @shared/api-kernel (auth/policy/middleware/procedure). That belongs in the router layer, not the service.',
             },
           ],
         },
       ],
     },
   },
-];
+]
 
-export default serviceBoundary;
+export default serviceBoundary

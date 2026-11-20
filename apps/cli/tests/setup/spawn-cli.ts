@@ -41,8 +41,12 @@ export function promptReplies(replies: PromptReply[]): PromptReplies {
   let answered = 0
   let last: PromptReply | undefined
   return {
-    get next() { return pending[0] },
-    get last() { return last },
+    get next() {
+      return pending[0]
+    },
+    get last() {
+      return last
+    },
     take(stdout) {
       const next = pending[0]
       if (!next) return undefined
@@ -59,9 +63,10 @@ export function promptReplies(replies: PromptReply[]): PromptReplies {
 }
 
 export function runCli(args: string[], options: CliRunOptions = {}): Promise<CliResult> {
-  const entry = options.target === 'shim'
-    ? path.resolve(packageRoot, '../cli-shim/bin.js')
-    : path.join(packageRoot, 'dist/index.js')
+  const entry =
+    options.target === 'shim'
+      ? path.resolve(packageRoot, '../cli-shim/bin.js')
+      : path.join(packageRoot, 'dist/index.js')
   const input = options.input ?? options.stdin
 
   return new Promise((resolve, reject) => {
@@ -77,7 +82,7 @@ export function runCli(args: string[], options: CliRunOptions = {}): Promise<Cli
     let stderr = ''
     let settled = false
     const replies = Array.isArray(input) ? promptReplies(input) : undefined
-    const waiting = (): string => replies?.next ? `, waiting for the prompt "${replies.next.prompt}"` : ''
+    const waiting = (): string => (replies?.next ? `, waiting for the prompt "${replies.next.prompt}"` : '')
     const fail = (error: Error): void => {
       if (settled) return
       settled = true
@@ -114,10 +119,13 @@ export function runCli(args: string[], options: CliRunOptions = {}): Promise<Cli
       child.stdin.write(reply)
       if (!replies?.next) child.stdin.end()
     })
-    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk
+    })
     child.on('error', fail)
     child.on('close', (code) => {
-      if (replies?.next) fail(new Error(`Command exited before the prompt "${replies.next.prompt}" showed\n${stdout}${stderr}`))
+      if (replies?.next)
+        fail(new Error(`Command exited before the prompt "${replies.next.prompt}" showed\n${stdout}${stderr}`))
       if (settled) return
       settled = true
       clearTimeout(timer)

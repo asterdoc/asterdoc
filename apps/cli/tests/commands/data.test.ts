@@ -83,13 +83,19 @@ describe('CLI Data Commands', () => {
 
     it('uses an empty array for list fields', async () => {
       const formPath = path.join(tempDir, 'list-form.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form', name: 'list-form', version: '1.0.0', title: 'List form',
-        fields: {
-          rows: { type: 'list', label: 'Rows', item: { type: 'text', label: 'Row' } },
-        },
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'list-form',
+          version: '1.0.0',
+          title: 'List form',
+          fields: {
+            rows: { type: 'list', label: 'Rows', item: { type: 'text', label: 'Row' } },
+          },
+        }),
+      )
 
       const result = await executeCliCommand(['data', 'template', formPath, '--json'])
       expect(result.exitCode).toBe(0)
@@ -110,14 +116,17 @@ describe('CLI Data Commands', () => {
       const dataPath = path.join(tempDir, 'data.json')
 
       // Create valid data matching the form fields (wrapped in fields object)
-      await fs.writeFile(dataPath, JSON.stringify({
-        fields: {
-          name: 'Buddy',
-          species: 'dog',
-          weight: 25,
-          hasVaccination: true,
-        }
-      }))
+      await fs.writeFile(
+        dataPath,
+        JSON.stringify({
+          fields: {
+            name: 'Buddy',
+            species: 'dog',
+            weight: 25,
+            hasVaccination: true,
+          },
+        }),
+      )
 
       const result = await executeCliCommand(['data', 'validate', formPath, dataPath])
 
@@ -130,14 +139,17 @@ describe('CLI Data Commands', () => {
       const dataPath = path.join(tempDir, 'coercible-data.json')
 
       // Data that may be coerced to valid types (wrapped in fields object)
-      await fs.writeFile(dataPath, JSON.stringify({
-        fields: {
-          name: 'Buddy',
-          species: 'dog',
-          weight: 25,
-          hasVaccination: true,
-        }
-      }))
+      await fs.writeFile(
+        dataPath,
+        JSON.stringify({
+          fields: {
+            name: 'Buddy',
+            species: 'dog',
+            weight: 25,
+            hasVaccination: true,
+          },
+        }),
+      )
 
       const result = await executeCliCommand(['data', 'validate', formPath, dataPath])
 
@@ -146,17 +158,20 @@ describe('CLI Data Commands', () => {
 
     it('accepts data that leaves a hidden field with a default unset, and refuses a value given for it', async () => {
       const formPath = path.join(tempDir, 'hidden-default.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'hidden-default',
-        version: '1.0.0',
-        title: 'Hidden default',
-        fields: {
-          shipping: { type: 'boolean', label: 'Shipping' },
-          carrier: { type: 'text', label: 'Carrier', default: 'Post', visible: 'fields.shipping == true' },
-        },
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'hidden-default',
+          version: '1.0.0',
+          title: 'Hidden default',
+          fields: {
+            shipping: { type: 'boolean', label: 'Shipping' },
+            carrier: { type: 'text', label: 'Carrier', default: 'Post', visible: 'fields.shipping == true' },
+          },
+        }),
+      )
       const unset = path.join(tempDir, 'unset.json')
       const given = path.join(tempDir, 'given.json')
       await fs.writeFile(unset, JSON.stringify({ fields: { shipping: false } }))
@@ -183,14 +198,17 @@ describe('CLI Data Commands', () => {
       const formPath = path.join(fixturesDir, 'pet-addendum.yaml')
       const dataPath = path.join(tempDir, 'valid-data.json')
 
-      await fs.writeFile(dataPath, JSON.stringify({
-        fields: {
-          name: 'Buddy',
-          species: 'dog',
-          weight: 25,
-          hasVaccination: true,
-        }
-      }))
+      await fs.writeFile(
+        dataPath,
+        JSON.stringify({
+          fields: {
+            name: 'Buddy',
+            species: 'dog',
+            weight: 25,
+            hasVaccination: true,
+          },
+        }),
+      )
 
       const result = await executeCliCommand(['data', 'validate', formPath, dataPath, '--json'])
 
@@ -203,14 +221,17 @@ describe('CLI Data Commands', () => {
       const formPath = path.join(fixturesDir, 'pet-addendum.yaml')
       const dataPath = path.join(tempDir, 'silent-data.json')
 
-      await fs.writeFile(dataPath, JSON.stringify({
-        fields: {
-          name: 'Buddy',
-          species: 'dog',
-          weight: 25,
-          hasVaccination: true,
-        }
-      }))
+      await fs.writeFile(
+        dataPath,
+        JSON.stringify({
+          fields: {
+            name: 'Buddy',
+            species: 'dog',
+            weight: 25,
+            hasVaccination: true,
+          },
+        }),
+      )
 
       const result = await executeCliCommand(['data', 'validate', formPath, dataPath, '--silent'])
 
@@ -227,7 +248,7 @@ describe('CLI Data Commands', () => {
           species: 'dog',
           weight: 30,
           hasVaccination: true,
-        }
+        },
       })
 
       const result = await executeCliCommand(['data', 'validate', formPath, inlineData])
@@ -238,7 +259,9 @@ describe('CLI Data Commands', () => {
     it('rejects unknown keys in a structured payload', async () => {
       const formPath = path.join(fixturesDir, 'pet-addendum.yaml')
       const result = await executeCliCommand([
-        'data', 'validate', formPath,
+        'data',
+        'validate',
+        formPath,
         JSON.stringify({ fields: { name: 'Rex' }, partys: {} }),
       ])
 
@@ -301,21 +324,19 @@ describe('CLI Data Commands', () => {
       const dataPath = path.join(tempDir, 'fill-data.json')
       const outPath = path.join(tempDir, 'filled.json')
 
-      await fs.writeFile(dataPath, JSON.stringify({
-        fields: {
-          name: 'Buddy',
-          species: 'dog',
-          weight: 25,
-          hasVaccination: true,
-        }
-      }))
+      await fs.writeFile(
+        dataPath,
+        JSON.stringify({
+          fields: {
+            name: 'Buddy',
+            species: 'dog',
+            weight: 25,
+            hasVaccination: true,
+          },
+        }),
+      )
 
-      const result = await executeCliCommand([
-        'data', 'fill', formPath,
-        '--out', outPath,
-        '--data', dataPath,
-        '--json',
-      ])
+      const result = await executeCliCommand(['data', 'fill', formPath, '--out', outPath, '--data', dataPath, '--json'])
 
       expect(result.exitCode).toBe(0)
 
@@ -336,13 +357,17 @@ describe('CLI Data Commands', () => {
           species: 'cat',
           weight: 8,
           hasVaccination: false,
-        }
+        },
       })
 
       const result = await executeCliCommand([
-        'data', 'fill', formPath,
-        '--out', outPath,
-        '--data', inlineData,
+        'data',
+        'fill',
+        formPath,
+        '--out',
+        outPath,
+        '--data',
+        inlineData,
         '--json',
       ])
 
@@ -364,13 +389,17 @@ describe('CLI Data Commands', () => {
           species: 'cat',
           weight: 5,
           hasVaccination: true,
-        }
+        },
       })
 
       const result = await executeCliCommand([
-        'data', 'fill', formPath,
-        '--out', outPath,
-        '--data', inlineData,
+        'data',
+        'fill',
+        formPath,
+        '--out',
+        outPath,
+        '--data',
+        inlineData,
         '--yaml',
       ])
 
@@ -386,9 +415,13 @@ describe('CLI Data Commands', () => {
       const outPath = path.join(tempDir, 'fail.json')
 
       const result = await executeCliCommand([
-        'data', 'fill', docPath,
-        '--out', outPath,
-        '--data', '{"fields":{}}',
+        'data',
+        'fill',
+        docPath,
+        '--out',
+        outPath,
+        '--data',
+        '{"fields":{}}',
         '--json',
       ])
 
@@ -399,9 +432,13 @@ describe('CLI Data Commands', () => {
       const outPath = path.join(tempDir, 'fail.json')
 
       const result = await executeCliCommand([
-        'data', 'fill', '/nonexistent/form.yaml',
-        '--out', outPath,
-        '--data', '{"fields":{}}',
+        'data',
+        'fill',
+        '/nonexistent/form.yaml',
+        '--out',
+        outPath,
+        '--data',
+        '{"fields":{}}',
       ])
 
       expect(result.exitCode).toBe(1)
@@ -449,7 +486,13 @@ describe('CLI Data Commands', () => {
         'party data that breaks the role rules',
         {
           fields: { hasPet: false },
-          parties: { tenant, guarantor: [{ id: 'g-0', name: 'Grace' }, { id: 'g-1', name: 'Alan' }] },
+          parties: {
+            tenant,
+            guarantor: [
+              { id: 'g-0', name: 'Grace' },
+              { id: 'g-1', name: 'Alan' },
+            ],
+          },
         },
       ],
       ['party data that is not a party', { fields: { hasPet: false }, parties: { tenant: { id: 'tenant-0' } } }],
@@ -472,7 +515,15 @@ describe('CLI Data Commands', () => {
       const expected = (await sdkErrors(payload)) as Array<{ field: string; message: string }>
       const outPath = path.join(tempDir, 'filled.json')
 
-      const result = await executeCliCommand(['data', 'fill', await writeForm(), '--out', outPath, '--data', JSON.stringify(payload)])
+      const result = await executeCliCommand([
+        'data',
+        'fill',
+        await writeForm(),
+        '--out',
+        outPath,
+        '--data',
+        JSON.stringify(payload),
+      ])
 
       expect(result.exitCode).toBe(1)
       for (const error of expected) expect(result.stderr).toContain(`${error.field}: ${error.message}`)
@@ -505,7 +556,9 @@ describe('CLI Data Commands', () => {
     it('data validate and data fill fail a form rule the SDK fails, and pass it when it holds', async () => {
       const ruleForm = {
         ...leaseForm,
-        rules: { petNamed: { expr: 'hasPet == false or petName == "Rex"', severity: 'error', message: 'The pet must be Rex' } },
+        rules: {
+          petNamed: { expr: 'hasPet == false or petName == "Rex"', severity: 'error', message: 'The pet must be Rex' },
+        },
       }
       const formPath = path.join(tempDir, 'rule.json')
       await fs.writeFile(formPath, JSON.stringify(ruleForm))
@@ -520,7 +573,15 @@ describe('CLI Data Commands', () => {
       expect(JSON.parse(validated.stdout)).toMatchObject({ success: false, errors: [], ruleErrors: sdk.rules.errors })
 
       const outPath = path.join(tempDir, 'rule-filled.json')
-      const filled = await executeCliCommand(['data', 'fill', formPath, '--out', outPath, '--data', JSON.stringify(payload)])
+      const filled = await executeCliCommand([
+        'data',
+        'fill',
+        formPath,
+        '--out',
+        outPath,
+        '--data',
+        JSON.stringify(payload),
+      ])
       expect(filled.exitCode).toBe(1)
       expect(filled.stderr).toContain('rules.petNamed: The pet must be Rex')
 
@@ -533,7 +594,15 @@ describe('CLI Data Commands', () => {
       const payload = { fields: { hasPet: false }, parties: { tenant } }
       const outPath = path.join(tempDir, 'filled.json')
 
-      const result = await executeCliCommand(['data', 'fill', await writeForm(), '--out', outPath, '--data', JSON.stringify(payload)])
+      const result = await executeCliCommand([
+        'data',
+        'fill',
+        await writeForm(),
+        '--out',
+        outPath,
+        '--data',
+        JSON.stringify(payload),
+      ])
 
       expect(result.exitCode).toBe(0)
       const written = JSON.parse(await fs.readFile(outPath, 'utf-8'))
@@ -542,17 +611,20 @@ describe('CLI Data Commands', () => {
 
     it('data fill writes the values given without defaults, and data validate --json shows the values with them', async () => {
       const formPath = path.join(tempDir, 'defaults.json')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'defaults',
-        version: '1.0.0',
-        title: 'Defaults',
-        fields: {
-          mode: { type: 'enum', label: 'Mode', enum: [{ value: 'short' }, { value: 'full' }] },
-          detail: { type: 'text', label: 'Detail', default: 'Standard', visible: "fields.mode == 'full'" },
-        },
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'defaults',
+          version: '1.0.0',
+          title: 'Defaults',
+          fields: {
+            mode: { type: 'enum', label: 'Mode', enum: [{ value: 'short' }, { value: 'full' }] },
+            detail: { type: 'text', label: 'Detail', default: 'Standard', visible: "fields.mode == 'full'" },
+          },
+        }),
+      )
       const outPath = path.join(tempDir, 'given.json')
       const payload = JSON.stringify({ fields: { mode: 'full' } })
 
@@ -561,7 +633,11 @@ describe('CLI Data Commands', () => {
 
       expect(filled.exitCode, filled.stderr).toBe(0)
       expect(JSON.parse(await fs.readFile(outPath, 'utf-8'))).toEqual({ fields: { mode: 'full' } })
-      expect(JSON.parse(validated.stdout)).toMatchObject({ success: true, data: { fields: { mode: 'full' } }, values: { fields: { mode: 'full', detail: 'Standard' } } })
+      expect(JSON.parse(validated.stdout)).toMatchObject({
+        success: true,
+        data: { fields: { mode: 'full' } },
+        values: { fields: { mode: 'full', detail: 'Standard' } },
+      })
       expect(JSON.parse(validated.stdout).data.fields).not.toHaveProperty('detail')
     })
   })
@@ -575,7 +651,11 @@ describe('CLI Data Commands', () => {
       title: 'Pet Addendum',
       fields: {
         name: { type: 'text', label: 'Name', required: true },
-        species: { type: 'enum', label: 'Species', enum: [{ value: 'dog' }, { value: 'cat' }, { value: 'bird' }, { value: 'turtle' }] },
+        species: {
+          type: 'enum',
+          label: 'Species',
+          enum: [{ value: 'dog' }, { value: 'cat' }, { value: 'bird' }, { value: 'turtle' }],
+        },
         weight: { type: 'number', label: 'Weight', required: true },
         hasVaccination: { type: 'boolean', label: 'Has vaccination' },
       },
@@ -595,7 +675,10 @@ describe('CLI Data Commands', () => {
       const formPath = path.join(tempDir, 'pet.json')
       const pdfPath = path.join(tempDir, 'filled.pdf')
       await fs.writeFile(formPath, JSON.stringify(extractForm))
-      await fs.copyFile(path.join(fixturesDir, 'pet-addendum-bindings.pdf'), path.join(tempDir, 'pet-addendum-bindings.pdf'))
+      await fs.copyFile(
+        path.join(fixturesDir, 'pet-addendum-bindings.pdf'),
+        path.join(tempDir, 'pet-addendum-bindings.pdf'),
+      )
       const rendered = await executeCliCommand(['render', formPath, '--data', JSON.stringify(values), '--out', pdfPath])
       expect(rendered.exitCode).toBe(0)
       return { formPath, pdfPath }
@@ -609,7 +692,11 @@ describe('CLI Data Commands', () => {
       const output = JSON.parse(result.stdout)
       expect(output.data).toEqual(values)
       const { form } = await import('@asterdoc/core')
-      const sdk = await (await form.load(extractForm as never, { resolver: (await import('@asterdoc/resolvers/fs')).createFsResolver({ root: path.dirname(formPath) }) })).extract(new Uint8Array(await fs.readFile(pdfPath)))
+      const sdk = await (
+        await form.load(extractForm as never, {
+          resolver: (await import('@asterdoc/resolvers/fs')).createFsResolver({ root: path.dirname(formPath) }),
+        })
+      ).extract(new Uint8Array(await fs.readFile(pdfPath)))
       expect(output).toEqual({ file: pdfPath, ...JSON.parse(JSON.stringify(sdk)) })
     })
 
@@ -633,7 +720,12 @@ describe('CLI Data Commands', () => {
 
     it('fails with the extraction error code for a PDF without form fields', async () => {
       const { formPath } = await filledPdf()
-      const result = await executeCliCommand(['data', 'extract', formPath, path.join(fixturesDir, 'Pet Care Guide.pdf')])
+      const result = await executeCliCommand([
+        'data',
+        'extract',
+        formPath,
+        path.join(fixturesDir, 'Pet Care Guide.pdf'),
+      ])
 
       expect(result.exitCode).toBe(1)
       expect(result.stderr).toContain('no_form_fields')
@@ -644,13 +736,22 @@ describe('CLI Data Commands', () => {
       const formPath = path.join(tempDir, `${name}.json`)
       const pdfPath = path.join(tempDir, `${name}.pdf`)
       await fs.writeFile(formPath, JSON.stringify(definition))
-      await fs.copyFile(path.join(fixturesDir, 'pet-addendum-bindings.pdf'), path.join(tempDir, 'pet-addendum-bindings.pdf'))
+      await fs.copyFile(
+        path.join(fixturesDir, 'pet-addendum-bindings.pdf'),
+        path.join(tempDir, 'pet-addendum-bindings.pdf'),
+      )
       const rendered = await executeCliCommand(['render', formPath, '--data', JSON.stringify(data), '--out', pdfPath])
       expect(rendered.exitCode, rendered.stderr).toBe(0)
       const extracted = await executeCliCommand(['data', 'extract', formPath, pdfPath])
       expect(extracted.exitCode, extracted.stderr).toBe(0)
-      const output = JSON.parse(extracted.stdout) as { data: { fields: Record<string, unknown> }; report: { entries: Array<{ path: string; status: string; reason?: string }> } }
-      return { data: output.data, entry: (entryPath: string) => output.report.entries.find((entry) => entry.path === entryPath) }
+      const output = JSON.parse(extracted.stdout) as {
+        data: { fields: Record<string, unknown> }
+        report: { entries: Array<{ path: string; status: string; reason?: string }> }
+      }
+      return {
+        data: output.data,
+        entry: (entryPath: string) => output.report.entries.find((entry) => entry.path === entryPath),
+      }
     }
 
     const computedForm = {
@@ -668,7 +769,10 @@ describe('CLI Data Commands', () => {
       const checked = await renderAndExtract(computedForm, { fields: { name: 'Rex', weight: 9 } }, 'heavy')
       const unchecked = await renderAndExtract(computedForm, { fields: { name: 'Tom', weight: 3 } }, 'light')
 
-      expect(checked.entry('defs.heavy')).toMatchObject({ status: 'not_recoverable', reason: 'Computed values are derived from other data, not read back.' })
+      expect(checked.entry('defs.heavy')).toMatchObject({
+        status: 'not_recoverable',
+        reason: 'Computed values are derived from other data, not read back.',
+      })
       expect(unchecked.entry('defs.heavy')).toMatchObject({ status: 'empty' })
       expect(checked.data).toEqual({ fields: { name: 'Rex', weight: 9 } })
     })
@@ -687,13 +791,29 @@ describe('CLI Data Commands', () => {
       const formPath = path.join(tempDir, 'draft-defaults.json')
       const pdfPath = path.join(tempDir, 'draft-defaults.pdf')
       await fs.writeFile(formPath, JSON.stringify(defaultedForm))
-      await fs.copyFile(path.join(fixturesDir, 'pet-addendum-bindings.pdf'), path.join(tempDir, 'pet-addendum-bindings.pdf'))
+      await fs.copyFile(
+        path.join(fixturesDir, 'pet-addendum-bindings.pdf'),
+        path.join(tempDir, 'pet-addendum-bindings.pdf'),
+      )
 
-      const result = await executeCliCommand(['render', formPath, '--data', JSON.stringify({ fields: { species: 'cat' } }), '--out', pdfPath, '--draft', '--check', '--format', 'json'])
+      const result = await executeCliCommand([
+        'render',
+        formPath,
+        '--data',
+        JSON.stringify({ fields: { species: 'cat' } }),
+        '--out',
+        pdfPath,
+        '--draft',
+        '--check',
+        '--format',
+        'json',
+      ])
 
       expect(result.exitCode, result.stderr).toBe(0)
       expect(JSON.parse(result.stdout)).toMatchObject({ success: true, check: { passed: true, equal: 1 } })
-      const extracted = JSON.parse((await executeCliCommand(['data', 'extract', formPath, pdfPath])).stdout) as { data: { fields: Record<string, unknown> } }
+      const extracted = JSON.parse((await executeCliCommand(['data', 'extract', formPath, pdfPath])).stdout) as {
+        data: { fields: Record<string, unknown> }
+      }
       expect(extracted.data.fields).toMatchObject({ name: 'Kitty' })
     })
 

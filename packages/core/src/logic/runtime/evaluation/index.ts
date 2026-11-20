@@ -49,9 +49,7 @@ export {
 export { signingStateOf, type SigningState } from './signing-state'
 
 // Form evaluation
-export {
-  evaluateFormDefs,
-} from './form-evaluator'
+export { evaluateFormDefs } from './form-evaluator'
 
 // Payment resolution
 export {

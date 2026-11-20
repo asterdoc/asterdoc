@@ -88,7 +88,7 @@ export function parseArtifactArg(arg: string): ParsedArtifactArg | null {
 export function createRegistryFromUrl(
   baseUrl: string,
   namespace: string,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
 ): ResolvedRegistry {
   return {
     namespace,

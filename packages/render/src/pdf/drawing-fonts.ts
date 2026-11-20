@@ -31,9 +31,30 @@ export class PdfFontError extends Error {
  * glyph per character, left to right, so it cannot draw these faithfully.
  */
 const SHAPED_SCRIPTS = [
-  'Arabic', 'Hebrew', 'Syriac', 'Thaana', 'Nko', 'Adlam', 'Mandaic', 'Samaritan',
-  'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada',
-  'Malayalam', 'Sinhala', 'Thai', 'Lao', 'Tibetan', 'Myanmar', 'Khmer', 'Mongolian',
+  'Arabic',
+  'Hebrew',
+  'Syriac',
+  'Thaana',
+  'Nko',
+  'Adlam',
+  'Mandaic',
+  'Samaritan',
+  'Devanagari',
+  'Bengali',
+  'Gurmukhi',
+  'Gujarati',
+  'Oriya',
+  'Tamil',
+  'Telugu',
+  'Kannada',
+  'Malayalam',
+  'Sinhala',
+  'Thai',
+  'Lao',
+  'Tibetan',
+  'Myanmar',
+  'Khmer',
+  'Mongolian',
 ].map((script) => ({ script, pattern: new RegExp(`\\p{Script=${script}}`, 'u') }))
 
 const LINE_BREAK = /[\r\n]/u
@@ -113,7 +134,12 @@ function winAnsiCovers(character: string): boolean {
 /** A standard PDF font as validation measures it: the WinAnsi characters, with the standard widths. */
 function standardFace(name: StandardFontName): FontFace {
   const metrics = standardFonts[name]
-  return { ascent: metrics.ascent, descent: metrics.descent, covers: winAnsiCovers, advance: (character) => metrics.width(character) }
+  return {
+    ascent: metrics.ascent,
+    descent: metrics.descent,
+    covers: winAnsiCovers,
+    advance: (character) => metrics.width(character),
+  }
 }
 
 /** A standard PDF font as filling draws it: a Type1 font with WinAnsi encoding, which every viewer has, so nothing is embedded. */
@@ -124,7 +150,10 @@ class StandardFont implements DrawFace {
   private readonly face: FontFace
   private ref?: PdfRef
 
-  constructor(private readonly model: PdfModel, private readonly name: StandardFontName) {
+  constructor(
+    private readonly model: PdfModel,
+    private readonly name: StandardFontName,
+  ) {
     this.face = standardFace(name)
     this.resourceName = `PdrFont${name.replace('-', '')}`
     this.ascent = this.face.ascent
@@ -194,7 +223,8 @@ class EmbeddedTrueType extends ProgramFace implements DrawFace {
   reference(): PdfRef {
     if (this.font) return this.font
     const { program, model } = this
-    if (this.file instanceof Uint8Array) this.fontFile = model.addObject({ kind: 'dict', entries: new Map<string, PdfValue>() }, new Uint8Array())
+    if (this.file instanceof Uint8Array)
+      this.fontFile = model.addObject({ kind: 'dict', entries: new Map<string, PdfValue>() }, new Uint8Array())
     const name = { kind: 'name' as const, value: program.postScriptName }
     const descriptor = model.addObject({
       kind: 'dict',
@@ -218,10 +248,17 @@ class EmbeddedTrueType extends ProgramFace implements DrawFace {
         ['Type', { kind: 'name', value: 'Font' }],
         ['Subtype', { kind: 'name', value: 'CIDFontType2' }],
         ['BaseFont', name],
-        ['CIDSystemInfo', {
-          kind: 'dict',
-          entries: new Map<string, PdfValue>([['Registry', 'Adobe'], ['Ordering', 'Identity'], ['Supplement', 0]]),
-        }],
+        [
+          'CIDSystemInfo',
+          {
+            kind: 'dict',
+            entries: new Map<string, PdfValue>([
+              ['Registry', 'Adobe'],
+              ['Ordering', 'Identity'],
+              ['Supplement', 0],
+            ]),
+          },
+        ],
         ['FontDescriptor', descriptor],
         ['CIDToGIDMap', { kind: 'name', value: 'Identity' }],
         ['DW', Math.round(program.advance(0) * this.scale)],
@@ -256,10 +293,10 @@ class EmbeddedTrueType extends ProgramFace implements DrawFace {
       }
       record.stream = zlibSync(subset)
     }
-    this.descendant.entries.set('W', glyphs.flatMap((glyph) => [
-      glyph,
-      [Math.round(this.program.advance(glyph) * this.scale)],
-    ]))
+    this.descendant.entries.set(
+      'W',
+      glyphs.flatMap((glyph) => [glyph, [Math.round(this.program.advance(glyph) * this.scale)]]),
+    )
     const entries = glyphs.map((glyph) => {
       const text = this.used.get(glyph)!
       let units = ''
@@ -285,7 +322,10 @@ class EmbeddedTrueType extends ProgramFace implements DrawFace {
       'end',
       'end',
     ].join('\n')
-    this.type0.entries.set('ToUnicode', this.model.addObject({ kind: 'dict', entries: new Map() }, new TextEncoder().encode(cmap)))
+    this.type0.entries.set(
+      'ToUnicode',
+      this.model.addObject({ kind: 'dict', entries: new Map() }, new TextEncoder().encode(cmap)),
+    )
   }
 }
 
@@ -305,7 +345,12 @@ export function parseSupplied(font: PdfFont): TrueTypeFont {
  *
  * @throws {PdfFieldFillError} naming `subject`.
  */
-export function refuseUndrawable(subject: string, text: string, faces: readonly FontFace[], standard: StandardFontName): void {
+export function refuseUndrawable(
+  subject: string,
+  text: string,
+  faces: readonly FontFace[],
+  standard: StandardFontName,
+): void {
   const shaped = shapedCharacter(text)
   if (shaped) {
     throw new PdfFieldFillError(
@@ -335,7 +380,10 @@ export class FaceRuns<F extends FontFace> {
   readonly ascent: number
   readonly descent: number
 
-  constructor(protected readonly faces: readonly F[], text: string) {
+  constructor(
+    protected readonly faces: readonly F[],
+    text: string,
+  ) {
     const used = new Set<F>()
     for (const character of text) if (!LINE_BREAK.test(character)) used.add(this.face(character))
     const measured = used.size > 0 ? [...used] : [faces[0]!]
@@ -349,7 +397,9 @@ export class FaceRuns<F extends FontFace> {
   }
 
   covers(text: string): boolean {
-    return [...text].every((character) => LINE_BREAK.test(character) || this.faces.some((face) => face.covers(character)))
+    return [...text].every(
+      (character) => LINE_BREAK.test(character) || this.faces.some((face) => face.covers(character)),
+    )
   }
 
   width(text: string): number {
@@ -381,15 +431,21 @@ class MeasuredRuns extends FaceRuns<FontFace> implements DrawingFont {
 
 /** Runs that draw: each run in its own font, every font named in `resources()`. */
 class DrawnRuns extends FaceRuns<DrawFace> implements DrawingFont {
-  constructor(faces: readonly DrawFace[], text: string, private readonly drawn: Set<DrawFace>) {
+  constructor(
+    faces: readonly DrawFace[],
+    text: string,
+    private readonly drawn: Set<DrawFace>,
+  ) {
     super(faces, text)
   }
 
   show(text: string, size: string, names?: ReadonlyMap<string, string>): string {
-    return this.runs(text).map(({ face, text: run }) => {
-      this.drawn.add(face)
-      return `/${names?.get(face.resourceName) ?? face.resourceName} ${size} Tf\n${face.encode(run)} Tj`
-    }).join('\n')
+    return this.runs(text)
+      .map(({ face, text: run }) => {
+        this.drawn.add(face)
+        return `/${names?.get(face.resourceName) ?? face.resourceName} ${size} Tf\n${face.encode(run)} Tj`
+      })
+      .join('\n')
   }
 
   /** The font resources the runs of `text` name. */
@@ -410,7 +466,10 @@ export interface PdfFontOptions {
 }
 
 /** The standard font a field draws in: its binding's, else the layer's, else Helvetica, whatever font the PDF field itself names. */
-function fieldStandard(subject: string, choice: { standard?: StandardFontName; fieldFonts?: ReadonlyMap<string, StandardFontName> }): StandardFontName {
+function fieldStandard(
+  subject: string,
+  choice: { standard?: StandardFontName; fieldFonts?: ReadonlyMap<string, StandardFontName> },
+): StandardFontName {
   return choice.fieldFonts?.get(subject) ?? choice.standard ?? 'Helvetica'
 }
 
@@ -433,7 +492,9 @@ export class PdfFontSet {
 
   /** Read the supplied fonts, failing now, naming its source, on one that cannot be used. */
   static create(model: PdfModel, options: PdfFontOptions = {}): PdfFontSet {
-    const layer = options.layerFont && new EmbeddedTrueType(model, parseSupplied(options.layerFont), 'PdrFontLayer', options.layerFont.bytes)
+    const layer =
+      options.layerFont &&
+      new EmbeddedTrueType(model, parseSupplied(options.layerFont), 'PdrFontLayer', options.layerFont.bytes)
     return new PdfFontSet(model, layer, options)
   }
 
@@ -450,7 +511,12 @@ export class PdfFontSet {
   private overlayFont(font: PdfFont): EmbeddedTrueType {
     let embedded = this.overlayFonts.get(font.bytes)
     if (!embedded) {
-      embedded = new EmbeddedTrueType(this.model, parseSupplied(font), `PdrFontOverlay${this.overlayFonts.size}`, font.bytes)
+      embedded = new EmbeddedTrueType(
+        this.model,
+        parseSupplied(font),
+        `PdrFontOverlay${this.overlayFonts.size}`,
+        font.bytes,
+      )
       this.overlayFonts.set(font.bytes, embedded)
     }
     return embedded
@@ -492,7 +558,11 @@ export interface MeasuringFaces {
 }
 
 /** The fonts a print profile measures with. */
-export function measuringFaces(options: { layer?: TrueTypeFont; standard?: StandardFontName; fieldFonts?: ReadonlyMap<string, StandardFontName> }): MeasuringFaces {
+export function measuringFaces(options: {
+  layer?: TrueTypeFont
+  standard?: StandardFontName
+  fieldFonts?: ReadonlyMap<string, StandardFontName>
+}): MeasuringFaces {
   return {
     ...(options.layer && { layer: new ProgramFace(options.layer) }),
     ...(options.standard && { standard: options.standard }),
@@ -506,7 +576,11 @@ export function measuringFaces(options: { layer?: TrueTypeFont; standard?: Stand
  *
  * @throws {PdfFieldFillError} for a script that needs shaping, or a character no font can draw.
  */
-export function measureRuns(subject: string, text: string, faces: MeasuringFaces): DrawingFont & { covers(text: string): boolean } {
+export function measureRuns(
+  subject: string,
+  text: string,
+  faces: MeasuringFaces,
+): DrawingFont & { covers(text: string): boolean } {
   const standard = fieldStandard(subject, faces)
   const chain: FontFace[] = [...(faces.layer ? [faces.layer] : []), standardFace(standard)]
   refuseUndrawable(subject, text, chain, standard)
@@ -534,11 +608,13 @@ export interface PdfFontMetrics {
 export function pdfFontMetrics(font: PdfFont): PdfFontMetrics {
   const face = new ProgramFace(parseSupplied(font))
   return {
-    canDraw: (text) => shapedScript(text) === undefined && [...text].every((character) => LINE_BREAK.test(character) || face.covers(character)),
+    canDraw: (text) =>
+      shapedScript(text) === undefined &&
+      [...text].every((character) => LINE_BREAK.test(character) || face.covers(character)),
     width: (text, size) => {
       let units = 0
       for (const character of text) if (!LINE_BREAK.test(character)) units += face.advance(character)
-      return units * size / 1000
+      return (units * size) / 1000
     },
   }
 }

@@ -55,20 +55,15 @@ describe('CLI dev command', () => {
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain(
-      'compositions/change-order.tsx → compositions/change-order.json (sibling) · sample export'
+      'compositions/change-order.tsx → compositions/change-order.json (sibling) · sample export',
     )
     expect(result.stdout).toContain(
-      'compositions/purchase-order.tsx → purchase-order.json#composition · compositions/purchase-order.sample.ts'
+      'compositions/purchase-order.tsx → purchase-order.json#composition · compositions/purchase-order.sample.ts',
     )
   })
 
   it('reports the pairing as JSON', async () => {
-    const result = await executeCliCommand([
-      'dev',
-      path.join(FIXTURES, 'paired'),
-      '--list',
-      '--json',
-    ])
+    const result = await executeCliCommand(['dev', path.join(FIXTURES, 'paired'), '--list', '--json'])
 
     expect(result.exitCode).toBe(0)
     expect(JSON.parse(result.stdout)).toEqual([
@@ -130,12 +125,7 @@ describe('CLI dev command', () => {
   })
 
   it('refuses a port that is not one, before it reads the project', async () => {
-    const result = await executeCliCommand([
-      'dev',
-      path.join(FIXTURES, 'paired'),
-      '--port',
-      'later',
-    ])
+    const result = await executeCliCommand(['dev', path.join(FIXTURES, 'paired'), '--port', 'later'])
 
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('--port must be a port number')
@@ -185,10 +175,7 @@ describe('the toolchain asterdoc dev borrows', () => {
   })
 
   it('splits runtime packages from development ones', () => {
-    const error = new MissingPeerError(
-      ['vite', '@vitejs/plugin-react', '@asterdoc/react', 'react'],
-      scratch
-    )
+    const error = new MissingPeerError(['vite', '@vitejs/plugin-react', '@asterdoc/react', 'react'], scratch)
 
     expect(error.message).toContain('npm install --save-dev vite @vitejs/plugin-react')
     expect(error.message).toContain('npm install @asterdoc/react react')
@@ -235,10 +222,13 @@ describe('what the dev server may read', () => {
   it('maps tsconfig paths to Vite aliases', async () => {
     const root = await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-dev-aliases-'))
     try {
-      await fs.writeFile(path.join(root, 'tsconfig.json'), `{
+      await fs.writeFile(
+        path.join(root, 'tsconfig.json'),
+        `{
         // The documented project alias
         "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*",], }, },
-      }`)
+      }`,
+      )
       const aliases = await projectAliases(root)
       expect(aliases).toHaveLength(1)
       expect('@/document'.replace(aliases[0]!.find, aliases[0]!.replacement)).toBe(path.join(root, 'src/document'))
@@ -274,7 +264,9 @@ describe('the proof view', () => {
   it('asks for the PDF with the fonts the preview measured with', () => {
     const client = clientModule()
     expect(client).toContain('fetch(PDF_ROUTE')
-    expect(client).toContain('plan: plan ? { breaks: plan.breaks, repeats: plan.repeats, fonts: plan.fonts } : undefined')
+    expect(client).toContain(
+      'plan: plan ? { breaks: plan.breaks, repeats: plan.repeats, fonts: plan.fonts } : undefined',
+    )
   })
 
   it('survives malformed hashes and keys async state by entry', () => {
@@ -286,14 +278,21 @@ describe('the proof view', () => {
 
 describe('the layer format the preview inherits', () => {
   const format = { date: { pattern: 'MM/DD/YYYY' } }
-  const entry = (layer: string | undefined, layers: Record<string, unknown> | undefined) => ({
-    id: 'compositions/signed',
-    relative: 'compositions/signed.tsx',
-    file: '/project/compositions/signed.tsx',
-    samples: [],
-    problems: [],
-    artifact: { relative: 'signed.json', file: '/project/signed.json', name: 'signed', layer, artifact: { name: 'signed', layers } },
-  }) as unknown as DiscoveredComposition
+  const entry = (layer: string | undefined, layers: Record<string, unknown> | undefined) =>
+    ({
+      id: 'compositions/signed',
+      relative: 'compositions/signed.tsx',
+      file: '/project/compositions/signed.tsx',
+      samples: [],
+      problems: [],
+      artifact: {
+        relative: 'signed.json',
+        file: '/project/signed.json',
+        name: 'signed',
+        layer,
+        artifact: { name: 'signed', layers },
+      },
+    }) as unknown as DiscoveredComposition
 
   it('is the format of the layer that names the composition', () => {
     expect(layerPresentation(entry('composition', { composition: { kind: 'file', format } }))).toEqual(format)
@@ -302,7 +301,9 @@ describe('the layer format the preview inherits', () => {
   })
 
   it('travels in the manifest and wraps the previewed composition', () => {
-    expect(manifestModule([entry('composition', { composition: { kind: 'file', format } })])).toContain(`presentation: ${JSON.stringify(format)},`)
+    expect(manifestModule([entry('composition', { composition: { kind: 'file', format } })])).toContain(
+      `presentation: ${JSON.stringify(format)},`,
+    )
     expect(manifestModule([entry('composition', {})])).toContain('presentation: null,')
     expect(clientModule()).toContain('presentation={entry.presentation}')
     expect(clientModule()).toContain('<PreviewComposition')
@@ -310,17 +311,25 @@ describe('the layer format the preview inherits', () => {
 
   it('names a format fault as a format, not a missing field', () => {
     expect(unresolvedPathMessage('signed', 'format:name')).toBe(
-      'The format at "name" is not valid, or sets a key that does not apply to the value it prints.'
+      'The format at "name" is not valid, or sets a key that does not apply to the value it prints.',
     )
     expect(unresolvedPathMessage('signed', 'name')).toBe('The form "signed" declares no field at path "name".')
   })
 
   it('checks the PDF route with the layer format and element formats', async () => {
     const port = await availablePort()
-    const server = await startDevServer({ root: path.join(FIXTURES, 'layer-format'), host: '127.0.0.1', port, open: false })
-    const ask = (id: string) => fetch(`${server.url}/@asterdoc/dev/pdf`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: server.url }, body: JSON.stringify({ id }),
+    const server = await startDevServer({
+      root: path.join(FIXTURES, 'layer-format'),
+      host: '127.0.0.1',
+      port,
+      open: false,
     })
+    const ask = (id: string) =>
+      fetch(`${server.url}/@asterdoc/dev/pdf`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: server.url },
+        body: JSON.stringify({ id }),
+      })
     try {
       const signed = await ask('compositions/signed')
       expect(signed.status).toBe(422)
@@ -350,15 +359,18 @@ describe('the on-screen preview', () => {
   beforeEach(async () => {
     dir = await fs.mkdtemp(path.join(FIXTURES, 'preview-tmp-'))
     await fs.writeFile(path.join(dir, 'preview.tsx'), previewModule())
-    await fs.writeFile(path.join(dir, 'phone.tsx'), [
-      "import { Document, Field } from '@asterdoc/components'",
-      'export function Styled({ artifact, data }) {',
-      "  return <Document artifact={artifact} data={data}><Field path=\"phone\" format={{ phone: { style: 'national' } }} /></Document>",
-      '}',
-      'export function Plain({ artifact, data }) {',
-      '  return <Document artifact={artifact} data={data}><Field path="phone" /></Document>',
-      '}',
-    ].join('\n'))
+    await fs.writeFile(
+      path.join(dir, 'phone.tsx'),
+      [
+        "import { Document, Field } from '@asterdoc/components'",
+        'export function Styled({ artifact, data }) {',
+        '  return <Document artifact={artifact} data={data}><Field path="phone" format={{ phone: { style: \'national\' } }} /></Document>',
+        '}',
+        'export function Plain({ artifact, data }) {',
+        '  return <Document artifact={artifact} data={data}><Field path="phone" /></Document>',
+        '}',
+      ].join('\n'),
+    )
   })
 
   afterEach(async () => {
@@ -370,7 +382,14 @@ describe('the on-screen preview', () => {
     const compositions = await import(/* @vite-ignore */ path.join(dir, 'phone.tsx'))
     const { createElement } = await import('react')
     const { renderToStaticMarkup } = await import('react-dom/server')
-    return renderToStaticMarkup(createElement(PreviewComposition, { Composition: compositions[name], artifact: phoned, data: phoneData, presentation }))
+    return renderToStaticMarkup(
+      createElement(PreviewComposition, {
+        Composition: compositions[name],
+        artifact: phoned,
+        data: phoneData,
+        presentation,
+      }),
+    )
   }
 
   it('prints a phone style with the full formatter, as the PDF route does', async () => {
@@ -394,29 +413,48 @@ describe('the running dev server', () => {
       expect(hostile.status).toBe(415)
 
       const crossOrigin = await fetch(`${server.url}/@asterdoc/dev/pdf`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://attacker.invalid' }, body: '{}',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://attacker.invalid' },
+        body: '{}',
       })
       expect(crossOrigin.status).toBe(403)
 
       const remoteFont = await fetch(`${server.url}/@asterdoc/dev/pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: server.url },
-        body: JSON.stringify({ id: 'compositions/change-order', plan: { breaks: [], repeats: [], fonts: { identity: 'x', css: '', resources: [{ family: 'Remote', source: 'https://attacker.invalid/font.woff2', integrity: 'x' }] } } }),
+        body: JSON.stringify({
+          id: 'compositions/change-order',
+          plan: {
+            breaks: [],
+            repeats: [],
+            fonts: {
+              identity: 'x',
+              css: '',
+              resources: [{ family: 'Remote', source: 'https://attacker.invalid/font.woff2', integrity: 'x' }],
+            },
+          },
+        }),
       })
       expect(remoteFont.status).toBe(403)
 
       const finding = await fetch(`${server.url}/@asterdoc/dev/pdf`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: server.url }, body: JSON.stringify({ id: 'missing' }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: server.url },
+        body: JSON.stringify({ id: 'missing' }),
       })
       expect(finding.status).toBe(422)
 
       const badSample = await fetch(`${server.url}/@asterdoc/dev/pdf`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: server.url }, body: JSON.stringify({ id: 'compositions/bad-sample' }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: server.url },
+        body: JSON.stringify({ id: 'compositions/bad-sample' }),
       })
       expect(badSample.status).toBe(500)
 
       const pdf = await fetch(`${server.url}/@asterdoc/dev/pdf`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: server.url }, body: JSON.stringify({ id: 'compositions/change-order' }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: server.url },
+        body: JSON.stringify({ id: 'compositions/change-order' }),
       })
       expect(pdf.status).toBe(200)
       expect(pdf.headers.get('content-type')).toBe('application/pdf')
@@ -425,31 +463,39 @@ describe('the running dev server', () => {
     }
   }, 30_000)
 
-  it.skipIf(process.platform === 'win32')('ends with exit code 0 when an interrupt signal follows a page request', async () => {
-    const port = await availablePort()
-    const child = spawn(process.execPath, [BUILT_CLI, 'dev', path.join(FIXTURES, 'paired'), '--port', String(port)], {
-      env: { ...process.env, ASTERDOC_NO_UPDATE_CHECK: '1', ASTERDOC_TELEMETRY_DISABLED: '1' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let stdout = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
-    child.stderr.resume()
-    const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-      child.on('exit', (code, signal) => resolve({ code, signal }))
-    })
+  it.skipIf(process.platform === 'win32')(
+    'ends with exit code 0 when an interrupt signal follows a page request',
+    async () => {
+      const port = await availablePort()
+      const child = spawn(process.execPath, [BUILT_CLI, 'dev', path.join(FIXTURES, 'paired'), '--port', String(port)], {
+        env: { ...process.env, ASTERDOC_NO_UPDATE_CHECK: '1', ASTERDOC_TELEMETRY_DISABLED: '1' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      let stdout = ''
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+        stdout += chunk
+      })
+      child.stderr.resume()
+      const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+        child.on('exit', (code, signal) => resolve({ code, signal }))
+      })
 
-    try {
-      await vi.waitFor(() => expect(stdout).toContain(`http://127.0.0.1:${port}`), { timeout: 20_000, interval: 100 })
-      expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200)
+      try {
+        await vi.waitFor(() => expect(stdout).toContain(`http://127.0.0.1:${port}`), { timeout: 20_000, interval: 100 })
+        expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200)
 
-      child.kill('SIGINT')
+        child.kill('SIGINT')
 
-      const stillRunning = new Promise<string>((resolve) => setTimeout(() => resolve('still running after 10 s'), 10_000))
-      expect(await Promise.race([exited, stillRunning])).toEqual({ code: 0, signal: null })
-    } finally {
-      child.kill('SIGKILL')
-    }
-  }, 40_000)
+        const stillRunning = new Promise<string>((resolve) =>
+          setTimeout(() => resolve('still running after 10 s'), 10_000),
+        )
+        expect(await Promise.race([exited, stillRunning])).toEqual({ code: 0, signal: null })
+      } finally {
+        child.kill('SIGKILL')
+      }
+    },
+    40_000,
+  )
 })
 
 async function availablePort(): Promise<number> {
@@ -457,6 +503,6 @@ async function availablePort(): Promise<number> {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Could not reserve a test port')
-  await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
   return address.port
 }

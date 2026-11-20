@@ -1,2 +1,2 @@
-export * from "./discovery";
-export * from "./services";
+export * from './discovery'
+export * from './services'

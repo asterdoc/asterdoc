@@ -8,83 +8,83 @@
  * of a port something else answers on, and never start Vite.
  */
 
-import { tmpdir } from "node:os";
-import { createServer as createHttpServer, type Server } from "node:http";
-import { createServer as createNetServer } from "node:net";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tmpdir } from 'node:os'
+import { createServer as createHttpServer, type Server } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const spawn = vi.hoisted(() => vi.fn());
-vi.mock("node:child_process", () => ({ spawn }));
+const spawn = vi.hoisted(() => vi.fn())
+vi.mock('node:child_process', () => ({ spawn }))
 
-import { freePort, startLab } from "./parity/lab";
+import { freePort, startLab } from './parity/lab'
 
-const workspace = tmpdir();
+const workspace = tmpdir()
 
 /** The `--port` value a stubbed spawn was called with. */
 function spawnedPort(call: unknown[]): number {
-  const args = call[1] as string[];
-  return Number(args[args.indexOf("--port") + 1]);
+  const args = call[1] as string[]
+  return Number(args[args.indexOf('--port') + 1])
 }
 
 /** Resolves once `server` listens on `port` of the loopback interface. */
 function listen(server: Server | ReturnType<typeof createNetServer>, port: number): Promise<void> {
   return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve());
-  });
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', () => resolve())
+  })
 }
 
 beforeEach(() => {
-  spawn.mockReset();
+  spawn.mockReset()
   // A lab that exits at once: `startLab` reports it rather than waiting.
-  spawn.mockImplementation(() => ({ exitCode: 1, signalCode: null, pid: undefined }));
-});
+  spawn.mockImplementation(() => ({ exitCode: 1, signalCode: null, pid: undefined }))
+})
 
 afterEach(() => {
-  vi.clearAllMocks();
-});
+  vi.clearAllMocks()
+})
 
-describe("freePort", () => {
-  it("returns a port another server can then bind", async () => {
-    const port = await freePort();
-    expect(port).toBeGreaterThan(0);
+describe('freePort', () => {
+  it('returns a port another server can then bind', async () => {
+    const port = await freePort()
+    expect(port).toBeGreaterThan(0)
 
-    const server = createNetServer();
-    await listen(server, port);
-    server.close();
-  });
-});
+    const server = createNetServer()
+    await listen(server, port)
+    server.close()
+  })
+})
 
-describe("startLab", () => {
-  it("starts two labs at once on two different free ports", async () => {
-    const [first, second] = await Promise.allSettled([startLab({ workspace }), startLab({ workspace })]);
-    expect(first.status).toBe("rejected");
-    expect(second.status).toBe("rejected");
-    expect(String((first as PromiseRejectedResult).reason)).toMatch(/exited before it answered/);
+describe('startLab', () => {
+  it('starts two labs at once on two different free ports', async () => {
+    const [first, second] = await Promise.allSettled([startLab({ workspace }), startLab({ workspace })])
+    expect(first.status).toBe('rejected')
+    expect(second.status).toBe('rejected')
+    expect(String((first as PromiseRejectedResult).reason)).toMatch(/exited before it answered/)
 
-    expect(spawn).toHaveBeenCalledTimes(2);
-    const ports = spawn.mock.calls.map(spawnedPort);
-    expect(ports[0]).toBeGreaterThan(0);
-    expect(ports[1]).toBeGreaterThan(0);
-    expect(ports[0]).not.toBe(ports[1]);
-    expect(spawn.mock.calls.map((call) => (call[2] as { cwd: string }).cwd)).toEqual([workspace, workspace]);
-  });
+    expect(spawn).toHaveBeenCalledTimes(2)
+    const ports = spawn.mock.calls.map(spawnedPort)
+    expect(ports[0]).toBeGreaterThan(0)
+    expect(ports[1]).toBeGreaterThan(0)
+    expect(ports[0]).not.toBe(ports[1])
+    expect(spawn.mock.calls.map((call) => (call[2] as { cwd: string }).cwd)).toEqual([workspace, workspace])
+  })
 
-  it("starts on the port it is given", async () => {
-    const port = await freePort();
-    await expect(startLab({ port, workspace })).rejects.toThrow(/exited before it answered/);
-    expect(spawnedPort(spawn.mock.calls[0]!)).toBe(port);
-  });
+  it('starts on the port it is given', async () => {
+    const port = await freePort()
+    await expect(startLab({ port, workspace })).rejects.toThrow(/exited before it answered/)
+    expect(spawnedPort(spawn.mock.calls[0]!)).toBe(port)
+  })
 
-  it("refuses a port another server already answers on, and starts nothing", async () => {
-    const server = createHttpServer((_request, response) => response.end("not the lab"));
-    const port = await freePort();
-    await listen(server, port);
+  it('refuses a port another server already answers on, and starts nothing', async () => {
+    const server = createHttpServer((_request, response) => response.end('not the lab'))
+    const port = await freePort()
+    await listen(server, port)
     try {
-      await expect(startLab({ port, workspace })).rejects.toThrow(/already listening/);
-      expect(spawn).not.toHaveBeenCalled();
+      await expect(startLab({ port, workspace })).rejects.toThrow(/already listening/)
+      expect(spawn).not.toHaveBeenCalled()
     } finally {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve) => server.close(resolve))
     }
-  });
-});
+  })
+})

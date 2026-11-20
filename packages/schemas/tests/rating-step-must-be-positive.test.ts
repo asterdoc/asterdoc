@@ -9,13 +9,13 @@ import { describe, expect, it } from 'vitest'
 import { FormFieldSchema } from '../src/zod'
 
 describe('A rating step must be positive', () => {
-	it('rejects a zero or negative rating step', () => {
-		expect(FormFieldSchema.safeParse({ type: 'number', step: 0 }).success).toBe(false)
-		expect(FormFieldSchema.safeParse({ type: 'rating', step: 0 }).success).toBe(false)
-		expect(FormFieldSchema.safeParse({ type: 'rating', step: -1 }).success).toBe(false)
-	})
+  it('rejects a zero or negative rating step', () => {
+    expect(FormFieldSchema.safeParse({ type: 'number', step: 0 }).success).toBe(false)
+    expect(FormFieldSchema.safeParse({ type: 'rating', step: 0 }).success).toBe(false)
+    expect(FormFieldSchema.safeParse({ type: 'rating', step: -1 }).success).toBe(false)
+  })
 
-	it('accepts a positive rating step', () => {
-		expect(FormFieldSchema.safeParse({ type: 'rating', step: 0.5 }).success).toBe(true)
-	})
+  it('accepts a positive rating step', () => {
+    expect(FormFieldSchema.safeParse({ type: 'rating', step: 0.5 }).success).toBe(true)
+  })
 })

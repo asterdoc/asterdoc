@@ -19,5 +19,5 @@ export type { DiscoveredComposition, SampleSource } from '@asterdoc/react/discov
  * @throws {MissingPeerError} when the project has no `@asterdoc/react`.
  */
 export async function loadDiscovery(root: string): Promise<typeof Discovery> {
-	return (await importPeer(root, '@asterdoc/react/discovery')) as unknown as typeof Discovery
+  return (await importPeer(root, '@asterdoc/react/discovery')) as unknown as typeof Discovery
 }

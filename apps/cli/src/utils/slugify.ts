@@ -1,4 +1,4 @@
-import slugifyLib from "slugify";
+import slugifyLib from 'slugify'
 
 /**
  * Generate a slug for an artifact
@@ -6,12 +6,12 @@ import slugifyLib from "slugify";
  * @returns A slugified name without type suffix
  */
 export function generateSlug(name: string): string {
-	const slug = slugifyLib(name, {
-		lower: true,
-		strict: true,
-		trim: true,
-	});
-	return slug;
+  const slug = slugifyLib(name, {
+    lower: true,
+    strict: true,
+    trim: true,
+  })
+  return slug
 }
 
 /**
@@ -20,9 +20,6 @@ export function generateSlug(name: string): string {
  * @param format - The output format (json or yaml)
  * @returns A filename with appropriate extension
  */
-export function generateFilename(
-	slug: string,
-	format: "json" | "yaml" = "json",
-): string {
-	return `${slug}.${format}`;
+export function generateFilename(slug: string, format: 'json' | 'yaml' = 'json'): string {
+  return `${slug}.${format}`
 }

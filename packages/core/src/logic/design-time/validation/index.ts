@@ -73,7 +73,7 @@ export interface ValidateLogicOptions {
  */
 export function validateLogic<T extends LogicValidatableArtifact>(
   artifact: T,
-  options: ValidateLogicOptions = {}
+  options: ValidateLogicOptions = {},
 ): StandardSchemaV1.Result<T> {
   switch (artifact.kind) {
     case 'form':

@@ -14,11 +14,7 @@
  * widest value: Latin letters and digits. Measured in Helvetica, the widest is
  * `W`.
  */
-export const REFERENCE_REPERTOIRE = [
-  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-  ...'abcdefghijklmnopqrstuvwxyz',
-  ...'0123456789',
-]
+export const REFERENCE_REPERTOIRE = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...'abcdefghijklmnopqrstuvwxyz', ...'0123456789']
 
 /** Largest range a character class is expanded over; a wider one reads as any character. */
 const MAX_RANGE = 256
@@ -183,7 +179,8 @@ class Parser {
         let end = this.source[this.index++]!
         if (end === '\\') {
           const escaped = this.escape(true)
-          if (escaped.kind !== 'chars' || escaped.set.any || escaped.set.chars.length !== 1) throw new Unsupported('range')
+          if (escaped.kind !== 'chars' || escaped.set.any || escaped.set.chars.length !== 1)
+            throw new Unsupported('range')
           end = escaped.set.chars[0]!
         }
         const from = char.codePointAt(0)!
@@ -217,21 +214,31 @@ export type CharacterPicker = (set: CharSet, position: number) => string
 
 function maxLength(node: PatternNode): number {
   switch (node.kind) {
-    case 'chars': return 1
-    case 'empty': return 0
-    case 'seq': return node.items.reduce((total, item) => total + maxLength(item), 0)
-    case 'alt': return Math.max(...node.options.map(maxLength))
-    case 'repeat': return node.max === 0 ? 0 : node.max * maxLength(node.node)
+    case 'chars':
+      return 1
+    case 'empty':
+      return 0
+    case 'seq':
+      return node.items.reduce((total, item) => total + maxLength(item), 0)
+    case 'alt':
+      return Math.max(...node.options.map(maxLength))
+    case 'repeat':
+      return node.max === 0 ? 0 : node.max * maxLength(node.node)
   }
 }
 
 function charSets(node: PatternNode): CharSet[] {
   switch (node.kind) {
-    case 'chars': return [node.set]
-    case 'empty': return []
-    case 'seq': return node.items.flatMap(charSets)
-    case 'alt': return node.options.flatMap(charSets)
-    case 'repeat': return node.max === 0 ? [] : charSets(node.node)
+    case 'chars':
+      return [node.set]
+    case 'empty':
+      return []
+    case 'seq':
+      return node.items.flatMap(charSets)
+    case 'alt':
+      return node.options.flatMap(charSets)
+    case 'repeat':
+      return node.max === 0 ? [] : charSets(node.node)
   }
 }
 
@@ -239,10 +246,17 @@ function charSets(node: PatternNode): CharSet[] {
  * The longest value the node accepts, each position filled by `pick`; where
  * alternatives differ, the one `width` measures widest. Undefined when unbounded.
  */
-function longestValue(node: PatternNode, pick: CharacterPicker, width: (text: string) => number, start = 0): string | undefined {
+function longestValue(
+  node: PatternNode,
+  pick: CharacterPicker,
+  width: (text: string) => number,
+  start = 0,
+): string | undefined {
   switch (node.kind) {
-    case 'chars': return pick(node.set, start)
-    case 'empty': return ''
+    case 'chars':
+      return pick(node.set, start)
+    case 'empty':
+      return ''
     case 'seq': {
       let text = ''
       for (const item of node.items) {
@@ -255,7 +269,7 @@ function longestValue(node: PatternNode, pick: CharacterPicker, width: (text: st
     case 'alt': {
       const options = node.options.map((option) => longestValue(option, pick, width, start))
       if (options.some((option) => option === undefined)) return undefined
-      return (options as string[]).reduce((best, option) => width(option) > width(best) ? option : best)
+      return (options as string[]).reduce((best, option) => (width(option) > width(best) ? option : best))
     }
     case 'repeat': {
       if (node.max === Infinity) return undefined
@@ -281,7 +295,7 @@ function canHoldHyphen(node: PatternNode): boolean {
 /** Flatten a pattern's top level into one sequence of items, if it is one. */
 function topLevelItems(node: PatternNode): PatternNode[] | undefined {
   if (node.kind === 'seq') {
-    return node.items.flatMap((item) => item.kind === 'seq' ? topLevelItems(item) ?? [item] : [item])
+    return node.items.flatMap((item) => (item.kind === 'seq' ? (topLevelItems(item) ?? [item]) : [item]))
   }
   if (node.kind === 'alt') return undefined
   return [node]

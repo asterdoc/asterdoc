@@ -9,13 +9,15 @@ import { locate } from '../src/pdf/locate'
 describe('anchor occurrence must be a non-negative integer', () => {
   it('does not report a matched anchor as not found for occurrence 0', async () => {
     const pdf = new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'large-contract.pdf')))
-    await expect(locate(pdf, [{ id: 'approval', kind: 'anchor', text: 'Approved by manager', occurrence: 0 }]))
-      .rejects.toThrow(/occurrence/)
+    await expect(
+      locate(pdf, [{ id: 'approval', kind: 'anchor', text: 'Approved by manager', occurrence: 0 }]),
+    ).rejects.toThrow(/occurrence/)
   })
   it('rejects a fractional occurrence', async () => {
     const pdf = new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'large-contract.pdf')))
-    await expect(locate(pdf, [{ id: 'approval', kind: 'anchor', text: 'Approved by manager', occurrence: 1.5 }]))
-      .rejects.toThrow(RangeError)
+    await expect(
+      locate(pdf, [{ id: 'approval', kind: 'anchor', text: 'Approved by manager', occurrence: 1.5 }]),
+    ).rejects.toThrow(RangeError)
   })
   it('resolves a positive integer occurrence', async () => {
     const pdf = new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'large-contract.pdf')))

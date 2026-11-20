@@ -4,7 +4,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest'
 import config from '../../vitest.config'
-import { BUILD_INPUTS_FILE, buildInputsFromMetafile, frameworkLockfile, readBuildInputs, toolchainInputs } from '../../build-inputs'
+import {
+  BUILD_INPUTS_FILE,
+  buildInputsFromMetafile,
+  frameworkLockfile,
+  readBuildInputs,
+  toolchainInputs,
+} from '../../build-inputs'
 import { builtCliProblem } from './built-cli'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -14,7 +20,11 @@ let root: string
 async function build(): Promise<void> {
   await mkdir(path.join(root, 'dist'), { recursive: true })
   await writeFile(path.join(root, 'dist/index.js'), 'export {}\n')
-  const recorded = buildInputsFromMetafile(root, ['src/index.ts', '../shared/lib.ts', '../render/dist/index.js'], ['package.json'])
+  const recorded = buildInputsFromMetafile(
+    root,
+    ['src/index.ts', '../shared/lib.ts', '../render/dist/index.js'],
+    ['package.json'],
+  )
   await writeFile(path.join(root, BUILD_INPUTS_FILE), JSON.stringify(recorded))
 }
 
@@ -103,7 +113,12 @@ describe('built CLI check before the run', () => {
 
   it('records the toolchain, the tsconfig chain and the sources of the packages bundled from their dist', () => {
     const inputs = readBuildInputs(packageRoot)?.inputs ?? []
-    for (const expected of ['tsconfig.json', '../../packages/typescript-config/base.json', '../../packages/render/src/index.ts', '../../packages/schemas/src/index.ts']) {
+    for (const expected of [
+      'tsconfig.json',
+      '../../packages/typescript-config/base.json',
+      '../../packages/render/src/index.ts',
+      '../../packages/schemas/src/index.ts',
+    ]) {
       expect(inputs).toContain(expected)
     }
     expect(inputs.filter((input) => input.endsWith('pnpm-lock.yaml'))).toEqual(['../../pnpm-lock.yaml'])
@@ -120,11 +135,17 @@ describe('built CLI check before the run', () => {
       cli = path.join(monorepo, 'framework/apps/cli')
       await mkdir(path.join(cli, 'dist'), { recursive: true })
       await writeFile(path.join(monorepo, 'pnpm-workspace.yaml'), "packages: ['framework/**', 'platform/**']\n")
-      await writeFile(path.join(monorepo, 'pnpm-lock.yaml'), 'importers:\n  framework/apps/cli: {}\n  platform/api: {}\n')
+      await writeFile(
+        path.join(monorepo, 'pnpm-lock.yaml'),
+        'importers:\n  framework/apps/cli: {}\n  platform/api: {}\n',
+      )
       await writeFile(path.join(monorepo, 'framework/pnpm-workspace.yaml'), "packages: ['apps/*']\n")
       await writeFile(path.join(monorepo, 'framework/pnpm-lock.yaml'), 'importers:\n  apps/cli: {}\n')
       await writeFile(path.join(cli, 'dist/index.js'), 'export {}\n')
-      await writeFile(path.join(cli, BUILD_INPUTS_FILE), JSON.stringify(buildInputsFromMetafile(cli, [], [frameworkLockfile(cli)])))
+      await writeFile(
+        path.join(cli, BUILD_INPUTS_FILE),
+        JSON.stringify(buildInputsFromMetafile(cli, [], [frameworkLockfile(cli)])),
+      )
     })
 
     afterEach(() => rm(monorepo, { recursive: true, force: true }))
@@ -135,12 +156,18 @@ describe('built CLI check before the run', () => {
     })
 
     it('refuses the build when the framework lockfile changes', async () => {
-      await writeFile(path.join(monorepo, 'framework/pnpm-lock.yaml'), 'importers:\n  apps/cli:\n    dependencies: { tsup: 8.6.0 }\n')
+      await writeFile(
+        path.join(monorepo, 'framework/pnpm-lock.yaml'),
+        'importers:\n  apps/cli:\n    dependencies: { tsup: 8.6.0 }\n',
+      )
       expect(builtCliProblem(cli)).toContain('was built from other sources than the ones here')
     })
 
     it('accepts the build when only a part of the root lockfile outside the framework changes', async () => {
-      await writeFile(path.join(monorepo, 'pnpm-lock.yaml'), 'importers:\n  framework/apps/cli: {}\n  platform/api:\n    dependencies: { hono: 4.0.0 }\n')
+      await writeFile(
+        path.join(monorepo, 'pnpm-lock.yaml'),
+        'importers:\n  framework/apps/cli: {}\n  platform/api:\n    dependencies: { hono: 4.0.0 }\n',
+      )
       expect(builtCliProblem(cli)).toBeUndefined()
     })
 

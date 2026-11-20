@@ -21,27 +21,27 @@
  * and every other consumer of this package — is unchanged.
  */
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from 'react'
 
 /** Records one unresolved `Field`/`Table` path or `Signature` party role. */
 export interface UnresolvedPathCollector {
-  report(path: string): void;
+  report(path: string): void
 }
 
-const CheckModeContext = createContext<UnresolvedPathCollector | null>(null);
+const CheckModeContext = createContext<UnresolvedPathCollector | null>(null)
 
 export interface CheckModeProviderProps {
   /** Where an unresolved path or party role is recorded, in place of a throw. */
-  collector: UnresolvedPathCollector;
-  children?: ReactNode;
+  collector: UnresolvedPathCollector
+  children?: ReactNode
 }
 
 /** Turns on check mode for the tree below. `@asterdoc/react-pdf/check` supplies this. */
 export function CheckModeProvider({ collector, children }: CheckModeProviderProps) {
-  return <CheckModeContext.Provider value={collector}>{children}</CheckModeContext.Provider>;
+  return <CheckModeContext.Provider value={collector}>{children}</CheckModeContext.Provider>
 }
 
 /** The active collector, or `undefined` outside a check. */
 export function useUnresolvedPathCollector(): UnresolvedPathCollector | undefined {
-  return useContext(CheckModeContext) ?? undefined;
+  return useContext(CheckModeContext) ?? undefined
 }

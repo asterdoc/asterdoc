@@ -1,1 +1,1 @@
-export { BundleContentItemSchema, BundleObjectSchema, BundleSchema } from './item';
+export { BundleContentItemSchema, BundleObjectSchema, BundleSchema } from './item'

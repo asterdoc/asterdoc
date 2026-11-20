@@ -49,7 +49,10 @@ export function hasNewFormatOptions(format: ValueFormat | undefined): boolean {
 }
 
 /** The field formatting options a format sets, over `base`. */
-export function formatFieldOptions(format: ValueFormat | undefined, base: FieldFormattingOptions = {}): FieldFormattingOptions {
+export function formatFieldOptions(
+  format: ValueFormat | undefined,
+  base: FieldFormattingOptions = {},
+): FieldFormattingOptions {
   return {
     ...base,
     ...(format?.money && { money: format.money }),

@@ -14,125 +14,133 @@ const pdf = new Uint8Array(readFileSync(join(__dirname, 'fixtures', 'large-contr
 const adapter: SealAdapter = { convert: async () => ({ pdf }) }
 
 const slot = (role: string, required?: boolean): SignatureSlot => ({
-	party: { role },
-	type: 'signature',
-	placement: { page: 1, x: 10, y: 10, width: 100, height: 30 },
-	...(required !== undefined && { required }),
+  party: { role },
+  type: 'signature',
+  placement: { page: 1, x: 10, y: 10, width: 100, height: 30 },
+  ...(required !== undefined && { required }),
 })
 
 const definition = async (partyType: 'person' | 'organization', required?: boolean) =>
-	await form.load(form()
-		.name('self-signing')
-		.version('1.0.0')
-		.title('Self Signing')
-		.fields({ a: { type: 'text', label: 'A' } })
-		.parties({
-			tenant: { label: 'Tenant', partyType, signature: { required: true } },
-			landlord: { label: 'Landlord', partyType: 'person' },
-		})
-		.inlineLayer('md', {
-			mimeType: 'text/markdown',
-			text: 'Lease',
-			signatures: { sign: slot('tenant', required), 'landlord-sign': slot('landlord') },
-		})
-		.defaultLayer('md')
-		.build())
+  await form.load(
+    form()
+      .name('self-signing')
+      .version('1.0.0')
+      .title('Self Signing')
+      .fields({ a: { type: 'text', label: 'A' } })
+      .parties({
+        tenant: { label: 'Tenant', partyType, signature: { required: true } },
+        landlord: { label: 'Landlord', partyType: 'person' },
+      })
+      .inlineLayer('md', {
+        mimeType: 'text/markdown',
+        text: 'Lease',
+        signatures: { sign: slot('tenant', required), 'landlord-sign': slot('landlord') },
+      })
+      .defaultLayer('md')
+      .build(),
+  )
 
 const landlord = { id: 'landlord-0', name: 'Lee' }
 
 const person = async () =>
-	(await definition('person')).fill({ fields: { a: 'x' }, parties: { tenant: { id: 'tenant-0', name: 'Ada' }, landlord } })
+  (await definition('person')).fill({
+    fields: { a: 'x' },
+    parties: { tenant: { id: 'tenant-0', name: 'Ada' }, landlord },
+  })
 
 const organization = async (required?: boolean) =>
-	(await definition('organization', required)).fill({
-		fields: { a: 'x' },
-		parties: { tenant: { id: 'tenant-0', name: 'Acme', legalName: 'Acme LLC' }, landlord },
-	})
+  (await definition('organization', required)).fill({
+    fields: { a: 'x' },
+    parties: { tenant: { id: 'tenant-0', name: 'Acme', legalName: 'Acme LLC' }, landlord },
+  })
 
 describe('partySignerIds', () => {
-	test('a person with no signatories signs as itself', () => {
-		expect(partySignerIds({ id: 'tenant-0', name: 'Ada' }, undefined)).toEqual(['tenant-0'])
-		expect(partySignerIds({ id: 'tenant-0', name: 'Ada' }, [])).toEqual(['tenant-0'])
-	})
+  test('a person with no signatories signs as itself', () => {
+    expect(partySignerIds({ id: 'tenant-0', name: 'Ada' }, undefined)).toEqual(['tenant-0'])
+    expect(partySignerIds({ id: 'tenant-0', name: 'Ada' }, [])).toEqual(['tenant-0'])
+  })
 
-	test('listed signatories sign instead, for a person or an organization', () => {
-		const signatories = [{ signerId: 'agent' }, { signerId: 'officer' }]
-		expect(partySignerIds({ id: 'tenant-0', name: 'Ada' }, signatories)).toEqual(['agent', 'officer'])
-		expect(partySignerIds({ id: 'org-0', name: 'Acme', legalName: 'Acme LLC' }, signatories)).toEqual(['agent', 'officer'])
-	})
+  test('listed signatories sign instead, for a person or an organization', () => {
+    const signatories = [{ signerId: 'agent' }, { signerId: 'officer' }]
+    expect(partySignerIds({ id: 'tenant-0', name: 'Ada' }, signatories)).toEqual(['agent', 'officer'])
+    expect(partySignerIds({ id: 'org-0', name: 'Acme', legalName: 'Acme LLC' }, signatories)).toEqual([
+      'agent',
+      'officer',
+    ])
+  })
 
-	test('an organization with no signatories has no signer', () => {
-		expect(partySignerIds({ id: 'org-0', name: 'Acme', legalName: 'Acme LLC' }, undefined)).toEqual([])
-	})
+  test('an organization with no signatories has no signer', () => {
+    expect(partySignerIds({ id: 'org-0', name: 'Acme', legalName: 'Acme LLC' }, undefined)).toEqual([])
+  })
 })
 
 describe('a person with no signatories', () => {
-	test('seals and prepares with the slot bound to its party id', async () => {
-		const prepared = await (await person()).prepareSeal({ adapter })
-		const sealed = await (await person()).seal({ adapter })
-		expect(sealed.signatureMap).toEqual(prepared.signatureMap)
-		expect(sealed.signatureMap?.map((field) => [field.id, field.signerId])).toEqual([
-			['sign', 'tenant-0'],
-			['landlord-sign', 'landlord-0'],
-		])
-	})
+  test('seals and prepares with the slot bound to its party id', async () => {
+    const prepared = await (await person()).prepareSeal({ adapter })
+    const sealed = await (await person()).seal({ adapter })
+    expect(sealed.signatureMap).toEqual(prepared.signatureMap)
+    expect(sealed.signatureMap?.map((field) => [field.id, field.signerId])).toEqual([
+      ['sign', 'tenant-0'],
+      ['landlord-sign', 'landlord-0'],
+    ])
+  })
 
-	test('captures as its party id, and its signing status completes', async () => {
-		const sealed = await (await person()).seal({ adapter })
-		expect(sealed.getSignatureStatus('tenant').complete).toBe(false)
-		expect(sealed.getSignatureStatus('tenant').parties[0]?.hasSignatory).toBe(true)
+  test('captures as its party id, and its signing status completes', async () => {
+    const sealed = await (await person()).seal({ adapter })
+    expect(sealed.getSignatureStatus('tenant').complete).toBe(false)
+    expect(sealed.getSignatureStatus('tenant').parties[0]?.hasSignatory).toBe(true)
 
-		const captured = sealed.captureSignature('tenant', 'tenant-0', 'tenant-0', 'sign')
-		expect(captured.getCapture('tenant', 'tenant-0', 'tenant-0', 'sign', 'signature')).toBeDefined()
-		expect(captured.getSignatureStatus('tenant')).toMatchObject({ required: 1, collected: 1, complete: true })
-	})
+    const captured = sealed.captureSignature('tenant', 'tenant-0', 'tenant-0', 'sign')
+    expect(captured.getCapture('tenant', 'tenant-0', 'tenant-0', 'sign', 'signature')).toBeDefined()
+    expect(captured.getSignatureStatus('tenant')).toMatchObject({ required: 1, collected: 1, complete: true })
+  })
 
-	test('rejects a capture by any other signer', async () => {
-		const sealed = await (await person()).seal({ adapter })
-		expect(() => sealed.captureSignature('tenant', 'tenant-0', 'someone', 'sign')).toThrow(
-			'Signer with ID "someone" not found in registry',
-		)
-	})
+  test('rejects a capture by any other signer', async () => {
+    const sealed = await (await person()).seal({ adapter })
+    expect(() => sealed.captureSignature('tenant', 'tenant-0', 'someone', 'sign')).toThrow(
+      'Signer with ID "someone" not found in registry',
+    )
+  })
 
-	test('once a delegate is listed, the delegate signs and the party does not', async () => {
-		const delegated = (await person())
-			.addSigner('agent', { person: { name: 'Agent' } })
-			.addSignatory('tenant', 'tenant-0', { signerId: 'agent' })
-		const sealed = await delegated.seal({ adapter })
-		expect(sealed.signatureMap?.find((field) => field.id === 'sign')?.signerId).toBe('agent')
-		expect(() => sealed.captureSignature('tenant', 'tenant-0', 'tenant-0', 'sign')).toThrow(
-			'Signer with ID "tenant-0" not found in registry',
-		)
-		expect(() => sealed.captureSignature('tenant', 'tenant-0', 'agent', 'sign')).not.toThrow()
-	})
+  test('once a delegate is listed, the delegate signs and the party does not', async () => {
+    const delegated = (await person())
+      .addSigner('agent', { person: { name: 'Agent' } })
+      .addSignatory('tenant', 'tenant-0', { signerId: 'agent' })
+    const sealed = await delegated.seal({ adapter })
+    expect(sealed.signatureMap?.find((field) => field.id === 'sign')?.signerId).toBe('agent')
+    expect(() => sealed.captureSignature('tenant', 'tenant-0', 'tenant-0', 'sign')).toThrow(
+      'Signer with ID "tenant-0" not found in registry',
+    )
+    expect(() => sealed.captureSignature('tenant', 'tenant-0', 'agent', 'sign')).not.toThrow()
+  })
 })
 
 describe('an organization with no signatories', () => {
-	test('is refused a required slot, before converting', async () => {
-		const error = await (await organization()).seal({ adapter }).catch((caught: unknown) => caught)
-		expect(error).toBeInstanceOf(SealConfigError)
-		expect((error as SealConfigError).problems).toEqual(['slot "sign" (tenant[0]) has no signatory'])
-	})
+  test('is refused a required slot, before converting', async () => {
+    const error = await (await organization()).seal({ adapter }).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(SealConfigError)
+    expect((error as SealConfigError).problems).toEqual(['slot "sign" (tenant[0]) has no signatory'])
+  })
 
-	test('skips a slot marked required: false', async () => {
-		const sealed = await (await organization(false)).seal({ adapter })
-		expect(sealed.signatureMap?.map((field) => field.id)).toEqual(['landlord-sign'])
-	})
+  test('skips a slot marked required: false', async () => {
+    const sealed = await (await organization(false)).seal({ adapter })
+    expect(sealed.signatureMap?.map((field) => field.id)).toEqual(['landlord-sign'])
+  })
 
-	test('cannot capture as its party id, and has no signatory in its status', async () => {
-		const bound = (await organization())
-			.addSigner('officer', { person: { name: 'Officer' } })
-			.addSignatory('tenant', 'tenant-0', { signerId: 'officer' })
-		const sealed = await bound.seal({ adapter })
-		expect(() => sealed.captureSignature('tenant', 'tenant-0', 'tenant-0', 'sign')).toThrow(
-			'Signer with ID "tenant-0" not found in registry',
-		)
+  test('cannot capture as its party id, and has no signatory in its status', async () => {
+    const bound = (await organization())
+      .addSigner('officer', { person: { name: 'Officer' } })
+      .addSignatory('tenant', 'tenant-0', { signerId: 'officer' })
+    const sealed = await bound.seal({ adapter })
+    expect(() => sealed.captureSignature('tenant', 'tenant-0', 'tenant-0', 'sign')).toThrow(
+      'Signer with ID "tenant-0" not found in registry',
+    )
 
-		const unbound = await organization(false)
-		const unboundSealed = await (await unbound).seal({ adapter })
-		expect(unboundSealed.getSignatureStatus('tenant').parties[0]?.hasSignatory).toBe(false)
-		expect(() => unboundSealed.captureSignature('tenant', 'tenant-0', 'tenant-0', 'sign')).toThrow(
-			'is not a signatory for party "tenant-0"',
-		)
-	})
+    const unbound = await organization(false)
+    const unboundSealed = await (await unbound).seal({ adapter })
+    expect(unboundSealed.getSignatureStatus('tenant').parties[0]?.hasSignatory).toBe(false)
+    expect(() => unboundSealed.captureSignature('tenant', 'tenant-0', 'tenant-0', 'sign')).toThrow(
+      'is not a signatory for party "tenant-0"',
+    )
+  })
 })

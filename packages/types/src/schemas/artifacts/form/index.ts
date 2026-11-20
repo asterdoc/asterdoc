@@ -2,12 +2,12 @@
  * Form artifact type definition and form-specific structures
  */
 
-import type { DefsSection } from "../shared/expressions";
-import type { RulesSection } from "../shared/rules";
-import type { ArtifactBase, Layer } from "../shared";
-import type { FormField } from "./field";
-import type { FormAnnex } from "./annex";
-import type { FormParty } from "./party";
+import type { DefsSection } from '../shared/expressions'
+import type { RulesSection } from '../shared/rules'
+import type { ArtifactBase, Layer } from '../shared'
+import type { FormField } from './field'
+import type { FormAnnex } from './annex'
+import type { FormParty } from './party'
 
 /**
  * Form artifact definition including fields, optional layers, annexes, and party roles.
@@ -15,25 +15,25 @@ import type { FormParty } from "./party";
  */
 export interface Form extends ArtifactBase {
   /** Literal `"form"` discriminator. */
-  kind: "form";
+  kind: 'form'
   /** Named definitions that can be referenced in field/annex conditions. */
-  defs?: DefsSection;
+  defs?: DefsSection
   /** Form-level validation rules for cross-field constraints. */
-  rules?: RulesSection;
+  rules?: RulesSection
   /** Field definitions keyed by identifier. */
-  fields?: Record<string, FormField>;
+  fields?: Record<string, FormField>
   /** Named layers for rendering this form into different formats. */
-  layers?: Record<string, Layer>;
+  layers?: Record<string, Layer>
   /** Key of the default layer to use when none specified. */
-  defaultLayer?: string;
+  defaultLayer?: string
   /** Whether additional ad-hoc annexes can be attached beyond those defined in the annexes record. */
-  allowAdditionalAnnexes?: boolean;
+  allowAdditionalAnnexes?: boolean
   /** Predefined annex slots keyed by identifier. */
-  annexes?: Record<string, FormAnnex>;
+  annexes?: Record<string, FormAnnex>
   /** Party role definitions keyed by role identifier, with constraints and signature requirements. */
-  parties?: Record<string, FormParty>;
+  parties?: Record<string, FormParty>
   /** Test cases: each applies its input to an empty draft and compares the validation outcome. */
-  tests?: readonly FormTestCase[];
+  tests?: readonly FormTestCase[]
 }
 
 /**
@@ -42,25 +42,25 @@ export interface Form extends ArtifactBase {
  */
 export interface FormTestCase {
   /** Name of the test case, unique within the form. */
-  name: string;
+  name: string
   /** Values applied to an empty draft through `update()`. */
   input: {
-    fields?: Record<string, unknown>;
-    parties?: Record<string, unknown>;
-    annexes?: Record<string, unknown>;
-  };
+    fields?: Record<string, unknown>
+    parties?: Record<string, unknown>
+    annexes?: Record<string, unknown>
+  }
   /** The runtime context the draft is filled with. */
   context?: {
     /** The instant `today()` and `now()` read: an ISO 8601 instant with an explicit timezone. */
-    asOf?: string;
-  };
+    asOf?: string
+  }
   /** The outcome expected. */
   expect: {
     /** Whether the draft is valid: the input is accepted, no value is missing or invalid, and every error-severity rule passes. */
-    valid: boolean;
+    valid: boolean
     /** The ids of every rule that fails, warnings included, in any order. Omitted, failed rules are not compared. */
-    failures?: readonly string[];
-  };
+    failures?: readonly string[]
+  }
 }
 
 // Re-export all form-related types
@@ -94,9 +94,9 @@ export type {
   MultiselectField,
   PercentageField,
   RatingField,
-} from "./field";
+} from './field'
 
-export type { ListField } from "./list";
+export type { ListField } from './list'
 
-export type { FormAnnex } from "./annex";
-export type { FormParty, FormSignature, FormPayment } from "./party";
+export type { FormAnnex } from './annex'
+export type { FormParty, FormSignature, FormPayment } from './party'

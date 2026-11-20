@@ -50,7 +50,7 @@ async function loadBindComponent(root: string): Promise<typeof bindComponent> {
   } catch (error) {
     throw new Error(
       `Could not install or load @asterdoc/react-pdf, needed to bind the composition to its module: ` +
-        `${error instanceof Error ? error.message : String(error)}`
+        `${error instanceof Error ? error.message : String(error)}`,
     )
   }
 }
@@ -62,7 +62,7 @@ async function loadCheckComposition(root: string): Promise<typeof checkCompositi
   } catch (error) {
     throw new Error(
       `Could not install or load @asterdoc/react-pdf, needed to check the composition: ` +
-        `${error instanceof Error ? error.message : String(error)}`
+        `${error instanceof Error ? error.message : String(error)}`,
     )
   }
 }
@@ -82,7 +82,7 @@ async function loadDiscovery(root: string): Promise<typeof Discovery> {
   } catch (error) {
     throw new Error(
       `Could not install or load @asterdoc/react, needed to find the composition's artifact: ` +
-        `${error instanceof Error ? error.message : String(error)}`
+        `${error instanceof Error ? error.message : String(error)}`,
     )
   }
 }
@@ -109,7 +109,7 @@ export function createCheckCommand(): Command {
         const bind = await loadBindComponent(projectRoot)
         const composition = await bind(
           { type: 'react', mimeType: resolved.layer.mimeType, key: resolved.layer.key, path: resolved.layer.path },
-          { baseDir: resolved.artifactDir }
+          { baseDir: resolved.artifactDir },
         )
 
         const data = options.data
@@ -192,10 +192,7 @@ async function loadArtifactLayer(target: string, layerKey: string | undefined): 
  * search starts in the composition's directory. `asterdoc dev` uses the same
  * nearest-project rule, starting from its `[dir]` argument.
  */
-async function findArtifactForComposition(
-  target: string,
-  layerKey: string | undefined
-): Promise<ResolvedLayer> {
+async function findArtifactForComposition(target: string, layerKey: string | undefined): Promise<ResolvedLayer> {
   const storage = new LocalFileSystem()
   const compositionAbs = storage.getAbsolutePath(target)
   if (!(await storage.exists(compositionAbs))) {
@@ -220,7 +217,7 @@ async function findArtifactForComposition(
     if (matches.length > 0) {
       throw new Error(
         `No matched artifact declares ${relative(root, compositionAbs)} under layer "${layerKey}". ` +
-        `Found layers: ${matches.map((match) => match.layer.key).join(', ')}`
+          `Found layers: ${matches.map((match) => match.layer.key).join(', ')}`,
       )
     }
   } else if (matches.length === 1) {
@@ -231,7 +228,7 @@ async function findArtifactForComposition(
     throw new Error(
       `${matches.length} artifacts declare a React layer pointing at ${relative(root, compositionAbs)}:\n` +
         matches.map((match) => `  - ${match.artifactPath} (layer "${match.layer.key}")`).join('\n') +
-        '\nPass the artifact file directly, or narrow with --layer.'
+        '\nPass the artifact file directly, or narrow with --layer.',
     )
   }
 
@@ -255,7 +252,7 @@ async function findArtifactForComposition(
 
   throw new Error(
     `${discovery.UNPAIRED_MESSAGE} Looked under ${root} for ` +
-      `${relative(root, compositionAbs)}. Pass the artifact file instead.`
+      `${relative(root, compositionAbs)}. Pass the artifact file instead.`,
   )
 }
 
@@ -298,7 +295,7 @@ function parseFormArtifact(raw: string, label: string): Form {
 function pickLayer(
   layers: { key: string; path: string; mimeType: string }[],
   layerKey: string | undefined,
-  label: string
+  label: string,
 ): { key: string; path: string; mimeType: string } {
   if (layers.length === 0) {
     throw new Error(`"${label}" declares no React layer (text/tsx or text/jsx).`)
@@ -307,7 +304,7 @@ function pickLayer(
     const found = layers.find((layer) => layer.key === layerKey)
     if (!found) {
       throw new Error(
-        `"${label}" has no layer named "${layerKey}". Layers: ${layers.map((layer) => layer.key).join(', ')}`
+        `"${label}" has no layer named "${layerKey}". Layers: ${layers.map((layer) => layer.key).join(', ')}`,
       )
     }
     return found
@@ -315,7 +312,7 @@ function pickLayer(
   if (layers.length > 1) {
     throw new Error(
       `"${label}" declares ${layers.length} React layers (${layers.map((layer) => layer.key).join(', ')}). ` +
-        'Pass --layer to pick one.'
+        'Pass --layer to pick one.',
     )
   }
   return layers[0]!
@@ -356,8 +353,9 @@ async function discoverSampleData(compositionPath: string, root: string): Promis
   const discovery = await loadDiscovery(root)
   const sources = await discovery.sampleSources(root, compositionPath)
   await ensureTsLoader(root, dirname(compositionPath))
-  return loadSampleData(sources, async (source) =>
-    (await import(/* @vite-ignore */ source.file)) as Record<string, unknown>
+  return loadSampleData(
+    sources,
+    async (source) => (await import(/* @vite-ignore */ source.file)) as Record<string, unknown>,
   )
 }
 

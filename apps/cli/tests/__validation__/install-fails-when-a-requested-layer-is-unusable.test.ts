@@ -34,16 +34,25 @@ beforeAll(async () => {
   server = http.createServer((req, res) => {
     if (req.url === '/registry.json') {
       res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({
-        name: 'val',
-        items: [{
-          name: 'lease',
-          kind: 'document',
-          title: 'Lease',
-          latestVersion: '1.0.0',
-          versions: { '1.0.0': { path: 'lease/1.0.0/lease.json', sha256: createHash('sha256').update(JSON.stringify(ITEM)).digest('hex') } },
-        }],
-      }))
+      res.end(
+        JSON.stringify({
+          name: 'val',
+          items: [
+            {
+              name: 'lease',
+              kind: 'document',
+              title: 'Lease',
+              latestVersion: '1.0.0',
+              versions: {
+                '1.0.0': {
+                  path: 'lease/1.0.0/lease.json',
+                  sha256: createHash('sha256').update(JSON.stringify(ITEM)).digest('hex'),
+                },
+              },
+            },
+          ],
+        }),
+      )
       return
     }
     if (req.url === '/lease/1.0.0/lease.json') {
@@ -84,12 +93,15 @@ function project() {
   mkdirSync(path.join(home, '.asterdoc'), { recursive: true })
   writeFileSync(path.join(home, '.asterdoc', 'config.json'), JSON.stringify({ registries: { '@val': url } }))
   mkdirSync(path.join(cwd, '.asterdoc'), { recursive: true })
-  writeFileSync(path.join(cwd, 'asterdoc.json'), JSON.stringify({
-    $schema: 'https://schema.asterdoc.com/manifest.json',
-    name: '@test/test-project',
-    title: 'Test Project',
-    visibility: 'private',
-  }))
+  writeFileSync(
+    path.join(cwd, 'asterdoc.json'),
+    JSON.stringify({
+      $schema: 'https://schema.asterdoc.com/manifest.json',
+      name: '@test/test-project',
+      title: 'Test Project',
+      visibility: 'private',
+    }),
+  )
   return { home, cwd }
 }
 

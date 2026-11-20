@@ -181,8 +181,6 @@ describe('validateUrl', () => {
   })
 })
 
-
-
 describe('sanitizeForDisplay', () => {
   it('returns normal text unchanged', () => {
     expect(sanitizeForDisplay('Hello World')).toBe('Hello World')
@@ -246,8 +244,6 @@ describe('isValidSemver', () => {
     expect(isValidSemver('1.0.0evil')).toBe(false)
   })
 })
-
-
 
 describe('validateDownloadedArtifact', () => {
   it('leaves structural validation to core', () => {

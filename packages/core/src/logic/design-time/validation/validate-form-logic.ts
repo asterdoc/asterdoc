@@ -1,12 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import type {
-  Form,
-  FormField,
-  FieldsetField,
-  FormAnnex,
-  FormParty,
-  RulesSection,
-} from '@asterdoc/types'
+import type { Form, FormField, FieldsetField, FormAnnex, FormParty, RulesSection } from '@asterdoc/types'
 import { createTypeEnv, T, type TypeEnv } from '@asterdoc/expr'
 import {
   buildFormRuleTypeAcc,
@@ -31,9 +24,7 @@ import { defsDependencyExpressions } from '../../shared/defs-dependencies'
 import { defaultCycleIssues } from './default-cycles'
 
 /** Whether a payment amount is an expression object rather than fixed Money. */
-function isMoneyExpression(
-  amount: unknown
-): amount is { type: 'money'; value: { amount: string; currency: string } } {
+function isMoneyExpression(amount: unknown): amount is { type: 'money'; value: { amount: string; currency: string } } {
   return (
     typeof amount === 'object' &&
     amount !== null &&
@@ -62,7 +53,7 @@ function validateFieldExpressions(
   validVariables: Set<string>,
   issues: LogicValidationIssue[],
   collectAllErrors: boolean,
-  rows?: ListRowScope
+  rows?: ListRowScope,
 ): boolean {
   if (!fields) return true
 
@@ -70,28 +61,12 @@ function validateFieldExpressions(
     const fieldPath = [...basePath, fieldId]
 
     // Validate required expression
-    if (
-      !validateExpression(
-        field.required,
-        [...fieldPath, 'required'],
-        validVariables,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!validateExpression(field.required, [...fieldPath, 'required'], validVariables, issues, collectAllErrors)) {
       return false
     }
 
     // Validate visible expression
-    if (
-      !validateExpression(
-        field.visible,
-        [...fieldPath, 'visible'],
-        validVariables,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!validateExpression(field.visible, [...fieldPath, 'visible'], validVariables, issues, collectAllErrors)) {
       return false
     }
 
@@ -105,7 +80,7 @@ function validateFieldExpressions(
           validVariables,
           issues,
           collectAllErrors,
-          rows
+          rows,
         )
       ) {
         return false
@@ -116,14 +91,8 @@ function validateFieldExpressions(
       const rowScope = enterListRow(field, rows)
       const rowVariables = new Set([...validVariables].filter((path) => !isRowReferencePath(path)))
       for (const path of Object.keys(rowScopeTypes(rowScope))) rowVariables.add(path)
-      if (!validateFieldExpressions(
-        { item: field.item },
-        fieldPath,
-        rowVariables,
-        issues,
-        collectAllErrors,
-        rowScope,
-      )) return false
+      if (!validateFieldExpressions({ item: field.item }, fieldPath, rowVariables, issues, collectAllErrors, rowScope))
+        return false
     }
   }
 
@@ -143,7 +112,7 @@ function validateAnnexExpressions(
   annexes: Record<string, FormAnnex> | undefined,
   validVariables: Set<string>,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (!annexes) return true
 
@@ -152,28 +121,12 @@ function validateAnnexExpressions(
     const annexPath = ['annexes', annexId]
 
     // Validate required expression
-    if (
-      !validateExpression(
-        annex.required,
-        [...annexPath, 'required'],
-        validVariables,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!validateExpression(annex.required, [...annexPath, 'required'], validVariables, issues, collectAllErrors)) {
       return false
     }
 
     // Validate visible expression
-    if (
-      !validateExpression(
-        annex.visible,
-        [...annexPath, 'visible'],
-        validVariables,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!validateExpression(annex.visible, [...annexPath, 'visible'], validVariables, issues, collectAllErrors)) {
       return false
     }
   }
@@ -186,20 +139,12 @@ function validateRuleExpressions(
   rules: RulesSection | undefined,
   validVariables: Set<string>,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (!rules) return true
 
   for (const [ruleId, rule] of Object.entries(rules)) {
-    if (
-      !validateExpression(
-        rule.expr,
-        ['rules', ruleId, 'expr'],
-        validVariables,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!validateExpression(rule.expr, ['rules', ruleId, 'expr'], validVariables, issues, collectAllErrors)) {
       return false
     }
   }
@@ -212,19 +157,13 @@ function validatePartyExpressions(
   parties: Record<string, FormParty> | undefined,
   validVariables: Set<string>,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (!parties) return true
 
   for (const [partyId, party] of Object.entries(parties)) {
     if (
-      !validateExpression(
-        party.required,
-        ['parties', partyId, 'required'],
-        validVariables,
-        issues,
-        collectAllErrors
-      )
+      !validateExpression(party.required, ['parties', partyId, 'required'], validVariables, issues, collectAllErrors)
     ) {
       return false
     }
@@ -238,7 +177,7 @@ function validatePartyExpressions(
         ['parties', partyId, 'payment', 'amount', 'value', 'amount'],
         validVariables,
         issues,
-        collectAllErrors
+        collectAllErrors,
       )
     ) {
       return false
@@ -249,7 +188,7 @@ function validatePartyExpressions(
         ['parties', partyId, 'payment', 'amount', 'value', 'currency'],
         validVariables,
         issues,
-        collectAllErrors
+        collectAllErrors,
       )
     ) {
       return false
@@ -268,7 +207,7 @@ function typeCheckFieldExpressions(
   typeEnv: TypeEnv,
   issues: LogicValidationIssue[],
   collectAllErrors: boolean,
-  rows?: ListRowScope
+  rows?: ListRowScope,
 ): boolean {
   if (!fields) return true
 
@@ -276,28 +215,12 @@ function typeCheckFieldExpressions(
     const fieldPath = [...basePath, fieldId]
 
     // Type-check required expression
-    if (
-      !typeCheckBooleanExpression(
-        field.required,
-        [...fieldPath, 'required'],
-        typeEnv,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!typeCheckBooleanExpression(field.required, [...fieldPath, 'required'], typeEnv, issues, collectAllErrors)) {
       return false
     }
 
     // Type-check visible expression
-    if (
-      !typeCheckBooleanExpression(
-        field.visible,
-        [...fieldPath, 'visible'],
-        typeEnv,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!typeCheckBooleanExpression(field.visible, [...fieldPath, 'visible'], typeEnv, issues, collectAllErrors)) {
       return false
     }
 
@@ -305,27 +228,23 @@ function typeCheckFieldExpressions(
     if (field.type === 'fieldset') {
       const fieldset = field as FieldsetField
       if (
-        !typeCheckFieldExpressions(
-          fieldset.fields,
-          [...fieldPath, 'fields'],
-          typeEnv,
-          issues,
-          collectAllErrors,
-          rows
-        )
+        !typeCheckFieldExpressions(fieldset.fields, [...fieldPath, 'fields'], typeEnv, issues, collectAllErrors, rows)
       ) {
         return false
       }
     } else if (field.type === 'list') {
       const rowScope = enterListRow(field, rows)
-      if (!typeCheckFieldExpressions(
-        { item: field.item },
-        fieldPath,
-        withRowScopeTypes(typeEnv, rowScope),
-        issues,
-        collectAllErrors,
-        rowScope,
-      )) return false
+      if (
+        !typeCheckFieldExpressions(
+          { item: field.item },
+          fieldPath,
+          withRowScopeTypes(typeEnv, rowScope),
+          issues,
+          collectAllErrors,
+          rowScope,
+        )
+      )
+        return false
     }
   }
 
@@ -339,7 +258,7 @@ function typeCheckAnnexExpressions(
   annexes: Record<string, FormAnnex> | undefined,
   typeEnv: TypeEnv,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (!annexes) return true
 
@@ -348,28 +267,12 @@ function typeCheckAnnexExpressions(
     const annexPath = ['annexes', annexId]
 
     // Type-check required expression
-    if (
-      !typeCheckBooleanExpression(
-        annex.required,
-        [...annexPath, 'required'],
-        typeEnv,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!typeCheckBooleanExpression(annex.required, [...annexPath, 'required'], typeEnv, issues, collectAllErrors)) {
       return false
     }
 
     // Type-check visible expression
-    if (
-      !typeCheckBooleanExpression(
-        annex.visible,
-        [...annexPath, 'visible'],
-        typeEnv,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!typeCheckBooleanExpression(annex.visible, [...annexPath, 'visible'], typeEnv, issues, collectAllErrors)) {
       return false
     }
   }
@@ -382,20 +285,12 @@ function typeCheckRuleExpressions(
   rules: RulesSection | undefined,
   typeEnv: TypeEnv,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (!rules) return true
 
   for (const [ruleId, rule] of Object.entries(rules)) {
-    if (
-      !typeCheckBooleanExpression(
-        rule.expr,
-        ['rules', ruleId, 'expr'],
-        typeEnv,
-        issues,
-        collectAllErrors
-      )
-    ) {
+    if (!typeCheckBooleanExpression(rule.expr, ['rules', ruleId, 'expr'], typeEnv, issues, collectAllErrors)) {
       return false
     }
   }
@@ -408,19 +303,13 @@ function typeCheckPartyExpressions(
   parties: Record<string, FormParty> | undefined,
   typeEnv: TypeEnv,
   issues: LogicValidationIssue[],
-  collectAllErrors: boolean
+  collectAllErrors: boolean,
 ): boolean {
   if (!parties) return true
 
   for (const [partyId, party] of Object.entries(parties)) {
     if (
-      !typeCheckBooleanExpression(
-        party.required,
-        ['parties', partyId, 'required'],
-        typeEnv,
-        issues,
-        collectAllErrors
-      )
+      !typeCheckBooleanExpression(party.required, ['parties', partyId, 'required'], typeEnv, issues, collectAllErrors)
     ) {
       return false
     }
@@ -435,7 +324,7 @@ function typeCheckPartyExpressions(
         T.number,
         typeEnv,
         issues,
-        collectAllErrors
+        collectAllErrors,
       )
     ) {
       return false
@@ -447,7 +336,7 @@ function typeCheckPartyExpressions(
         T.string,
         typeEnv,
         issues,
-        collectAllErrors
+        collectAllErrors,
       )
     ) {
       return false
@@ -504,10 +393,7 @@ function typeCheckPartyExpressions(
  * // { issues: [{ message: 'Unknown variable: "fields.nonexistent"', ... }] }
  * ```
  */
-export function validateFormDefs(
-  form: Form,
-  options: LogicValidationOptions = {}
-): StandardSchemaV1.Result<Form> {
+export function validateFormDefs(form: Form, options: LogicValidationOptions = {}): StandardSchemaV1.Result<Form> {
   const { collectAllErrors = true } = options
   const issues: LogicValidationIssue[] = []
 
@@ -528,7 +414,7 @@ export function validateFormDefs(
       defsDependencyExpressions(form.defs, form.fields),
       validVariables,
       issues,
-      collectAllErrors
+      collectAllErrors,
     )
   }
 

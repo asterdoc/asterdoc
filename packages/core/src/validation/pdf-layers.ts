@@ -12,7 +12,13 @@ import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { Bindings, FileLayer, Form, Resolver } from '@asterdoc/types'
 import { isPdfMimeType } from '@asterdoc/schemas'
 import { parseBinding, PdfBindingSyntaxError, resolveLayerBindings } from '@asterdoc/render'
-import { checkPdfBindingFit, findPdfLabelCollisions, inspectAcroFormFields, type PdfBindingFitIssue, type PdfFieldInfo } from '@asterdoc/render/pdf'
+import {
+  checkPdfBindingFit,
+  findPdfLabelCollisions,
+  inspectAcroFormFields,
+  type PdfBindingFitIssue,
+  type PdfFieldInfo,
+} from '@asterdoc/render/pdf'
 
 /** A validation issue with the severity the validation model gives it. */
 /**
@@ -64,40 +70,61 @@ function readFailure(key: string, what: string, path: string, error: unknown): L
  * Each binding key that names no AcroForm field of the layer's template. A key
  * the layer reuses through `bindingsFrom` is reported at its `bindingsFrom`.
  */
-function unknownBindingKeys(layerKey: string, layer: FileLayer, fields: readonly PdfFieldInfo[], bindings: Bindings): LayerValidationIssue[] {
+function unknownBindingKeys(
+  layerKey: string,
+  layer: FileLayer,
+  fields: readonly PdfFieldInfo[],
+  bindings: Bindings,
+): LayerValidationIssue[] {
   const names = fields.map((field) => field.name)
   const known = new Set(names)
   const available = names.length > 0 ? `Its fields are: ${names.join(', ')}.` : 'It has no AcroForm fields.'
   const reused = layer.bindings ? undefined : layer.bindingsFrom
-  return Object.keys(bindings).filter((bindingKey) => !known.has(bindingKey)).map((bindingKey) => ({
-    message: `Layer "${layerKey}", binding "${bindingKey}"${reused ? ` (from layer "${reused}")` : ''}: "${bindingKey}" is not an AcroForm field in "${layer.path}". ${available}`,
-    path: reused ? ['layers', layerKey, 'bindingsFrom'] : ['layers', layerKey, 'bindings', bindingKey],
-    severity: 'error',
-  }))
+  return Object.keys(bindings)
+    .filter((bindingKey) => !known.has(bindingKey))
+    .map((bindingKey) => ({
+      message: `Layer "${layerKey}", binding "${bindingKey}"${reused ? ` (from layer "${reused}")` : ''}: "${bindingKey}" is not an AcroForm field in "${layer.path}". ${available}`,
+      path: reused ? ['layers', layerKey, 'bindingsFrom'] : ['layers', layerKey, 'bindings', bindingKey],
+      severity: 'error',
+    }))
 }
 
 function pagesOf(widgets: PdfFieldInfo['widgets']): string {
-  const pages = [...new Set(widgets.flatMap((widget) => (widget.page === undefined ? [] : [widget.page])))].sort((a, b) => a - b)
+  const pages = [...new Set(widgets.flatMap((widget) => (widget.page === undefined ? [] : [widget.page])))].sort(
+    (a, b) => a - b,
+  )
   if (pages.length === 0) return 'on pages the PDF does not name'
   if (pages.length === 1) return widgets.length === 2 ? `both on page ${pages[0]}` : `all on page ${pages[0]}`
   return `on pages ${pages.slice(0, -1).join(', ')} and ${pages.at(-1)}`
 }
 
-function repeatedFieldIssues(layerKey: string, layer: FileLayer, fields: readonly PdfFieldInfo[], bindings: Bindings): LayerValidationIssue[] {
+function repeatedFieldIssues(
+  layerKey: string,
+  layer: FileLayer,
+  fields: readonly PdfFieldInfo[],
+  bindings: Bindings,
+): LayerValidationIssue[] {
   const byName = new Map(fields.map((field) => [field.name, field]))
   const reused = layer.bindings ? undefined : layer.bindingsFrom
   return Object.keys(bindings).flatMap((bindingKey): LayerValidationIssue[] => {
     const field = byName.get(bindingKey)
     if (!field || (field.type !== 'text' && field.type !== 'dropdown') || field.widgets.length < 2) return []
-    return [{
-      message: `Layer "${layerKey}", binding "${bindingKey}"${reused ? ` (from layer "${reused}")` : ''}: the PDF field "${bindingKey}" in "${layer.path}" has ${field.widgets.length} widgets, ${pagesOf(field.widgets)}, and a value prints in every one of them. Split the field in the PDF into one field per widget, so each place takes its own value.`,
-      path: reused ? ['layers', layerKey, 'bindingsFrom'] : ['layers', layerKey, 'bindings', bindingKey],
-      severity: 'error',
-    }]
+    return [
+      {
+        message: `Layer "${layerKey}", binding "${bindingKey}"${reused ? ` (from layer "${reused}")` : ''}: the PDF field "${bindingKey}" in "${layer.path}" has ${field.widgets.length} widgets, ${pagesOf(field.widgets)}, and a value prints in every one of them. Split the field in the PDF into one field per widget, so each place takes its own value.`,
+        path: reused ? ['layers', layerKey, 'bindingsFrom'] : ['layers', layerKey, 'bindings', bindingKey],
+        severity: 'error',
+      },
+    ]
   })
 }
 
-function templateFieldIssues(layerKey: string, layer: FileLayer, fields: readonly PdfFieldInfo[], bindings: Bindings): LayerValidationIssue[] {
+function templateFieldIssues(
+  layerKey: string,
+  layer: FileLayer,
+  fields: readonly PdfFieldInfo[],
+  bindings: Bindings,
+): LayerValidationIssue[] {
   const byName = new Map(fields.map((field) => [field.name, field]))
   const reused = layer.bindings ? undefined : layer.bindingsFrom
   const issues: LayerValidationIssue[] = []
@@ -112,11 +139,12 @@ function templateFieldIssues(layerKey: string, layer: FileLayer, fields: readonl
       throw error
     }
     if (!template) continue
-    const problem = field.type !== 'text'
-      ? `a template fills a text field, and "${bindingKey}" is a ${field.type} field in "${layer.path}"`
-      : template.lineBreak && !field.multiline
-        ? `the template has a line break, and "${bindingKey}" is a single-line field in "${layer.path}", which prints it as a space; a line break starts a new line only in a multi-line field`
-        : undefined
+    const problem =
+      field.type !== 'text'
+        ? `a template fills a text field, and "${bindingKey}" is a ${field.type} field in "${layer.path}"`
+        : template.lineBreak && !field.multiline
+          ? `the template has a line break, and "${bindingKey}" is a single-line field in "${layer.path}", which prints it as a space; a line break starts a new line only in a multi-line field`
+          : undefined
     if (!problem) continue
     issues.push({
       message: `Layer "${layerKey}", binding "${bindingKey}"${reused ? ` (from layer "${reused}")` : ''}: ${problem}.`,
@@ -139,7 +167,10 @@ function templateFieldIssues(layerKey: string, layer: FileLayer, fields: readonl
  * A template that cannot be read is skipped: `validateFileReferences` reports it.
  * `checked` names each layer whose checks ran.
  */
-export async function validatePdfLayers(form: Form, resolver: Resolver): Promise<{ issues: LayerValidationIssue[]; checked: string[] }> {
+export async function validatePdfLayers(
+  form: Form,
+  resolver: Resolver,
+): Promise<{ issues: LayerValidationIssue[]; checked: string[] }> {
   const layers = form.layers ?? {}
   const issues: LayerValidationIssue[] = []
   const checked: string[] = []
@@ -167,16 +198,31 @@ export async function validatePdfLayers(form: Form, resolver: Resolver): Promise
       const bindings = resolveLayerBindings(layers, layer)
       if (bindings) {
         const fields = await inspectAcroFormFields(template, { includeButton: true, includeSignature: true })
-        issues.push(...unknownBindingKeys(key, fileLayer, fields, bindings), ...repeatedFieldIssues(key, fileLayer, fields, bindings), ...templateFieldIssues(key, fileLayer, fields, bindings))
+        issues.push(
+          ...unknownBindingKeys(key, fileLayer, fields, bindings),
+          ...repeatedFieldIssues(key, fileLayer, fields, bindings),
+          ...templateFieldIssues(key, fileLayer, fields, bindings),
+        )
       }
-      const found = await checkPdfBindingFit({ template, form, bindings, ...(layerFont && { layerFont }), ...(standardFont && { standardFont }), ...(fileLayer.format && { format: fileLayer.format }) })
+      const found = await checkPdfBindingFit({
+        template,
+        form,
+        bindings,
+        ...(layerFont && { layerFont }),
+        ...(standardFont && { standardFont }),
+        ...(fileLayer.format && { format: fileLayer.format }),
+      })
       issues.push(...found.map((issue) => issueFor(key, issue)))
-      issues.push(...findPdfLabelCollisions({ form, bindings, ...(fileLayer.format && { format: fileLayer.format }) }).map((collision) => ({
-        message: `Layer "${key}", PDF field "${collision.field}": ${collision.message}`,
-        path: bindings ? ['layers', key, 'bindings', collision.field] : ['layers', key, 'format'],
-        severity: 'warning' as const,
-        code: 'pdf-label-collision' as const,
-      })))
+      issues.push(
+        ...findPdfLabelCollisions({ form, bindings, ...(fileLayer.format && { format: fileLayer.format }) }).map(
+          (collision) => ({
+            message: `Layer "${key}", PDF field "${collision.field}": ${collision.message}`,
+            path: bindings ? ['layers', key, 'bindings', collision.field] : ['layers', key, 'format'],
+            severity: 'warning' as const,
+            code: 'pdf-label-collision' as const,
+          }),
+        ),
+      )
       checked.push(key)
     } catch (error) {
       issues.push({

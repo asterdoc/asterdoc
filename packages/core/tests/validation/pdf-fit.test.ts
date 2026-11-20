@@ -38,30 +38,43 @@ function artifact(fields: Record<string, unknown>, bindings: Record<string, stri
 
 describe('validateLayers PDF binding fit', () => {
   it('passes bindings whose widest values fit their boxes', async () => {
-    const result = await validateLayers(artifact(
-      { name: { type: 'text', label: 'Name', maxLength: 20 }, ssn: { type: 'text', label: 'SSN', pattern: '^\\d{3}-\\d{2}-\\d{3}$' } },
-      { name: 'name', ssnLast: 'ssn:3' },
-    ), { resolver })
+    const result = await validateLayers(
+      artifact(
+        {
+          name: { type: 'text', label: 'Name', maxLength: 20 },
+          ssn: { type: 'text', label: 'SSN', pattern: '^\\d{3}-\\d{2}-\\d{3}$' },
+        },
+        { name: 'name', ssnLast: 'ssn:3' },
+      ),
+      { resolver },
+    )
     expect(result.issues).toBeUndefined()
     expect(result.warnings).toBeUndefined()
   })
 
   it('reports an overflow and a comb over-length as errors naming the layer, field, and path', async () => {
     const form = artifact(
-      { amountSource: { type: 'text', label: 'Source', maxLength: 200 }, ssn: { type: 'text', label: 'SSN', pattern: '^\\d{3}-\\d{2}-\\d{4}$' } },
+      {
+        amountSource: { type: 'text', label: 'Source', maxLength: 200 },
+        ssn: { type: 'text', label: 'SSN', pattern: '^\\d{3}-\\d{2}-\\d{4}$' },
+      },
       { amountSource: 'amountSource', ssnLast: 'ssn:3' },
     )
     expect(validate(form).issues).toBeUndefined()
     const result = await validateLayers(form, { resolver })
     expect(result.issues).toEqual([
       expect.objectContaining({
-        message: expect.stringMatching(/^Layer "pdf", PDF field "amountSource" \(bound to fields\.amountSource\): .*maxLength 200.*48 × 12 pt box at the minimum size of 6 pt/),
+        message: expect.stringMatching(
+          /^Layer "pdf", PDF field "amountSource" \(bound to fields\.amountSource\): .*maxLength 200.*48 × 12 pt box at the minimum size of 6 pt/,
+        ),
         path: ['layers', 'pdf', 'bindings', 'amountSource'],
         severity: 'error',
         code: 'pdf-fit-overflow',
       }),
       expect.objectContaining({
-        message: expect.stringMatching(/^Layer "pdf", PDF field "ssnLast" \(bound to fields\.ssn\): .*\(part 3\).* 3 comb boxes/),
+        message: expect.stringMatching(
+          /^Layer "pdf", PDF field "ssnLast" \(bound to fields\.ssn\): .*\(part 3\).* 3 comb boxes/,
+        ),
         severity: 'error',
         code: 'pdf-fit-comb-length',
       }),
@@ -69,52 +82,94 @@ describe('validateLayers PDF binding fit', () => {
   })
 
   it('warns, without failing, about a bound text field with no length bound', async () => {
-    const result = await validateLayers(artifact({ memo: { type: 'text', label: 'Memo' } }, { memo: 'memo' }), { resolver })
+    const result = await validateLayers(artifact({ memo: { type: 'text', label: 'Memo' } }, { memo: 'memo' }), {
+      resolver,
+    })
     expect(result.issues).toBeUndefined()
-    expect(result.warnings).toEqual([expect.objectContaining({
-      message: expect.stringContaining('fields.memo has no maxLength or pattern'),
-      path: ['layers', 'pdf', 'bindings', 'memo'],
-      severity: 'warning',
-      code: 'pdf-fit-unbounded',
-    })])
+    expect(result.warnings).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('fields.memo has no maxLength or pattern'),
+        path: ['layers', 'pdf', 'bindings', 'memo'],
+        severity: 'warning',
+        code: 'pdf-fit-unbounded',
+      }),
+    ])
   })
 
   it('warns, without failing, about a value longer than the MaxLen of a box that is not a comb', async () => {
-    const short = await validateLayers(artifact({ name: { type: 'text', label: 'Name', maxLength: 12 } }, { boxed: 'name' }), { resolver })
+    const short = await validateLayers(
+      artifact({ name: { type: 'text', label: 'Name', maxLength: 12 } }, { boxed: 'name' }),
+      { resolver },
+    )
     expect(short.issues).toBeUndefined()
-    expect(short.warnings).toEqual([expect.objectContaining({
-      message: expect.stringMatching(/^Layer "pdf", PDF field "boxed" \(bound to fields\.name\): .*has more characters than the field's MaxLen of 10/),
-      path: ['layers', 'pdf', 'bindings', 'boxed'],
-      severity: 'warning',
-      code: 'pdf-fit-max-length',
-    })])
-    const fits = await validateLayers(artifact({ name: { type: 'text', label: 'Name', maxLength: 10 } }, { boxed: 'name' }), { resolver })
+    expect(short.warnings).toEqual([
+      expect.objectContaining({
+        message: expect.stringMatching(
+          /^Layer "pdf", PDF field "boxed" \(bound to fields\.name\): .*has more characters than the field's MaxLen of 10/,
+        ),
+        path: ['layers', 'pdf', 'bindings', 'boxed'],
+        severity: 'warning',
+        code: 'pdf-fit-max-length',
+      }),
+    ])
+    const fits = await validateLayers(
+      artifact({ name: { type: 'text', label: 'Name', maxLength: 10 } }, { boxed: 'name' }),
+      { resolver },
+    )
     expect(fits.warnings).toBeUndefined()
   })
 
   it('checks a layer that reuses another layer bindings through bindingsFrom', async () => {
-    const base = artifact({ amountSource: { type: 'text', label: 'Source', maxLength: 200 } }, { amountSource: 'amountSource' })
-    const form = { ...base, layers: { ...base.layers, copy: { kind: 'file', mimeType: 'application/pdf', path: 'form.pdf', bindingsFrom: 'pdf' } } }
+    const base = artifact(
+      { amountSource: { type: 'text', label: 'Source', maxLength: 200 } },
+      { amountSource: 'amountSource' },
+    )
+    const form = {
+      ...base,
+      layers: {
+        ...base.layers,
+        copy: { kind: 'file', mimeType: 'application/pdf', path: 'form.pdf', bindingsFrom: 'pdf' },
+      },
+    }
     const result = await validateLayers(form, { resolver })
     expect(result.issues).toEqual([
-      expect.objectContaining({ message: expect.stringMatching(/^Layer "pdf", PDF field "amountSource"/), path: ['layers', 'pdf', 'bindings', 'amountSource'] }),
-      expect.objectContaining({ message: expect.stringMatching(/^Layer "copy", PDF field "amountSource"/), path: ['layers', 'copy', 'bindings', 'amountSource'] }),
+      expect.objectContaining({
+        message: expect.stringMatching(/^Layer "pdf", PDF field "amountSource"/),
+        path: ['layers', 'pdf', 'bindings', 'amountSource'],
+      }),
+      expect.objectContaining({
+        message: expect.stringMatching(/^Layer "copy", PDF field "amountSource"/),
+        path: ['layers', 'copy', 'bindings', 'amountSource'],
+      }),
     ])
   })
 
   it('reports a bindingsFrom that names no layer, as rendering would', async () => {
-    const form = { ...artifact({}, {}), layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'form.pdf', bindingsFrom: 'missing' } } }
+    const form = {
+      ...artifact({}, {}),
+      layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'form.pdf', bindingsFrom: 'missing' } },
+    }
     const result = await validateLayers(form, { resolver })
-    expect(result.issues).toEqual([expect.objectContaining({
-      message: 'Layer "pdf" could not be checked: bindingsFrom "missing" references unknown layer. Available: pdf',
-      path: ['layers', 'pdf'],
-      severity: 'error',
-    })])
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        message: 'Layer "pdf" could not be checked: bindingsFrom "missing" references unknown layer. Available: pdf',
+        path: ['layers', 'pdf'],
+        severity: 'error',
+      }),
+    ])
   })
 
   it('reports a PDF layer the resolver cannot read', async () => {
-    const form = { ...artifact({}, {}), layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'missing.pdf' } } }
+    const form = {
+      ...artifact({}, {}),
+      layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'missing.pdf' } },
+    }
     const result = await validateLayers(form, { resolver })
-    expect(result.issues).toEqual([expect.objectContaining({ message: expect.stringMatching(/^Layer "pdf" could not be read from "missing\.pdf"/), path: ['layers', 'pdf'] })])
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        message: expect.stringMatching(/^Layer "pdf" could not be read from "missing\.pdf"/),
+        path: ['layers', 'pdf'],
+      }),
+    ])
   })
 })

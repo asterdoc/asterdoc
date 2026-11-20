@@ -45,11 +45,19 @@ describe('config sub-objects reject unknown keys', () => {
     expect(manifestJson.properties.artifacts.additionalProperties).toBe(false)
     expect(configJson.properties.cache.additionalProperties).toBe(false)
 
-    const base = { $schema: 'https://schema.asterdoc.com/manifest.json', name: '@test/p', title: 'P', visibility: 'private' }
+    const base = {
+      $schema: 'https://schema.asterdoc.com/manifest.json',
+      name: '@test/p',
+      title: 'P',
+      visibility: 'private',
+    }
     const results = [
       ManifestSchema.safeParse({ ...base, artifacts: { format: 'yaml' } }),
       ManifestSchema.safeParse({ ...base, cache: { tll: 0 } }),
-      ManifestSchema.safeParse({ ...base, registries: { '@a': { url: 'https://a.example.com', allowInsecure: true } } }),
+      ManifestSchema.safeParse({
+        ...base,
+        registries: { '@a': { url: 'https://a.example.com', allowInsecure: true } },
+      }),
       GlobalConfigSchema.safeParse({ cache: { tll: 0 } }),
       GlobalConfigSchema.safeParse({ registries: { '@a': { url: 'https://a.example.com', cache: { tll: 0 } } } }),
     ]

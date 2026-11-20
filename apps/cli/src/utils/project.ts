@@ -29,10 +29,7 @@ export async function findRepoRoot(startDir: string = process.cwd()): Promise<st
     const manifestPath = storage.joinPath(currentDir, 'asterdoc.json')
 
     try {
-      const [dirStats, manifestExists] = await Promise.all([
-        storage.stat(asterdocPath),
-        storage.exists(manifestPath),
-      ])
+      const [dirStats, manifestExists] = await Promise.all([storage.stat(asterdocPath), storage.exists(manifestPath)])
       if (dirStats.isDirectory && manifestExists) {
         return currentDir
       }
@@ -93,11 +90,7 @@ export async function parseAndValidateArtifact(filePath: string): Promise<Artifa
   const { artifact } = loadValidatedArtifact(content)
 
   // Type guard to ensure we have a valid artifact
-  if (
-    !artifact ||
-    !artifact.kind ||
-    !['form', 'document', 'checklist', 'bundle'].includes(artifact.kind)
-  ) {
+  if (!artifact || !artifact.kind || !['form', 'document', 'checklist', 'bundle'].includes(artifact.kind)) {
     const kind = artifact && 'kind' in artifact ? String(artifact.kind) : 'unknown'
     throw new Error(`Invalid artifact kind: ${kind}`)
   }

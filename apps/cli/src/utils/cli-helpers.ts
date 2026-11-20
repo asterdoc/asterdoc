@@ -1,4 +1,4 @@
-import { InvalidArgumentError } from 'commander';
+import { InvalidArgumentError } from 'commander'
 
 /**
  * Helper function for collecting repeated option values
@@ -11,7 +11,7 @@ import { InvalidArgumentError } from 'commander';
  * // Results in: ['a', 'b', 'c']
  */
 export function collect(value: string, previous: string[]): string[] {
-	return previous.concat([value]);
+  return previous.concat([value])
 }
 
 /**
@@ -25,17 +25,17 @@ export function collect(value: string, previous: string[]): string[] {
  * .option('--header <header>', 'Add HTTP header', collectHeader, {})
  */
 export function collectHeader(value: string, previous: Record<string, string>): Record<string, string> {
-	const colonIndex = value.indexOf(':');
-	if (colonIndex === -1) {
-		throw new InvalidArgumentError(`Invalid header "${value}": expected "Name: Value".`);
-	}
-	const name = value.substring(0, colonIndex).trim();
-	const headerValue = value.substring(colonIndex + 1).trim();
-	if (!name) {
-		throw new InvalidArgumentError(`Invalid header "${value}": the header name is empty.`);
-	}
-	if (!headerValue) {
-		throw new InvalidArgumentError(`Invalid header "${name}": the header value is empty.`);
-	}
-	return { ...previous, [name]: headerValue };
+  const colonIndex = value.indexOf(':')
+  if (colonIndex === -1) {
+    throw new InvalidArgumentError(`Invalid header "${value}": expected "Name: Value".`)
+  }
+  const name = value.substring(0, colonIndex).trim()
+  const headerValue = value.substring(colonIndex + 1).trim()
+  if (!name) {
+    throw new InvalidArgumentError(`Invalid header "${value}": the header name is empty.`)
+  }
+  if (!headerValue) {
+    throw new InvalidArgumentError(`Invalid header "${name}": the header value is empty.`)
+  }
+  return { ...previous, [name]: headerValue }
 }

@@ -4,4 +4,4 @@
  * artifact can declare prints. It imports no PDF engine, so a development
  * preview in a browser can print with the same formatter as the PDF it shows.
  */
-export { defaultFormatter } from "@asterdoc/render";
+export { defaultFormatter } from '@asterdoc/render'

@@ -11,8 +11,7 @@ import { describe, expect, inject, it } from 'vitest'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const cliRoot = path.resolve(here, '../..')
-const T =
-  '/tmp/framework-cli-seam-012'
+const T = '/tmp/framework-cli-seam-012'
 const REGISTRY = inject('testRegistryUrl')
 const REF = '@acme/lease-addendum'
 
@@ -39,7 +38,7 @@ async function project(output: string): Promise<string> {
       title: 'S012',
       visibility: 'private',
       registries: { '@acme': { url: REGISTRY } },
-    })
+    }),
   )
   await fs.writeFile(path.join(dir, 'x.md'), '# x\n')
   const add = cli(dir, ['add', REF, '--output', output, '--no-cache'])

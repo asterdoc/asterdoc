@@ -57,9 +57,10 @@ function canonicalLocale(value: string): boolean {
 }
 
 function oneOf(key: string, allowed: readonly string[]): FormatModifierRule['value'] {
-  return (value) => typeof value === 'string' && allowed.includes(value)
-    ? undefined
-    : `${key} takes ${allowed.map((option) => JSON.stringify(option)).join(', ')}, not ${literalText(value)}.`
+  return (value) =>
+    typeof value === 'string' && allowed.includes(value)
+      ? undefined
+      : `${key} takes ${allowed.map((option) => JSON.stringify(option)).join(', ')}, not ${literalText(value)}.`
 }
 
 /** A target as messages name it: its declared path and kind, or its kind. */
@@ -70,17 +71,24 @@ export function describeTarget(target: ModifierTarget): string {
 
 /** A rule's `applies` for a key that applies to values of `kinds` only, named `noun` in messages. */
 export function onlyFor(key: string, kinds: readonly string[], noun: string): FormatModifierRule['applies'] {
-  return (target) => kinds.includes(target.kind) ? undefined : `${key} applies to ${noun}, not to ${describeTarget(target)}.`
+  return (target) =>
+    kinds.includes(target.kind) ? undefined : `${key} applies to ${noun}, not to ${describeTarget(target)}.`
 }
 
 function label(key: string): FormatModifierRule['value'] {
-  return (value) => typeof value === 'string' && value.length <= 200 ? undefined : `${key} takes a string of at most 200 characters, not ${literalText(value)}.`
+  return (value) =>
+    typeof value === 'string' && value.length <= 200
+      ? undefined
+      : `${key} takes a string of at most 200 characters, not ${literalText(value)}.`
 }
 
 /** A choice prints a label from the options its field declares, so only a declared choice field takes `choice.display`. */
 function choiceField(target: ModifierTarget): string | undefined {
-  if (target.kind !== 'enum' && target.kind !== 'multiselect') return `choice.display applies to enum and multiselect values, not to ${describeTarget(target)}.`
-  return target.declared?.source === 'field' ? undefined : `choice.display needs the options a choice field declares, and ${describeTarget(target)} is not a declared field.`
+  if (target.kind !== 'enum' && target.kind !== 'multiselect')
+    return `choice.display applies to enum and multiselect values, not to ${describeTarget(target)}.`
+  return target.declared?.source === 'field'
+    ? undefined
+    : `choice.display needs the options a choice field declares, and ${describeTarget(target)} is not a declared field.`
 }
 
 function isBlank(value: unknown): boolean {
@@ -91,8 +99,11 @@ function regionCountryProblem(target: ModifierTarget): string | undefined {
   const { declared, owner } = target
   if (declared?.source !== 'member' || !owner || !('value' in owner)) return undefined
   const address = owner.value
-  const country = address !== null && typeof address === 'object' ? (address as Record<string, unknown>).country : undefined
-  return isBlank(country) ? `region.display reads ${declared.path} in its address country, and ${owner.declared.path}.country is empty.` : undefined
+  const country =
+    address !== null && typeof address === 'object' ? (address as Record<string, unknown>).country : undefined
+  return isBlank(country)
+    ? `region.display reads ${declared.path} in its address country, and ${owner.declared.path}.country is empty.`
+    : undefined
 }
 
 /** The modifier that prints a piece of a value, such as a date's `year`, instead of formatting it whole. */
@@ -105,83 +116,143 @@ export const PART_MODIFIER = 'part'
  * behavior.
  */
 export const FORMAT_MODIFIER_RULES = new Map<string, FormatModifierRule>([
-  ['locale', {
-    value: (value) => typeof value === 'string' && value.length >= 2 && value.length <= 35 && LOCALE.test(value) && canonicalLocale(value)
-      ? undefined
-      : `locale takes a BCP 47 language tag such as "en-US", not ${literalText(value)}.`,
-    applies: () => undefined,
-  }],
-  ['date.pattern', {
-    value: oneOf('date.pattern', ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD']),
-    applies: onlyFor('date.pattern', ['date'], 'dates'),
-  }],
-  ['money.currencyDisplay', {
-    value: oneOf('money.currencyDisplay', ['none']),
-    applies: onlyFor('money.currencyDisplay', ['money'], 'money values'),
-  }],
-  ['phone.style', {
-    value: oneOf('phone.style', ['e164', 'international', 'national', 'digits']),
-    applies: onlyFor('phone.style', ['phone'], 'phone numbers'),
-  }],
-  ['phone.region', {
-    value: (value) => isCountryCode(value)
-      ? undefined
-      : `phone.region takes an ISO 3166-1 alpha-2 code, such as "US", not ${literalText(value)}.`,
-    applies: onlyFor('phone.region', ['phone'], 'phone numbers'),
-  }],
-  ['choice.display', {
-    value: oneOf('choice.display', ['label', 'value']),
-    applies: choiceField,
-  }],
-  ['boolean.trueLabel', {
-    value: label('boolean.trueLabel'),
-    applies: onlyFor('boolean.trueLabel', ['boolean'], 'booleans'),
-  }],
-  ['boolean.falseLabel', {
-    value: label('boolean.falseLabel'),
-    applies: onlyFor('boolean.falseLabel', ['boolean'], 'booleans'),
-  }],
-  ['country.display', {
-    value: oneOf('country.display', ['code', 'name']),
-    applies: onlyFor('country.display', ['country', 'address'], 'countries and addresses'),
-  }],
-  ['region.display', {
-    value: oneOf('region.display', ['code', 'name', 'full']),
-    applies: (target, value) => onlyFor('region.display', ['region', 'address'], 'subdivisions and addresses')(target, value) ?? regionCountryProblem(target),
-  }],
-  [PART_MODIFIER, {
-    value: (value) => isValuePart(value) ? undefined : partProblem('', value, ''),
-    applies: (target, value) => partProblem(target.kind, value, describeTarget(target)),
-  }],
-  ['money.fractionDigits', {
-    value: (value) => value === 0 || value === 2 ? undefined : `money.fractionDigits takes 0 or 2, not ${literalText(value)}.`,
-    applies: onlyFor('money.fractionDigits', ['money'], 'money values'),
-  }],
-  ['money.useGrouping', {
-    value: (value) => typeof value === 'boolean' ? undefined : `money.useGrouping takes true or false, not ${literalText(value)}.`,
-    applies: onlyFor('money.useGrouping', ['money'], 'money values'),
-  }],
-  ['case', {
-    value: oneOf('case', ['upper', 'none']),
-    applies: () => undefined,
-  }],
-  ['person.order', {
-    value: oneOf('person.order', ['given-first', 'family-first']),
-    applies: onlyFor('person.order', ['person', 'party'], 'people and parties'),
-  }],
-  ['text.mask', {
-    value: (value) => typeof value === 'boolean' || (typeof value === 'string' && isValidMask(value))
-      ? undefined
-      : `text.mask takes true, false or a mask such as "###-##-####", not ${literalText(value)}.`,
-    applies: (target, value) => {
-      const declared = target.declared
-      if (target.kind !== 'text' || declared?.source !== 'field' || declared.field.type !== 'text') {
-        return `text.mask applies to a declared text field, not to ${describeTarget(target)}.`
-      }
-      if (value === true && declared.field.mask === undefined) return `text.mask=true prints with the field's mask, and ${declared.path} has none.`
-      return undefined
+  [
+    'locale',
+    {
+      value: (value) =>
+        typeof value === 'string' &&
+        value.length >= 2 &&
+        value.length <= 35 &&
+        LOCALE.test(value) &&
+        canonicalLocale(value)
+          ? undefined
+          : `locale takes a BCP 47 language tag such as "en-US", not ${literalText(value)}.`,
+      applies: () => undefined,
     },
-  }],
+  ],
+  [
+    'date.pattern',
+    {
+      value: oneOf('date.pattern', ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD']),
+      applies: onlyFor('date.pattern', ['date'], 'dates'),
+    },
+  ],
+  [
+    'money.currencyDisplay',
+    {
+      value: oneOf('money.currencyDisplay', ['none']),
+      applies: onlyFor('money.currencyDisplay', ['money'], 'money values'),
+    },
+  ],
+  [
+    'phone.style',
+    {
+      value: oneOf('phone.style', ['e164', 'international', 'national', 'digits']),
+      applies: onlyFor('phone.style', ['phone'], 'phone numbers'),
+    },
+  ],
+  [
+    'phone.region',
+    {
+      value: (value) =>
+        isCountryCode(value)
+          ? undefined
+          : `phone.region takes an ISO 3166-1 alpha-2 code, such as "US", not ${literalText(value)}.`,
+      applies: onlyFor('phone.region', ['phone'], 'phone numbers'),
+    },
+  ],
+  [
+    'choice.display',
+    {
+      value: oneOf('choice.display', ['label', 'value']),
+      applies: choiceField,
+    },
+  ],
+  [
+    'boolean.trueLabel',
+    {
+      value: label('boolean.trueLabel'),
+      applies: onlyFor('boolean.trueLabel', ['boolean'], 'booleans'),
+    },
+  ],
+  [
+    'boolean.falseLabel',
+    {
+      value: label('boolean.falseLabel'),
+      applies: onlyFor('boolean.falseLabel', ['boolean'], 'booleans'),
+    },
+  ],
+  [
+    'country.display',
+    {
+      value: oneOf('country.display', ['code', 'name']),
+      applies: onlyFor('country.display', ['country', 'address'], 'countries and addresses'),
+    },
+  ],
+  [
+    'region.display',
+    {
+      value: oneOf('region.display', ['code', 'name', 'full']),
+      applies: (target, value) =>
+        onlyFor('region.display', ['region', 'address'], 'subdivisions and addresses')(target, value) ??
+        regionCountryProblem(target),
+    },
+  ],
+  [
+    PART_MODIFIER,
+    {
+      value: (value) => (isValuePart(value) ? undefined : partProblem('', value, '')),
+      applies: (target, value) => partProblem(target.kind, value, describeTarget(target)),
+    },
+  ],
+  [
+    'money.fractionDigits',
+    {
+      value: (value) =>
+        value === 0 || value === 2 ? undefined : `money.fractionDigits takes 0 or 2, not ${literalText(value)}.`,
+      applies: onlyFor('money.fractionDigits', ['money'], 'money values'),
+    },
+  ],
+  [
+    'money.useGrouping',
+    {
+      value: (value) =>
+        typeof value === 'boolean' ? undefined : `money.useGrouping takes true or false, not ${literalText(value)}.`,
+      applies: onlyFor('money.useGrouping', ['money'], 'money values'),
+    },
+  ],
+  [
+    'case',
+    {
+      value: oneOf('case', ['upper', 'none']),
+      applies: () => undefined,
+    },
+  ],
+  [
+    'person.order',
+    {
+      value: oneOf('person.order', ['given-first', 'family-first']),
+      applies: onlyFor('person.order', ['person', 'party'], 'people and parties'),
+    },
+  ],
+  [
+    'text.mask',
+    {
+      value: (value) =>
+        typeof value === 'boolean' || (typeof value === 'string' && isValidMask(value))
+          ? undefined
+          : `text.mask takes true, false or a mask such as "###-##-####", not ${literalText(value)}.`,
+      applies: (target, value) => {
+        const declared = target.declared
+        if (target.kind !== 'text' || declared?.source !== 'field' || declared.field.type !== 'text') {
+          return `text.mask applies to a declared text field, not to ${describeTarget(target)}.`
+        }
+        if (value === true && declared.field.mask === undefined)
+          return `text.mask=true prints with the field's mask, and ${declared.path} has none.`
+        return undefined
+      },
+    },
+  ],
 ])
 
 const COLLECTIONS = new Set(['list', 'fieldset', 'parties'])
@@ -202,7 +273,10 @@ export function modifierListProblem(entries: readonly FormatModifier[]): Modifie
   for (const entry of entries) {
     const rule = FORMAT_MODIFIER_RULES.get(entry.key)
     if (!rule) {
-      return { entry, message: `Unknown format modifier "${entry.key}". Known modifiers: ${[...FORMAT_MODIFIER_RULES.keys()].join(', ')}.` }
+      return {
+        entry,
+        message: `Unknown format modifier "${entry.key}". Known modifiers: ${[...FORMAT_MODIFIER_RULES.keys()].join(', ')}.`,
+      }
     }
     if (seen.has(entry.key)) return { entry, message: `The format modifier "${entry.key}" is written more than once.` }
     seen.add(entry.key)
@@ -235,7 +309,8 @@ export function inapplicableModifier(
   if (targets.some((target) => target === undefined)) return undefined
   for (const entry of entries) {
     const problems = targets.map((target) => targetProblem(target!, entry))
-    if (problems.length > 0 && problems.every((problem) => problem !== undefined)) return { entry, message: problems[0]! }
+    if (problems.length > 0 && problems.every((problem) => problem !== undefined))
+      return { entry, message: problems[0]! }
   }
   return undefined
 }
@@ -249,7 +324,10 @@ export function chosenModifiers(
   entries: readonly FormatModifier[],
   target: ModifierTarget,
 ): { entries: FormatModifier[]; problem?: ModifierProblem } {
-  const declaredOnly: ModifierTarget = { ...target, ...(target.owner && { owner: { declared: target.owner.declared } }) }
+  const declaredOnly: ModifierTarget = {
+    ...target,
+    ...(target.owner && { owner: { declared: target.owner.declared } }),
+  }
   const applied: FormatModifier[] = []
   for (const entry of entries) {
     if (targetProblem(declaredOnly, entry) !== undefined) continue

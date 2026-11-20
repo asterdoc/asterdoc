@@ -20,85 +20,85 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
 import type {
-	Address,
-	Artifact,
-	ArtifactBase,
-	Attachment,
-	Bbox,
-	Bundle,
-	BundleContentItem,
-	Checklist,
-	ChecklistItem,
-	CondExpr,
-	ContentRef,
-	Coordinate,
-	DefsSection,
-	Document,
-	Duration,
-	EnumField,
-	Expression,
-	ExpressionType,
-	FieldsetField,
-	Form,
-	FormAnnex,
-	FormField,
-	FormParty,
-	FormTestCase,
-	Identification,
-	Layer,
-	ListField,
-	Metadata,
-	Money,
-	ObjectExpressionType,
-	Organization,
-	Person,
-	Phone,
-	RuleSeverity,
-	RulesSection,
-	RuntimeParty,
-	ScalarExpressionType,
-	Signature,
-	SignatureSlot,
-	SignatureSlotType,
-	ValidationRule,
+  Address,
+  Artifact,
+  ArtifactBase,
+  Attachment,
+  Bbox,
+  Bundle,
+  BundleContentItem,
+  Checklist,
+  ChecklistItem,
+  CondExpr,
+  ContentRef,
+  Coordinate,
+  DefsSection,
+  Document,
+  Duration,
+  EnumField,
+  Expression,
+  ExpressionType,
+  FieldsetField,
+  Form,
+  FormAnnex,
+  FormField,
+  FormParty,
+  FormTestCase,
+  Identification,
+  Layer,
+  ListField,
+  Metadata,
+  Money,
+  ObjectExpressionType,
+  Organization,
+  Person,
+  Phone,
+  RuleSeverity,
+  RulesSection,
+  RuntimeParty,
+  ScalarExpressionType,
+  Signature,
+  SignatureSlot,
+  SignatureSlotType,
+  ValidationRule,
 } from '@asterdoc/types'
 import {
-	AddressSchema,
-	ALL_EXPRESSION_TYPES,
-	ArtifactSchema,
-	AttachmentSchema,
-	BboxSchema,
-	BundleContentItemSchema,
-	ChecklistItemSchema,
-	ChecklistSchema,
-	CondExprSchema,
-	ContentRefSchema,
-	CoordinateSchema,
-	DefsSectionSchema,
-	DocumentSchema,
-	DurationSchema,
-	ExpressionSchema,
-	FormAnnexSchema,
-	FormPartySchema,
-	FormSchema,
-	FormTestCaseSchema,
-	IdentificationSchema,
-	LayerSchema,
-	MetadataSchema,
-	MoneySchema,
-	OBJECT_EXPRESSION_TYPES,
-	OrganizationSchema,
-	PersonSchema,
-	PhoneSchema,
-	RuleSeveritySchema,
-	RulesSectionSchema,
-	RuntimeOrganizationSchema,
-	RuntimePersonSchema,
-	SCALAR_EXPRESSION_TYPES,
-	SignatureSchema,
-	SignatureSlotSchema,
-	SignatureSlotTypeSchema,
-	ValidationRuleSchema,
+  AddressSchema,
+  ALL_EXPRESSION_TYPES,
+  ArtifactSchema,
+  AttachmentSchema,
+  BboxSchema,
+  BundleContentItemSchema,
+  ChecklistItemSchema,
+  ChecklistSchema,
+  CondExprSchema,
+  ContentRefSchema,
+  CoordinateSchema,
+  DefsSectionSchema,
+  DocumentSchema,
+  DurationSchema,
+  ExpressionSchema,
+  FormAnnexSchema,
+  FormPartySchema,
+  FormSchema,
+  FormTestCaseSchema,
+  IdentificationSchema,
+  LayerSchema,
+  MetadataSchema,
+  MoneySchema,
+  OBJECT_EXPRESSION_TYPES,
+  OrganizationSchema,
+  PersonSchema,
+  PhoneSchema,
+  RuleSeveritySchema,
+  RulesSectionSchema,
+  RuntimeOrganizationSchema,
+  RuntimePersonSchema,
+  SCALAR_EXPRESSION_TYPES,
+  SignatureSchema,
+  SignatureSlotSchema,
+  SignatureSlotTypeSchema,
+  ValidationRuleSchema,
 } from '../src'
 import { BundleObjectSchema } from '../src/zod/artifacts/bundle'
 import { FIELD_SCHEMAS, FieldsetFieldObjectSchema } from '../src/zod/artifacts/form/field'
@@ -125,132 +125,136 @@ type Flat<T> = T extends unknown ? { [K in keyof T]: T[K] } : never
 type WritableArray<V> = V extends readonly (infer U)[] ? U[] : V
 type WritableArrays<T> = T extends unknown ? { [K in keyof T]: WritableArray<T[K]> } : never
 type DeepWritableArrays<T> = T extends readonly unknown[]
-	? number extends T['length']
-		? DeepWritableArrays<T[number]>[]
-		: { -readonly [K in keyof T]: DeepWritableArrays<T[K]> }
-	: T extends object
-		? { [K in keyof T]: DeepWritableArrays<T[K]> }
-		: T
+  ? number extends T['length']
+    ? DeepWritableArrays<T[number]>[]
+    : { -readonly [K in keyof T]: DeepWritableArrays<T[K]> }
+  : T extends object
+    ? { [K in keyof T]: DeepWritableArrays<T[K]> }
+    : T
 
 describe('primitives equal their schema output', () => {
-	it('Money, Address, Phone', () => {
-		expectTypeOf<Money>().toEqualTypeOf<Out<typeof MoneySchema>>()
-		expectTypeOf<Address>().toEqualTypeOf<Out<typeof AddressSchema>>()
-		expectTypeOf<Phone>().toEqualTypeOf<Out<typeof PhoneSchema>>()
-	})
+  it('Money, Address, Phone', () => {
+    expectTypeOf<Money>().toEqualTypeOf<Out<typeof MoneySchema>>()
+    expectTypeOf<Address>().toEqualTypeOf<Out<typeof AddressSchema>>()
+    expectTypeOf<Phone>().toEqualTypeOf<Out<typeof PhoneSchema>>()
+  })
 
-	it('Person, Organization, Identification', () => {
-		expectTypeOf<Person>().toEqualTypeOf<Out<typeof PersonSchema>>()
-		expectTypeOf<Organization>().toEqualTypeOf<Out<typeof OrganizationSchema>>()
-		expectTypeOf<Identification>().toEqualTypeOf<Out<typeof IdentificationSchema>>()
-	})
+  it('Person, Organization, Identification', () => {
+    expectTypeOf<Person>().toEqualTypeOf<Out<typeof PersonSchema>>()
+    expectTypeOf<Organization>().toEqualTypeOf<Out<typeof OrganizationSchema>>()
+    expectTypeOf<Identification>().toEqualTypeOf<Out<typeof IdentificationSchema>>()
+  })
 
-	it('Coordinate, Bbox, Duration', () => {
-		expectTypeOf<Coordinate>().toEqualTypeOf<Out<typeof CoordinateSchema>>()
-		expectTypeOf<Bbox>().toEqualTypeOf<Out<typeof BboxSchema>>()
-		expectTypeOf<Duration>().toEqualTypeOf<Out<typeof DurationSchema>>()
-	})
+  it('Coordinate, Bbox, Duration', () => {
+    expectTypeOf<Coordinate>().toEqualTypeOf<Out<typeof CoordinateSchema>>()
+    expectTypeOf<Bbox>().toEqualTypeOf<Out<typeof BboxSchema>>()
+    expectTypeOf<Duration>().toEqualTypeOf<Out<typeof DurationSchema>>()
+  })
 
-	it('Metadata, Attachment, Signature', () => {
-		expectTypeOf<Metadata>().toEqualTypeOf<Out<typeof MetadataSchema>>()
-		expectTypeOf<Attachment>().toEqualTypeOf<Out<typeof AttachmentSchema>>()
-		expectTypeOf<Signature>().toEqualTypeOf<Out<typeof SignatureSchema>>()
-	})
+  it('Metadata, Attachment, Signature', () => {
+    expectTypeOf<Metadata>().toEqualTypeOf<Out<typeof MetadataSchema>>()
+    expectTypeOf<Attachment>().toEqualTypeOf<Out<typeof AttachmentSchema>>()
+    expectTypeOf<Signature>().toEqualTypeOf<Out<typeof SignatureSchema>>()
+  })
 
-	it('RuntimeParty, a person or organization with its fill id', () => {
-		expectTypeOf<Flat<RuntimeParty>>().toEqualTypeOf<
-			Out<typeof RuntimePersonSchema> | Out<typeof RuntimeOrganizationSchema>
-		>()
-	})
+  it('RuntimeParty, a person or organization with its fill id', () => {
+    expectTypeOf<Flat<RuntimeParty>>().toEqualTypeOf<
+      Out<typeof RuntimePersonSchema> | Out<typeof RuntimeOrganizationSchema>
+    >()
+  })
 })
 
 describe('artifacts equal their schema output', () => {
-	it('ArtifactBase, Form, Document, Checklist', () => {
-		expectTypeOf<ArtifactBase>().toEqualTypeOf<Out<typeof ArtifactSchema>>()
-		expectTypeOf<DeepWritableArrays<Form>>().toEqualTypeOf<DeepWritableArrays<Out<typeof FormSchema>>>()
-		expectTypeOf<Document>().toEqualTypeOf<Out<typeof DocumentSchema>>()
-		expectTypeOf<Checklist>().toEqualTypeOf<Out<typeof ChecklistSchema>>()
-	})
+  it('ArtifactBase, Form, Document, Checklist', () => {
+    expectTypeOf<ArtifactBase>().toEqualTypeOf<Out<typeof ArtifactSchema>>()
+    expectTypeOf<DeepWritableArrays<Form>>().toEqualTypeOf<DeepWritableArrays<Out<typeof FormSchema>>>()
+    expectTypeOf<Document>().toEqualTypeOf<Out<typeof DocumentSchema>>()
+    expectTypeOf<Checklist>().toEqualTypeOf<Out<typeof ChecklistSchema>>()
+  })
 
-	it('Bundle, through its unannotated object schema', () => {
-		expectTypeOf<DeepWritableArrays<Bundle>>().toEqualTypeOf<DeepWritableArrays<Out<typeof BundleObjectSchema>>>()
-		expectTypeOf<DeepWritableArrays<BundleContentItem>>().toEqualTypeOf<DeepWritableArrays<Out<typeof BundleContentItemSchema>>>()
-	})
+  it('Bundle, through its unannotated object schema', () => {
+    expectTypeOf<DeepWritableArrays<Bundle>>().toEqualTypeOf<DeepWritableArrays<Out<typeof BundleObjectSchema>>>()
+    expectTypeOf<DeepWritableArrays<BundleContentItem>>().toEqualTypeOf<
+      DeepWritableArrays<Out<typeof BundleContentItemSchema>>
+    >()
+  })
 
-	it('the inline bundle item accepts exactly the four artifact kinds', () => {
-		type InlineArtifact = Extract<Out<typeof BundleContentItemSchema>, { type: 'inline' }>['artifact']
-		expectTypeOf<DeepWritableArrays<InlineArtifact>>().toEqualTypeOf<DeepWritableArrays<Artifact>>()
-	})
+  it('the inline bundle item accepts exactly the four artifact kinds', () => {
+    type InlineArtifact = Extract<Out<typeof BundleContentItemSchema>, { type: 'inline' }>['artifact']
+    expectTypeOf<DeepWritableArrays<InlineArtifact>>().toEqualTypeOf<DeepWritableArrays<Artifact>>()
+  })
 
-	it('ChecklistItem', () => {
-		expectTypeOf<ChecklistItem>().toEqualTypeOf<Out<typeof ChecklistItemSchema>>()
-	})
+  it('ChecklistItem', () => {
+    expectTypeOf<ChecklistItem>().toEqualTypeOf<Out<typeof ChecklistItemSchema>>()
+  })
 })
 
 describe('form blocks equal their schema output', () => {
-	it('FormField, through the unannotated field union', () => {
-		expectTypeOf<WritableArrays<FormField>>().toEqualTypeOf<Out<(typeof FIELD_SCHEMAS)[number]>>()
-	})
+  it('FormField, through the unannotated field union', () => {
+    expectTypeOf<WritableArrays<FormField>>().toEqualTypeOf<Out<(typeof FIELD_SCHEMAS)[number]>>()
+  })
 
-	it('FieldsetField and ListField, through their object schemas', () => {
-		expectTypeOf<FieldsetField>().toEqualTypeOf<Out<typeof FieldsetFieldObjectSchema>>()
-		expectTypeOf<ListField>().toEqualTypeOf<Out<typeof ListFieldObjectSchema>>()
-	})
+  it('FieldsetField and ListField, through their object schemas', () => {
+    expectTypeOf<FieldsetField>().toEqualTypeOf<Out<typeof FieldsetFieldObjectSchema>>()
+    expectTypeOf<ListField>().toEqualTypeOf<Out<typeof ListFieldObjectSchema>>()
+  })
 
-	it('FormAnnex and FormParty', () => {
-		expectTypeOf<FormAnnex>().toEqualTypeOf<Out<typeof FormAnnexSchema>>()
-		expectTypeOf<FormParty>().toEqualTypeOf<Out<typeof FormPartySchema>>()
-	})
+  it('FormAnnex and FormParty', () => {
+    expectTypeOf<FormAnnex>().toEqualTypeOf<Out<typeof FormAnnexSchema>>()
+    expectTypeOf<FormParty>().toEqualTypeOf<Out<typeof FormPartySchema>>()
+  })
 })
 
 describe('shared blocks equal their schema output', () => {
-	it('Layer, SignatureSlot, SignatureSlotType, ContentRef', () => {
-		expectTypeOf<Layer>().toEqualTypeOf<Out<typeof LayerSchema>>()
-		expectTypeOf<SignatureSlot>().toEqualTypeOf<Out<typeof SignatureSlotSchema>>()
-		expectTypeOf<SignatureSlotType>().toEqualTypeOf<Out<typeof SignatureSlotTypeSchema>>()
-		expectTypeOf<ContentRef>().toEqualTypeOf<Out<typeof ContentRefSchema>>()
-	})
+  it('Layer, SignatureSlot, SignatureSlotType, ContentRef', () => {
+    expectTypeOf<Layer>().toEqualTypeOf<Out<typeof LayerSchema>>()
+    expectTypeOf<SignatureSlot>().toEqualTypeOf<Out<typeof SignatureSlotSchema>>()
+    expectTypeOf<SignatureSlotType>().toEqualTypeOf<Out<typeof SignatureSlotTypeSchema>>()
+    expectTypeOf<ContentRef>().toEqualTypeOf<Out<typeof ContentRefSchema>>()
+  })
 
-	it('Expression, CondExpr, DefsSection', () => {
-		expectTypeOf<Expression>().toEqualTypeOf<Out<typeof ExpressionSchema>>()
-		expectTypeOf<CondExpr>().toEqualTypeOf<Out<typeof CondExprSchema>>()
-		expectTypeOf<DefsSection>().toEqualTypeOf<Out<typeof DefsSectionSchema>>()
-	})
+  it('Expression, CondExpr, DefsSection', () => {
+    expectTypeOf<Expression>().toEqualTypeOf<Out<typeof ExpressionSchema>>()
+    expectTypeOf<CondExpr>().toEqualTypeOf<Out<typeof CondExprSchema>>()
+    expectTypeOf<DefsSection>().toEqualTypeOf<Out<typeof DefsSectionSchema>>()
+  })
 
-	it('the expression type unions equal the runtime type lists', () => {
-		expectTypeOf<ScalarExpressionType>().toEqualTypeOf<(typeof SCALAR_EXPRESSION_TYPES)[number]>()
-		expectTypeOf<ObjectExpressionType>().toEqualTypeOf<(typeof OBJECT_EXPRESSION_TYPES)[number]>()
-		expectTypeOf<ExpressionType>().toEqualTypeOf<(typeof ALL_EXPRESSION_TYPES)[number]>()
-	})
+  it('the expression type unions equal the runtime type lists', () => {
+    expectTypeOf<ScalarExpressionType>().toEqualTypeOf<(typeof SCALAR_EXPRESSION_TYPES)[number]>()
+    expectTypeOf<ObjectExpressionType>().toEqualTypeOf<(typeof OBJECT_EXPRESSION_TYPES)[number]>()
+    expectTypeOf<ExpressionType>().toEqualTypeOf<(typeof ALL_EXPRESSION_TYPES)[number]>()
+  })
 
-	it('ValidationRule, RuleSeverity, RulesSection, FormTestCase', () => {
-		expectTypeOf<WritableArrays<ValidationRule>>().toEqualTypeOf<Out<typeof ValidationRuleSchema>>()
-		expectTypeOf<RuleSeverity>().toEqualTypeOf<Out<typeof RuleSeveritySchema>>()
-		expectTypeOf<DeepWritableArrays<RulesSection>>().toEqualTypeOf<Out<typeof RulesSectionSchema>>()
-		expectTypeOf<DeepWritableArrays<FormTestCase>>().toEqualTypeOf<Out<typeof FormTestCaseSchema>>()
-	})
+  it('ValidationRule, RuleSeverity, RulesSection, FormTestCase', () => {
+    expectTypeOf<WritableArrays<ValidationRule>>().toEqualTypeOf<Out<typeof ValidationRuleSchema>>()
+    expectTypeOf<RuleSeverity>().toEqualTypeOf<Out<typeof RuleSeveritySchema>>()
+    expectTypeOf<DeepWritableArrays<RulesSection>>().toEqualTypeOf<Out<typeof RulesSectionSchema>>()
+    expectTypeOf<DeepWritableArrays<FormTestCase>>().toEqualTypeOf<Out<typeof FormTestCaseSchema>>()
+  })
 })
 
 describe('drift on either side fails the check', () => {
-	it('rejects a type with an optional key the schema does not have', () => {
-		// @ts-expect-error `foo` exists on the type only; the strict schema would reject it.
-		expectTypeOf<Form & { foo?: string }>().toEqualTypeOf<Out<typeof FormSchema>>()
-	})
+  it('rejects a type with an optional key the schema does not have', () => {
+    // @ts-expect-error `foo` exists on the type only; the strict schema would reject it.
+    expectTypeOf<Form & { foo?: string }>().toEqualTypeOf<Out<typeof FormSchema>>()
+  })
 
-	it('rejects a schema output with an optional key the type does not have', () => {
-		// @ts-expect-error `foo` exists on the schema output only.
-		expectTypeOf<Form>().toEqualTypeOf<Out<typeof FormSchema> & { foo?: string }>()
-	})
+  it('rejects a schema output with an optional key the type does not have', () => {
+    // @ts-expect-error `foo` exists on the schema output only.
+    expectTypeOf<Form>().toEqualTypeOf<Out<typeof FormSchema> & { foo?: string }>()
+  })
 
-	it('rejects a field whose option shape differs, even with its arrays made mutable', () => {
-		type LooseEnumField = Omit<EnumField, 'enum'> & { enum: readonly { value: string | number; hint?: string }[] }
-		// @ts-expect-error `hint` is not an option key in the schema.
-		expectTypeOf<WritableArrays<Flat<LooseEnumField>>>().toEqualTypeOf<Extract<Out<(typeof FIELD_SCHEMAS)[number]>, { type: 'enum' }>>()
-	})
+  it('rejects a field whose option shape differs, even with its arrays made mutable', () => {
+    type LooseEnumField = Omit<EnumField, 'enum'> & { enum: readonly { value: string | number; hint?: string }[] }
+    expectTypeOf<WritableArrays<Flat<LooseEnumField>>>().toEqualTypeOf<
+      // @ts-expect-error `hint` is not an option key in the schema.
+      Extract<Out<(typeof FIELD_SCHEMAS)[number]>, { type: 'enum' }>
+    >()
+  })
 
-	it('rejects a type whose property is wider than the schema allows', () => {
-		type LooseMoney = Omit<Money, 'amount'> & { amount: number | string }
-		// @ts-expect-error `amount` is a number in the schema.
-		expectTypeOf<LooseMoney>().toEqualTypeOf<Out<typeof MoneySchema>>()
-	})
+  it('rejects a type whose property is wider than the schema allows', () => {
+    type LooseMoney = Omit<Money, 'amount'> & { amount: number | string }
+    // @ts-expect-error `amount` is a number in the schema.
+    expectTypeOf<LooseMoney>().toEqualTypeOf<Out<typeof MoneySchema>>()
+  })
 })

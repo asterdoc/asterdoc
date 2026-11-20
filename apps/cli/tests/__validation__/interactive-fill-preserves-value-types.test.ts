@@ -10,16 +10,28 @@ afterAll(() => rm(root, { recursive: true, force: true }))
 
 describe('interactive fill preserves value types', () => {
   it('writes typed defaults and validates before writing', async () => {
-    await writeFile(path.join(root, 'form.json'), JSON.stringify({
-      $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'fill-120', version: '1.0.0', title: 'Fill',
-      fields: {
-        who: { type: 'person', label: 'Who' },
-        count: { type: 'number', label: 'Count' },
-        pct: { type: 'percentage', label: 'Pct' },
-      },
-    }))
+    await writeFile(
+      path.join(root, 'form.json'),
+      JSON.stringify({
+        $schema: ASTERDOC_SCHEMA_URL,
+        kind: 'form',
+        name: 'fill-120',
+        version: '1.0.0',
+        title: 'Fill',
+        fields: {
+          who: { type: 'person', label: 'Who' },
+          count: { type: 'number', label: 'Count' },
+          pct: { type: 'percentage', label: 'Pct' },
+        },
+      }),
+    )
     const result = await runCli(['data', 'fill', 'form.json', '--out', 'out.json'], {
-      cwd: root, input: [{ prompt: 'Who', reply: '\r' }, { prompt: 'Count', reply: '\r' }, { prompt: 'Pct', reply: '\r' }],
+      cwd: root,
+      input: [
+        { prompt: 'Who', reply: '\r' },
+        { prompt: 'Count', reply: '\r' },
+        { prompt: 'Pct', reply: '\r' },
+      ],
     })
     expect(result, result.stdout + result.stderr).toMatchObject({ exitCode: 0 })
     const output = JSON.parse(await readFile(path.join(root, 'out.json'), 'utf8'))

@@ -28,7 +28,12 @@ const form = {
 } as unknown as Form
 
 async function filled(bindings: Bindings): Promise<Record<string, unknown>> {
-  const output = await renderPdf({ template, form, data: { petName: 'Rex', breed: 'Beagle', species: 'dog' }, bindings })
+  const output = await renderPdf({
+    template,
+    form,
+    data: { petName: 'Rex', breed: 'Beagle', species: 'dog' },
+    bindings,
+  })
   return Object.fromEntries((await inspectAcroFormFields(output)).map((field) => [field.name, field.value]))
 }
 
@@ -46,7 +51,9 @@ describe('PDF binding paths', () => {
   })
 
   it('refuses a template placeholder that names a path the form does not declare', async () => {
-    await expect(filled({ name: { template: '{{fields.petName}} ({{fields.nickname}})' } })).rejects.toThrow('Unknown field path "fields.nickname"')
+    await expect(filled({ name: { template: '{{fields.petName}} ({{fields.nickname}})' } })).rejects.toThrow(
+      'Unknown field path "fields.nickname"',
+    )
   })
 
   it('fills a fields.-prefixed choice binding', async () => {
@@ -73,7 +80,12 @@ describe('PDF binding paths', () => {
   it('fills a split part only for a whole-number qualifier', async () => {
     const splitForm = { kind: 'form', name: 's', fields: { ssn: { type: 'text', label: 'SSN' } } } as unknown as Form
     const part = async (binding: string) => {
-      const output = await renderPdf({ template: textFieldsPdf(['part']), form: splitForm, data: { ssn: '123-45-6789' }, bindings: { part: binding } })
+      const output = await renderPdf({
+        template: textFieldsPdf(['part']),
+        form: splitForm,
+        data: { ssn: '123-45-6789' },
+        bindings: { part: binding },
+      })
       return (await inspectAcroFormFields(output))[0]?.value
     }
     expect(await part('ssn:2')).toBe('45')
@@ -82,8 +94,11 @@ describe('PDF binding paths', () => {
   })
 
   it('refuses bindings on a template with no form fields', async () => {
-    await expect(renderPdf({ template: pagePdf([[300, 300]]), data: { petName: 'Rex' }, bindings: { name: 'petName' } }))
-      .rejects.toThrow('PDF bindings name form fields the template does not have: "name". The template has no form fields')
+    await expect(
+      renderPdf({ template: pagePdf([[300, 300]]), data: { petName: 'Rex' }, bindings: { name: 'petName' } }),
+    ).rejects.toThrow(
+      'PDF bindings name form fields the template does not have: "name". The template has no form fields',
+    )
   })
 
   it('refuses a joined binding that qualifies a part', async () => {
@@ -97,13 +112,24 @@ describe('PDF binding paths', () => {
   })
 
   it('accepts a binding to the signer roots fill data carries', async () => {
-    const output = await renderPdf({ template: textFieldsPdf(['signer']), form, data: { _signers: { s1: { name: 'Ada' } } }, bindings: { signer: '_signers.s1.name' } })
+    const output = await renderPdf({
+      template: textFieldsPdf(['signer']),
+      form,
+      data: { _signers: { s1: { name: 'Ada' } } },
+      bindings: { signer: '_signers.s1.name' },
+    })
     expect((await inspectAcroFormFields(output))[0]?.value).toBe('Ada')
   })
 })
 
 describe('text overlay field paths', () => {
-  const overlay = (field: string) => renderPdf({ template: pagePdf([[300, 300]]), form, data: { petName: 'Rex' }, overlays: [{ page: 1, x: 10, y: 10, field }] })
+  const overlay = (field: string) =>
+    renderPdf({
+      template: pagePdf([[300, 300]]),
+      form,
+      data: { petName: 'Rex' },
+      overlays: [{ page: 1, x: 10, y: 10, field }],
+    })
   const drawn = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes).match(/\([^)]*\) Tj/g)
 
   it('draws a bare overlay field', async () => {
@@ -121,9 +147,18 @@ describe('text overlay field paths', () => {
 
 describe('checkbox qualifiers on a purpose-built form', () => {
   it('checks the box for `status: married` as for `status:married`', async () => {
-    const statusForm = { kind: 'form', name: 'q', fields: { status: { type: 'enum', label: 'Status', enum: [{ value: 'single' }, { value: 'married' }] } } } as unknown as Form
+    const statusForm = {
+      kind: 'form',
+      name: 'q',
+      fields: { status: { type: 'enum', label: 'Status', enum: [{ value: 'single' }, { value: 'married' }] } },
+    } as unknown as Form
     for (const binding of ['status:married', 'status: married']) {
-      const output = await renderPdf({ template: acroFormPdf([{ kind: 'checkbox', name: 'married_box' }]), form: statusForm, data: { status: 'married' }, bindings: { married_box: binding } })
+      const output = await renderPdf({
+        template: acroFormPdf([{ kind: 'checkbox', name: 'married_box' }]),
+        form: statusForm,
+        data: { status: 'married' },
+        bindings: { married_box: binding },
+      })
       expect((await inspectAcroFormFields(output))[0]?.value).toBe(true)
     }
   })

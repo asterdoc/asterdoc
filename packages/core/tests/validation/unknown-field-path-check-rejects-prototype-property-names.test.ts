@@ -8,14 +8,21 @@ import { describe, expect, test } from 'vitest'
 import { form } from '@/artifacts'
 import { validateFieldInput } from '@/validation/progressive'
 
-const f = await form.load(form().name('f').version('1.0.0').title('F').fields({ a: { type: 'text', label: 'A' } }).build())
+const f = await form.load(
+  form()
+    .name('f')
+    .version('1.0.0')
+    .title('F')
+    .fields({ a: { type: 'text', label: 'A' } })
+    .build(),
+)
 
 describe('Field input validation rejects prototype property names', () => {
-	test('control: an unknown path fails', () => {
-		expect(validateFieldInput(f, { fieldPath: 'nope', value: 1 }).success).toBe(false)
-	})
-	test.each(['__proto__', 'constructor', 'toString'])('%s is not a known field', (fieldPath) => {
-		const r = validateFieldInput(f, { fieldPath, value: { polluted: 1 } })
-		expect(r.success).toBe(false)
-	})
+  test('control: an unknown path fails', () => {
+    expect(validateFieldInput(f, { fieldPath: 'nope', value: 1 }).success).toBe(false)
+  })
+  test.each(['__proto__', 'constructor', 'toString'])('%s is not a known field', (fieldPath) => {
+    const r = validateFieldInput(f, { fieldPath, value: { polluted: 1 } })
+    expect(r.success).toBe(false)
+  })
 })

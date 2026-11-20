@@ -50,11 +50,15 @@ export function createCacheCommand(): Command {
         if (result.deleted === 0) {
           console.log(kleur.gray('Cache is already empty.'))
         } else {
-          console.log(kleur.green('✓') + ` Cleared ${result.deleted} cached ${result.deleted === 1 ? 'entry' : 'entries'}`)
+          console.log(
+            kleur.green('✓') + ` Cleared ${result.deleted} cached ${result.deleted === 1 ? 'entry' : 'entries'}`,
+          )
         }
 
         if (result.errors > 0) {
-          console.log(kleur.yellow(`Warning: ${result.errors} ${result.errors === 1 ? 'entry' : 'entries'} could not be deleted`))
+          console.log(
+            kleur.yellow(`Warning: ${result.errors} ${result.errors === 1 ? 'entry' : 'entries'} could not be deleted`),
+          )
         }
       } catch (error) {
         spinner.fail('Failed to clear cache')
@@ -163,9 +167,11 @@ export function createCacheCommand(): Command {
             ttl: globalCache?.ttl,
             directory: globalCache?.directory,
           },
-          project: projectRoot ? {
-            ttl: projectCache?.ttl,
-          } : null,
+          project: projectRoot
+            ? {
+                ttl: projectCache?.ttl,
+              }
+            : null,
         }
 
         if (options.json) {
@@ -179,7 +185,9 @@ export function createCacheCommand(): Command {
 
           console.log(kleur.gray('Global config:'))
           if (globalCache) {
-            console.log(`  TTL: ${globalCache.ttl !== undefined ? formatTtl(globalCache.ttl) : kleur.gray('(default)')}`)
+            console.log(
+              `  TTL: ${globalCache.ttl !== undefined ? formatTtl(globalCache.ttl) : kleur.gray('(default)')}`,
+            )
             if (globalCache.directory) {
               console.log(`  Directory: ${globalCache.directory}`)
             }
@@ -191,7 +199,9 @@ export function createCacheCommand(): Command {
           if (projectRoot) {
             console.log(kleur.gray('Project config:'))
             if (projectCache) {
-              console.log(`  TTL: ${projectCache.ttl !== undefined ? formatTtl(projectCache.ttl) : kleur.gray('(default)')}`)
+              console.log(
+                `  TTL: ${projectCache.ttl !== undefined ? formatTtl(projectCache.ttl) : kleur.gray('(default)')}`,
+              )
             } else {
               console.log(kleur.gray('  (not configured)'))
             }

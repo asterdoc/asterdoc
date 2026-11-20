@@ -1,7 +1,6 @@
 import { Command } from 'commander'
 import kleur from 'kleur'
-import { isForm, type Form,
-  type FormInstance, type FormExtraction } from '@asterdoc/core'
+import { isForm, type Form, type FormInstance, type FormExtraction } from '@asterdoc/core'
 import { LocalFileSystem } from '../../utils/local-fs.js'
 import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
 import { loadFormFile } from '../../utils/load-form.js'
@@ -12,13 +11,14 @@ interface ExtractOptions {
   out?: string
 }
 
-type FileResult =
-  | ({ file: string } & FormExtraction)
-  | { file: string; error: { code: string; message: string } }
+type FileResult = ({ file: string } & FormExtraction) | { file: string; error: { code: string; message: string } }
 
 function errorOf(error: unknown): { code: string; message: string } {
   const message = error instanceof Error ? error.message : String(error)
-  const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : 'extract_error'
+  const code =
+    error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : 'extract_error'
   return { code, message }
 }
 

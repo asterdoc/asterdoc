@@ -7,47 +7,47 @@
 
 // Catalog (Zod prop schemas + runtime registry)
 export {
-	CATALOG,
-	CATALOG_COMPONENT_NAMES,
-	optionSchema,
-	validateProps,
-} from "./catalog.js";
+  CATALOG,
+  CATALOG_COMPONENT_NAMES,
+  optionSchema,
+  validateProps,
+} from './catalog.js'
 export type {
-	CatalogComponentName,
-	CatalogOption,
-	CatalogProps,
-	CatalogPropsFor,
-} from "./catalog.js";
+  CatalogComponentName,
+  CatalogOption,
+  CatalogProps,
+  CatalogPropsFor,
+} from './catalog.js'
 
 // Typed spec tree, validation, and field target helpers
 export {
-	SpecNodeSchema,
-	validateSpec,
-	classifyFieldTarget,
-	isTemplateFieldPath,
-	isConcreteFieldPath,
-	assertConcreteFieldPath,
-	resolveConcreteFieldPath,
-} from "./spec.js";
+  SpecNodeSchema,
+  validateSpec,
+  classifyFieldTarget,
+  isTemplateFieldPath,
+  isConcreteFieldPath,
+  assertConcreteFieldPath,
+  resolveConcreteFieldPath,
+} from './spec.js'
 export type {
-	SpecNode,
-	SpecNodeFor,
-	FieldsetSpecNode,
-	ListSpecNode,
-	FieldPath,
-	TemplateFieldPath,
-	ConcreteFieldPath,
-	FieldTarget,
-} from "./spec.js";
+  SpecNode,
+  SpecNodeFor,
+  FieldsetSpecNode,
+  ListSpecNode,
+  FieldPath,
+  TemplateFieldPath,
+  ConcreteFieldPath,
+  FieldTarget,
+} from './spec.js'
 
 // Mapper
-export { fieldToSpec } from "./mapper.js";
-export type { MapperContext, TranslateOptionInput } from "./mapper.js";
+export { fieldToSpec } from './mapper.js'
+export type { MapperContext, TranslateOptionInput } from './mapper.js'
 
 // Action types
-export { createSubmitFieldValueAction } from "./actions.js";
-export type { SubmitFieldValueAction } from "./actions.js";
+export { createSubmitFieldValueAction } from './actions.js'
+export type { SubmitFieldValueAction } from './actions.js'
 
 // Re-export the FormField type from @asterdoc/types so consumers don't
 // need to also depend on @asterdoc/types just to call the mapper.
-export type { FormField } from "@asterdoc/types";
+export type { FormField } from '@asterdoc/types'

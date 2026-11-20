@@ -109,21 +109,35 @@ export function renderDirective(
   options: Pick<TemplateRenderOptions, 'directives' | 'root' | 'layer'>,
 ): string | Markup {
   const directive = options.directives?.[node.callee]
-  if (!directive) return fail(slot, `${node.callee}() is not available in this layer.`, 'unknown-function', options.layer)
+  if (!directive)
+    return fail(slot, `${node.callee}() is not available in this layer.`, 'unknown-function', options.layer)
   if (node.args.length < 1 || node.args.length > 2) {
-    return fail(slot, `${node.callee} takes a location, or a party and a location, such as ${node.callee}(parties.tenant, "tenant-sign").`, 'arity', options.layer)
+    return fail(
+      slot,
+      `${node.callee} takes a location, or a party and a location, such as ${node.callee}(parties.tenant, "tenant-sign").`,
+      'arity',
+      options.layer,
+    )
   }
   const locationNode = node.args.at(-1)!
   const location = scope.evaluate(locationNode, slot.source, slot.position)
-  if (location.kind !== 'string') return fail(slot, `${node.callee}'s location must be a string.`, 'type-mismatch', options.layer)
+  if (location.kind !== 'string')
+    return fail(slot, `${node.callee}'s location must be a string.`, 'type-mismatch', options.layer)
   let party: unknown
   if (node.args.length === 2) {
     const partyNode = node.args[0]!
     const data = scope.dataAt(partyNode)
-    party = data === undefined ? fromValue(scope.evaluate(partyNode, slot.source, slot.position)) : unwrapFormattedValue(data)
+    party =
+      data === undefined ? fromValue(scope.evaluate(partyNode, slot.source, slot.position)) : unwrapFormattedValue(data)
   } else {
     const row = scope.current()
-    if (!row) return fail(slot, `${node.callee}("${location.value}") needs a party: use it inside a party loop, or pass the party first, such as ${node.callee}(parties.tenant, "${location.value}").`, 'arity', options.layer)
+    if (!row)
+      return fail(
+        slot,
+        `${node.callee}("${location.value}") needs a party: use it inside a party loop, or pass the party first, such as ${node.callee}(parties.tenant, "${location.value}").`,
+        'arity',
+        options.layer,
+      )
     party = row.data === undefined ? fromValue(row.value) : unwrapFormattedValue(row.data)
   }
   const result = directive(party, options.root, [location.value])
@@ -131,7 +145,11 @@ export function renderDirective(
   return result === null || result === undefined ? '' : String(result)
 }
 
-export function renderTemplateNodes(nodes: readonly TemplateNode[], scope: TemplateScope, options: TemplateRenderOptions): string {
+export function renderTemplateNodes(
+  nodes: readonly TemplateNode[],
+  scope: TemplateScope,
+  options: TemplateRenderOptions,
+): string {
   const { escape } = options
   let result = ''
   for (const node of nodes) {
@@ -146,7 +164,15 @@ export function renderTemplateNodes(nodes: readonly TemplateNode[], scope: Templ
       if (modifiers?.problem) throw new TemplateError(modifiers.problem, options.layer)
       const directive = expression.kind === 'Call' && SIGNING_DIRECTIVES.has(expression.callee)
       if (directive && modifiers) {
-        throw new TemplateError({ code: 'format-modifier', message: DIRECTIVE_MODIFIER_RULE, expression: modifiers.text, position: node.slot.position }, options.layer)
+        throw new TemplateError(
+          {
+            code: 'format-modifier',
+            message: DIRECTIVE_MODIFIER_RULE,
+            expression: modifiers.text,
+            position: node.slot.position,
+          },
+          options.layer,
+        )
       }
       const text = directive
         ? renderDirective(expression as Extract<Expr, { kind: 'Call' }>, node.slot, scope, options)
@@ -191,15 +217,19 @@ export function templateEnvironment(options: TemplateRenderOptions): TemplateEnv
 }
 
 export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"'`=]/g, (char) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#x27;',
-    '`': '&#x60;',
-    '=': '&#x3D;',
-  })[char]!)
+  return value.replace(
+    /[&<>"'`=]/g,
+    (char) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#x27;',
+        '`': '&#x60;',
+        '=': '&#x3D;',
+      })[char]!,
+  )
 }
 
 /** Render a text template with the artifact expression language. */
@@ -211,4 +241,3 @@ export function renderTemplate(template: string, options: TemplateRenderOptions)
     throw error instanceof TemplateError ? error.inLayer(options.layer) : error
   }
 }
-

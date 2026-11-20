@@ -38,7 +38,10 @@ describe('tsconfig chain', () => {
 
   it('resolves an extends package from the node_modules beside the tsconfig, and reads comments and trailing commas', async () => {
     await write('node_modules/shared-config/package.json', { name: 'shared-config', version: '1.0.0' })
-    const base = await write('node_modules/shared-config/tsconfig.json', '{\n  // shared\n  "compilerOptions": { "jsx": "react-jsx", },\n}\n')
+    const base = await write(
+      'node_modules/shared-config/tsconfig.json',
+      '{\n  // shared\n  "compilerOptions": { "jsx": "react-jsx", },\n}\n',
+    )
     const file = await write('tsconfig.json', { extends: 'shared-config' })
     expect(readTsconfigChain(file)).toEqual({ files: [file, base], compilerOptions: { jsx: 'react-jsx' } })
   })

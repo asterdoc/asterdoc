@@ -1,6 +1,12 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { canonicalizeMasked } from '@asterdoc/format'
-import { fieldDefinition, mergeFormats, parseBinding, PdfBindingSyntaxError, resolveLayerBindings } from '@asterdoc/render'
+import {
+  fieldDefinition,
+  mergeFormats,
+  parseBinding,
+  PdfBindingSyntaxError,
+  resolveLayerBindings,
+} from '@asterdoc/render'
 import type { Form, FormField, ValueFormat } from '@asterdoc/types'
 import type { LayerValidationIssue } from './pdf-layers'
 
@@ -11,7 +17,14 @@ function maskDefaultIssues(fields: Record<string, FormField>, path: string[]): S
     if (field.type === 'list') return maskDefaultIssues({ item: field.item as FormField }, at)
     if (field.type !== 'text' || field.mask === undefined || field.default === undefined) return []
     const read = canonicalizeMasked(field.mask, field.default)
-    return read.success ? [] : [{ message: `Field "${at.join('.')}" has a default that does not fit its mask: ${read.message}`, path: [...at, 'default'] }]
+    return read.success
+      ? []
+      : [
+          {
+            message: `Field "${at.join('.')}" has a default that does not fit its mask: ${read.message}`,
+            path: [...at, 'default'],
+          },
+        ]
   })
 }
 
@@ -30,13 +43,18 @@ function readsPerson(form: Form, path: string): boolean {
 }
 
 function hasPersonValues(form: Form): boolean {
-  const visit = (field: FormField): boolean => field.type === 'person'
-    || (field.type === 'list' && visit(field.item as FormField))
-    || (field.type === 'fieldset' && Object.values(field.fields).some(visit))
-  return Object.values(form.fields ?? {}).some(visit) || Object.values(form.parties ?? {}).some((party) => party.partyType !== 'organization')
+  const visit = (field: FormField): boolean =>
+    field.type === 'person' ||
+    (field.type === 'list' && visit(field.item as FormField)) ||
+    (field.type === 'fieldset' && Object.values(field.fields).some(visit))
+  return (
+    Object.values(form.fields ?? {}).some(visit) ||
+    Object.values(form.parties ?? {}).some((party) => party.partyType !== 'organization')
+  )
 }
 
-const FAMILY_FIRST_LIMIT = 'a person given only a name prints the name as given, because it cannot be reordered; collect firstName and lastName to print it family-first'
+const FAMILY_FIRST_LIMIT =
+  'a person given only a name prints the name as given, because it cannot be reordered; collect firstName and lastName to print it family-first'
 
 function familyFirst(format: ValueFormat | undefined): boolean {
   return format?.person?.order === 'family-first'
@@ -52,7 +70,12 @@ export function validateValueFormats(form: Form): LayerValidationIssue[] {
   const warnings: LayerValidationIssue[] = []
   for (const [key, layer] of Object.entries(layers)) {
     if (familyFirst(layer.format) && hasPersonValues(form)) {
-      warnings.push({ message: `Layer "${key}" prints person names family-first, but ${FAMILY_FIRST_LIMIT}.`, path: ['layers', key, 'format', 'person', 'order'], severity: 'warning', code: 'person-family-first' })
+      warnings.push({
+        message: `Layer "${key}" prints person names family-first, but ${FAMILY_FIRST_LIMIT}.`,
+        path: ['layers', key, 'format', 'person', 'order'],
+        severity: 'warning',
+        code: 'person-family-first',
+      })
       continue
     }
     let bindings
@@ -69,8 +92,17 @@ export function validateValueFormats(form: Form): LayerValidationIssue[] {
         if (error instanceof PdfBindingSyntaxError) continue
         throw error
       }
-      if (!familyFirst(mergeFormats(layer.format, parsed.format)) || !parsed.parts.some((part) => readsPerson(form, part.path))) continue
-      warnings.push({ message: `Layer "${key}", binding "${field}" prints a person family-first, but ${FAMILY_FIRST_LIMIT}.`, path: ['layers', key, 'bindings', field], severity: 'warning', code: 'person-family-first' })
+      if (
+        !familyFirst(mergeFormats(layer.format, parsed.format)) ||
+        !parsed.parts.some((part) => readsPerson(form, part.path))
+      )
+        continue
+      warnings.push({
+        message: `Layer "${key}", binding "${field}" prints a person family-first, but ${FAMILY_FIRST_LIMIT}.`,
+        path: ['layers', key, 'bindings', field],
+        severity: 'warning',
+        code: 'person-family-first',
+      })
     }
   }
   return warnings

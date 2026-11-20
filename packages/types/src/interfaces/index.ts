@@ -18,8 +18,8 @@ export type {
   AsterdocRenderer,
   SigningMarker,
   SigningMarkerRequest,
-} from "./renderer";
+} from './renderer'
 
-export type * from "./formatter";
+export type * from './formatter'
 
-export type { Resolver } from "./resolver";
+export type { Resolver } from './resolver'

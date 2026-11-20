@@ -1,6 +1,16 @@
 import { defaultFormatter } from '../default-formatter'
 import { MASK_MISMATCH, formatMasked, maskGroup } from '@asterdoc/format'
-import type { BinaryContent, Bindings, Form, FormField, Formatter, LayerFormat, StandardPdfFont, ValueFormat, ValuePart } from '@asterdoc/types'
+import type {
+  BinaryContent,
+  Bindings,
+  Form,
+  FormField,
+  Formatter,
+  LayerFormat,
+  StandardPdfFont,
+  ValueFormat,
+  ValuePart,
+} from '@asterdoc/types'
 import {
   ArtifactFieldFormatError,
   FormattedFieldValue,
@@ -61,9 +71,7 @@ export interface RenderPdfOptions {
 }
 
 export function assignedValue(type: AcroField['type'], value: unknown): unknown {
-  return type === 'checkbox' || type === 'radio' || type === 'dropdown'
-    ? unwrapFormattedValue(value)
-    : value
+  return type === 'checkbox' || type === 'radio' || type === 'dropdown' ? unwrapFormattedValue(value) : value
 }
 
 function declaresFormat(binding: Bindings[string]): boolean {
@@ -78,8 +86,12 @@ function readsMaskedField(
 ): boolean {
   const paths = bindings
     ? parsed.flatMap(({ parts }) => parts.map((part) => part.path))
-    : Object.entries(form.fields ?? {}).filter(([, field]) => field.type !== 'fieldset').map(([name]) => name)
-  paths.push(...overlays.flatMap((overlay) => 'field' in overlay && overlay.field ? [bindingDataPath(overlay.field)] : []))
+    : Object.entries(form.fields ?? {})
+        .filter(([, field]) => field.type !== 'fieldset')
+        .map(([name]) => name)
+  paths.push(
+    ...overlays.flatMap((overlay) => ('field' in overlay && overlay.field ? [bindingDataPath(overlay.field)] : [])),
+  )
   return paths.some((path) => containsMask(fieldDefinition(form, path)))
 }
 
@@ -87,7 +99,10 @@ function readsMaskedField(
 function splitPart(field: FormField | undefined, value: unknown, index: number, path: string): string | undefined {
   if (field?.type !== 'text' || field.mask === undefined) return String(value).split('-')[index]
   const fits = formatMasked(field.mask, String(value))
-  if (!fits.success) throw new ArtifactFieldFormatError(path, 'text', 'invalid', [{ code: MASK_MISMATCH, message: fits.message, redactedMessage: fits.redactedMessage, path, kind: 'text' }])
+  if (!fits.success)
+    throw new ArtifactFieldFormatError(path, 'text', 'invalid', [
+      { code: MASK_MISMATCH, message: fits.message, redactedMessage: fits.redactedMessage, path, kind: 'text' },
+    ])
   const group = maskGroup(field.mask, String(value), index)
   return group.success ? group.value : undefined
 }
@@ -117,19 +132,25 @@ interface BoundValue {
 
 type LayerValuesOptions = Pick<RenderPdfOptions, 'form' | 'bindings' | 'formatter' | 'overlays' | 'format'>
 
-export function layerValues({ form, bindings, formatter = defaultFormatter, overlays = [], format }: LayerValuesOptions) {
+export function layerValues({
+  form,
+  bindings,
+  formatter = defaultFormatter,
+  overlays = [],
+  format,
+}: LayerValuesOptions) {
   const parsed = parseBindings(bindings ?? {})
-  const perValue = form !== undefined && (
-    hasNewFormatOptions(format) ||
-    Object.values(bindings ?? {}).some(declaresFormat) ||
-    readsMaskedField(form, parsed, bindings, overlays)
-  )
+  const perValue =
+    form !== undefined &&
+    (hasNewFormatOptions(format) ||
+      Object.values(bindings ?? {}).some(declaresFormat) ||
+      readsMaskedField(form, parsed, bindings, overlays))
   let asserted = false
   const assertBindings = (): void => {
     if (asserted) return
     if (form) {
       const sources = parsed.flatMap(({ parts }) => parts.map((part) => part.source))
-      sources.push(...overlays.flatMap((overlay) => 'field' in overlay && overlay.field ? [overlay.field] : []))
+      sources.push(...overlays.flatMap((overlay) => ('field' in overlay && overlay.field ? [overlay.field] : [])))
       validateFieldBindings(form, Object.fromEntries(sources.map((source, index) => [String(index), source])))
     }
     assertBindingFormats(form, parsed)
@@ -137,27 +158,32 @@ export function layerValues({ form, bindings, formatter = defaultFormatter, over
     if (problem) throw new PdfPrintRuleError(problem)
     asserted = true
   }
-  const caseLocale = (bindingFormat: ValueFormat | undefined) => formatterFor(formatter, mergeFormats(format, bindingFormat)).locale
+  const caseLocale = (bindingFormat: ValueFormat | undefined) =>
+    formatterFor(formatter, mergeFormats(format, bindingFormat)).locale
   const layerCasedPart = (part: string, definition: FormField | undefined): string =>
-    format?.case === 'upper' && !CASE_KEEPING_TYPES.has(definition?.type ?? '') ? part.toLocaleUpperCase(caseLocale(undefined)) : part
+    format?.case === 'upper' && !CASE_KEEPING_TYPES.has(definition?.type ?? '')
+      ? part.toLocaleUpperCase(caseLocale(undefined))
+      : part
   const bindingCase = (value: unknown, bindingFormat: ValueFormat | undefined): unknown =>
     bindingFormat?.case === undefined ? value : bindingCased(value, bindingFormat, caseLocale(bindingFormat))
 
-  const bindingValue = (binding: ParsedLayerBinding): BoundValue['value'] => ({ data, read, printTemplate }) => {
-    if (binding.template) return printTemplate(binding)
-    const { parts, format: bindingFormat, part: valuePart } = binding
-    const { path, qualifier, source } = parts[0]!
-    if (qualifier === undefined) return bindingCase(read(source, bindingFormat, valuePart), bindingFormat)
-    const value = getPath(data, renderDataPath(data, source))
-    if (typeof value === 'boolean') return value
-    if (Array.isArray(value)) return value.includes(qualifier)
-    const definition = fieldDefinition(form, path)
-    if (definition?.type === 'enum') return String(value) === qualifier
-    const index = splitPartIndex(qualifier)
-    if (index === undefined || value === null || value === undefined) return undefined
-    const part = splitPart(definition, value, index, definition ? `fields.${path}` : renderDataPath(data, source))
-    return part ? layerCasedPart(part, definition) : undefined
-  }
+  const bindingValue =
+    (binding: ParsedLayerBinding): BoundValue['value'] =>
+    ({ data, read, printTemplate }) => {
+      if (binding.template) return printTemplate(binding)
+      const { parts, format: bindingFormat, part: valuePart } = binding
+      const { path, qualifier, source } = parts[0]!
+      if (qualifier === undefined) return bindingCase(read(source, bindingFormat, valuePart), bindingFormat)
+      const value = getPath(data, renderDataPath(data, source))
+      if (typeof value === 'boolean') return value
+      if (Array.isArray(value)) return value.includes(qualifier)
+      const definition = fieldDefinition(form, path)
+      if (definition?.type === 'enum') return String(value) === qualifier
+      const index = splitPartIndex(qualifier)
+      if (index === undefined || value === null || value === undefined) return undefined
+      const part = splitPart(definition, value, index, definition ? `fields.${path}` : renderDataPath(data, source))
+      return part ? layerCasedPart(part, definition) : undefined
+    }
 
   // Bindings given, even none, replace filling PDF fields by field id.
   const bound: BoundValue[] = bindings
@@ -172,9 +198,10 @@ export function layerValues({ form, bindings, formatter = defaultFormatter, over
         .map(([name]) => ({
           field: name,
           paths: [`fields.${name}`],
-          value: ({ data, preprocessed, read }) => perValue
-            ? read(name) ?? data[name]
-            : (preprocessed.fields as Record<string, unknown> | undefined)?.[name] ?? preprocessed[name],
+          value: ({ data, preprocessed, read }) =>
+            perValue
+              ? (read(name) ?? data[name])
+              : ((preprocessed.fields as Record<string, unknown> | undefined)?.[name] ?? preprocessed[name]),
         }))
 
   return {
@@ -182,16 +209,24 @@ export function layerValues({ form, bindings, formatter = defaultFormatter, over
     bound,
     fills: parsed.length > 0 || Boolean(form?.fields && Object.keys(form.fields).length > 0),
     of(data: Record<string, unknown>, expressions?: TemplateExpressionOptions): DataValues {
-      const preprocessed = form && !perValue
-        ? formatFieldData(data, form, formatter, formatFieldOptions(format, { choices: 'value' }))
-        : data
+      const preprocessed =
+        form && !perValue
+          ? formatFieldData(data, form, formatter, formatFieldOptions(format, { choices: 'value' }))
+          : data
       assertBindings()
       const read = (source: string, bindingFormat?: ValueFormat, part?: ValuePart): unknown => {
         if (!form || !perValue) return getPath(preprocessed, renderDataPath(preprocessed, source))
         const effective = mergeFormats(format, bindingFormat)
         if (part !== undefined) {
           const declared = bindingDeclaration(form, source)!
-          return printValuePart(formatterFor(formatter, effective), declared.kind, getPath(data, renderDataPath(data, source)), part, declared.path, { ...(effective?.phone && { phone: effective.phone }) })
+          return printValuePart(
+            formatterFor(formatter, effective),
+            declared.kind,
+            getPath(data, renderDataPath(data, source)),
+            part,
+            declared.path,
+            { ...(effective?.phone && { phone: effective.phone }) },
+          )
         }
         const options = formatFieldOptions(effective, { choices: 'value' })
         if (bindingFormat?.case !== undefined) delete options.case
@@ -226,7 +261,11 @@ async function renderPdfWithValues({
   const layer = layerValues({ form, bindings, formatter, overlays, format })
   const values = layer.of(data, expressions)
   const model = await PdfModel.load(template)
-  const fonts = PdfFontSet.create(model, { layerFont, ...(standardFont && { standard: standardFont }), fieldFonts: bindingFonts(bindings) })
+  const fonts = PdfFontSet.create(model, {
+    layerFont,
+    ...(standardFont && { standard: standardFont }),
+    fieldFonts: bindingFonts(bindings),
+  })
   let droppedXfa = false
 
   if (layer.fills) {

@@ -13,112 +13,109 @@ import { createMemoryResolver } from '@asterdoc/resolvers/memory'
  * mutator, which is why there is no per-call resolver.
  */
 describe('a resolver bound at construction', () => {
-	const MINIMAL_PDF = Uint8Array.from(
-		Buffer.from(
-			'JVBERi0xLjUKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAzMDAgMzAwXSAvUmVzb3VyY2VzIDw8ID4+ID4+CmVuZG9iagp4cmVmCjAgNAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNCAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKMjAzCiUlRU9GCg==',
-			'base64',
-		),
-	)
+  const MINIMAL_PDF = Uint8Array.from(
+    Buffer.from(
+      'JVBERi0xLjUKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAzMDAgMzAwXSAvUmVzb3VyY2VzIDw8ID4+ID4+CmVuZG9iagp4cmVmCjAgNAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNCAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKMjAzCiUlRU9GCg==',
+      'base64',
+    ),
+  )
 
-	const definition = {
-		kind: 'form' as const,
-		name: 'bound-resolver-form',
-		version: '1.0.0',
-		title: 'Bound Resolver Form',
-		fields: {
-			name: { type: 'text' as const, label: 'Name' },
-		},
-		parties: {
-			signer: {
-				label: 'Signer',
-				partyType: 'person' as const,
-				signature: { required: true },
-			},
-		},
-		layers: {
-			markdown: {
-				kind: 'file' as const,
-				mimeType: 'text/markdown',
-				path: 'bound.md',
-			},
-			pdf: {
-				kind: 'file' as const,
-				mimeType: 'application/pdf',
-				path: 'bound.pdf',
-				signatures: {
-					'signer-signature': {
-						party: { role: 'signer' },
-						type: 'signature' as const,
-						placement: { page: 1, x: 50, y: 200, width: 120, height: 30 },
-					},
-				},
-			},
-		},
-		defaultLayer: 'markdown',
-	}
+  const definition = {
+    kind: 'form' as const,
+    name: 'bound-resolver-form',
+    version: '1.0.0',
+    title: 'Bound Resolver Form',
+    fields: {
+      name: { type: 'text' as const, label: 'Name' },
+    },
+    parties: {
+      signer: {
+        label: 'Signer',
+        partyType: 'person' as const,
+        signature: { required: true },
+      },
+    },
+    layers: {
+      markdown: {
+        kind: 'file' as const,
+        mimeType: 'text/markdown',
+        path: 'bound.md',
+      },
+      pdf: {
+        kind: 'file' as const,
+        mimeType: 'application/pdf',
+        path: 'bound.pdf',
+        signatures: {
+          'signer-signature': {
+            party: { role: 'signer' },
+            type: 'signature' as const,
+            placement: { page: 1, x: 50, y: 200, width: 120, height: 30 },
+          },
+        },
+      },
+    },
+    defaultLayer: 'markdown',
+  }
 
-	const resolver = createMemoryResolver({
-		contents: {
-			'bound.md': 'Name: {{fields.name}}',
-			'bound.pdf': MINIMAL_PDF,
-		},
-	})
+  const resolver = createMemoryResolver({
+    contents: {
+      'bound.md': 'Name: {{fields.name}}',
+      'bound.pdf': MINIMAL_PDF,
+    },
+  })
 
-	const filled = async () =>
-		(await a.form.load(definition, { resolver }))
-			.fill({
-				fields: { name: 'Ada' },
-				parties: { signer: { id: 'signer-0', name: 'Ada' } },
-			})
+  const filled = async () =>
+    (await a.form.load(definition, { resolver })).fill({
+      fields: { name: 'Ada' },
+      parties: { signer: { id: 'signer-0', name: 'Ada' } },
+    })
 
-	test('survives a mutator on the way to render', async () => {
-		const output = await (await filled())
-			.addSigner('ada', { person: { name: 'Ada' } })
-			.render({ layer: 'markdown' })
+  test('survives a mutator on the way to render', async () => {
+    const output = await (await filled()).addSigner('ada', { person: { name: 'Ada' } }).render({ layer: 'markdown' })
 
-		expect(output).toContain('Ada')
-	})
+    expect(output).toContain('Ada')
+  })
 
-	test('survives a mutator on the way to seal', async () => {
-		const sealed = await (await filled())
-			.addSigner('ada', { person: { name: 'Ada' } })
-			.addSignatory('signer', 'signer-0', { signerId: 'ada' })
-			.setTargetLayer('pdf')
-			.seal()
+  test('survives a mutator on the way to seal', async () => {
+    const sealed = await (await filled())
+      .addSigner('ada', { person: { name: 'Ada' } })
+      .addSignatory('signer', 'signer-0', { signerId: 'ada' })
+      .setTargetLayer('pdf')
+      .seal()
 
-		expect(sealed.canonicalPdfHash).toMatch(/^sha256:[a-f0-9]{64}$/)
-		expect(sealed.signatureMap).toHaveLength(1)
-	})
+    expect(sealed.canonicalPdfHash).toMatch(/^sha256:[a-f0-9]{64}$/)
+    expect(sealed.signatureMap).toHaveLength(1)
+  })
 
-	test('survives a clone, which cannot structurally copy a function', async () => {
-		const output = await (await filled()).clone().render({ layer: 'markdown' })
+  test('survives a clone, which cannot structurally copy a function', async () => {
+    const output = await (await filled()).clone().render({ layer: 'markdown' })
 
-		expect(output).toContain('Ada')
-	})
+    expect(output).toContain('Ada')
+  })
 
-	test('reaches the form instance render as well as the runtime one', async () => {
-		const output = await (await a.form.load(definition, { resolver }))
-			.render({ data: { fields: { name: 'Grace' } }, layer: 'markdown' })
+  test('reaches the form instance render as well as the runtime one', async () => {
+    const output = await (await a.form.load(definition, { resolver })).render({
+      data: { fields: { name: 'Grace' } },
+      layer: 'markdown',
+    })
 
-		expect(output).toContain('Grace')
-	})
+    expect(output).toContain('Grace')
+  })
 
-	test('is absent by name when the form was loaded without one', async () => {
-		await expect(form.load(definition)).rejects.toThrow(UnboundResolverError)
-		await expect(form.load(definition)).rejects.toThrow(
-			/no resolver is bound to this artifact/,
-		)
-	})
+  test('is absent by name when the form was loaded without one', async () => {
+    await expect(form.load(definition)).rejects.toThrow(UnboundResolverError)
+    await expect(form.load(definition)).rejects.toThrow(/no resolver is bound to this artifact/)
+  })
 
-	test('reaches a form loaded from an object', async () => {
-		const loaded = await load(definition as { kind: 'form' }, { resolver })
-		const output = await loaded
-			.fill({ fields: { name: 'Ada' }, parties: { signer: { id: 'signer-0', name: 'Ada' } } })
-			.addSigner('ada', { person: { name: 'Ada' } })
-			.render({ layer: 'markdown' })
+  test('reaches a form loaded from an object', async () => {
+    const loaded = await load(definition as { kind: 'form' }, { resolver })
+    const output = await loaded
+      .fill({ fields: { name: 'Ada' }, parties: { signer: { id: 'signer-0', name: 'Ada' } } })
+      .addSigner('ada', { person: { name: 'Ada' } })
+      .render({ layer: 'markdown' })
 
-		expect(output).toContain('Ada')
-	})
+    expect(output).toContain('Ada')
+  })
 })
 
 /**
@@ -128,30 +125,30 @@ describe('a resolver bound at construction', () => {
  * only parsed.
  */
 describe('the free layer primitive', () => {
-	const layers = {
-		markdown: { kind: 'file' as const, mimeType: 'text/markdown', path: 'free.md' },
-	}
+  const layers = {
+    markdown: { kind: 'file' as const, mimeType: 'text/markdown', path: 'free.md' },
+  }
 
-	test('reads the layer with the resolver its own options carry', async () => {
-		const output = await renderLayer(layers, 'markdown', {
-			resolver: { read: async () => new TextEncoder().encode('free bytes') },
-		})
+  test('reads the layer with the resolver its own options carry', async () => {
+    const output = await renderLayer(layers, 'markdown', {
+      resolver: { read: async () => new TextEncoder().encode('free bytes') },
+    })
 
-		expect(output).toBe('free bytes')
-	})
+    expect(output).toBe('free bytes')
+  })
 
-	test('names its own remedy when the options carry none', async () => {
-		const failure = await renderLayer(layers, 'markdown').then(
-			() => undefined,
-			(err: unknown) => err as UnboundResolverError,
-		)
+  test('names its own remedy when the options carry none', async () => {
+    const failure = await renderLayer(layers, 'markdown').then(
+      () => undefined,
+      (err: unknown) => err as UnboundResolverError,
+    )
 
-		expect(failure).toBeInstanceOf(UnboundResolverError)
-		expect(failure!.site).toBe('layers')
-		// Never the artifact remedy: nothing here was constructed.
-		expect(failure!.message).not.toContain('bound to this artifact')
-		expect(failure!.message).toContain('pass one in its options')
-	})
+    expect(failure).toBeInstanceOf(UnboundResolverError)
+    expect(failure!.site).toBe('layers')
+    // Never the artifact remedy: nothing here was constructed.
+    expect(failure!.message).not.toContain('bound to this artifact')
+    expect(failure!.message).toContain('pass one in its options')
+  })
 })
 
 /**
@@ -160,43 +157,43 @@ describe('the free layer primitive', () => {
  * path, where the kind is only known once the object has been read.
  */
 describe('a bundle offered a resolver', () => {
-	const resolver = { read: async (): Promise<Uint8Array> => new Uint8Array() }
+  const resolver = { read: async (): Promise<Uint8Array> => new Uint8Array() }
 
-	const bundleDefinition = {
-		kind: 'bundle' as const,
-		name: 'refusing-bundle',
-		version: '1.0.0',
-		title: 'Refusing bundle',
-		contents: [
-			{
-				type: 'inline' as const,
-				key: 'part',
-				artifact: { kind: 'document' as const, name: 'part', version: '1.0.0', title: 'Part' },
-			},
-		],
-	}
+  const bundleDefinition = {
+    kind: 'bundle' as const,
+    name: 'refusing-bundle',
+    version: '1.0.0',
+    title: 'Refusing bundle',
+    contents: [
+      {
+        type: 'inline' as const,
+        key: 'part',
+        artifact: { kind: 'document' as const, name: 'part', version: '1.0.0', title: 'Part' },
+      },
+    ],
+  }
 
-	test('refuses it by name', async () => {
-		await expect(load(bundleDefinition as unknown, { resolver })).rejects.toThrow(BundleResolverError)
-	})
+  test('refuses it by name', async () => {
+    await expect(load(bundleDefinition as unknown, { resolver })).rejects.toThrow(BundleResolverError)
+  })
 
-	test('loads without one', async () => {
-		expect((await load(bundleDefinition as unknown)).kind).toBe('bundle')
-	})
+  test('loads without one', async () => {
+    expect((await load(bundleDefinition as unknown)).kind).toBe('bundle')
+  })
 
-	// core-086: BundleResolverError extends LoadError, so safeLoad no longer
-	// re-wraps it and callers keep its specific type.
-	test('is itself a LoadError', async () => {
-		await expect(load('kind: bundle\nname: x', { resolver })).rejects.toThrow(LoadError)
-		await expect(load('kind: bundle\nname: x', { resolver })).rejects.toThrow(BundleResolverError)
-	})
+  // core-086: BundleResolverError extends LoadError, so safeLoad no longer
+  // re-wraps it and callers keep its specific type.
+  test('is itself a LoadError', async () => {
+    await expect(load('kind: bundle\nname: x', { resolver })).rejects.toThrow(LoadError)
+    await expect(load('kind: bundle\nname: x', { resolver })).rejects.toThrow(BundleResolverError)
+  })
 
-	test('safeLoad preserves the BundleResolverError type', async () => {
-		const result = await safeLoad('kind: bundle\nname: x', { resolver })
-		expect(result.success).toBe(false)
-		if (!result.success) {
-			expect(result.error).toBeInstanceOf(BundleResolverError)
-			expect(result.error.name).toBe('BundleResolverError')
-		}
-	})
+  test('safeLoad preserves the BundleResolverError type', async () => {
+    const result = await safeLoad('kind: bundle\nname: x', { resolver })
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error).toBeInstanceOf(BundleResolverError)
+      expect(result.error.name).toBe('BundleResolverError')
+    }
+  })
 })

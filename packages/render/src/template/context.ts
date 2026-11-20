@@ -57,9 +57,10 @@ export function requestExpressions(
   }
 }
 
-
 function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined
 }
 
 /** Roots for a direct render, read from raw data the way core lays out a render. */
@@ -71,8 +72,8 @@ export function templateRoots(raw: Record<string, unknown>, form?: Form): Record
   const fieldIds = nestedFields
     ? []
     : form?.fields
-    ? Object.keys(form.fields)
-    : Object.keys(raw).filter((key) => !RENDER_DATA_ROOTS.has(key) && !(key === 'items' && items))
+      ? Object.keys(form.fields)
+      : Object.keys(raw).filter((key) => !RENDER_DATA_ROOTS.has(key) && !(key === 'items' && items))
   for (const id of fieldIds) if (Object.prototype.hasOwnProperty.call(raw, id)) fields[id] = raw[id]
   const roots: Record<string, unknown> = { fields }
   const parties = record(raw.parties)
@@ -88,7 +89,10 @@ export function templateRoots(raw: Record<string, unknown>, form?: Form): Record
  * that configures functions on its renderer reaches templates rendered through
  * an artifact too.
  */
-function withConfiguredFunctions(context: EvaluationContext, expressions: TemplateExpressionOptions): EvaluationContext {
+function withConfiguredFunctions(
+  context: EvaluationContext,
+  expressions: TemplateExpressionOptions,
+): EvaluationContext {
   if (!expressions.functions && !expressions.signatures) return context
   const configured = buildRegistry(expressions.signatures ?? [])
   const signatures = new Map(configured.signatures)

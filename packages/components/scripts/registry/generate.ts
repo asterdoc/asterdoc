@@ -18,8 +18,8 @@
  * files this avoids.
  */
 
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 
 import {
   IMPLICIT_DEPENDENCIES,
@@ -30,11 +30,11 @@ import {
   type RegistryItemType,
   type RegistryManifestFile,
   type RegistryManifestItem,
-} from "./manifest";
+} from './manifest'
 
 /** A registry that cannot be generated correctly is not generated at all. */
 export class RegistryGenerationError extends Error {
-  override name = "RegistryGenerationError";
+  override name = 'RegistryGenerationError'
 }
 
 /**
@@ -48,70 +48,70 @@ export class RegistryGenerationError extends Error {
  */
 interface Binding {
   /** The name the exporting module publishes. */
-  imported: string;
+  imported: string
   /** The name this module binds it to. Equal to `imported` without an alias. */
-  local: string;
-  typeOnly: boolean;
+  local: string
+  typeOnly: boolean
 }
 
 /** One `import`/`export ... from` statement, and where it sits in the source. */
 interface ModuleStatement {
-  kind: "import" | "export";
-  start: number;
-  end: number;
+  kind: 'import' | 'export'
+  start: number
+  end: number
   /** The clause as written, between the keyword and `from`. Empty for a side effect. */
-  clause: string;
+  clause: string
   /** Named bindings, which are the ones the substrate check and the merge act on. */
-  bindings: Binding[];
+  bindings: Binding[]
   /**
    * True when the clause is only named bindings. A default, a namespace or a
    * side effect is re-emitted as written, because there is nothing to merge it
    * with and nothing about it to reorder.
    */
-  mergeable: boolean;
-  specifier: string;
+  mergeable: boolean
+  specifier: string
 }
 
 /** A file inside an emitted item. */
 export interface RegistryItemFile {
-  path: string;
-  type: RegistryFileType;
-  target: string;
-  content: string;
+  path: string
+  type: RegistryFileType
+  target: string
+  content: string
 }
 
 /** One emitted `registry-item` document. */
 export interface RegistryItem {
-  $schema: string;
-  name: string;
-  type: RegistryItemType;
-  title: string;
-  description: string;
-  dependencies: string[];
-  registryDependencies: string[];
-  files: RegistryItemFile[];
+  $schema: string
+  name: string
+  type: RegistryItemType
+  title: string
+  description: string
+  dependencies: string[]
+  registryDependencies: string[]
+  files: RegistryItemFile[]
 }
 
 /** The emitted registry index. */
 export interface RegistryIndex {
-  $schema: string;
-  name: string;
-  homepage: string;
+  $schema: string
+  name: string
+  homepage: string
   items: {
-    name: string;
-    type: RegistryItemType;
-    title: string;
-    description: string;
-    dependencies: string[];
-    registryDependencies: string[];
-    files: { path: string; type: RegistryFileType; target: string }[];
-  }[];
+    name: string
+    type: RegistryItemType
+    title: string
+    description: string
+    dependencies: string[]
+    registryDependencies: string[]
+    files: { path: string; type: RegistryFileType; target: string }[]
+  }[]
 }
 
 /** Everything a build emits. */
 export interface GeneratedRegistry {
-  index: RegistryIndex;
-  items: RegistryItem[];
+  index: RegistryIndex
+  items: RegistryItem[]
 }
 
 /**
@@ -122,26 +122,26 @@ export interface GeneratedRegistry {
  * re-export would match as a single clause reaching the re-export's own `from`,
  * and the statement would be found at the wrong place.
  */
-const MODULE_STATEMENT = /^(import|export)\s+([^;"]*?)\s+from\s*"([^"]+)";$/gm;
+const MODULE_STATEMENT = /^(import|export)\s+([^;"]*?)\s+from\s*"([^"]+)";$/gm
 
 /** A side effect: `import "./styles.css";`. No clause, nothing bound. */
-const SIDE_EFFECT_IMPORT = /^import\s+"([^"]+)";$/gm;
+const SIDE_EFFECT_IMPORT = /^import\s+"([^"]+)";$/gm
 
-const IMPORT_STATEMENT = /^import\s+(?:[^;"]*?\s+from\s*)?"[^"]+";$/gm;
+const IMPORT_STATEMENT = /^import\s+(?:[^;"]*?\s+from\s*)?"[^"]+";$/gm
 
-const ANY_MODULE_STATEMENT = /^(?:import\b|export\s+(?:type\s+)?[{*][^;"]*?from\b)/gm;
+const ANY_MODULE_STATEMENT = /^(?:import\b|export\s+(?:type\s+)?[{*][^;"]*?from\b)/gm
 
 /** A clause that is only named bindings: `{ a, type B }`, optionally `type`-wide. */
-const NAMED_CLAUSE = /^(type\s+)?\{([\s\S]*)\}$/;
+const NAMED_CLAUSE = /^(type\s+)?\{([\s\S]*)\}$/
 
 /** A default beside named bindings: `Thing, { a }`. */
-const DEFAULT_AND_NAMED = /^([A-Za-z_$][\w$]*)\s*,\s*\{([\s\S]*)\}$/;
+const DEFAULT_AND_NAMED = /^([A-Za-z_$][\w$]*)\s*,\s*\{([\s\S]*)\}$/
 
 /** Widest line the emitted imports are allowed to reach before they wrap. */
-const PRINT_WIDTH = 100;
+const PRINT_WIDTH = 100
 
 /** A file's own explanation, sitting above its first import. */
-const LEADING_BLOCK_COMMENT = /^\s*(\/\*\*[\s\S]*?\*\/)\n+/;
+const LEADING_BLOCK_COMMENT = /^\s*(\/\*\*[\s\S]*?\*\/)\n+/
 
 /**
  * Moves a file's module comment below its imports.
@@ -156,37 +156,37 @@ const LEADING_BLOCK_COMMENT = /^\s*(\/\*\*[\s\S]*?\*\/)\n+/;
  * survives the install.
  */
 function relocateModuleComment(source: string): string {
-  const header = LEADING_BLOCK_COMMENT.exec(source);
-  if (!header?.[1]) return source;
+  const header = LEADING_BLOCK_COMMENT.exec(source)
+  if (!header?.[1]) return source
 
-  const rest = source.slice(header[0].length);
-  let lastImportEnd = -1;
+  const rest = source.slice(header[0].length)
+  let lastImportEnd = -1
   for (const match of rest.matchAll(IMPORT_STATEMENT)) {
-    lastImportEnd = match.index + match[0].length;
+    lastImportEnd = match.index + match[0].length
   }
   // Nothing to sit below, so nothing is moved. Such a file would lose its
   // comment on install; no component in the manifest is one.
-  if (lastImportEnd === -1) return source;
+  if (lastImportEnd === -1) return source
 
-  return `${rest.slice(0, lastImportEnd)}\n\n${header[1]}\n\n${rest.slice(lastImportEnd).replace(/^\n+/, "")}`;
+  return `${rest.slice(0, lastImportEnd)}\n\n${header[1]}\n\n${rest.slice(lastImportEnd).replace(/^\n+/, '')}`
 }
 
 /** Splits an import or export clause body into its bindings. */
 function parseBindings(body: string, clauseIsTypeOnly: boolean): Binding[] {
   return body
-    .split(",")
+    .split(',')
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .map((part) => {
-      const typeOnly = clauseIsTypeOnly || part.startsWith("type ");
-      const withoutType = typeOnly && part.startsWith("type ") ? part.slice(5).trim() : part;
+      const typeOnly = clauseIsTypeOnly || part.startsWith('type ')
+      const withoutType = typeOnly && part.startsWith('type ') ? part.slice(5).trim() : part
       // `A as B` reads A from the module and binds B here.
-      const alias = withoutType.split(/\s+as\s+/);
-      const imported = (alias[0] ?? "").trim();
-      const local = (alias.length > 1 ? alias[1] ?? "" : alias[0] ?? "").trim();
-      return { imported, local, typeOnly };
+      const alias = withoutType.split(/\s+as\s+/)
+      const imported = (alias[0] ?? '').trim()
+      const local = (alias.length > 1 ? (alias[1] ?? '') : (alias[0] ?? '')).trim()
+      return { imported, local, typeOnly }
     })
-    .filter((binding) => binding.imported.length > 0 && binding.local.length > 0);
+    .filter((binding) => binding.imported.length > 0 && binding.local.length > 0)
 }
 
 /**
@@ -197,54 +197,54 @@ function parseBindings(body: string, clauseIsTypeOnly: boolean): Binding[] {
  * it were emitted untouched.
  */
 function parseModuleStatements(source: string, describe: string): ModuleStatement[] {
-  const statements: ModuleStatement[] = [];
+  const statements: ModuleStatement[] = []
 
   for (const match of source.matchAll(MODULE_STATEMENT)) {
-    const clause = (match[2] ?? "").trim();
-    const named = NAMED_CLAUSE.exec(clause);
-    const defaultAndNamed = named ? null : DEFAULT_AND_NAMED.exec(clause);
+    const clause = (match[2] ?? '').trim()
+    const named = NAMED_CLAUSE.exec(clause)
+    const defaultAndNamed = named ? null : DEFAULT_AND_NAMED.exec(clause)
 
     statements.push({
-      kind: match[1] === "export" ? "export" : "import",
+      kind: match[1] === 'export' ? 'export' : 'import',
       start: match.index,
       end: match.index + match[0].length,
       clause,
       bindings: named
-        ? parseBindings(named[2] ?? "", named[1] !== undefined)
+        ? parseBindings(named[2] ?? '', named[1] !== undefined)
         : defaultAndNamed
-          ? parseBindings(defaultAndNamed[2] ?? "", false)
+          ? parseBindings(defaultAndNamed[2] ?? '', false)
           : [],
       mergeable: named !== null,
-      specifier: match[3] ?? "",
-    });
+      specifier: match[3] ?? '',
+    })
   }
 
   for (const match of source.matchAll(SIDE_EFFECT_IMPORT)) {
     statements.push({
-      kind: "import",
+      kind: 'import',
       start: match.index,
       end: match.index + match[0].length,
-      clause: "",
+      clause: '',
       bindings: [],
       mergeable: false,
-      specifier: match[1] ?? "",
-    });
+      specifier: match[1] ?? '',
+    })
   }
 
-  statements.sort((a, b) => a.start - b.start);
+  statements.sort((a, b) => a.start - b.start)
 
   // A statement the scanner cannot read would be emitted untouched, which is
   // the exact failure this generator exists to prevent. Name it instead.
   for (const match of source.matchAll(ANY_MODULE_STATEMENT)) {
     if (!statements.some((statement) => statement.start === match.index)) {
-      const line = source.slice(0, match.index).split("\n").length;
+      const line = source.slice(0, match.index).split('\n').length
       throw new RegistryGenerationError(
-        `${describe}:${line} names a module in a form the registry generator cannot rewrite.`
-      );
+        `${describe}:${line} names a module in a form the registry generator cannot rewrite.`,
+      )
     }
   }
 
-  return statements;
+  return statements
 }
 
 /**
@@ -252,48 +252,44 @@ function parseModuleStatements(source: string, describe: string): ModuleStatemen
  * written, against its new specifier.
  */
 function printAsWritten(statement: ModuleStatement, specifier: string): string {
-  if (statement.clause.length === 0) return `import "${specifier}";`;
-  return `${statement.kind} ${statement.clause} from "${specifier}";`;
+  if (statement.clause.length === 0) return `import "${specifier}";`
+  return `${statement.kind} ${statement.clause} from "${specifier}";`
 }
 
 /** Renders one named `import`/`export ... from` clause in the package's own style. */
-function printStatement(
-  kind: ModuleStatement["kind"],
-  specifier: string,
-  bindings: Binding[]
-): string {
-  const values = bindings.filter((binding) => !binding.typeOnly);
-  const types = bindings.filter((binding) => binding.typeOnly);
+function printStatement(kind: ModuleStatement['kind'], specifier: string, bindings: Binding[]): string {
+  const values = bindings.filter((binding) => !binding.typeOnly)
+  const types = bindings.filter((binding) => binding.typeOnly)
   const byName = (a: Binding, b: Binding) =>
     a.imported.toLowerCase() < b.imported.toLowerCase()
       ? -1
       : a.imported.toLowerCase() > b.imported.toLowerCase()
         ? 1
-        : 0;
+        : 0
   /** `a`, or `a as b` when the file binds it under another name. */
   const write = (binding: Binding) =>
-    binding.imported === binding.local ? binding.imported : `${binding.imported} as ${binding.local}`;
+    binding.imported === binding.local ? binding.imported : `${binding.imported} as ${binding.local}`
 
   // A clause that is entirely types keeps the `import type` form it was
   // written in; a mixed one marks each type binding.
   if (values.length === 0) {
-    const names = [...types].sort(byName).map(write);
-    const line = `${kind} type { ${names.join(", ")} } from "${specifier}";`;
-    if (line.length <= PRINT_WIDTH) return line;
-    return `${kind} type {\n  ${names.join(",\n  ")},\n} from "${specifier}";`;
+    const names = [...types].sort(byName).map(write)
+    const line = `${kind} type { ${names.join(', ')} } from "${specifier}";`
+    if (line.length <= PRINT_WIDTH) return line
+    return `${kind} type {\n  ${names.join(',\n  ')},\n} from "${specifier}";`
   }
 
   const parts = [
     ...[...values].sort(byName).map(write),
     ...[...types].sort(byName).map((binding) => `type ${write(binding)}`),
-  ];
-  const line = `${kind} { ${parts.join(", ")} } from "${specifier}";`;
-  if (line.length <= PRINT_WIDTH) return line;
-  return `${kind} {\n  ${parts.join(",\n  ")},\n} from "${specifier}";`;
+  ]
+  const line = `${kind} { ${parts.join(', ')} } from "${specifier}";`
+  if (line.length <= PRINT_WIDTH) return line
+  return `${kind} {\n  ${parts.join(',\n  ')},\n} from "${specifier}";`
 }
 
 /** Extensions TypeScript resolves without them being written. */
-const IMPLICIT_EXTENSION = /\.(?:tsx?|jsx?)$/;
+const IMPLICIT_EXTENSION = /\.(?:tsx?|jsx?)$/
 
 /**
  * How a path is named in an import.
@@ -303,11 +299,11 @@ const IMPLICIT_EXTENSION = /\.(?:tsx?|jsx?)$/;
  * extension, because that is how it is written too.
  */
 export function moduleId(relPath: string): string {
-  return relPath.replace(IMPLICIT_EXTENSION, "");
+  return relPath.replace(IMPLICIT_EXTENSION, '')
 }
 
 /** How wide a line of the emitted base64 is allowed to be. */
-const BASE64_LINE = 96;
+const BASE64_LINE = 96
 
 /**
  * A TypeScript module carrying one file's bytes.
@@ -321,10 +317,10 @@ const BASE64_LINE = 96;
  * read its own annex.
  */
 export function bytesModule(bytes: Uint8Array, describe: string, binding: string): string {
-  const encoded = Buffer.from(bytes).toString("base64");
-  const lines: string[] = [];
+  const encoded = Buffer.from(bytes).toString('base64')
+  const lines: string[] = []
   for (let at = 0; at < encoded.length; at += BASE64_LINE) {
-    lines.push(`  "${encoded.slice(at, at + BASE64_LINE)}",`);
+    lines.push(`  "${encoded.slice(at, at + BASE64_LINE)}",`)
   }
 
   return `/**
@@ -337,7 +333,7 @@ export function bytesModule(bytes: Uint8Array, describe: string, binding: string
 
 /** The bytes, base64 encoded, wrapped so a diff of them is readable. */
 const ENCODED = [
-${lines.join("\n")}
+${lines.join('\n')}
 ].join("");
 
 /** ${describe} */
@@ -350,17 +346,17 @@ function decode(encoded: string): Uint8Array {
   for (let at = 0; at < binary.length; at += 1) bytes[at] = binary.charCodeAt(at);
   return bytes;
 }
-`;
+`
 }
 
 /** The module a relative specifier names, relative to `src/`. */
 function resolveRelative(fromModule: string, specifier: string): string {
-  return path.posix.normalize(path.posix.join(path.posix.dirname(fromModule), specifier));
+  return path.posix.normalize(path.posix.join(path.posix.dirname(fromModule), specifier))
 }
 
 /** How an installed file is named by a sibling item that imports it. */
 function installSpecifier(target: string): string {
-  return `@/${moduleId(target)}`;
+  return `@/${moduleId(target)}`
 }
 
 /**
@@ -374,23 +370,23 @@ function installSpecifier(target: string): string {
  * places, this returns exactly what was written.
  */
 function siblingSpecifier(fromTarget: string, toTarget: string): string {
-  const relative = path.posix.relative(path.posix.dirname(fromTarget), moduleId(toTarget));
-  return relative.startsWith(".") ? relative : `./${relative}`;
+  const relative = path.posix.relative(path.posix.dirname(fromTarget), moduleId(toTarget))
+  return relative.startsWith('.') ? relative : `./${relative}`
 }
 
 /** The npm package a bare specifier belongs to. `react/jsx-runtime` is `react`. */
 export function packageOf(specifier: string): string {
-  const parts = specifier.split("/");
-  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? specifier);
+  const parts = specifier.split('/')
+  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier)
 }
 
 interface RewriteContext {
   /** Module id (see `moduleId`) to the item and file that carry it. */
-  moduleOwner: Map<string, { item: RegistryManifestItem; file: RegistryManifestFile }>;
+  moduleOwner: Map<string, { item: RegistryManifestItem; file: RegistryManifestFile }>
   /** Bare specifiers the file reached for, collected as they are seen. */
-  bare: Set<string>;
+  bare: Set<string>
   /** Registry items reached through relative imports. */
-  registry: Set<string>;
+  registry: Set<string>
 }
 
 /**
@@ -401,94 +397,88 @@ export function rewriteImports(
   source: string,
   file: RegistryManifestFile,
   item: RegistryManifestItem,
-  context: RewriteContext
+  context: RewriteContext,
 ): string {
-  const describe = `src/${file.path}`;
-  const module = moduleId(file.path);
-  const statements = parseModuleStatements(source, describe);
+  const describe = `src/${file.path}`
+  const module = moduleId(file.path)
+  const statements = parseModuleStatements(source, describe)
 
   const rewritten = statements.map((statement) => {
     // `react`, `@asterdoc/core`: the consumer resolves these itself, so they are
     // recorded and reconciled against the item's declared dependencies.
-    if (!statement.specifier.startsWith(".")) {
-      context.bare.add(packageOf(statement.specifier));
-      return statement;
+    if (!statement.specifier.startsWith('.')) {
+      context.bare.add(packageOf(statement.specifier))
+      return statement
     }
 
-    const target = resolveRelative(module, statement.specifier);
-    const owner = context.moduleOwner.get(target);
+    const target = resolveRelative(module, statement.specifier)
+    const owner = context.moduleOwner.get(target)
 
     if (owner && owner.item.name !== item.name) {
       if (!item.registryDependencies.includes(owner.item.name)) {
         throw new RegistryGenerationError(
           `${describe} names "${statement.specifier}", which item "${owner.item.name}" carries, ` +
-            `but item "${item.name}" does not list "${owner.item.name}" in registryDependencies.`
-        );
+            `but item "${item.name}" does not list "${owner.item.name}" in registryDependencies.`,
+        )
       }
-      context.registry.add(owner.item.name);
-      return { ...statement, specifier: installSpecifier(owner.file.target) };
+      context.registry.add(owner.item.name)
+      return { ...statement, specifier: installSpecifier(owner.file.target) }
     }
 
     // A module the same item carries is named by where the two land, which for
     // a component is the path it was already written with.
     if (owner && owner.item.name === item.name) {
-      return { ...statement, specifier: siblingSpecifier(file.target, owner.file.target) };
+      return { ...statement, specifier: siblingSpecifier(file.target, owner.file.target) }
     }
 
-    throw new RegistryGenerationError(
-      `${describe} names "${statement.specifier}", which no registry item carries.`
-    );
-  });
+    throw new RegistryGenerationError(`${describe} names "${statement.specifier}", which no registry item carries.`)
+  })
 
   // Two authoring imports can collapse onto one specifier — `../lib/format`
   // and `./document-context` both become `@asterdoc/react` — so the bindings are
   // merged into the first statement's place and the later ones are dropped.
   // An import and a re-export of the same module stay two statements: they are
   // not the same statement, whatever they name.
-  const key = (statement: ModuleStatement) => `${statement.kind} ${statement.specifier}`;
-  const merged = new Map<string, Binding[]>();
+  const key = (statement: ModuleStatement) => `${statement.kind} ${statement.specifier}`
+  const merged = new Map<string, Binding[]>()
   for (const statement of rewritten) {
-    if (!statement.mergeable) continue;
-    const bindings = merged.get(key(statement)) ?? [];
+    if (!statement.mergeable) continue
+    const bindings = merged.get(key(statement)) ?? []
     for (const binding of statement.bindings) {
       const existing = bindings.find(
-        (candidate) => candidate.imported === binding.imported && candidate.local === binding.local
-      );
-      if (existing) existing.typeOnly = existing.typeOnly && binding.typeOnly;
-      else bindings.push({ ...binding });
+        (candidate) => candidate.imported === binding.imported && candidate.local === binding.local,
+      )
+      if (existing) existing.typeOnly = existing.typeOnly && binding.typeOnly
+      else bindings.push({ ...binding })
     }
-    merged.set(key(statement), bindings);
+    merged.set(key(statement), bindings)
   }
 
-  const seen = new Set<string>();
-  let output = "";
-  let cursor = 0;
+  const seen = new Set<string>()
+  let output = ''
+  let cursor = 0
   for (const [index, statement] of rewritten.entries()) {
-    const original = statements[index];
-    if (!original) continue;
-    output += source.slice(cursor, original.start);
+    const original = statements[index]
+    if (!original) continue
+    output += source.slice(cursor, original.start)
 
     if (!statement.mergeable) {
-      output += printAsWritten(statement, statement.specifier);
-      cursor = original.end;
-      continue;
+      output += printAsWritten(statement, statement.specifier)
+      cursor = original.end
+      continue
     }
 
     if (seen.has(key(statement))) {
       // Drop the duplicate and the newline that followed it.
-      cursor = original.end + (source[original.end] === "\n" ? 1 : 0);
-      continue;
+      cursor = original.end + (source[original.end] === '\n' ? 1 : 0)
+      continue
     }
-    seen.add(key(statement));
-    output += printStatement(
-      statement.kind,
-      statement.specifier,
-      merged.get(key(statement)) ?? []
-    );
-    cursor = original.end;
+    seen.add(key(statement))
+    output += printStatement(statement.kind, statement.specifier, merged.get(key(statement)) ?? [])
+    cursor = original.end
   }
-  output += source.slice(cursor);
-  return relocateModuleComment(output);
+  output += source.slice(cursor)
+  return relocateModuleComment(output)
 }
 
 /**
@@ -498,49 +488,45 @@ export function rewriteImports(
  * third-party package at whatever range it needs.
  */
 function versioned(dependency: string, version: string): string {
-  if (!dependency.startsWith("@asterdoc/")) return dependency;
+  if (!dependency.startsWith('@asterdoc/')) return dependency
   // An entry that already carries a range means it, so it is not overridden.
-  return dependency.includes("@", 1) ? dependency : `${dependency}@^${version}`;
+  return dependency.includes('@', 1) ? dependency : `${dependency}@^${version}`
 }
 
 /** Builds the whole registry from the manifest and the package sources. */
 export function generateRegistry(options: {
-  srcDir: string;
-  items: readonly RegistryManifestItem[];
+  srcDir: string
+  items: readonly RegistryManifestItem[]
   /**
    * This package's version. Every `@asterdoc/*` dependency an item declares is
    * emitted at `^` this, because the packages move in lockstep and an installed
    * component is written against one of them: a bare name would hand a consumer
    * whatever `latest` happens to be the day they install.
    */
-  version: string;
+  version: string
   /** Reads one source file, relative to `src/`. Defaults to the file system. */
-  readSource?: (relPath: string) => string;
+  readSource?: (relPath: string) => string
   /** Reads one binary file, relative to `src/`. Defaults to the file system. */
-  readBinary?: (relPath: string) => Uint8Array;
+  readBinary?: (relPath: string) => Uint8Array
 }): GeneratedRegistry {
-  const { srcDir, items, version } = options;
-  const readSource =
-    options.readSource ?? ((relPath: string) => readFileSync(path.join(srcDir, relPath), "utf8"));
-  const readBinary =
-    options.readBinary ?? ((relPath: string) => readFileSync(path.join(srcDir, relPath)));
+  const { srcDir, items, version } = options
+  const readSource = options.readSource ?? ((relPath: string) => readFileSync(path.join(srcDir, relPath), 'utf8'))
+  const readBinary = options.readBinary ?? ((relPath: string) => readFileSync(path.join(srcDir, relPath)))
 
-  const names = new Set<string>();
-  const moduleOwner: RewriteContext["moduleOwner"] = new Map();
+  const names = new Set<string>()
+  const moduleOwner: RewriteContext['moduleOwner'] = new Map()
   for (const item of items) {
     if (names.has(item.name)) {
-      throw new RegistryGenerationError(`Two registry items are named "${item.name}".`);
+      throw new RegistryGenerationError(`Two registry items are named "${item.name}".`)
     }
-    names.add(item.name);
+    names.add(item.name)
     for (const file of item.files) {
-      const module = moduleId(file.path);
-      const owner = moduleOwner.get(module);
+      const module = moduleId(file.path)
+      const owner = moduleOwner.get(module)
       if (owner) {
-        throw new RegistryGenerationError(
-          `Items "${owner.item.name}" and "${item.name}" both carry src/${file.path}.`
-        );
+        throw new RegistryGenerationError(`Items "${owner.item.name}" and "${item.name}" both carry src/${file.path}.`)
       }
-      moduleOwner.set(module, { item, file });
+      moduleOwner.set(module, { item, file })
     }
   }
 
@@ -548,8 +534,8 @@ export function generateRegistry(options: {
     for (const dependency of item.registryDependencies) {
       if (!names.has(dependency)) {
         throw new RegistryGenerationError(
-          `Item "${item.name}" depends on "${dependency}", which this registry does not ship.`
-        );
+          `Item "${item.name}" depends on "${dependency}", which this registry does not ship.`,
+        )
       }
     }
   }
@@ -564,84 +550,75 @@ export function generateRegistry(options: {
   // here, because installing is the only other place it shows.
   for (const item of items) {
     for (const file of item.files) {
-      const base = path.posix.basename(moduleId(file.target));
-      if (!names.has(base)) continue;
-      if (path.posix.dirname(file.target) === INSTALL_DIR) continue;
+      const base = path.posix.basename(moduleId(file.target))
+      if (!names.has(base)) continue
+      if (path.posix.dirname(file.target) === INSTALL_DIR) continue
       throw new RegistryGenerationError(
         `Item "${item.name}" installs src/${file.path} as "${file.target}", which is named for ` +
           `registry item "${base}" but does not land in ${INSTALL_DIR}/. The shadcn CLI would ` +
-          `rewrite every import of it to "@/${INSTALL_DIR}/${base}". Install it under another name.`
-      );
+          `rewrite every import of it to "@/${INSTALL_DIR}/${base}". Install it under another name.`,
+      )
     }
   }
 
   const built = items.map((item): RegistryItem => {
     // Collected per item rather than per file: what the item declares has to
     // cover everything it ships, whichever of its files reached for it.
-    const bare = new Set<string>();
-    const registry = new Set<string>();
-    const context: RewriteContext = { moduleOwner, bare, registry };
+    const bare = new Set<string>()
+    const registry = new Set<string>()
+    const context: RewriteContext = { moduleOwner, bare, registry }
 
     const files = item.files.map((file): RegistryItemFile => {
       // A module carrying a binary file is generated from those bytes, not read
       // from `src/`: the copy in `src/` is an output of the same function.
       const content = file.bytesFrom
-        ? bytesModule(
-            readBinary(file.bytesFrom.path),
-            file.bytesFrom.describe,
-            file.bytesFrom.binding
-          )
+        ? bytesModule(readBinary(file.bytesFrom.path), file.bytesFrom.describe, file.bytesFrom.binding)
         : IMPLICIT_EXTENSION.test(file.path)
           ? rewriteImports(readSource(file.path), file, item, context)
           : // Only code is rewritten. Anything else travelling with a block
             // names no module and is shipped exactly as it is authored.
-            readSource(file.path);
+            readSource(file.path)
 
-      return { path: file.target, type: file.type, target: file.target, content };
-    });
+      return { path: file.target, type: file.type, target: file.target, content }
+    })
 
-    const dependencies = item.dependencies.map((dependency) => versioned(dependency, version));
-    const declared = new Set([
-      ...item.dependencies.map(packageOf),
-      ...IMPLICIT_DEPENDENCIES,
-    ]);
-    const undeclared = [...bare].filter((name) => !declared.has(name)).sort();
+    const dependencies = item.dependencies.map((dependency) => versioned(dependency, version))
+    const declared = new Set([...item.dependencies.map(packageOf), ...IMPLICIT_DEPENDENCIES])
+    const undeclared = [...bare].filter((name) => !declared.has(name)).sort()
     if (undeclared.length > 0) {
       throw new RegistryGenerationError(
-        `Item "${item.name}" imports ${undeclared.map((name) => `\`${name}\``).join(", ")} ` +
-          `but does not list ${undeclared.length === 1 ? "it" : "them"} in dependencies. ` +
-          `A consumer installing this item would get a file importing a package they do not have.`
-      );
+        `Item "${item.name}" imports ${undeclared.map((name) => `\`${name}\``).join(', ')} ` +
+          `but does not list ${undeclared.length === 1 ? 'it' : 'them'} in dependencies. ` +
+          `A consumer installing this item would get a file importing a package they do not have.`,
+      )
     }
-    const unused = item.dependencies.map(packageOf).filter((name) => !bare.has(name));
+    const unused = item.dependencies.map(packageOf).filter((name) => !bare.has(name))
     if (unused.length > 0) {
       throw new RegistryGenerationError(
-        `Item "${item.name}" lists ${unused.map((name) => `\`${name}\``).join(", ")} in dependencies but no file imports ${unused.length === 1 ? "it" : "them"}.`
-      );
+        `Item "${item.name}" lists ${unused.map((name) => `\`${name}\``).join(', ')} in dependencies but no file imports ${unused.length === 1 ? 'it' : 'them'}.`,
+      )
     }
-    const unusedRegistry = item.registryDependencies.filter((name) => !registry.has(name));
+    const unusedRegistry = item.registryDependencies.filter((name) => !registry.has(name))
     if (unusedRegistry.length > 0) {
       throw new RegistryGenerationError(
-        `Item "${item.name}" lists ${unusedRegistry.map((name) => `"${name}"`).join(", ")} in registryDependencies but no file imports ${unusedRegistry.length === 1 ? "it" : "them"}.`
-      );
+        `Item "${item.name}" lists ${unusedRegistry.map((name) => `"${name}"`).join(', ')} in registryDependencies but no file imports ${unusedRegistry.length === 1 ? 'it' : 'them'}.`,
+      )
     }
 
     return {
-      $schema: "https://ui.shadcn.com/schema/registry-item.json",
+      $schema: 'https://ui.shadcn.com/schema/registry-item.json',
       name: item.name,
       type: item.type,
       title: item.title,
       description: item.description,
       dependencies,
-      registryDependencies: item.registryDependencies.map(
-        (dependency) => `${REGISTRY_NAMESPACE}/${dependency}`
-      ),
+      registryDependencies: item.registryDependencies.map((dependency) => `${REGISTRY_NAMESPACE}/${dependency}`),
       files,
-    };
-  });
+    }
+  })
 
   const index: RegistryIndex = {
-    $schema: "https://ui.shadcn.com/schema/registry.json",
+    $schema: 'https://ui.shadcn.com/schema/registry.json',
     name: REGISTRY_NAMESPACE.slice(1),
     homepage: REGISTRY_HOMEPAGE,
     items: items.map((item, position) => ({
@@ -659,7 +636,7 @@ export function generateRegistry(options: {
         target: file.target,
       })),
     })),
-  };
+  }
 
-  return { index, items: built };
+  return { index, items: built }
 }

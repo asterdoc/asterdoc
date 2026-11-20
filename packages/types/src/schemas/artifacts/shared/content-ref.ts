@@ -7,9 +7,9 @@
  */
 export interface InlineContentRef {
   /** Discriminator for inline content. */
-  kind: "inline";
+  kind: 'inline'
   /** Inline text content. */
-  text: string;
+  text: string
 }
 
 /**
@@ -17,21 +17,21 @@ export interface InlineContentRef {
  */
 export interface FileContentRef {
   /** Discriminator for file content. */
-  kind: "file";
+  kind: 'file'
   /** Path to the content file. */
-  path: string;
+  path: string
   /** MIME type of the file content. */
-  mimeType: string;
+  mimeType: string
   /** Optional human-readable title. */
-  title?: string;
+  title?: string
   /** Optional description of the content. */
-  description?: string;
+  description?: string
   /** Optional SHA-256 checksum for integrity verification. */
-  checksum?: string;
+  checksum?: string
 }
 
 /**
  * Content reference — inline text or external file.
  * Used for instructions and agent instructions on artifacts.
  */
-export type ContentRef = InlineContentRef | FileContentRef;
+export type ContentRef = InlineContentRef | FileContentRef

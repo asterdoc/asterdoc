@@ -190,9 +190,7 @@ describe('Document', () => {
     describe('fluent builder API', () => {
       describe('success cases', () => {
         test('builds valid document with only name (minimal)', () => {
-          const result = document()
-            .name('privacy-policy')
-            .build()
+          const result = document().name('privacy-policy').build()
           expect(result.kind).toBe('document')
           expect(result.name).toBe('privacy-policy')
           expect(result.version).toBeUndefined()
@@ -200,10 +198,7 @@ describe('Document', () => {
         })
 
         test('builds valid document with name and version', () => {
-          const result = document()
-            .name('terms-doc')
-            .version('1.0.0')
-            .build()
+          const result = document().name('terms-doc').version('1.0.0').build()
           expect(result.kind).toBe('document')
           expect(result.name).toBe('terms-doc')
           expect(result.version).toBe('1.0.0')
@@ -211,11 +206,7 @@ describe('Document', () => {
         })
 
         test('builds valid document with name, version, and title', () => {
-          const result = document()
-            .name('privacy-policy')
-            .version('1.0.0')
-            .title('Privacy Policy')
-            .build()
+          const result = document().name('privacy-policy').version('1.0.0').title('Privacy Policy').build()
           expect(result.kind).toBe('document')
           expect(result.name).toBe('privacy-policy')
           expect(result.version).toBe('1.0.0')
@@ -275,12 +266,7 @@ describe('Document', () => {
         })
 
         test('builds document with code', () => {
-          const result = document()
-            .name('policy')
-            .version('1.0.0')
-            .title('Policy')
-            .code('DOC-001')
-            .build()
+          const result = document().name('policy').version('1.0.0').title('Policy').code('DOC-001').build()
           expect(result.code).toBe('DOC-001')
         })
 
@@ -331,33 +317,15 @@ describe('Document', () => {
 
       describe('validation failures on build()', () => {
         test('throws error when name is empty string', () => {
-          expect(() =>
-            document()
-              .name('')
-              .version('1.0.0')
-              .title('Test')
-              .build()
-          ).toThrow()
+          expect(() => document().name('').version('1.0.0').title('Test').build()).toThrow()
         })
 
         test('throws error when title is empty string', () => {
-          expect(() =>
-            document()
-              .name('test')
-              .version('1.0.0')
-              .title('')
-              .build()
-          ).toThrow()
+          expect(() => document().name('test').version('1.0.0').title('').build()).toThrow()
         })
 
         test('throws error when name has invalid pattern', () => {
-          expect(() =>
-            document()
-              .name('-invalid')
-              .version('1.0.0')
-              .title('Test')
-              .build()
-          ).toThrow()
+          expect(() => document().name('-invalid').version('1.0.0').title('Test').build()).toThrow()
         })
       })
 

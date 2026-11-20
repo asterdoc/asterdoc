@@ -45,28 +45,33 @@ describe('CLI apply command', () => {
 
     it('should apply a valid unified diff patch', async () => {
       // Create original file
-      const original = JSON.stringify({
-        kind: 'form',
-        name: 'my-form',
-        version: '1.0.0',
-        title: 'My Form',
-        fields: {
-          name: { type: 'text', label: 'Name', required: true },
+      const original = JSON.stringify(
+        {
+          kind: 'form',
+          name: 'my-form',
+          version: '1.0.0',
+          title: 'My Form',
+          fields: {
+            name: { type: 'text', label: 'Name', required: true },
+          },
         },
-      }, null, 2)
+        null,
+        2,
+      )
       await fs.writeFile(path.join(tempDir, 'my-form.json'), original + '\n')
 
       // Create a patch that changes the version
-      const patch = [
-        '--- a/my-form.json',
-        '+++ b/my-form.json',
-        '@@ -2,4 +2,4 @@',
-        '   "kind": "form",',
-        '   "name": "my-form",',
-        '-  "version": "1.0.0",',
-        '+  "version": "2.0.0",',
-        '   "title": "My Form",',
-      ].join('\n') + '\n'
+      const patch =
+        [
+          '--- a/my-form.json',
+          '+++ b/my-form.json',
+          '@@ -2,4 +2,4 @@',
+          '   "kind": "form",',
+          '   "name": "my-form",',
+          '-  "version": "1.0.0",',
+          '+  "version": "2.0.0",',
+          '   "title": "My Form",',
+        ].join('\n') + '\n'
 
       const patchPath = path.join(tempDir, 'update.patch')
       await fs.writeFile(patchPath, patch)
@@ -81,25 +86,30 @@ describe('CLI apply command', () => {
     })
 
     it('should check patch applicability with --check', async () => {
-      const original = JSON.stringify({
-        kind: 'form',
-        name: 'my-form',
-        version: '1.0.0',
-        title: 'My Form',
-        fields: {},
-      }, null, 2)
+      const original = JSON.stringify(
+        {
+          kind: 'form',
+          name: 'my-form',
+          version: '1.0.0',
+          title: 'My Form',
+          fields: {},
+        },
+        null,
+        2,
+      )
       await fs.writeFile(path.join(tempDir, 'my-form.json'), original + '\n')
 
-      const patch = [
-        '--- a/my-form.json',
-        '+++ b/my-form.json',
-        '@@ -2,4 +2,4 @@',
-        '   "kind": "form",',
-        '   "name": "my-form",',
-        '-  "version": "1.0.0",',
-        '+  "version": "2.0.0",',
-        '   "title": "My Form",',
-      ].join('\n') + '\n'
+      const patch =
+        [
+          '--- a/my-form.json',
+          '+++ b/my-form.json',
+          '@@ -2,4 +2,4 @@',
+          '   "kind": "form",',
+          '   "name": "my-form",',
+          '-  "version": "1.0.0",',
+          '+  "version": "2.0.0",',
+          '   "title": "My Form",',
+        ].join('\n') + '\n'
 
       const patchPath = path.join(tempDir, 'check.patch')
       await fs.writeFile(patchPath, patch)
@@ -114,25 +124,30 @@ describe('CLI apply command', () => {
     })
 
     it('should preview changes with --dry-run', async () => {
-      const original = JSON.stringify({
-        kind: 'form',
-        name: 'my-form',
-        version: '1.0.0',
-        title: 'My Form',
-        fields: {},
-      }, null, 2)
+      const original = JSON.stringify(
+        {
+          kind: 'form',
+          name: 'my-form',
+          version: '1.0.0',
+          title: 'My Form',
+          fields: {},
+        },
+        null,
+        2,
+      )
       await fs.writeFile(path.join(tempDir, 'my-form.json'), original + '\n')
 
-      const patch = [
-        '--- a/my-form.json',
-        '+++ b/my-form.json',
-        '@@ -2,4 +2,4 @@',
-        '   "kind": "form",',
-        '   "name": "my-form",',
-        '-  "version": "1.0.0",',
-        '+  "version": "2.0.0",',
-        '   "title": "My Form",',
-      ].join('\n') + '\n'
+      const patch =
+        [
+          '--- a/my-form.json',
+          '+++ b/my-form.json',
+          '@@ -2,4 +2,4 @@',
+          '   "kind": "form",',
+          '   "name": "my-form",',
+          '-  "version": "1.0.0",',
+          '+  "version": "2.0.0",',
+          '   "title": "My Form",',
+        ].join('\n') + '\n'
 
       const patchPath = path.join(tempDir, 'dry.patch')
       await fs.writeFile(patchPath, patch)
@@ -150,18 +165,19 @@ describe('CLI apply command', () => {
       // Create a file that doesn't match the patch context
       await fs.writeFile(
         path.join(tempDir, 'my-form.json'),
-        JSON.stringify({ kind: 'form', name: 'different', version: '9.9.9', fields: {} }, null, 2) + '\n'
+        JSON.stringify({ kind: 'form', name: 'different', version: '9.9.9', fields: {} }, null, 2) + '\n',
       )
 
-      const patch = [
-        '--- a/my-form.json',
-        '+++ b/my-form.json',
-        '@@ -1,3 +1,3 @@',
-        ' {',
-        '-  "kind": "document",',
-        '+  "kind": "checklist",',
-        '   "name": "something-else",',
-      ].join('\n') + '\n'
+      const patch =
+        [
+          '--- a/my-form.json',
+          '+++ b/my-form.json',
+          '@@ -1,3 +1,3 @@',
+          ' {',
+          '-  "kind": "document",',
+          '+  "kind": "checklist",',
+          '   "name": "something-else",',
+        ].join('\n') + '\n'
 
       const patchPath = path.join(tempDir, 'bad.patch')
       await fs.writeFile(patchPath, patch)
@@ -175,19 +191,21 @@ describe('CLI apply command', () => {
     const ORIGINAL = 'alpha\nbeta\ngamma\n'
 
     function multiFilePatch(files: string[]): string {
-      return files
-        .map((file) =>
-          [
-            `--- a/${file}`,
-            `+++ b/${file}`,
-            '@@ -1,3 +1,3 @@',
-            ' alpha',
-            '-beta',
-            `+beta-${file}-changed`,
-            ' gamma',
-          ].join('\n')
-        )
-        .join('\n') + '\n'
+      return (
+        files
+          .map((file) =>
+            [
+              `--- a/${file}`,
+              `+++ b/${file}`,
+              '@@ -1,3 +1,3 @@',
+              ' alpha',
+              '-beta',
+              `+beta-${file}-changed`,
+              ' gamma',
+            ].join('\n'),
+          )
+          .join('\n') + '\n'
+      )
     }
 
     async function readAll(files: string[]): Promise<string[]> {
@@ -260,9 +278,7 @@ describe('CLI apply command', () => {
       const result = await executeCliCommand(['apply', 'my.patch'], { cwd: subdir })
 
       expect(result.exitCode).toBe(0)
-      expect(await fs.readFile(path.join(tempDir, 'fileA.txt'), 'utf-8')).toBe(
-        'alpha\nbeta-fileA.txt-changed\ngamma\n'
-      )
+      expect(await fs.readFile(path.join(tempDir, 'fileA.txt'), 'utf-8')).toBe('alpha\nbeta-fileA.txt-changed\ngamma\n')
     })
 
     it('should not resolve a relative patch path against the repo root', async () => {

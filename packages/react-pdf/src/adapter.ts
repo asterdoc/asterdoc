@@ -13,19 +13,14 @@
  * entry never pulls a browser driver in behind it.
  */
 
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react'
 
-import {
-  type FurnitureSlot,
-  type PageFurniture,
-  type TextDirection,
-  type DocumentTokens,
-} from "@asterdoc/react";
-import type { PdfFontFile, PdfImage } from "./resources";
-import type { PageBreakPlan } from "./tree";
+import { type FurnitureSlot, type PageFurniture, type TextDirection, type DocumentTokens } from '@asterdoc/react'
+import type { PdfFontFile, PdfImage } from './resources'
+import type { PageBreakPlan } from './tree'
 
 /** Which engine writes the bytes. */
-export type PdfAdapterName = "takumi" | "chromium";
+export type PdfAdapterName = 'takumi' | 'chromium'
 
 /**
  * The page, in the CSS pixels `Paper` exports.
@@ -36,17 +31,17 @@ export type PdfAdapterName = "takumi" | "chromium";
  */
 export interface PdfPageGeometry {
   /** Sheet width. */
-  widthPx: number;
+  widthPx: number
   /** Sheet height. */
-  heightPx: number;
+  heightPx: number
   /** Margin on all four sides of every page. */
-  marginPx: number;
+  marginPx: number
 }
 
 /** Everything a render is, before an engine is chosen. */
 export interface PreparedPdfInput {
   /** The composed document. Components, not markup: every engine resolves it itself. */
-  element: ReactNode;
+  element: ReactNode
   /**
    * The document's resolved branding.
    *
@@ -54,9 +49,9 @@ export interface PreparedPdfInput {
    * a name each engine has to be told, and a family each adapter looked up for
    * itself could drift from the one the preview loaded.
    */
-  tokens: DocumentTokens;
+  tokens: DocumentTokens
   /** The preview's page plan. Absent, the engine paginates on its own. */
-  plan?: PageBreakPlan;
+  plan?: PageBreakPlan
   /**
    * What every page carries outside the flow: a header, a footer, a stamp.
    *
@@ -65,51 +60,51 @@ export interface PreparedPdfInput {
    * furniture. Each slot arrives already wrapped in the document's tokens, so
    * an adapter resolves it exactly as the sheet does.
    */
-  furniture?: PageFurniture;
+  furniture?: PageFurniture
   /** Pre-fetched bytes for every image the tree names. */
-  images: readonly PdfImage[];
+  images: readonly PdfImage[]
   /** The faces to embed, as files, in the order they are declared. */
-  fonts: readonly PdfFontFile[];
+  fonts: readonly PdfFontFile[]
   /** Consumer application CSS carried into browser-backed PDF rendering. */
-  applicationCss?: string;
+  applicationCss?: string
   /** The page both outputs are measured against. */
-  geometry: PdfPageGeometry;
+  geometry: PdfPageGeometry
 }
 
 /** What a render carries that is not the document. */
 export interface PdfAdapterOptions {
   /** BCP-47 language written to the document. */
-  lang: string;
+  lang: string
   /** Which way the document's lines run, written to the document root. */
-  dir: TextDirection;
+  dir: TextDirection
   /** True when the tree carries the seal flow's invisible marker codepoints. */
-  signingMarkers: boolean;
+  signingMarkers: boolean
 }
 
 /** The bytes, and what the render could not honour. */
 export interface PdfRenderResult {
   /** The PDF. */
-  bytes: Uint8Array;
+  bytes: Uint8Array
   /**
    * Planned breaks that named a keep the tree does not contain. The engine
    * paginated from that point itself; the specification requires the
    * divergence to be reported rather than swallowed.
    */
-  unknownBreaks: string[];
+  unknownBreaks: string[]
   /**
    * Planned header copies that named a keep the tree does not contain. The
    * page opened without that copy; the divergence is reported for the same
    * reason a stale break is.
    */
-  unknownRepeats: string[];
+  unknownRepeats: string[]
   /** Exact font resources the renderer received, for parity inspection. */
-  fontResources?: readonly { family: string; weight: string; style: string; identity: string }[];
+  fontResources?: readonly { family: string; weight: string; style: string; identity: string }[]
 }
 
 /** One engine behind `renderPdf`. */
 export interface PdfAdapter {
   /** The name a caller asks for it by. */
-  readonly name: string;
+  readonly name: string
   /**
    * The writing directions this engine was **measured** to lay out, not the
    * ones it is expected to.
@@ -121,7 +116,7 @@ export interface PdfAdapter {
    * loss this package exists to rule out. So the capability is declared beside
    * the engine that has it and `renderPdf` refuses the pairing it cannot make.
    */
-  readonly directions: readonly TextDirection[];
+  readonly directions: readonly TextDirection[]
   /**
    * The furniture slots this engine draws, **measured** rather than expected,
    * for the reason `directions` is measured: an engine with no per-page
@@ -129,45 +124,45 @@ export interface PdfAdapter {
    * every page. Omitted, the engine draws none and a document that declares any
    * is refused by name.
    */
-  readonly furniture?: readonly FurnitureSlot[];
+  readonly furniture?: readonly FurnitureSlot[]
   /** Writes the PDF, and reports every hint the tree could not honour. */
-  render(input: PreparedPdfInput, options: PdfAdapterOptions): Promise<PdfRenderResult>;
+  render(input: PreparedPdfInput, options: PdfAdapterOptions): Promise<PdfRenderResult>
 }
 
 /** A document whose writing direction the chosen engine does not lay out. */
 export class UnsupportedDirectionError extends Error {
   /** The engine that was asked. */
-  readonly adapter: string;
+  readonly adapter: string
   /** The direction the document needs. */
-  readonly direction: TextDirection;
+  readonly direction: TextDirection
   /** The script it is written in, as an ISO 15924 code. */
-  readonly script: string;
+  readonly script: string
   /** The language tag that script was read from. */
-  readonly lang: string;
+  readonly lang: string
   /** The directions the engine does lay out. */
-  readonly directions: readonly TextDirection[];
+  readonly directions: readonly TextDirection[]
 
   constructor(
     adapter: string,
     direction: TextDirection,
     script: string,
     lang: string,
-    directions: readonly TextDirection[]
+    directions: readonly TextDirection[],
   ) {
     super(
-      `The "${adapter}" adapter cannot lay a document out ${direction === "rtl" ? "right to left" : "left to right"}, ` +
+      `The "${adapter}" adapter cannot lay a document out ${direction === 'rtl' ? 'right to left' : 'left to right'}, ` +
         `and this document is written in ${script} (lang="${lang}", dir="${direction}"). ` +
-        `It lays out ${directions.join(" and ")} only. Rendering it anyway would put every ` +
+        `It lays out ${directions.join(' and ')} only. Rendering it anyway would put every ` +
         "line on the wrong edge and every row's first column at the wrong end, which is a " +
-        "document that looks wrong rather than a render that failed. Choose an adapter " +
-        "that declares the direction.",
-    );
-    this.name = "UnsupportedDirectionError";
-    this.adapter = adapter;
-    this.direction = direction;
-    this.script = script;
-    this.lang = lang;
-    this.directions = directions;
+        'document that looks wrong rather than a render that failed. Choose an adapter ' +
+        'that declares the direction.',
+    )
+    this.name = 'UnsupportedDirectionError'
+    this.adapter = adapter
+    this.direction = direction
+    this.script = script
+    this.lang = lang
+    this.directions = directions
   }
 }
 
@@ -181,48 +176,42 @@ export class UnsupportedDirectionError extends Error {
  * @throws {UnsupportedDirectionError} naming the adapter and the script.
  */
 export function assertDirectionSupported(
-  adapter: Pick<PdfAdapter, "name" | "directions">,
+  adapter: Pick<PdfAdapter, 'name' | 'directions'>,
   direction: TextDirection,
   script: string,
-  lang: string
+  lang: string,
 ): void {
   if (!adapter.directions.includes(direction)) {
-    throw new UnsupportedDirectionError(
-      adapter.name,
-      direction,
-      script,
-      lang,
-      adapter.directions
-    );
+    throw new UnsupportedDirectionError(adapter.name, direction, script, lang, adapter.directions)
   }
 }
 
 /** What the render refused, with every offender named. */
 export class UnsupportedPdfContentError extends Error {
   /** Classes outside the verified vocabulary, in document order. */
-  readonly classes: readonly string[];
+  readonly classes: readonly string[]
   /** Image `src` values with no usable bytes, in document order. */
-  readonly images: readonly string[];
+  readonly images: readonly string[]
 
   constructor(classes: readonly string[], images: readonly string[]) {
-    super(describe(classes, images));
-    this.name = "UnsupportedPdfContentError";
-    this.classes = classes;
-    this.images = images;
+    super(describe(classes, images))
+    this.name = 'UnsupportedPdfContentError'
+    this.classes = classes
+    this.images = images
   }
 }
 
 function describe(classes: readonly string[], images: readonly string[]): string {
-  const parts: string[] = [];
+  const parts: string[] = []
   if (classes.length > 0) {
     parts.push(
-      `${classes.length} Tailwind ${classes.length === 1 ? "class the" : "classes the"} PDF renderer does not support: ${classes.join(", ")}`
-    );
+      `${classes.length} Tailwind ${classes.length === 1 ? 'class the' : 'classes the'} PDF renderer does not support: ${classes.join(', ')}`,
+    )
   }
   if (images.length > 0) {
     parts.push(
-      `${images.length} ${images.length === 1 ? "image with no usable bytes" : "images with no usable bytes"}: ${images.join(", ")}`
-    );
+      `${images.length} ${images.length === 1 ? 'image with no usable bytes' : 'images with no usable bytes'}: ${images.join(', ')}`,
+    )
   }
-  return `The document cannot be rendered to PDF. ${parts.join("; ")}.`;
+  return `The document cannot be rendered to PDF. ${parts.join('; ')}.`
 }

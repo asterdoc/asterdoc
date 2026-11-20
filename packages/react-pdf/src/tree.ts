@@ -27,17 +27,17 @@
  * renders is still the tree the preview renders, page for page.
  */
 
-import type { CSSProperties } from "react";
-import type { Node } from "@takumi-rs/helpers";
+import type { CSSProperties } from 'react'
+import type { Node } from '@takumi-rs/helpers'
 
-import { RENDER_ATTRIBUTES, type PagePlan } from "@asterdoc/react";
-import { unsupportedClasses } from "./tailwind";
+import { RENDER_ATTRIBUTES, type PagePlan } from '@asterdoc/react'
+import { unsupportedClasses } from './tailwind'
 
 /** The attribute that marks a pagination unit, shared with the preview. */
-export const KEEP_ID_ATTRIBUTE = RENDER_ATTRIBUTES.keepId;
+export const KEEP_ID_ATTRIBUTE = RENDER_ATTRIBUTES.keepId
 
 /** The attribute that marks a copy rather than a keep's place in the flow. */
-export const KEEP_REPEAT_ATTRIBUTE = RENDER_ATTRIBUTES.keepRepeat;
+export const KEEP_REPEAT_ATTRIBUTE = RENDER_ATTRIBUTES.keepRepeat
 
 /**
  * The attribute a table header's continued-page label carries, holding the
@@ -50,7 +50,7 @@ export const KEEP_REPEAT_ATTRIBUTE = RENDER_ATTRIBUTES.keepRepeat;
  * real text is a translation decision made here rather than a second thing
  * the component renders.
  */
-export const CONTINUED_LABEL_ATTRIBUTE = RENDER_ATTRIBUTES.continuedLabel;
+export const CONTINUED_LABEL_ATTRIBUTE = RENDER_ATTRIBUTES.continuedLabel
 
 /**
  * The half of the preview's page plan the PDF engine can act on.
@@ -60,33 +60,33 @@ export const CONTINUED_LABEL_ATTRIBUTE = RENDER_ATTRIBUTES.continuedLabel;
  * on a continued row with no header above it, which is a page the preview never
  * drew.
  */
-export type PageBreakPlan = Pick<PagePlan, "breaks" | "repeats" | "fonts">;
+export type PageBreakPlan = Pick<PagePlan, 'breaks' | 'repeats' | 'fonts'>
 
 export interface PrepareOptions {
   /** The preview's page plan. Absent, the engine paginates on its own. */
-  plan?: PageBreakPlan;
+  plan?: PageBreakPlan
   /** `src` values the caller supplied bytes for. */
-  imageSources?: Iterable<string>;
+  imageSources?: Iterable<string>
 }
 
 export interface PreparedTree {
   /** The translated tree, ready for the engine. */
-  node: Node;
+  node: Node
   /** Classes outside the verified vocabulary, unique and in document order. */
-  unsupportedClasses: string[];
+  unsupportedClasses: string[]
   /** Image `src` values the caller supplied no bytes for, unique and in document order. */
-  missingImages: string[];
+  missingImages: string[]
   /** Planned breaks that matched a keep, in the order the keeps appear. */
-  appliedBreaks: string[];
+  appliedBreaks: string[]
   /** Planned breaks naming a keep that is not in the tree. */
-  unknownBreaks: string[];
+  unknownBreaks: string[]
   /** Planned header copies naming a keep that is not in the tree. */
-  unknownRepeats: string[];
+  unknownRepeats: string[]
 }
 
 /** Appends `value` unless it is already there, so an offender is named once. */
 export function recordOnce(into: string[], value: string): void {
-  if (!into.includes(value)) into.push(value);
+  if (!into.includes(value)) into.push(value)
 }
 
 /**
@@ -105,21 +105,21 @@ export function recordOnce(into: string[], value: string): void {
  * render can find bytes it did not already have.
  */
 function carriesOwnBytes(src: string): boolean {
-  return src.startsWith("data:") || src.startsWith("<svg") || src.startsWith("<?xml");
+  return src.startsWith('data:') || src.startsWith('<svg') || src.startsWith('<?xml')
 }
 
 function keepId(node: Node): string | undefined {
-  return node.attributes?.[KEEP_ID_ATTRIBUTE];
+  return node.attributes?.[KEEP_ID_ATTRIBUTE]
 }
 
 /** Every keep in the tree, by id, so a hint is resolved wherever it points. */
 function indexKeeps(node: Node, into: Map<string, Node>): Map<string, Node> {
-  const id = keepId(node);
-  if (id !== undefined && !into.has(id)) into.set(id, node);
-  if (node.type === "container" && node.children) {
-    for (const child of node.children) indexKeeps(child, into);
+  const id = keepId(node)
+  if (id !== undefined && !into.has(id)) into.set(id, node)
+  if (node.type === 'container' && node.children) {
+    for (const child of node.children) indexKeeps(child, into)
   }
-  return into;
+  return into
 }
 
 /**
@@ -130,12 +130,12 @@ function indexKeeps(node: Node, into: Map<string, Node>): Map<string, Node> {
  * as one thing here rather than being reconciled by the caller.
  */
 function repeatsByBreak(plan: PageBreakPlan | undefined): Map<string, readonly string[]> {
-  const byBreak = new Map<string, readonly string[]>();
-  (plan?.breaks ?? []).forEach((id, index) => {
-    const copies = plan?.repeats[index + 1];
-    if (copies && copies.length > 0) byBreak.set(id, copies);
-  });
-  return byBreak;
+  const byBreak = new Map<string, readonly string[]>()
+  ;(plan?.breaks ?? []).forEach((id, index) => {
+    const copies = plan?.repeats[index + 1]
+    if (copies && copies.length > 0) byBreak.set(id, copies)
+  })
+  return byBreak
 }
 
 /**
@@ -147,25 +147,25 @@ function repeatsByBreak(plan: PageBreakPlan | undefined): Map<string, readonly s
  * copies onto it.
  */
 function plannedRepeats(plan: PageBreakPlan | undefined): string[] {
-  const named: string[] = [];
-  (plan?.repeats ?? []).forEach((copies, page) => {
-    if (page === 0) return;
-    for (const id of copies) recordOnce(named, id);
-  });
-  return named;
+  const named: string[] = []
+  ;(plan?.repeats ?? []).forEach((copies, page) => {
+    if (page === 0) return
+    for (const id of copies) recordOnce(named, id)
+  })
+  return named
 }
 
 /** What one walk of a node knows about the walk above it. */
 interface WalkContext {
   /** A header copy above this node already carries the page break. */
-  breakTaken?: boolean;
+  breakTaken?: boolean
   /**
    * This walk is producing a copy. A copy owns no hint: it neither takes a
    * page break from the plan nor reports one as applied, because the keep's
    * own place in the flow is walked separately and that walk is the one that
    * answers for it.
    */
-  asCopy?: boolean;
+  asCopy?: boolean
 }
 
 /**
@@ -173,74 +173,74 @@ interface WalkContext {
  * would otherwise be dropped in silence.
  */
 export function preparePdfTree(root: Node, options: PrepareOptions = {}): PreparedTree {
-  const breaks = new Set(options.plan?.breaks ?? []);
-  const supplied = new Set(options.imageSources ?? []);
-  const repeats = repeatsByBreak(options.plan);
-  const keeps = indexKeeps(root, new Map<string, Node>());
+  const breaks = new Set(options.plan?.breaks ?? [])
+  const supplied = new Set(options.imageSources ?? [])
+  const repeats = repeatsByBreak(options.plan)
+  const keeps = indexKeeps(root, new Map<string, Node>())
 
-  const offendingClasses: string[] = [];
-  const missing: string[] = [];
-  const applied: string[] = [];
+  const offendingClasses: string[] = []
+  const missing: string[] = []
+  const applied: string[] = []
 
   const walk = (node: Node, context: WalkContext = {}): Node => {
-    const { className, ...rest } = node;
-    const translated: Node = { ...rest };
+    const { className, ...rest } = node
+    const translated: Node = { ...rest }
 
     // `tw` and `className` are two spellings of the same thing to the engine.
     // Both are checked, and both end up in `tw`.
-    const classes = [translated.tw, className].filter(Boolean).join(" ");
+    const classes = [translated.tw, className].filter(Boolean).join(' ')
     if (classes) {
-      for (const name of unsupportedClasses(classes)) recordOnce(offendingClasses, name);
-      translated.tw = classes;
+      for (const name of unsupportedClasses(classes)) recordOnce(offendingClasses, name)
+      translated.tw = classes
     }
 
-    const id = keepId(node);
+    const id = keepId(node)
     if (id !== undefined) {
       // A keep is a pagination unit in both outputs. The preview refuses to
       // split it; the engine is told the same thing in its own vocabulary.
-      const pagination: CSSProperties = { breakInside: "avoid" };
+      const pagination: CSSProperties = { breakInside: 'avoid' }
       if (!context.asCopy && breaks.has(id)) {
-        recordOnce(applied, id);
+        recordOnce(applied, id)
         // A header copy above this keep already carries the break, and two
         // breaks in a row would leave the copy alone on a page of its own.
-        if (!context.breakTaken) pagination.breakBefore = "page";
+        if (!context.breakTaken) pagination.breakBefore = 'page'
       }
       // Inline style wins over `tw` in the engine, so the intent cannot be
       // overridden by a class the document happens to carry.
-      translated.style = { ...translated.style, ...pagination };
+      translated.style = { ...translated.style, ...pagination }
     }
 
-    if (translated.type === "image") {
-      const { src } = translated;
-      if (typeof src === "string" && !carriesOwnBytes(src) && !supplied.has(src)) {
-        recordOnce(missing, src);
+    if (translated.type === 'image') {
+      const { src } = translated
+      if (typeof src === 'string' && !carriesOwnBytes(src) && !supplied.has(src)) {
+        recordOnce(missing, src)
       }
     }
 
-    if (translated.type === "container" && translated.children) {
-      const children: Node[] = [];
+    if (translated.type === 'container' && translated.children) {
+      const children: Node[] = []
       for (const child of translated.children) {
-        const childId = keepId(child);
-        const copies = childId === undefined ? [] : (repeats.get(childId) ?? []);
+        const childId = keepId(child)
+        const copies = childId === undefined ? [] : (repeats.get(childId) ?? [])
         // The copy is a sibling of the keep it opens the page for, which is
         // where the header already sits: a header and its rows share a parent.
-        let taken = false;
+        let taken = false
         for (const copyId of copies) {
-          const source = keeps.get(copyId);
-          if (source === undefined) continue;
-          const opensPage: boolean = !taken && childId !== undefined && breaks.has(childId);
-          children.push(headerCopy(revealContinuedLabel(walk(source, { asCopy: true })), opensPage));
-          taken ||= opensPage;
+          const source = keeps.get(copyId)
+          if (source === undefined) continue
+          const opensPage: boolean = !taken && childId !== undefined && breaks.has(childId)
+          children.push(headerCopy(revealContinuedLabel(walk(source, { asCopy: true })), opensPage))
+          taken ||= opensPage
         }
-        children.push(walk(child, { breakTaken: taken, asCopy: context.asCopy }));
+        children.push(walk(child, { breakTaken: taken, asCopy: context.asCopy }))
       }
-      translated.children = children;
+      translated.children = children
     }
 
-    return translated;
-  };
+    return translated
+  }
 
-  const node = walk(root);
+  const node = walk(root)
 
   return {
     node,
@@ -249,14 +249,14 @@ export function preparePdfTree(root: Node, options: PrepareOptions = {}): Prepar
     appliedBreaks: applied,
     unknownBreaks: [...breaks].filter((id) => !keeps.has(id)),
     unknownRepeats: plannedRepeats(options.plan).filter((id) => !keeps.has(id)),
-  };
+  }
 }
 
 /** A continued-page label that did not resolve to the single text node the copy rewrites. */
 export class ContinuedLabelShapeError extends Error {
   constructor(type: string) {
-    super(`A continued-page label must hold text alone; it resolved to a "${type}" node.`);
-    this.name = "ContinuedLabelShapeError";
+    super(`A continued-page label must hold text alone; it resolved to a "${type}" node.`)
+    this.name = 'ContinuedLabelShapeError'
   }
 }
 
@@ -270,19 +270,19 @@ export class ContinuedLabelShapeError extends Error {
  * place in the flow, walked separately, keeps the placeholder.
  */
 function revealContinuedLabel(node: Node): Node {
-  const label = node.attributes?.[CONTINUED_LABEL_ATTRIBUTE];
+  const label = node.attributes?.[CONTINUED_LABEL_ATTRIBUTE]
   if (label !== undefined) {
     // A leaf element with only text content resolves to one text node
     // carrying its own attributes, rather than a container wrapping a text
     // child. Anything else would drop the label without a word, so it fails.
-    if (node.type !== "text") throw new ContinuedLabelShapeError(node.type);
-    return { ...node, text: label };
+    if (node.type !== 'text') throw new ContinuedLabelShapeError(node.type)
+    return { ...node, text: label }
   }
-  const revealed: Node = { ...node };
-  if (revealed.type === "container" && revealed.children) {
-    revealed.children = revealed.children.map(revealContinuedLabel);
+  const revealed: Node = { ...node }
+  if (revealed.type === 'container' && revealed.children) {
+    revealed.children = revealed.children.map(revealContinuedLabel)
   }
-  return revealed;
+  return revealed
 }
 
 /**
@@ -302,13 +302,13 @@ function revealContinuedLabel(node: Node): Node {
  * copy that inherited it would break the page it was meant to open.
  */
 function headerCopy(node: Node, opensPage: boolean): Node {
-  const { breakBefore: _inherited, ...carried } = node.style ?? {};
-  const style: CSSProperties = { ...carried, breakInside: "avoid" };
-  if (opensPage) style.breakBefore = "page";
+  const { breakBefore: _inherited, ...carried } = node.style ?? {}
+  const style: CSSProperties = { ...carried, breakInside: 'avoid' }
+  if (opensPage) style.breakBefore = 'page'
 
   return {
     ...node,
-    attributes: { ...node.attributes, [KEEP_REPEAT_ATTRIBUTE]: "true" },
+    attributes: { ...node.attributes, [KEEP_REPEAT_ATTRIBUTE]: 'true' },
     style,
-  };
+  }
 }

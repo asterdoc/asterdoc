@@ -14,7 +14,7 @@
  * document's own tokens chose rather than assumed to be US Letter.
  */
 
-import type { Browser, ElementHandle, Page } from "puppeteer";
+import type { Browser, ElementHandle, Page } from 'puppeteer'
 
 import {
   FURNITURE_EDGE_INSET_PX,
@@ -23,74 +23,74 @@ import {
   type Typography as Rhythm,
   type TypographyLevel,
   type ApplicationFontSnapshot,
-} from "@asterdoc/react";
+} from '@asterdoc/react'
 
 /** Which sample document the lab is showing. */
-export type LabDocument = "proposal" | "invoice" | "arabic-letter";
-export type Typography = "sans" | "serif-sans" | "serif-mono";
+export type LabDocument = 'proposal' | 'invoice' | 'arabic-letter'
+export type Typography = 'sans' | 'serif-sans' | 'serif-mono'
 
 /** Which of the proposal's data sets the lab is showing. */
-export type DataSet = "short" | "overflow";
+export type DataSet = 'short' | 'overflow'
 
 /** Which token set the lab is showing it under. */
-export type Branding = "default" | "branded";
+export type Branding = 'default' | 'branded'
 
 /** Whether the lab draws the proposal with its page furniture. */
-export type Furniture = "none" | "furnished";
+export type Furniture = 'none' | 'furnished'
 
 /** What one sheet's furniture reads as, slot by slot; empty where a slot is not drawn. */
 export interface SheetFurniture {
-  header: string;
-  footer: string;
-  stamp: string;
+  header: string
+  footer: string
+  stamp: string
 }
 
 /**
  * Wide enough that the preview pane, which is half the window less its padding,
  * still holds an 816 pixel sheet without scaling it.
  */
-const WINDOW_WIDTH = 1900;
+const WINDOW_WIDTH = 1900
 // Tall enough for the lab header plus an A4 sheet, so a page clip never has to
 // extend beyond the viewport and Chromium cannot truncate its bottom edge.
-const WINDOW_HEIGHT = 1400;
+const WINDOW_HEIGHT = 1400
 
 /** What the preview says about its own pages. */
 export interface PreviewPlan {
   /** Exact application typography captured while the preview was measured. */
-  fonts: ApplicationFontSnapshot;
+  fonts: ApplicationFontSnapshot
   /** How many sheets the preview drew. */
-  pageCount: number;
+  pageCount: number
   /**
    * The keep ids on each page that are the keep's own place in the flow, in
    * DOM order. A page's own keeps and nothing else: anything that reads a page
    * by walking document order instead can walk off the end of it.
    */
-  pageKeeps: string[][];
+  pageKeeps: string[][]
   /**
    * The first keep on each page that is the keep's own place in the flow. A
    * repeated table header is a copy and is read past, or every continued page
    * would report a mismatch against a PDF that names the row.
    */
-  firstKeeps: string[];
+  firstKeeps: string[]
   /** Copied keep ids on each page, in the shape `renderPdf` takes them. */
-  repeats: string[][];
+  repeats: string[][]
   /** The keep that starts each page from page 2 on. */
-  breaks: string[];
+  breaks: string[]
   /** The text each sheet's furniture drew, in page order. */
-  furniture: SheetFurniture[];
+  furniture: SheetFurniture[]
 }
 
 /** One captured page of the preview. */
 export interface PreviewCapture {
   /** 1-based page number. */
-  number: number;
+  number: number
   /** PNG bytes, base64, at `deviceScaleFactor` times the paper size. */
-  png: string;
+  png: string
 }
 
 /** The lab, opened and settled on one data set. */
 export interface Preview {
-  page: Page;
+  page: Page
   /** Shows one document, on `paper`, and waits until its pages are drawn. */
   show: (
     doc: LabDocument,
@@ -99,12 +99,12 @@ export interface Preview {
     paper: PageDimensions,
     typography?: Typography,
     rhythm?: Rhythm,
-    furniture?: Furniture
-  ) => Promise<PreviewPlan>;
+    furniture?: Furniture,
+  ) => Promise<PreviewPlan>
   /** One image per drawn page. */
-  capture: () => Promise<PreviewCapture[]>;
+  capture: () => Promise<PreviewCapture[]>
   /** Adds a stylesheet to the preview, for the run that proves the suite can fail. */
-  restyle: (css: string, paper: PageDimensions) => Promise<void>;
+  restyle: (css: string, paper: PageDimensions) => Promise<void>
 }
 
 /**
@@ -114,14 +114,14 @@ export interface Preview {
  * of a document mid-switch can still be the previous variant's.
  */
 interface PlanStamp {
-  revision: number;
-  document: LabDocument | null;
-  dataSet: DataSet | null;
-  branding: Branding | null;
-  typography: Typography | null;
-  furniture: Furniture | null;
-  scale: string | null;
-  flow: string | null;
+  revision: number
+  document: LabDocument | null
+  dataSet: DataSet | null
+  branding: Branding | null
+  typography: Typography | null
+  furniture: Furniture | null
+  scale: string | null
+  flow: string | null
 }
 
 /**
@@ -133,15 +133,15 @@ interface PlanStamp {
  * two nulls.
  */
 export interface VariantStamp {
-  document: LabDocument;
-  dataSet: DataSet | null;
-  branding: Branding | null;
-  typography: Typography | null;
+  document: LabDocument
+  dataSet: DataSet | null
+  branding: Branding | null
+  typography: Typography | null
   /** The proposal's furniture, and the proposal's alone, like its data set. */
-  furniture: Furniture | null;
+  furniture: Furniture | null
   /** The rhythm every document is stamped with; `regular` when the variant names none. */
-  scale: TypographyLevel;
-  flow: TypographyLevel;
+  scale: TypographyLevel
+  flow: TypographyLevel
 }
 
 /** The stamp the lab publishes for one variant. */
@@ -151,20 +151,20 @@ function stampFor(
   branding: Branding,
   typography?: Typography,
   rhythm: Rhythm = DEFAULT_TYPOGRAPHY,
-  furniture: Furniture = "none"
+  furniture: Furniture = 'none',
 ): VariantStamp {
-  const { scale, flow } = rhythm;
-  return doc === "proposal"
+  const { scale, flow } = rhythm
+  return doc === 'proposal'
     ? { document: doc, dataSet: set, branding, typography: null, furniture, scale, flow }
     : {
         document: doc,
         dataSet: null,
         branding: null,
-        typography: doc === "invoice" ? typography ?? "sans" : null,
+        typography: doc === 'invoice' ? (typography ?? 'sans') : null,
         furniture: null,
         scale,
         flow,
-      };
+      }
 }
 
 /** True when a plan already on screen is a plan of the variant being asked for. */
@@ -177,27 +177,36 @@ function sameStamp(stamp: PlanStamp, wanted: VariantStamp): boolean {
     stamp.furniture === wanted.furniture &&
     stamp.scale === wanted.scale &&
     stamp.flow === wanted.flow
-  );
+  )
 }
 
 /**
  * Runs inside the browser. Self-contained on purpose, like `readPoints`.
  */
 function readPlanStamp(): PlanStamp {
-  const readout = document.querySelector("[data-plan-revision]");
+  const readout = document.querySelector('[data-plan-revision]')
   if (readout === null) {
-    return { revision: 0, document: null, dataSet: null, branding: null, typography: null, furniture: null, scale: null, flow: null };
+    return {
+      revision: 0,
+      document: null,
+      dataSet: null,
+      branding: null,
+      typography: null,
+      furniture: null,
+      scale: null,
+      flow: null,
+    }
   }
   return {
-    revision: Number(readout.getAttribute("data-plan-revision")),
-    document: readout.getAttribute("data-plan-document") as LabDocument | null,
-    dataSet: readout.getAttribute("data-plan-data-set") as DataSet | null,
-    branding: readout.getAttribute("data-plan-branding") as Branding | null,
-    typography: readout.getAttribute("data-plan-typography") as Typography | null,
-    furniture: readout.getAttribute("data-plan-furniture") as Furniture | null,
-    scale: readout.getAttribute("data-plan-scale"),
-    flow: readout.getAttribute("data-plan-flow"),
-  };
+    revision: Number(readout.getAttribute('data-plan-revision')),
+    document: readout.getAttribute('data-plan-document') as LabDocument | null,
+    dataSet: readout.getAttribute('data-plan-data-set') as DataSet | null,
+    branding: readout.getAttribute('data-plan-branding') as Branding | null,
+    typography: readout.getAttribute('data-plan-typography') as Typography | null,
+    furniture: readout.getAttribute('data-plan-furniture') as Furniture | null,
+    scale: readout.getAttribute('data-plan-scale'),
+    flow: readout.getAttribute('data-plan-flow'),
+  }
 }
 
 /**
@@ -217,71 +226,71 @@ function readPlanStamp(): PlanStamp {
  */
 async function readPlan(page: Page, expected?: VariantStamp): Promise<PreviewPlan> {
   const read = await page.evaluate(() => {
-    const sheets = [...document.querySelectorAll("[data-page]")];
+    const sheets = [...document.querySelectorAll('[data-page]')]
     const pageKeeps = sheets.map((sheet) =>
-      [...sheet.querySelectorAll("[data-keep-id]")]
-        .filter((keep) => keep.getAttribute("data-keep-repeat") !== "true")
-        .map((keep) => keep.getAttribute("data-keep-id") ?? "")
-    );
-    const firstKeeps = pageKeeps.map((keeps) => keeps[0] ?? "");
-    const readout = document.querySelector("[data-plan-revision]");
+      [...sheet.querySelectorAll('[data-keep-id]')]
+        .filter((keep) => keep.getAttribute('data-keep-repeat') !== 'true')
+        .map((keep) => keep.getAttribute('data-keep-id') ?? ''),
+    )
+    const firstKeeps = pageKeeps.map((keeps) => keeps[0] ?? '')
+    const readout = document.querySelector('[data-plan-revision]')
     return {
       pageCount: sheets.length,
       pageKeeps,
       firstKeeps,
       repeats: sheets.map((sheet) =>
         [...sheet.querySelectorAll('[data-keep-id][data-keep-repeat="true"]')].map(
-          (keep) => keep.getAttribute("data-keep-id") ?? ""
-        )
+          (keep) => keep.getAttribute('data-keep-id') ?? '',
+        ),
       ),
       breaks: firstKeeps.slice(1),
       furniture: sheets.map((sheet) => ({
-        header: sheet.querySelector("[data-page-header]")?.textContent ?? "",
-        footer: sheet.querySelector("[data-page-footer]")?.textContent ?? "",
-        stamp: sheet.querySelector("[data-page-stamp]")?.textContent ?? "",
+        header: sheet.querySelector('[data-page-header]')?.textContent ?? '',
+        footer: sheet.querySelector('[data-page-footer]')?.textContent ?? '',
+        stamp: sheet.querySelector('[data-page-stamp]')?.textContent ?? '',
       })),
-      fonts: JSON.parse(readout?.getAttribute("data-plan-fonts") ?? "null") as ApplicationFontSnapshot | null,
+      fonts: JSON.parse(readout?.getAttribute('data-plan-fonts') ?? 'null') as ApplicationFontSnapshot | null,
       stamp: {
-        revision: Number(readout?.getAttribute("data-plan-revision") ?? 0),
-        document: (readout?.getAttribute("data-plan-document") ?? null) as LabDocument | null,
-        dataSet: (readout?.getAttribute("data-plan-data-set") ?? null) as DataSet | null,
-        branding: (readout?.getAttribute("data-plan-branding") ?? null) as Branding | null,
-        typography: (readout?.getAttribute("data-plan-typography") ?? null) as Typography | null,
-        furniture: (readout?.getAttribute("data-plan-furniture") ?? null) as Furniture | null,
-        scale: readout?.getAttribute("data-plan-scale") ?? null,
-        flow: readout?.getAttribute("data-plan-flow") ?? null,
+        revision: Number(readout?.getAttribute('data-plan-revision') ?? 0),
+        document: (readout?.getAttribute('data-plan-document') ?? null) as LabDocument | null,
+        dataSet: (readout?.getAttribute('data-plan-data-set') ?? null) as DataSet | null,
+        branding: (readout?.getAttribute('data-plan-branding') ?? null) as Branding | null,
+        typography: (readout?.getAttribute('data-plan-typography') ?? null) as Typography | null,
+        furniture: (readout?.getAttribute('data-plan-furniture') ?? null) as Furniture | null,
+        scale: readout?.getAttribute('data-plan-scale') ?? null,
+        flow: readout?.getAttribute('data-plan-flow') ?? null,
       } satisfies PlanStamp,
-    };
-  });
+    }
+  })
 
   if (read.pageCount === 0) {
-    throw new Error("The preview drew no sheet at all. Nothing measured against it means anything.");
+    throw new Error('The preview drew no sheet at all. Nothing measured against it means anything.')
   }
   if (read.fonts === null) {
-    throw new Error("The preview published no application-font snapshot with its plan.");
+    throw new Error('The preview published no application-font snapshot with its plan.')
   }
 
   const name = (stamp: {
-    document: string | null;
-    dataSet: string | null;
-    branding: string | null;
-    typography?: string | null;
-    furniture?: string | null;
-    scale?: string | null;
-    flow?: string | null;
+    document: string | null
+    dataSet: string | null
+    branding: string | null
+    typography?: string | null
+    furniture?: string | null
+    scale?: string | null
+    flow?: string | null
   }) =>
     [stamp.document, stamp.dataSet, stamp.branding, stamp.typography, stamp.furniture, stamp.scale, stamp.flow]
       .filter(Boolean)
-      .join("/") || "no plan";
+      .join('/') || 'no plan'
 
   if (expected !== undefined && !sameStamp(read.stamp, expected)) {
     throw new Error(
-      `the preview's plan is stamped ${name(read.stamp)}, not the requested ${name(expected)}. It has not caught up with the switch.`
-    );
+      `the preview's plan is stamped ${name(read.stamp)}, not the requested ${name(expected)}. It has not caught up with the switch.`,
+    )
   }
 
-  const { stamp: _stamp, ...plan } = read;
-  return { ...plan, fonts: read.fonts };
+  const { stamp: _stamp, ...plan } = read
+  return { ...plan, fonts: read.fonts }
 }
 
 /**
@@ -297,17 +306,17 @@ async function readPlan(page: Page, expected?: VariantStamp): Promise<PreviewPla
  */
 async function assertSheetsMatchReadout(page: Page): Promise<void> {
   const { readoutCount, sheetCount } = await page.evaluate(() => {
-    const readout = document.querySelector("[data-page-count]");
+    const readout = document.querySelector('[data-page-count]')
     return {
-      readoutCount: readout === null ? null : Number(readout.getAttribute("data-page-count")),
-      sheetCount: document.querySelectorAll("[data-page]").length,
-    };
-  });
+      readoutCount: readout === null ? null : Number(readout.getAttribute('data-page-count')),
+      sheetCount: document.querySelectorAll('[data-page]').length,
+    }
+  })
   if (readoutCount === null || sheetCount !== readoutCount) {
     throw new Error(
-      `the readout reports ${readoutCount ?? "no"} page(s) but the DOM has ${sheetCount} ` +
-        "sheet(s). The plan's stamp changed without the sheets it describes being rendered yet."
-    );
+      `the readout reports ${readoutCount ?? 'no'} page(s) but the DOM has ${sheetCount} ` +
+        "sheet(s). The plan's stamp changed without the sheets it describes being rendered yet.",
+    )
   }
 }
 
@@ -320,26 +329,24 @@ async function assertSheetsMatchReadout(page: Page): Promise<void> {
  */
 async function assertUnscaled(page: Page, paper: PageDimensions): Promise<void> {
   const sizes = await page.evaluate(() =>
-    [...document.querySelectorAll("[data-page]")].map((sheet) => {
-      const box = sheet.getBoundingClientRect();
-      return { width: Math.round(box.width), height: Math.round(box.height) };
-    })
-  );
+    [...document.querySelectorAll('[data-page]')].map((sheet) => {
+      const box = sheet.getBoundingClientRect()
+      return { width: Math.round(box.width), height: Math.round(box.height) }
+    }),
+  )
   if (sizes.length === 0) {
     throw new Error(
-      "The preview drew no sheet to measure. A run with nothing on screen passes every " +
-        "criterion below without comparing anything."
-    );
+      'The preview drew no sheet to measure. A run with nothing on screen passes every ' +
+        'criterion below without comparing anything.',
+    )
   }
-  const wrong = sizes.filter(
-    (size) => size.width !== paper.widthPx || size.height !== paper.heightPx
-  );
+  const wrong = sizes.filter((size) => size.width !== paper.widthPx || size.height !== paper.heightPx)
   if (wrong.length > 0) {
     throw new Error(
       `The preview is scaled or on the wrong paper: sheets measured ` +
         `${JSON.stringify(wrong)} rather than ${paper.widthPx}x${paper.heightPx}. ` +
-        "Widen the window the suite opens, or check the document's page-size token."
-    );
+        "Widen the window the suite opens, or check the document's page-size token.",
+    )
   }
 }
 
@@ -364,28 +371,28 @@ export const CAPTURE_SAMPLE_INSETS = {
   corner: FURNITURE_EDGE_INSET_PX / 2,
   /** How far the border samples sit in from their edge. */
   border: [1, 4, FURNITURE_EDGE_INSET_PX / 2],
-} as const;
+} as const
 
 /** One sampled pixel, as its RGB channels. */
-type Corner = readonly [number, number, number];
+type Corner = readonly [number, number, number]
 
 /** What one capture reads back as: the corners inside the sheet, and its own border. */
 export interface CaptureSample {
   /** Four points, each inset by `CAPTURE_SAMPLE_INSETS.corner` from both edges. */
-  corners: Corner[];
+  corners: Corner[]
   /**
    * Points along the capture's own outermost row, column, last row and last
    * column, away from the corners themselves.
    */
-  border: Corner[];
+  border: Corner[]
 }
 
 /** Pixel positions on a capture, as `[x, y]` device pixels. */
 export interface SamplePoints {
   /** Four points, each `CAPTURE_SAMPLE_INSETS.corner` in from both of its edges. */
-  corners: [number, number][];
+  corners: [number, number][]
   /** Points along the middle of each edge, at each of the border depths. */
-  border: [number, number][];
+  border: [number, number][]
 }
 
 /**
@@ -395,13 +402,13 @@ export interface SamplePoints {
  * Pure, so the placement the guard relies on is the placement its tests check.
  */
 export function samplePoints(width: number, height: number, scale: number): SamplePoints {
-  const inset = Math.round(CAPTURE_SAMPLE_INSETS.corner * scale);
+  const inset = Math.round(CAPTURE_SAMPLE_INSETS.corner * scale)
   const corners: [number, number][] = [
     [inset, inset],
     [width - inset, inset],
     [inset, height - inset],
     [width - inset, height - inset],
-  ];
+  ]
 
   // Spread across the middle of each edge rather than at its ends, so a shadow
   // bleeding round a corner is never mistaken for the frame, and at three
@@ -412,18 +419,18 @@ export function samplePoints(width: number, height: number, scale: number): Samp
   // pixels of padding and the 24 pixel gap between sheets sit immediately
   // outside every sheet, so three depths inside that catch a clip anywhere from
   // a pixel out to the whole of it.
-  const across = [0.2, 0.35, 0.5, 0.65, 0.8];
-  const depths = CAPTURE_SAMPLE_INSETS.border.map((depth) => Math.round(depth * scale));
-  const border: [number, number][] = [];
+  const across = [0.2, 0.35, 0.5, 0.65, 0.8]
+  const depths = CAPTURE_SAMPLE_INSETS.border.map((depth) => Math.round(depth * scale))
+  const border: [number, number][] = []
   for (const at of across) {
-    const x = Math.round(width * at);
-    const y = Math.round(height * at);
+    const x = Math.round(width * at)
+    const y = Math.round(height * at)
     for (const depth of depths) {
-      border.push([x, depth], [x, height - 1 - depth]);
-      border.push([depth, y], [width - 1 - depth, y]);
+      border.push([x, depth], [x, height - 1 - depth])
+      border.push([depth, y], [width - 1 - depth, y])
     }
   }
-  return { corners, border };
+  return { corners, border }
 }
 
 /**
@@ -434,13 +441,13 @@ export function samplePoints(width: number, height: number, scale: number): Samp
  * function to the page, so it can close over nothing.
  */
 async function captureSize(base64: string): Promise<{ width: number; height: number; scale: number }> {
-  const image = new Image();
+  const image = new Image()
   await new Promise<void>((resolve, reject) => {
-    image.onload = () => resolve();
-    image.onerror = () => reject(new Error("the capture did not decode"));
-    image.src = `data:image/png;base64,${base64}`;
-  });
-  return { width: image.naturalWidth, height: image.naturalHeight, scale: window.devicePixelRatio };
+    image.onload = () => resolve()
+    image.onerror = () => reject(new Error('the capture did not decode'))
+    image.src = `data:image/png;base64,${base64}`
+  })
+  return { width: image.naturalWidth, height: image.naturalHeight, scale: window.devicePixelRatio }
 }
 
 /**
@@ -448,28 +455,28 @@ async function captureSize(base64: string): Promise<{ width: number; height: num
  * guards below judge it by. Self-contained, like `captureSize`.
  */
 async function readPoints(base64: string, points: SamplePoints): Promise<CaptureSample> {
-  const image = new Image();
+  const image = new Image()
   await new Promise<void>((resolve, reject) => {
-    image.onload = () => resolve();
-    image.onerror = () => reject(new Error("the capture did not decode"));
-    image.src = `data:image/png;base64,${base64}`;
-  });
-  const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
-  const context = canvas.getContext("2d");
-  if (context === null) throw new Error("no 2d context");
-  context.drawImage(image, 0, 0);
+    image.onload = () => resolve()
+    image.onerror = () => reject(new Error('the capture did not decode'))
+    image.src = `data:image/png;base64,${base64}`
+  })
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const context = canvas.getContext('2d')
+  if (context === null) throw new Error('no 2d context')
+  context.drawImage(image, 0, 0)
   const read = ([x, y]: [number, number]): Corner => {
-    const [r, g, b] = context.getImageData(x, y, 1, 1).data;
-    return [r ?? 0, g ?? 0, b ?? 0] as const;
-  };
-  return { corners: points.corners.map(read), border: points.border.map(read) };
+    const [r, g, b] = context.getImageData(x, y, 1, 1).data
+    return [r ?? 0, g ?? 0, b ?? 0] as const
+  }
+  return { corners: points.corners.map(read), border: points.border.map(read) }
 }
 
 /** True once a sampled pixel reads as the sheet's own paper rather than as ink or frame. */
 function isPaperWhite([r, g, b]: Corner): boolean {
-  return r >= 250 && g >= 250 && b >= 250;
+  return r >= 250 && g >= 250 && b >= 250
 }
 
 /**
@@ -502,34 +509,30 @@ function isPaperWhite([r, g, b]: Corner): boolean {
  * of that run both missed.
  */
 export async function assertPainted(page: Page, capture: PreviewCapture): Promise<void> {
-  const size = await page.evaluate(captureSize, capture.png);
-  const sample = await page.evaluate(
-    readPoints,
-    capture.png,
-    samplePoints(size.width, size.height, size.scale)
-  );
-  const unpainted = sample.corners.filter((corner) => !isPaperWhite(corner));
+  const size = await page.evaluate(captureSize, capture.png)
+  const sample = await page.evaluate(readPoints, capture.png, samplePoints(size.width, size.height, size.scale))
+  const unpainted = sample.corners.filter((corner) => !isPaperWhite(corner))
   if (unpainted.length > 0) {
     throw new Error(
       `page ${capture.number}: corner ${JSON.stringify(unpainted[0])} does not read paper white. ` +
-        "The sheet had not painted, or was not fully in view, when it was screenshotted."
-    );
+        'The sheet had not painted, or was not fully in view, when it was screenshotted.',
+    )
   }
-  const overhang = sample.border.filter((point) => !isPaperWhite(point));
+  const overhang = sample.border.filter((point) => !isPaperWhite(point))
   if (overhang.length > 0) {
     throw new Error(
       `page ${capture.number}: the capture's own border reads ${JSON.stringify(overhang[0])}, ` +
         "not the sheet's blank margin. The clip did not sit on the sheet, so the document in " +
-        "this capture is offset from the page it is supposed to be."
-    );
+        'this capture is offset from the page it is supposed to be.',
+    )
   }
 }
 
 /** How long `captureWhenPainted` polls a sheet for a painted frame before giving up. */
-export const PAINT_POLL_DEADLINE_MS = 15_000;
+export const PAINT_POLL_DEADLINE_MS = 15_000
 
 /** How long `captureWhenPainted` waits between polls once a screenshot comes back blank. */
-const PAINT_POLL_INTERVAL_MS = 100;
+const PAINT_POLL_INTERVAL_MS = 100
 
 /**
  * Runs inside the browser: two ticks and nothing else.
@@ -542,8 +545,8 @@ const PAINT_POLL_INTERVAL_MS = 100;
  */
 function twoAnimationFrames(): Promise<void> {
   return new Promise<void>((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-  });
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  })
 }
 
 /**
@@ -567,11 +570,11 @@ function twoAnimationFrames(): Promise<void> {
  */
 async function placeInViewport(page: Page, sheet: ElementHandle<Element>): Promise<void> {
   await sheet.evaluate((element: Element) => {
-    element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-  });
+    element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+  })
   // The first is the frame the scroll and the switch to the tab trigger; the
   // sheet's own paint is scheduled for the one after it.
-  await page.evaluate(twoAnimationFrames);
+  await page.evaluate(twoAnimationFrames)
 }
 
 /**
@@ -600,44 +603,44 @@ export async function captureWhenPainted(
   page: Page,
   sheet: ElementHandle<Element>,
   number: number,
-  deadlineMs: number = PAINT_POLL_DEADLINE_MS
+  deadlineMs: number = PAINT_POLL_DEADLINE_MS,
 ): Promise<PreviewCapture> {
-  const deadline = Date.now() + deadlineMs;
+  const deadline = Date.now() + deadlineMs
   const screenshot = async (): Promise<string> => {
-    const clip = await sheet.boundingBox();
-    if (clip === null) throw new Error(`page ${number}: the sheet has no visible bounding box.`);
+    const clip = await sheet.boundingBox()
+    if (clip === null) throw new Error(`page ${number}: the sheet has no visible bounding box.`)
     // Capture the box from the already-settled viewport. Element screenshots
     // perform their own visibility/scroll bookkeeping even when asked not to,
     // which can move a tall sheet between reading its box and clipping it on a
     // loaded Linux runner. A page clip has no element operation left to do.
     return page.screenshot({
-      type: "png",
-      encoding: "base64",
+      type: 'png',
+      encoding: 'base64',
       clip,
       captureBeyondViewport: false,
-    });
-  };
+    })
+  }
   for (;;) {
-    await placeInViewport(page, sheet);
-    const first = await screenshot();
-    await page.evaluate(twoAnimationFrames);
-    const second = await screenshot();
+    await placeInViewport(page, sheet)
+    const first = await screenshot()
+    await page.evaluate(twoAnimationFrames)
+    const second = await screenshot()
 
     if (first === second) {
-      const capture: PreviewCapture = { number, png: second };
+      const capture: PreviewCapture = { number, png: second }
       try {
-        await assertPainted(page, capture);
-        return capture;
+        await assertPainted(page, capture)
+        return capture
       } catch (error) {
-        if (Date.now() >= deadline) throw error;
+        if (Date.now() >= deadline) throw error
       }
     } else if (Date.now() >= deadline) {
       throw new Error(
         `page ${number}: two screenshots taken two frames apart still differ. ` +
-          "The sheet was still moving when the deadline for a stable, painted frame passed."
-      );
+          'The sheet was still moving when the deadline for a stable, painted frame passed.',
+      )
     }
-    await new Promise((resolve) => setTimeout(resolve, PAINT_POLL_INTERVAL_MS));
+    await new Promise((resolve) => setTimeout(resolve, PAINT_POLL_INTERVAL_MS))
   }
 }
 
@@ -649,19 +652,15 @@ export async function captureWhenPainted(
  * large and averaged down to 816 x 1056, which takes each rasterizer's own
  * antialiasing out of the difference and leaves the geometry.
  */
-export async function openPreview(
-  browser: Browser,
-  labUrl: string,
-  deviceScaleFactor: number
-): Promise<Preview> {
-  const page = await browser.newPage();
+export async function openPreview(browser: Browser, labUrl: string, deviceScaleFactor: number): Promise<Preview> {
+  const page = await browser.newPage()
   await page.setViewport({
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
     deviceScaleFactor,
-  });
-  await page.goto(labUrl, { waitUntil: "networkidle0" });
-  await page.waitForSelector("[data-page]", { timeout: 60_000 });
+  })
+  await page.goto(labUrl, { waitUntil: 'networkidle0' })
+  await page.waitForSelector('[data-page]', { timeout: 60_000 })
 
   const show = async (
     doc: LabDocument,
@@ -670,30 +669,30 @@ export async function openPreview(
     paper: PageDimensions,
     typography?: Typography,
     rhythm: Rhythm = DEFAULT_TYPOGRAPHY,
-    furniture: Furniture = "none"
+    furniture: Furniture = 'none',
   ): Promise<PreviewPlan> => {
-    await page.bringToFront();
-    const before = await page.evaluate(readPlanStamp);
+    await page.bringToFront()
+    const before = await page.evaluate(readPlanStamp)
     // The document is chosen first, because the lab offers the proposal's data
     // set and token set only while the proposal is on screen: the letter has
     // one of each and controls that could not change it are not drawn.
-    await page.click(`[data-choice="document"] [data-choice-option="${doc}"]`);
-    if (doc === "proposal") {
+    await page.click(`[data-choice="document"] [data-choice-option="${doc}"]`)
+    if (doc === 'proposal') {
       // The branding next: it changes the paper, and a plan measured on one
       // paper and captured on another would compare two documents.
-      await page.click(`[data-choice="branding"] [data-choice-option="${branding}"]`);
-      await page.click(`[data-choice="data-set"] [data-choice-option="${set}"]`);
-      await page.click(`[data-choice="furniture"] [data-choice-option="${furniture}"]`);
-    } else if (doc === "invoice") {
-      await page.click(`[data-choice="typography"] [data-choice-option="${typography ?? "sans"}"]`);
+      await page.click(`[data-choice="branding"] [data-choice-option="${branding}"]`)
+      await page.click(`[data-choice="data-set"] [data-choice-option="${set}"]`)
+      await page.click(`[data-choice="furniture"] [data-choice-option="${furniture}"]`)
+    } else if (doc === 'invoice') {
+      await page.click(`[data-choice="typography"] [data-choice-option="${typography ?? 'sans'}"]`)
     }
     // The rhythm applies to every document and its selects are always on
     // screen. It is set after the document's own controls so the remount it
     // causes is the last one before the wait below: a level that leaves every
     // page break where it was still publishes a fresh plan, because the lab
     // remounts its pages on a level change, and that plan is what is waited on.
-    await page.select('[data-choice-select="scale"]', rhythm.scale);
-    await page.select('[data-choice-select="flow"]', rhythm.flow);
+    await page.select('[data-choice-select="scale"]', rhythm.scale)
+    await page.select('[data-choice-select="flow"]', rhythm.flow)
     // If the readout already names the variant being asked for, nothing was
     // switched — the clicks landed on the options already selected, as the
     // very first call always does — and there is no later plan to wait for.
@@ -701,34 +700,34 @@ export async function openPreview(
     // "this plan is the previous variant's, and just happens to paginate to
     // the same number of pages", which is exactly how a stale plan passed
     // this wait before: the readout's own variant and revision can.
-    const wanted = stampFor(doc, set, branding, typography, rhythm, furniture);
+    const wanted = stampFor(doc, set, branding, typography, rhythm, furniture)
     if (!sameStamp(before, wanted)) {
       await page.waitForFunction(
         (expected: VariantStamp, baselineRevision: number) => {
-          const readout = document.querySelector("[data-plan-revision]");
-          if (readout === null) return false;
-          const revision = Number(readout.getAttribute("data-plan-revision"));
+          const readout = document.querySelector('[data-plan-revision]')
+          if (readout === null) return false
+          const revision = Number(readout.getAttribute('data-plan-revision'))
           return (
             revision > baselineRevision &&
-            readout.getAttribute("data-plan-document") === expected.document &&
+            readout.getAttribute('data-plan-document') === expected.document &&
             // The proposal's data set and token set are the proposal's alone.
             // The letter has one of each and the lab stamps neither, so a wait
             // that insisted on them would never be satisfied.
-            readout.getAttribute("data-plan-data-set") === expected.dataSet &&
-            readout.getAttribute("data-plan-branding") === expected.branding &&
-            readout.getAttribute("data-plan-typography") === expected.typography &&
-            readout.getAttribute("data-plan-furniture") === expected.furniture &&
-            readout.getAttribute("data-plan-scale") === expected.scale &&
-            readout.getAttribute("data-plan-flow") === expected.flow
-          );
+            readout.getAttribute('data-plan-data-set') === expected.dataSet &&
+            readout.getAttribute('data-plan-branding') === expected.branding &&
+            readout.getAttribute('data-plan-typography') === expected.typography &&
+            readout.getAttribute('data-plan-furniture') === expected.furniture &&
+            readout.getAttribute('data-plan-scale') === expected.scale &&
+            readout.getAttribute('data-plan-flow') === expected.flow
+          )
         },
         // Polled on a timer rather than on animation frames. The suite also holds
         // a rasterizing tab, and a browser that is not showing this one stops
         // producing frames for it, which would leave a frame-polled wait hanging.
         { timeout: 60_000, polling: 100 },
         wanted,
-        before.revision
-      );
+        before.revision,
+      )
     }
     // Belt and braces: `Pages` publishes the plan from a layout effect that
     // runs after the commit that renders the sheets, so a stamp naming the
@@ -736,35 +735,35 @@ export async function openPreview(
     // rather than assume it, once, cheaply, the same way the wait above
     // stopped trusting a number that could describe a DOM that was not yet
     // real.
-    await assertSheetsMatchReadout(page);
-    await assertUnscaled(page, paper);
-    return readPlan(page, stampFor(doc, set, branding, typography, rhythm, furniture));
-  };
+    await assertSheetsMatchReadout(page)
+    await assertUnscaled(page, paper)
+    return readPlan(page, stampFor(doc, set, branding, typography, rhythm, furniture))
+  }
 
   const capture = async (): Promise<PreviewCapture[]> => {
     // A tab that is not on top stops receiving frames from the compositor;
     // this makes it the foreground tab again. `captureWhenPainted` below is
     // what actually waits for a frame to be drawn against the current DOM
     // before trusting a screenshot.
-    await page.bringToFront();
-    const { pageCount } = await readPlan(page);
-    const captures: PreviewCapture[] = [];
+    await page.bringToFront()
+    const { pageCount } = await readPlan(page)
+    const captures: PreviewCapture[] = []
     for (let number = 1; number <= pageCount; number++) {
-      const sheet = await page.$(`[data-page="${number}"]`);
-      if (sheet === null) throw new Error(`the preview has no page ${number}`);
-      captures.push(await captureWhenPainted(page, sheet, number));
+      const sheet = await page.$(`[data-page="${number}"]`)
+      if (sheet === null) throw new Error(`the preview has no page ${number}`)
+      captures.push(await captureWhenPainted(page, sheet, number))
     }
-    return captures;
-  };
+    return captures
+  }
 
   const restyle = async (css: string, paper: PageDimensions): Promise<void> => {
-    await page.bringToFront();
-    await page.addStyleTag({ content: css });
+    await page.bringToFront()
+    await page.addStyleTag({ content: css })
     // A repaint, not a repagination: the caller's rule must not move a keep,
     // or the comparison would be against a different document.
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))));
-    await assertUnscaled(page, paper);
-  };
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(null))))
+    await assertUnscaled(page, paper)
+  }
 
-  return { page, show, capture, restyle };
+  return { page, show, capture, restyle }
 }

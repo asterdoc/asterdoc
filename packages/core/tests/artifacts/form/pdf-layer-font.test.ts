@@ -20,91 +20,122 @@ const template = new Uint8Array(readFileSync(join(fixtures, 'one-field-form.pdf'
 const font = new Uint8Array(readFileSync(join(fixtures, 'cyrillic-boxes.ttf')))
 
 const definition = (layerFont?: { path: string }) => ({
-	kind: 'form' as const,
-	name: 'layer-font-form',
-	version: '1.0.0',
-	title: 'Layer Font Form',
-	fields: { name: { type: 'text' as const, label: 'Name' } },
-	parties: {
-		signer: { label: 'Signer', partyType: 'person' as const, signature: { required: true } },
-	},
-	layers: {
-		pdf: {
-			kind: 'file' as const,
-			mimeType: 'application/pdf',
-			path: 'form.pdf',
-			bindings: { name: 'name' },
-			...(layerFont && { font: layerFont }),
-			signatures: {
-				signature: { party: { role: 'signer' }, type: 'signature' as const, placement: { page: 1, x: 50, y: 50, width: 120, height: 30 } },
-			},
-		},
-	},
-	defaultLayer: 'pdf',
+  kind: 'form' as const,
+  name: 'layer-font-form',
+  version: '1.0.0',
+  title: 'Layer Font Form',
+  fields: { name: { type: 'text' as const, label: 'Name' } },
+  parties: {
+    signer: { label: 'Signer', partyType: 'person' as const, signature: { required: true } },
+  },
+  layers: {
+    pdf: {
+      kind: 'file' as const,
+      mimeType: 'application/pdf',
+      path: 'form.pdf',
+      bindings: { name: 'name' },
+      ...(layerFont && { font: layerFont }),
+      signatures: {
+        signature: {
+          party: { role: 'signer' },
+          type: 'signature' as const,
+          placement: { page: 1, x: 50, y: 50, width: 120, height: 30 },
+        },
+      },
+    },
+  },
+  defaultLayer: 'pdf',
 })
 
 const resolver = createMemoryResolver({ contents: { 'form.pdf': template, 'fonts/cyrillic.ttf': font } })
 const latin1 = new TextDecoder('latin1')
 
 const filled = async (layerFont?: { path: string }) =>
-	await (await a.form.load(definition(layerFont), { resolver }))
-		.fill({ fields: { name: 'Жук' }, parties: { signer: { id: 'signer-0', name: 'Ада' } } })
+  await (await a.form.load(definition(layerFont), { resolver })).fill({
+    fields: { name: 'Жук' },
+    parties: { signer: { id: 'signer-0', name: 'Ада' } },
+  })
 
 describe('a PDF layer that declares a font', () => {
-	test('renders text only the font covers, embedding the font', async () => {
-		const output = await (await filled({ path: 'fonts/cyrillic.ttf' })).render({ renderer: createLayerRenderer() }) as Uint8Array
-		const source = latin1.decode(output)
-		expect(source).toContain('/BaseFont /AsterdocTestCyrillic')
-		expect(source).toContain('/FontFile2')
-	})
+  test('renders text only the font covers, embedding the font', async () => {
+    const output = (await (
+      await filled({ path: 'fonts/cyrillic.ttf' })
+    ).render({ renderer: createLayerRenderer() })) as Uint8Array
+    const source = latin1.decode(output)
+    expect(source).toContain('/BaseFont /AsterdocTestCyrillic')
+    expect(source).toContain('/FontFile2')
+  })
 
-	test('refuses to render without it, naming the field and the character', async () => {
-		await expect((async () => (await filled()).render({ renderer: createLayerRenderer() }))()).rejects.toMatchObject({
-			name: 'RenderRefusedError',
-			problems: [expect.objectContaining({ field: 'fields.name', pdfField: 'name', message: expect.stringContaining('no available font can draw "Ж"') })],
-		})
-	})
+  test('refuses to render without it, naming the field and the character', async () => {
+    await expect((async () => (await filled()).render({ renderer: createLayerRenderer() }))()).rejects.toMatchObject({
+      name: 'RenderRefusedError',
+      problems: [
+        expect.objectContaining({
+          field: 'fields.name',
+          pdfField: 'name',
+          message: expect.stringContaining('no available font can draw "Ж"'),
+        }),
+      ],
+    })
+  })
 
-	test('seals with the font, hashing the same document every time', async () => {
-		const seal = async () => (await filled({ path: 'fonts/cyrillic.ttf' }))
-			.addSigner('ada', { person: { name: 'Ада' } })
-			.addSignatory('signer', 'signer-0', { signerId: 'ada' })
-			.seal()
-		const [first, second] = [await seal(), await seal()]
-		expect(latin1.decode(first.canonicalPdfBytes)).toContain('/BaseFont /AsterdocTestCyrillic')
-		expect(second.canonicalPdfHash).toBe(first.canonicalPdfHash)
-	})
+  test('seals with the font, hashing the same document every time', async () => {
+    const seal = async () =>
+      (await filled({ path: 'fonts/cyrillic.ttf' }))
+        .addSigner('ada', { person: { name: 'Ада' } })
+        .addSignatory('signer', 'signer-0', { signerId: 'ada' })
+        .seal()
+    const [first, second] = [await seal(), await seal()]
+    expect(latin1.decode(first.canonicalPdfBytes)).toContain('/BaseFont /AsterdocTestCyrillic')
+    expect(second.canonicalPdfHash).toBe(first.canonicalPdfHash)
+  })
 
-	test('fails the load the way a missing layer file does when the resolver cannot find the font', async () => {
-		const missingPdf = await a.form.load(definition(), { resolver: createMemoryResolver({ contents: {} }) })
-			.then(() => undefined, (error: unknown) => error as Error)
-		const missingFont = await filled({ path: 'fonts/absent.ttf' })
-			.then(() => undefined, (error: unknown) => error as Error)
-		expect(missingFont?.constructor).toBe(missingPdf?.constructor)
-		expect(missingFont?.message).toBe(missingPdf?.message.replaceAll('form.pdf', 'fonts/absent.ttf'))
-	})
+  test('fails the load the way a missing layer file does when the resolver cannot find the font', async () => {
+    const missingPdf = await a.form.load(definition(), { resolver: createMemoryResolver({ contents: {} }) }).then(
+      () => undefined,
+      (error: unknown) => error as Error,
+    )
+    const missingFont = await filled({ path: 'fonts/absent.ttf' }).then(
+      () => undefined,
+      (error: unknown) => error as Error,
+    )
+    expect(missingFont?.constructor).toBe(missingPdf?.constructor)
+    expect(missingFont?.message).toBe(missingPdf?.message.replaceAll('form.pdf', 'fonts/absent.ttf'))
+  })
 })
 
 describe('declaring a layer font', () => {
-	test('is accepted on a PDF layer', () => {
-		expect(LayerSchema.safeParse({ kind: 'file', mimeType: 'application/pdf', path: 'a.pdf', font: { path: 'a.ttf' } }).success).toBe(true)
-	})
+  test('is accepted on a PDF layer', () => {
+    expect(
+      LayerSchema.safeParse({ kind: 'file', mimeType: 'application/pdf', path: 'a.pdf', font: { path: 'a.ttf' } })
+        .success,
+    ).toBe(true)
+  })
 
-	test('is refused on any other layer, naming the rule', () => {
-		const result = LayerSchema.safeParse({ kind: 'file', mimeType: 'text/markdown', path: 'a.md', font: { path: 'a.ttf' } })
-		expect(result.success).toBe(false)
-		expect(result.error?.issues.map((issue) => issue.message)).toContain('Only PDF layers (application/pdf) can declare a font')
-	})
+  test('is refused on any other layer, naming the rule', () => {
+    const result = LayerSchema.safeParse({
+      kind: 'file',
+      mimeType: 'text/markdown',
+      path: 'a.md',
+      font: { path: 'a.ttf' },
+    })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues.map((issue) => issue.message)).toContain(
+      'Only PDF layers (application/pdf) can declare a font',
+    )
+  })
 })
 
 describe('the layer builder', () => {
-	test('declares a font on a PDF layer', () => {
-		expect(layer().file().path('w9.pdf').mimeType('application/pdf').font({ path: 'fonts/noto.ttf' }).build().font)
-			.toEqual({ path: 'fonts/noto.ttf' })
-	})
+  test('declares a font on a PDF layer', () => {
+    expect(
+      layer().file().path('w9.pdf').mimeType('application/pdf').font({ path: 'fonts/noto.ttf' }).build().font,
+    ).toEqual({ path: 'fonts/noto.ttf' })
+  })
 
-	test('refuses a font on any other layer', () => {
-		expect(() => layer().file().path('w9.md').mimeType('text/markdown').font({ path: 'fonts/noto.ttf' }).build())
-			.toThrow('Only PDF layers (application/pdf) can declare a font')
-	})
+  test('refuses a font on any other layer', () => {
+    expect(() =>
+      layer().file().path('w9.md').mimeType('text/markdown').font({ path: 'fonts/noto.ttf' }).build(),
+    ).toThrow('Only PDF layers (application/pdf) can declare a font')
+  })
 })

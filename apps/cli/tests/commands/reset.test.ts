@@ -83,13 +83,17 @@ describe('CLI reset command', () => {
     const ANONYMOUS_ID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b'
 
     it('keeps registries, the telemetry opt-out, and the anonymous ID with --keep-registries', async () => {
-      const registries = { '@acme': { url: 'https://registry.acme.com', headers: { Authorization: 'Bearer ${ACME_TOKEN}' } } }
-      await writeConfig(JSON.stringify({
-        registries,
-        cache: { ttl: 10 },
-        telemetry: { enabled: false },
-        anonymousId: ANONYMOUS_ID,
-      }))
+      const registries = {
+        '@acme': { url: 'https://registry.acme.com', headers: { Authorization: 'Bearer ${ACME_TOKEN}' } },
+      }
+      await writeConfig(
+        JSON.stringify({
+          registries,
+          cache: { ttl: 10 },
+          telemetry: { enabled: false },
+          anonymousId: ANONYMOUS_ID,
+        }),
+      )
 
       const result = await executeCliCommand(['reset', '--yes', '--keep-cache', '--keep-registries'])
 

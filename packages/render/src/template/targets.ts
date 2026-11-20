@@ -49,7 +49,9 @@ export function pathContexts(node: Expr, frames: readonly ContextFrame[], chosen
   const frame = head ? frameFor(frames, head) : undefined
   if (!frame) return [{ path: segments }]
   const rows = chosen && frame.row ? [frame.row] : frame.rows
-  return rows.map((row) => 'path' in row ? { path: [...row.path, ...rest] } : { kind: rest.length === 0 ? row.kind : 'unknown' })
+  return rows.map((row) =>
+    'path' in row ? { path: [...row.path, ...rest] } : { kind: rest.length === 0 ? row.kind : 'unknown' },
+  )
 }
 
 function fixedReturn(node: Expr, registry: Registry | undefined): ExprType | undefined {
@@ -63,10 +65,17 @@ function fixedReturn(node: Expr, registry: Registry | undefined): ExprType | und
  * declared row of a path, or the element kind a function's declared return
  * type gives, or `unknown`.
  */
-export function sourceRows(node: Expr, frames: readonly ContextFrame[], index: string, registry: Registry | undefined, chosen = false): RowContext[] {
+export function sourceRows(
+  node: Expr,
+  frames: readonly ContextFrame[],
+  index: string,
+  registry: Registry | undefined,
+  chosen = false,
+): RowContext[] {
   return printedBranches(node).flatMap((branch): RowContext[] => {
     const contexts = pathContexts(branch, frames, chosen)
-    if (contexts) return contexts.map((context) => 'path' in context ? { path: [...context.path, index] } : { kind: 'unknown' })
+    if (contexts)
+      return contexts.map((context) => ('path' in context ? { path: [...context.path, index] } : { kind: 'unknown' }))
     const returns = fixedReturn(branch, registry)
     return [{ kind: returns?.kind === 'array' ? staticKind(returns.element) : 'unknown' }]
   })
@@ -78,7 +87,10 @@ export function declaredTarget(declared: DeclaredValue): ModifierTarget {
 }
 
 /** The target a context gives, or undefined for a path the artifact declares nothing at. */
-export function contextTarget(context: RowContext, values: TemplateValueResolver | undefined): ModifierTarget | undefined {
+export function contextTarget(
+  context: RowContext,
+  values: TemplateValueResolver | undefined,
+): ModifierTarget | undefined {
   if ('kind' in context) return { kind: context.kind }
   const declared = values?.describe(context.path)
   return declared ? declaredTarget(declared) : undefined
@@ -87,9 +99,12 @@ export function contextTarget(context: RowContext, values: TemplateValueResolver
 /** The kind a computed expression has before it runs: a literal's, or a function's declared return type. */
 export function syntacticKind(node: Expr, registry: Registry | undefined): string | undefined {
   switch (node.kind) {
-    case 'StringLiteral': return 'string'
-    case 'NumberLiteral': return 'number'
-    case 'BooleanLiteral': return 'boolean'
+    case 'StringLiteral':
+      return 'string'
+    case 'NumberLiteral':
+      return 'number'
+    case 'BooleanLiteral':
+      return 'boolean'
     default: {
       const returns = fixedReturn(node, registry)
       return returns ? staticKind(returns) : undefined

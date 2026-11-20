@@ -5,62 +5,62 @@
 
 // Shared types
 export type {
-	Position,
-	Span,
-	PrimitiveTypeKind,
-	ExprType,
-	Severity,
-	DiagnosticCode,
-	Diagnostic,
+  Position,
+  Span,
+  PrimitiveTypeKind,
+  ExprType,
+  Severity,
+  DiagnosticCode,
+  Diagnostic,
 } from './types'
 export { T, formatType, typesEqual } from './types'
 
 // AST
 export type {
-	Expr,
-	ExprKind,
-	NumberLiteral,
-	StringLiteral,
-	BooleanLiteral,
-	NullLiteral,
-	ArrayLiteral,
-	Identifier,
-	Member,
-	Index,
-	Unary,
-	UnaryOp,
-	Binary,
-	BinaryOp,
-	ArithmeticOp,
-	ComparisonOp,
-	Logical,
-	LogicalOp,
-	Membership,
-	Conditional,
-	Call,
+  Expr,
+  ExprKind,
+  NumberLiteral,
+  StringLiteral,
+  BooleanLiteral,
+  NullLiteral,
+  ArrayLiteral,
+  Identifier,
+  Member,
+  Index,
+  Unary,
+  UnaryOp,
+  Binary,
+  BinaryOp,
+  ArithmeticOp,
+  ComparisonOp,
+  Logical,
+  LogicalOp,
+  Membership,
+  Conditional,
+  Call,
 } from './ast/nodes'
 
 // Grammar config
 export {
-	KEYWORDS,
-	KEYWORD_SET,
-	BINARY_OPERATORS,
-	FORBIDDEN_OPERATORS,
+  KEYWORDS,
+  KEYWORD_SET,
+  BINARY_OPERATORS,
+  FORBIDDEN_OPERATORS,
 } from './grammar/grammar'
 export type { Keyword, Associativity, OperatorInfo } from './grammar/grammar'
 
 // Function registry
 export {
-	DEFAULT_SIGNATURES,
-	buildRegistry,
+  DEFAULT_SIGNATURES,
+  buildRegistry,
 } from './registry/registry'
 export type {
-	FnSignature,
-	FnCategory,
-	ParamSpec,
-	ReturnSpec,
-	Registry,
-	RegistryOptions,
+  FnSignature,
+  FnCategory,
+  ParamSpec,
+  ReturnSpec,
+  Registry,
+  RegistryOptions,
 } from './registry/registry'
 
 // Parser
@@ -82,33 +82,33 @@ export type { RoundingMode } from './decimal/decimal'
 // Evaluator
 export type { Value } from './eval/index'
 export {
-	Values,
-	toValue,
-	truthy,
-	valueToString,
-	valueEquals,
-	NULL,
-	EvaluationError,
-	createContext,
-	BUILTIN_IMPLS,
-	AGGREGATE_NAMES,
-	isAggregateName,
-	evaluate,
-	evaluateExpression,
-	evaluateBoolean,
+  Values,
+  toValue,
+  truthy,
+  valueToString,
+  valueEquals,
+  NULL,
+  EvaluationError,
+  createContext,
+  BUILTIN_IMPLS,
+  AGGREGATE_NAMES,
+  isAggregateName,
+  evaluate,
+  evaluateExpression,
+  evaluateBoolean,
 } from './eval/index'
 export { CHECK_DIGIT_ALGORITHMS } from './eval/check-digits'
 export type { CheckDigitAlgorithm } from './eval/check-digits'
 export type {
-	EvalErrorCode,
-	EvaluationContext,
-	AsOf,
-	HostFunction,
-	ContextOptions,
-	RowVisibility,
-	Impl,
-	EvalResult,
-	AggregateName,
+  EvalErrorCode,
+  EvaluationContext,
+  AsOf,
+  HostFunction,
+  ContextOptions,
+  RowVisibility,
+  Impl,
+  EvalResult,
+  AggregateName,
 } from './eval/index'
 
 // Checker

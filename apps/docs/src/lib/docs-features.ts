@@ -1,95 +1,80 @@
-declare const __ASTERDOC_DOCS_PLATFORM_API__: boolean | undefined;
+declare const __ASTERDOC_DOCS_PLATFORM_API__: boolean | undefined
 
 export const platformApiDocsEnabled =
-  typeof __ASTERDOC_DOCS_PLATFORM_API__ !== "undefined"
+  typeof __ASTERDOC_DOCS_PLATFORM_API__ !== 'undefined'
     ? __ASTERDOC_DOCS_PLATFORM_API__
-    : typeof process !== "undefined" &&
-      process.env.ASTERDOC_DOCS_PLATFORM_API === "true";
+    : typeof process !== 'undefined' && process.env.ASTERDOC_DOCS_PLATFORM_API === 'true'
 
-export const PLATFORM_API_PAGE = "guides/hosted-sealing-and-conversion.mdx";
-export const PLATFORM_ACCESS_PAGE = "guides/platform-access.mdx";
-export const PLATFORM_REGISTRY_VERSIONS_PAGE = "guides/registry-versions.mdx";
-export const PLATFORM_API_PAGES = [
-  PLATFORM_API_PAGE,
-  PLATFORM_ACCESS_PAGE,
-  PLATFORM_REGISTRY_VERSIONS_PAGE,
-] as const;
-const PLATFORM_API_META = "guides/meta.json";
+export const PLATFORM_API_PAGE = 'guides/hosted-sealing-and-conversion.mdx'
+export const PLATFORM_ACCESS_PAGE = 'guides/platform-access.mdx'
+export const PLATFORM_REGISTRY_VERSIONS_PAGE = 'guides/registry-versions.mdx'
+export const PLATFORM_API_PAGES = [PLATFORM_API_PAGE, PLATFORM_ACCESS_PAGE, PLATFORM_REGISTRY_VERSIONS_PAGE] as const
+const PLATFORM_API_META = 'guides/meta.json'
 const PLATFORM_API_META_ENTRIES = new Set(
-  PLATFORM_API_PAGES.map((page) => page.replace(/^.*\//, "").replace(/\.mdx$/, "")),
-);
+  PLATFORM_API_PAGES.map((page) => page.replace(/^.*\//, '').replace(/\.mdx$/, '')),
+)
 
 /**
  * The content glob `source.config.ts` compiles when the platform API pages
  * are gated off: every page except the gated ones, by file name.
  */
-export const DOCS_FILES_WITHOUT_PLATFORM_API = `**/!(${[
-  ...PLATFORM_API_META_ENTRIES,
-].join("|")}).{md,mdx}`;
+export const DOCS_FILES_WITHOUT_PLATFORM_API = `**/!(${[...PLATFORM_API_META_ENTRIES].join('|')}).{md,mdx}`
 
 interface DocsFile {
-  type: string;
-  path: string;
-  data: unknown;
+  type: string
+  path: string
+  data: unknown
 }
 
 /** Remove unreleased platform API pages before Fumadocs builds its source. */
-export function filterDocsFiles<T extends DocsFile>(
-  files: readonly T[],
-  enabled: boolean,
-): T[] {
-  if (enabled) return [...files];
+export function filterDocsFiles<T extends DocsFile>(files: readonly T[], enabled: boolean): T[] {
+  if (enabled) return [...files]
 
   return files.flatMap((file) => {
-    if (file.type === "page" && PLATFORM_API_PAGES.includes(file.path as typeof PLATFORM_API_PAGES[number])) {
-      return [];
+    if (file.type === 'page' && PLATFORM_API_PAGES.includes(file.path as (typeof PLATFORM_API_PAGES)[number])) {
+      return []
     }
 
-    if (file.type === "meta" && file.path === PLATFORM_API_META) {
-      const data = file.data as { pages?: string[] };
-      if (!data.pages) return [file];
+    if (file.type === 'meta' && file.path === PLATFORM_API_META) {
+      const data = file.data as { pages?: string[] }
+      if (!data.pages) return [file]
 
       return [
         {
           ...file,
           data: {
             ...data,
-            pages: data.pages.filter(
-              (page) => !PLATFORM_API_META_ENTRIES.has(page),
-            ),
+            pages: data.pages.filter((page) => !PLATFORM_API_META_ENTRIES.has(page)),
           },
         } as T,
-      ];
+      ]
     }
 
-    return [file];
-  });
+    return [file]
+  })
 }
 
-export const PLATFORM_ONLY_ELEMENT = "PlatformOnly";
+export const PLATFORM_ONLY_ELEMENT = 'PlatformOnly'
 
 interface MdastNode {
-  type: string;
-  name?: string | null;
-  children?: MdastNode[];
+  type: string
+  name?: string | null
+  children?: MdastNode[]
 }
 
 function isPlatformOnly(node: MdastNode): boolean {
-  return (
-    (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
-    node.name === PLATFORM_ONLY_ELEMENT
-  );
+  return (node.type === 'mdxJsxFlowElement' || node.type === 'mdxJsxTextElement') && node.name === PLATFORM_ONLY_ELEMENT
 }
 
 function gatePlatformOnly(node: MdastNode, enabled: boolean): void {
-  if (!node.children) return;
+  if (!node.children) return
   node.children = node.children.flatMap((child) => {
-    if (isPlatformOnly(child) && !enabled) return [];
-    gatePlatformOnly(child, enabled);
-    return isPlatformOnly(child) ? (child.children ?? []) : [child];
-  });
+    if (isPlatformOnly(child) && !enabled) return []
+    gatePlatformOnly(child, enabled)
+    return isPlatformOnly(child) ? (child.children ?? []) : [child]
+  })
 }
 
 export function remarkPlatformOnly(options: { enabled: boolean }) {
-  return (tree: MdastNode) => gatePlatformOnly(tree, options.enabled);
+  return (tree: MdastNode) => gatePlatformOnly(tree, options.enabled)
 }

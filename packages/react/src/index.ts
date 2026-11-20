@@ -15,7 +15,7 @@ export {
   captureApplicationFonts,
   type ApplicationFontResource,
   type ApplicationFontSnapshot,
-} from "./lib/application-fonts";
+} from './lib/application-fonts'
 // `ArtifactProvider` reads this on every render, checking or not, so it is substrate
 // an installed `document.tsx` must reach through this package rather than a
 // copy of its own.
@@ -25,7 +25,7 @@ export {
   useUnresolvedPathCollector,
   type CheckModeProviderProps,
   type UnresolvedPathCollector,
-} from "./components/check-context";
+} from './components/check-context'
 // Substrate for the same reason: `Document` reads partial mode on every render,
 // partial or not, and an installed `document.tsx` must read the one its caller
 // set rather than a copy that is always false.
@@ -33,7 +33,7 @@ export {
   PartialValuesProvider,
   usePartialValues,
   type PartialValuesProviderProps,
-} from "./components/partial-context";
+} from './components/partial-context'
 // The provider is the seal's, and the seal is Node: it is exported from
 // `@asterdoc/react-pdf`. The hook is not — `useSignature` calls it on every
 // render, sealing or not — so it belongs to the browser entry alongside the
@@ -45,7 +45,7 @@ export {
   type SigningMarkerProviderProps,
   type SigningMarks,
   type SigningMarkType,
-} from "./components/signing-context";
+} from './components/signing-context'
 export {
   PageContextProvider,
   useKeepVisible,
@@ -55,7 +55,7 @@ export {
   useSectionVisible,
   type PageContextValue,
   type PageNumbering,
-} from "./components/page-context";
+} from './components/page-context'
 // What a document carries on every page. The type and the placement rule are
 // shared by the preview's bands and the PDF path's, so neither owns them.
 export {
@@ -82,12 +82,12 @@ export {
   type PageCounter,
   type PageFurniture,
   type StampMeasure,
-} from "./lib/furniture";
+} from './lib/furniture'
 export {
   DRAWABLE_IMAGE_FORMATS,
   DRAWABLE_IMAGE_MEDIA_TYPES,
   type DrawableImageFormat,
-} from "./lib/image";
+} from './lib/image'
 export {
   useFitToWidth,
   useFurnitureFit,
@@ -99,7 +99,7 @@ export {
   PAPER_WIDTH_PX,
   type Fit,
   type FurnitureFitBinding,
-} from "./headless/paper";
+} from './headless/paper'
 export {
   DocumentTokensProvider,
   markDocumentRoot,
@@ -112,7 +112,7 @@ export {
   useTokenOverride,
   type ResolvedRoot,
   type TokenOverrideProviderProps,
-} from "./components/tokens-context";
+} from './components/tokens-context'
 // The paper actually being drawn with. `Paper` and `Pages` supply it; a
 // composition that draws its own sheet supplies it the same way. The geometry
 // hook and the default reach the entry through `./components/paper`, which
@@ -124,15 +124,13 @@ export {
   useDrawnPaper,
   usePaperGeometry,
   type DrawnPaper,
-} from "./components/paper-geometry";
+} from './components/paper-geometry'
 export {
   documentTokensOf,
   MultipleDocumentRootsError,
-} from "./lib/document-tokens";
-export {
-  DATE_RULE,
-} from "./headless/signing";
-export { INITIALS_RULE, SIGNATURE_RULE } from "@asterdoc/core/compose";
+} from './lib/document-tokens'
+export { DATE_RULE } from './headless/signing'
+export { INITIALS_RULE, SIGNATURE_RULE } from '@asterdoc/core/compose'
 
 export {
   annexSlot,
@@ -146,7 +144,7 @@ export {
   resolveField,
   UnknownAnnexError,
   UnknownFieldPathError,
-} from "./lib/fields";
+} from './lib/fields'
 export {
   ArtifactProvider,
   InvalidListValueError,
@@ -171,13 +169,13 @@ export {
   type TotalBinding,
   type TotalsFormats,
   type DocumentData,
-} from "./headless/artifact";
+} from './headless/artifact'
 export {
   PartyIndexOutOfRangeError,
   usePartyContact,
   type PartyContactBinding,
   type PartyContactPaths,
-} from "./headless/party";
+} from './headless/party'
 export {
   BLANK,
   createValueFormatter,
@@ -187,15 +185,15 @@ export {
   type DocumentFormatter,
   type FormatOptions,
   type ValueFormatter,
-} from "./lib/format";
-export type { LayerFormat, ValueFormat } from "@asterdoc/types";
+} from './lib/format'
+export type { LayerFormat, ValueFormat } from '@asterdoc/types'
 export {
   isTextDirection,
   scriptOf,
   DEFAULT_DOCUMENT_LANG,
   DEFAULT_TEXT_DIRECTION,
   type TextDirection,
-} from "./lib/script";
+} from './lib/script'
 export {
   imageDataUri,
   imageFormat,
@@ -204,7 +202,7 @@ export {
   MissingImageSizeError,
   MissingImageSourceError,
   UndecodableImageError,
-} from "./lib/image";
+} from './lib/image'
 export {
   localeAttributes,
   isCssColor,
@@ -223,7 +221,7 @@ export {
   type PageDimensions,
   type PageGeometry,
   type PageSize,
-} from "./lib/tokens";
+} from './lib/tokens'
 export {
   DEFAULT_TYPOGRAPHY,
   TYPOGRAPHY_LEVELS,
@@ -235,26 +233,26 @@ export {
   type Typography,
   type TypographyInput,
   type TypographyLevel,
-} from "./lib/typography";
-export { measureFurnitureBands, measureKeeps, type MeasuredFurnitureBand } from "./lib/measure";
+} from './lib/typography'
+export { measureFurnitureBands, measureKeeps, type MeasuredFurnitureBand } from './lib/measure'
 export {
   MissingPdfPainterError,
   paintPdfPages,
   UnpaintablePdfError,
   type PaintedPdfPage,
   type PaintPdfOptions,
-} from "./lib/pdf-painter";
+} from './lib/pdf-painter'
 export {
   planPages,
   InvalidPagePlanInputError,
   type MeasuredKeep,
   type OversizeKeep,
   type PagePlan,
-} from "./lib/plan";
+} from './lib/plan'
 export {
   useDocumentSettings,
   type DocumentSettingsBinding,
-} from "./headless/settings";
+} from './headless/settings'
 export {
   samePagePlan,
   useFontReadiness,
@@ -262,11 +260,11 @@ export {
   type FontReadiness,
   type PaginationBinding,
   type PaginationOptions,
-} from "./headless/pagination";
+} from './headless/pagination'
 export {
   useSignature,
   type SignatureBinding,
-} from "./headless/signing";
+} from './headless/signing'
 export {
   resolvePartPlacement,
   usePdfPages,
@@ -276,6 +274,6 @@ export {
   type PdfPagesBinding,
   type PdfPagesOptions,
   type PdfPaintReport,
-} from "./headless/packet";
-export { FormatterProvider, useArtifactFormatting, type ArtifactFormatting } from "./components/formatter-context";
-export { isOutside } from "./lib/paths";
+} from './headless/packet'
+export { FormatterProvider, useArtifactFormatting, type ArtifactFormatting } from './components/formatter-context'
+export { isOutside } from './lib/paths'

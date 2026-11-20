@@ -28,13 +28,8 @@
  * dpi with a 48 pixel margin, no accent, no mark, English left to right.
  */
 
-import { imageDataUri } from "./image";
-import {
-  isTextDirection,
-  DEFAULT_DOCUMENT_LANG,
-  DEFAULT_TEXT_DIRECTION,
-  type TextDirection,
-} from "./script";
+import { imageDataUri } from './image'
+import { isTextDirection, DEFAULT_DOCUMENT_LANG, DEFAULT_TEXT_DIRECTION, type TextDirection } from './script'
 import {
   DEFAULT_TYPOGRAPHY,
   isTypographyLevel,
@@ -43,15 +38,15 @@ import {
   TYPOGRAPHY_LEVELS,
   type Typography,
   type TypographyInput,
-} from "./typography";
+} from './typography'
 
 /** The papers a document may be laid out on. */
-export type PageSize = "letter" | "a4";
+export type PageSize = 'letter' | 'a4'
 
 /** Sheet dimensions in the CSS pixels both outputs state paper in. */
 export interface PageDimensions {
-  widthPx: number;
-  heightPx: number;
+  widthPx: number
+  heightPx: number
 }
 
 /**
@@ -65,10 +60,10 @@ export interface PageDimensions {
 export const PAGE_SIZES: Record<PageSize, PageDimensions> = {
   letter: { widthPx: 816, heightPx: 1056 },
   a4: { widthPx: 794, heightPx: 1123 },
-};
+}
 
 /** Page margin in CSS pixels, when the tokens name none. */
-export const DEFAULT_PAGE_MARGIN_PX = 48;
+export const DEFAULT_PAGE_MARGIN_PX = 48
 
 /** What a caller may set. Anything omitted keeps the value it inherits. */
 export interface DocumentTokensInput {
@@ -77,11 +72,11 @@ export interface DocumentTokensInput {
    * triplet, a CSS colour function, or a named CSS colour; anything else fails.
    * Omitted, the document keeps its neutral palette.
    */
-  accentColor?: string;
+  accentColor?: string
   /** The paper. */
-  pageSize?: PageSize;
+  pageSize?: PageSize
   /** The margin on all four sides of every page, in CSS pixels. */
-  marginPx?: number;
+  marginPx?: number
   /**
    * The organization's mark. Bytes are encoded as a `data:` URI, which is the
    * one image source neither the browser nor an engine has to fetch; a string
@@ -92,43 +87,43 @@ export interface DocumentTokensInput {
    * DOM and into every render of the document. Under 64 KB is comfortable;
    * anything approaching a megabyte belongs behind a URL instead.
    */
-  logo?: Uint8Array | string;
+  logo?: Uint8Array | string
   /**
    * Which way the document's lines run, as HTML's `dir` means it. `rtl` puts
    * the start of every line and the first column of every row on the right.
    * An adapter that cannot lay the direction out fails naming itself.
    */
-  dir?: TextDirection;
+  dir?: TextDirection
   /**
    * BCP-47 language tag, as HTML's `lang` means it. It decides the script the
    * document is written in and is exposed as the root element's `lang`.
    */
-  lang?: string;
+  lang?: string
   /**
    * The document's rhythm: `scale` for the size of every text role and its
    * leading, `flow` for the space between blocks at the root. Each is
    * `compact`, `regular`, or `roomy`, and either may be named alone. See
    * `./typography.ts` for what a level is and why it is a step, not a number.
    */
-  typography?: TypographyInput;
+  typography?: TypographyInput
 }
 
 /** One document's branding, complete. */
 export interface DocumentTokens {
   /** The accent, or `undefined` when the document keeps its neutral palette. */
-  accentColor?: string;
+  accentColor?: string
   /** The paper. */
-  pageSize: PageSize;
+  pageSize: PageSize
   /** The margin on all four sides of every page. */
-  marginPx: number;
+  marginPx: number
   /** The organization's mark, as a source both outputs can read. */
-  logo?: string;
+  logo?: string
   /** Which way the document's lines run. */
-  dir: TextDirection;
+  dir: TextDirection
   /** The language the document is written in. */
-  lang: string;
+  lang: string
   /** The document's rhythm. */
-  typography: Typography;
+  typography: Typography
 }
 
 /**
@@ -146,10 +141,10 @@ const DOCUMENT_TOKEN_FIELDS = {
   dir: true,
   lang: true,
   typography: true,
-} satisfies Record<keyof DocumentTokens, true>;
+} satisfies Record<keyof DocumentTokens, true>
 
 /** The field names, for anything that walks a resolved set. */
-export const DOCUMENT_TOKEN_KEYS = Object.keys(DOCUMENT_TOKEN_FIELDS) as (keyof DocumentTokens)[];
+export const DOCUMENT_TOKEN_KEYS = Object.keys(DOCUMENT_TOKEN_FIELDS) as (keyof DocumentTokens)[]
 
 /**
  * The names a caller may set, listed the same exhaustive way.
@@ -164,12 +159,10 @@ const DOCUMENT_TOKEN_INPUT_FIELDS = {
   dir: true,
   lang: true,
   typography: true,
-} satisfies Record<keyof DocumentTokensInput, true>;
+} satisfies Record<keyof DocumentTokensInput, true>
 
 /** The settable names, for anything that has to recognise a token set. */
-export const DOCUMENT_TOKEN_INPUT_KEYS = Object.keys(
-  DOCUMENT_TOKEN_INPUT_FIELDS
-) as (keyof DocumentTokensInput)[];
+export const DOCUMENT_TOKEN_INPUT_KEYS = Object.keys(DOCUMENT_TOKEN_INPUT_FIELDS) as (keyof DocumentTokensInput)[]
 
 /**
  * The tokens that describe the paper, the script, and the rhythm.
@@ -180,56 +173,56 @@ export const DOCUMENT_TOKEN_INPUT_KEYS = Object.keys(
  * rhythm because it decides where every page breaks; the loss when the two
  * sides disagree is invisible in either of them alone.
  */
-export const ROOT_ONLY_TOKEN_KEYS = ["pageSize", "marginPx", "dir", "lang", "typography"] as const;
+export const ROOT_ONLY_TOKEN_KEYS = ['pageSize', 'marginPx', 'dir', 'lang', 'typography'] as const
 
 /** A token whose value a renderer could not act on. */
 export class InvalidDocumentTokenError extends Error {
   /** The token that was wrong. */
-  readonly token: string;
+  readonly token: string
   /** The value it was given. */
-  readonly value: unknown;
+  readonly value: unknown
 
   constructor(token: string, value: unknown, requirement: string) {
     super(
       `The document token "${token}" was given ${JSON.stringify(value)}, which ${requirement}. ` +
-        "It is checked here rather than in a renderer because an engine given a value it " +
-        "cannot read drops the declaration without saying so."
-    );
-    this.name = "InvalidDocumentTokenError";
-    this.token = token;
-    this.value = value;
+        'It is checked here rather than in a renderer because an engine given a value it ' +
+        'cannot read drops the declaration without saying so.',
+    )
+    this.name = 'InvalidDocumentTokenError'
+    this.token = token
+    this.value = value
   }
 }
 
 /** The document as it renders when nothing is branded. */
 export const DEFAULT_DOCUMENT_TOKENS: DocumentTokens = {
-  pageSize: "letter",
+  pageSize: 'letter',
   marginPx: DEFAULT_PAGE_MARGIN_PX,
   dir: DEFAULT_TEXT_DIRECTION,
   lang: DEFAULT_DOCUMENT_LANG,
   typography: DEFAULT_TYPOGRAPHY,
-};
+}
 
 /** The sheet and the box inside it, in the CSS pixels both outputs share. */
 export interface PageGeometry extends PageDimensions {
   /** Margin on all four sides of every page. */
-  marginPx: number;
+  marginPx: number
   /** Height available on one page, once both margins are taken. */
-  contentHeightPx: number;
+  contentHeightPx: number
   /** Width available on one page, once both margins are taken. */
-  contentWidthPx: number;
+  contentWidthPx: number
 }
 
 /** The paper one token set describes. */
 export function pageGeometry(tokens: DocumentTokens): PageGeometry {
-  const { widthPx, heightPx } = PAGE_SIZES[tokens.pageSize];
+  const { widthPx, heightPx } = PAGE_SIZES[tokens.pageSize]
   return {
     widthPx,
     heightPx,
     marginPx: tokens.marginPx,
     contentHeightPx: heightPx - tokens.marginPx * 2,
     contentWidthPx: widthPx - tokens.marginPx * 2,
-  };
+  }
 }
 
 /**
@@ -241,16 +234,15 @@ export function pageGeometry(tokens: DocumentTokens): PageGeometry {
  * because a token set is resolved on every render of a document root.
  */
 function resolveLogo(logo: Uint8Array | string | undefined): string | undefined {
-  if (logo === undefined) return undefined;
-  return typeof logo === "string" ? logo : imageDataUri(logo, "logo");
+  if (logo === undefined) return undefined
+  return typeof logo === 'string' ? logo : imageDataUri(logo, 'logo')
 }
 
 /** CSS colour function notations any renderer here is expected to parse. */
-const COLOR_FUNCTIONS =
-  /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^()]*(?:\([^()]*\)[^()]*)*\)$/iu;
+const COLOR_FUNCTIONS = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^()]*(?:\([^()]*\)[^()]*)*\)$/iu
 
 /** `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`. */
-const COLOR_HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/iu;
+const COLOR_HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/iu
 
 /**
  * The CSS named colours, plus the two keywords that behave like one.
@@ -260,35 +252,31 @@ const COLOR_HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/iu;
  */
 const COLOR_NAMES = new Set(
   (
-    "transparent currentcolor aliceblue antiquewhite aqua aquamarine azure beige bisque black " +
-    "blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral " +
-    "cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen " +
-    "darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon " +
-    "darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink " +
-    "deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro " +
-    "ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo " +
-    "ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan " +
-    "lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen " +
-    "lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen " +
-    "magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen " +
-    "mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream " +
-    "mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid " +
-    "palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum " +
-    "powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown " +
-    "seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen " +
-    "steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen"
-  ).split(" ")
-);
+    'transparent currentcolor aliceblue antiquewhite aqua aquamarine azure beige bisque black ' +
+    'blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral ' +
+    'cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen ' +
+    'darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon ' +
+    'darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink ' +
+    'deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ' +
+    'ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ' +
+    'ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan ' +
+    'lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen ' +
+    'lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen ' +
+    'magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen ' +
+    'mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream ' +
+    'mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid ' +
+    'palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum ' +
+    'powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown ' +
+    'seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen ' +
+    'steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'
+  ).split(' '),
+)
 
 /** True when `value` is a colour a renderer can be expected to parse. */
 export function isCssColor(value: string): boolean {
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return false;
-  return (
-    COLOR_HEX.test(trimmed) ||
-    COLOR_FUNCTIONS.test(trimmed) ||
-    COLOR_NAMES.has(trimmed.toLowerCase())
-  );
+  const trimmed = value.trim()
+  if (trimmed.length === 0) return false
+  return COLOR_HEX.test(trimmed) || COLOR_FUNCTIONS.test(trimmed) || COLOR_NAMES.has(trimmed.toLowerCase())
 }
 
 /**
@@ -301,58 +289,57 @@ export function isCssColor(value: string): boolean {
  * @throws {InvalidDocumentTokenError} naming the token that is wrong.
  */
 function assertValidTokens(tokens: DocumentTokens): DocumentTokens {
-  const paper = PAGE_SIZES[tokens.pageSize] as PageDimensions | undefined;
+  const paper = PAGE_SIZES[tokens.pageSize] as PageDimensions | undefined
   if (paper === undefined) {
     throw new InvalidDocumentTokenError(
-      "pageSize",
+      'pageSize',
       tokens.pageSize,
-      `is not one of ${Object.keys(PAGE_SIZES).join(", ")}`
-    );
+      `is not one of ${Object.keys(PAGE_SIZES).join(', ')}`,
+    )
   }
 
   if (tokens.accentColor !== undefined && !isCssColor(tokens.accentColor)) {
     throw new InvalidDocumentTokenError(
-      "accentColor",
+      'accentColor',
       tokens.accentColor,
-      "is not a CSS colour: give a hex triplet, a colour function, or a named CSS colour"
-    );
+      'is not a CSS colour: give a hex triplet, a colour function, or a named CSS colour',
+    )
   }
 
-  const shortSide = Math.min(paper.widthPx, paper.heightPx);
+  const shortSide = Math.min(paper.widthPx, paper.heightPx)
   if (!Number.isInteger(tokens.marginPx) || tokens.marginPx < 0) {
     throw new InvalidDocumentTokenError(
-      "marginPx",
+      'marginPx',
       tokens.marginPx,
-      "is not a whole number of CSS pixels at or above zero"
-    );
+      'is not a whole number of CSS pixels at or above zero',
+    )
   }
   if (tokens.marginPx * 2 >= shortSide) {
     throw new InvalidDocumentTokenError(
-      "marginPx",
+      'marginPx',
       tokens.marginPx,
       `leaves no content box on ${tokens.pageSize}, whose short side is ${shortSide} px: ` +
-        `two margins have to be under that`
-    );
+        `two margins have to be under that`,
+    )
   }
 
   if (!isTextDirection(tokens.dir)) {
     throw new InvalidDocumentTokenError(
-      "dir",
+      'dir',
       tokens.dir,
-      'is not "ltr" or "rtl", which are the directions HTML admits and the only two an ' +
-        "adapter declares"
-    );
+      'is not "ltr" or "rtl", which are the directions HTML admits and the only two an ' + 'adapter declares',
+    )
   }
 
   try {
-    new Intl.Locale(tokens.lang);
+    new Intl.Locale(tokens.lang)
   } catch {
     throw new InvalidDocumentTokenError(
-      "lang",
+      'lang',
       tokens.lang,
-      "is not a BCP-47 language tag: the script the document is written in is read from it, " +
-        "and a tag nothing can parse names no script"
-    );
+      'is not a BCP-47 language tag: the script the document is written in is read from it, ' +
+        'and a tag nothing can parse names no script',
+    )
   }
 
   for (const knob of TYPOGRAPHY_KEYS) {
@@ -360,12 +347,12 @@ function assertValidTokens(tokens: DocumentTokens): DocumentTokens {
       throw new InvalidDocumentTokenError(
         `typography.${knob}`,
         tokens.typography[knob],
-        `is not one of ${TYPOGRAPHY_LEVELS.join(", ")}`
-      );
+        `is not one of ${TYPOGRAPHY_LEVELS.join(', ')}`,
+      )
     }
   }
 
-  return tokens;
+  return tokens
 }
 
 /**
@@ -374,23 +361,23 @@ function assertValidTokens(tokens: DocumentTokens): DocumentTokens {
  * which is the loss every other token here is checked against.
  */
 function resolveTypography(layer: TypographyInput | undefined, inherited: Typography): Typography {
-  if (layer === undefined) return inherited;
-  if (typeof layer !== "object" || layer === null) {
-    throw new InvalidDocumentTokenError("typography", layer, "is not an object of scale and flow");
+  if (layer === undefined) return inherited
+  if (typeof layer !== 'object' || layer === null) {
+    throw new InvalidDocumentTokenError('typography', layer, 'is not an object of scale and flow')
   }
   for (const key of Object.keys(layer)) {
     if (!(TYPOGRAPHY_KEYS as readonly string[]).includes(key)) {
       throw new InvalidDocumentTokenError(
-        "typography",
+        'typography',
         layer,
-        `names "${key}", which is not a knob: the knobs are ${TYPOGRAPHY_KEYS.join(" and ")}`
-      );
+        `names "${key}", which is not a knob: the knobs are ${TYPOGRAPHY_KEYS.join(' and ')}`,
+      )
     }
   }
   return {
     scale: layer.scale ?? inherited.scale,
     flow: layer.flow ?? inherited.flow,
-  };
+  }
 }
 
 /**
@@ -405,13 +392,11 @@ function resolveTypography(layer: TypographyInput | undefined, inherited: Typogr
  * @throws {UndecodableImageError} when logo bytes are not an image.
  * @throws {InvalidDocumentTokenError} when a value is one no renderer can act on.
  */
-export function resolveDocumentTokens(
-  ...layers: readonly (DocumentTokensInput | undefined)[]
-): DocumentTokens {
-  let resolved: DocumentTokens = DEFAULT_DOCUMENT_TOKENS;
+export function resolveDocumentTokens(...layers: readonly (DocumentTokensInput | undefined)[]): DocumentTokens {
+  let resolved: DocumentTokens = DEFAULT_DOCUMENT_TOKENS
 
   for (const layer of layers) {
-    if (layer === undefined) continue;
+    if (layer === undefined) continue
     resolved = {
       accentColor: layer.accentColor ?? resolved.accentColor,
       pageSize: layer.pageSize ?? resolved.pageSize,
@@ -420,10 +405,10 @@ export function resolveDocumentTokens(
       dir: layer.dir ?? resolved.dir,
       lang: layer.lang ?? resolved.lang,
       typography: resolveTypography(layer.typography, resolved.typography),
-    };
+    }
   }
 
-  return assertValidTokens(resolved);
+  return assertValidTokens(resolved)
 }
 
 /**
@@ -439,18 +424,18 @@ export function localeAttributes(tokens: DocumentTokens): { dir?: TextDirection;
   return {
     ...(tokens.dir === DEFAULT_TEXT_DIRECTION ? {} : { dir: tokens.dir }),
     ...(tokens.lang === DEFAULT_DOCUMENT_LANG ? {} : { lang: tokens.lang }),
-  };
+  }
 }
 
 /** True when one token reads the same in two resolved sets. */
 function sameToken(key: keyof DocumentTokens, a: DocumentTokens, b: DocumentTokens): boolean {
-  if (key === "typography") return sameTypography(a.typography, b.typography);
-  return a[key] === b[key];
+  if (key === 'typography') return sameTypography(a.typography, b.typography)
+  return a[key] === b[key]
 }
 
 /** True when two resolved sets describe the same document. */
 export function sameDocumentTokens(a: DocumentTokens, b: DocumentTokens): boolean {
-  return DOCUMENT_TOKEN_KEYS.every((key) => sameToken(key, a, b));
+  return DOCUMENT_TOKEN_KEYS.every((key) => sameToken(key, a, b))
 }
 
 /**
@@ -461,7 +446,7 @@ export function sameDocumentTokens(a: DocumentTokens, b: DocumentTokens): boolea
  */
 export function disagreeingRootToken(
   a: DocumentTokens,
-  b: DocumentTokens
+  b: DocumentTokens,
 ): (typeof ROOT_ONLY_TOKEN_KEYS)[number] | undefined {
-  return ROOT_ONLY_TOKEN_KEYS.find((key) => !sameToken(key, a, b));
+  return ROOT_ONLY_TOKEN_KEYS.find((key) => !sameToken(key, a, b))
 }

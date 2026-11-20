@@ -46,7 +46,7 @@ describe('LockFileManager', () => {
               layers: {},
             },
           },
-        })
+        }),
       )
 
       await manager.init(tempDir)
@@ -81,10 +81,13 @@ describe('LockFileManager', () => {
       const lockDir = join(tempDir, '.asterdoc')
       await fs.mkdir(lockDir, { recursive: true })
       const lockPath = join(lockDir, 'lock.json')
-      await fs.writeFile(lockPath, JSON.stringify({
-        version: 1,
-        artifacts: { '@acme/w9': { kind: 'form', version: '1.0.0', format: 'json' } },
-      }))
+      await fs.writeFile(
+        lockPath,
+        JSON.stringify({
+          version: 1,
+          artifacts: { '@acme/w9': { kind: 'form', version: '1.0.0', format: 'json' } },
+        }),
+      )
 
       await expect(manager.init(tempDir)).rejects.toThrow(`Invalid lock file ${lockPath}`)
       await expect(manager.init(tempDir)).rejects.toThrow('artifacts.@acme/w9.output')
@@ -172,8 +175,6 @@ describe('LockFileManager', () => {
       expect(artifacts.map((a) => a.ref)).toContain('@acme/artifact1')
       expect(artifacts.map((a) => a.ref)).toContain('@acme/artifact2')
     })
-
-
   })
 
   describe('save', () => {
@@ -239,8 +240,18 @@ describe('LockFileManager', () => {
     })
 
     it('records the edition key beside the version, and omits it for an artifact with no editions', async () => {
-      const base = { kind: 'form' as const, version: '1.1.0', resolved: 'https://example.com/w-9/2024-03/1.1.0/w-9.json', content: '{}', output: 'json' as const, path: 'artifacts/@test/w-9.json' }
-      expect(manager.createLockedArtifact({ ...base, edition: '2024-03' })).toMatchObject({ edition: '2024-03', version: '1.1.0' })
+      const base = {
+        kind: 'form' as const,
+        version: '1.1.0',
+        resolved: 'https://example.com/w-9/2024-03/1.1.0/w-9.json',
+        content: '{}',
+        output: 'json' as const,
+        path: 'artifacts/@test/w-9.json',
+      }
+      expect(manager.createLockedArtifact({ ...base, edition: '2024-03' })).toMatchObject({
+        edition: '2024-03',
+        version: '1.1.0',
+      })
       expect(manager.createLockedArtifact(base)).not.toHaveProperty('edition')
 
       await manager.init(tempDir)

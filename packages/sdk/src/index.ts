@@ -19,17 +19,17 @@ export type { HostedSealAdapterOptions } from './hosted-seal-adapter'
 // Placement: locate signature markers and anchor text in converted PDFs.
 // Complements sealing with pure converters such as hostedSealAdapter.
 export {
-	FieldType,
-	LocateError,
-	containsEncoding,
-	decodeAll,
-	encode,
-	extractFieldsFromPdf,
-	locate,
-	locator,
-	pdfContainsEncoding,
-	stripEncoding,
-	UnknownMarkerError,
+  FieldType,
+  LocateError,
+  containsEncoding,
+  decodeAll,
+  encode,
+  extractFieldsFromPdf,
+  locate,
+  locator,
+  pdfContainsEncoding,
+  stripEncoding,
+  UnknownMarkerError,
 } from '@asterdoc/render/pdf'
 export type { ExtractedField, LocateQuery, UnknownMarker } from '@asterdoc/render/pdf'
 

@@ -72,45 +72,45 @@ export type FieldToDataType<F> = F extends { type: 'text' }
                   : F extends { type: 'address' }
                     ? Address
                     : F extends { type: 'country' | 'region' }
-                    ? string
-                    : F extends { type: 'phone' }
-                      ? Phone
-                      : F extends { type: 'duration' }
-                        ? string
-                        : F extends { type: 'enum'; enum: infer E }
-                          ? E extends readonly (infer U)[]
-                            ? EnumOptionValue<U>
-                            : never
-                          // New field types:
-                          : F extends { type: 'date' }
-                            ? string
-                            : F extends { type: 'datetime' }
+                      ? string
+                      : F extends { type: 'phone' }
+                        ? Phone
+                        : F extends { type: 'duration' }
+                          ? string
+                          : F extends { type: 'enum'; enum: infer E }
+                            ? E extends readonly (infer U)[]
+                              ? EnumOptionValue<U>
+                              : never
+                            : // New field types:
+                              F extends { type: 'date' }
                               ? string
-                              : F extends { type: 'time' }
+                              : F extends { type: 'datetime' }
                                 ? string
-                                : F extends { type: 'person' }
-                                  ? Person
-                                  : F extends { type: 'organization' }
-                                    ? Organization
-                                    : F extends { type: 'identification' }
-                                      ? Identification
-                                      : F extends { type: 'multiselect'; enum: infer E }
-                                        ? E extends readonly (infer U)[]
-                                          ? EnumOptionValue<U>[]
-                                          : (string | number)[]
-                                        : F extends { type: 'percentage' }
-                                          ? number
-                                          : F extends { type: 'rating' }
+                                : F extends { type: 'time' }
+                                  ? string
+                                  : F extends { type: 'person' }
+                                    ? Person
+                                    : F extends { type: 'organization' }
+                                      ? Organization
+                                      : F extends { type: 'identification' }
+                                        ? Identification
+                                        : F extends { type: 'multiselect'; enum: infer E }
+                                          ? E extends readonly (infer U)[]
+                                            ? EnumOptionValue<U>[]
+                                            : (string | number)[]
+                                          : F extends { type: 'percentage' }
                                             ? number
-                                            : F extends { type: 'fieldset'; fields: infer Fields }
-                                              ? Fields extends Record<string, FormField>
-                                                ? FieldsToDataType<Fields>
-                                                : never
-                                              : F extends { type: 'list'; item: infer Item }
-                                                ? Item extends FormField
-                                                  ? FieldToDataType<Item>[]
+                                            : F extends { type: 'rating' }
+                                              ? number
+                                              : F extends { type: 'fieldset'; fields: infer Fields }
+                                                ? Fields extends Record<string, FormField>
+                                                  ? FieldsToDataType<Fields>
                                                   : never
-                                                : unknown
+                                                : F extends { type: 'list'; item: infer Item }
+                                                  ? Item extends FormField
+                                                    ? FieldToDataType<Item>[]
+                                                    : never
+                                                  : unknown
 
 /**
  * Helper type to check if a field should be treated as required.
@@ -130,13 +130,16 @@ export type FieldToDataType<F> = F extends { type: 'text' }
  */
 type IsFieldRequired<F extends FormField> =
   // Explicit false → optional
-  F extends { required: false } ? false :
-  // Explicit true (literal) → required
-  F extends { required: true } ? true :
-  // String expression → optional (runtime-determined)
-  F extends { required: string } ? false :
-  // Default → optional (conservative for builder patterns)
-  false
+  F extends { required: false }
+    ? false
+    : // Explicit true (literal) → required
+      F extends { required: true }
+      ? true
+      : // String expression → optional (runtime-determined)
+        F extends { required: string }
+        ? false
+        : // Default → optional (conservative for builder patterns)
+          false
 
 /**
  * Maps a record of field definitions to their runtime data types
@@ -147,24 +150,16 @@ type IsFieldRequired<F extends FormField> =
  */
 export type FieldsToDataType<Fields extends Record<string, FormField>> = {
   // Required fields - must be present
-  -readonly [K in keyof Fields as IsFieldRequired<Fields[K]> extends true
-    ? K
-    : never]: FieldToDataType<Fields[K]>
+  -readonly [K in keyof Fields as IsFieldRequired<Fields[K]> extends true ? K : never]: FieldToDataType<Fields[K]>
 } & {
   // Optional fields - can be omitted entirely
-  -readonly [K in keyof Fields as IsFieldRequired<Fields[K]> extends true
-    ? never
-    : K]?: FieldToDataType<Fields[K]>
+  -readonly [K in keyof Fields as IsFieldRequired<Fields[K]> extends true ? never : K]?: FieldToDataType<Fields[K]>
 }
 
 /**
  * Deep expand utility for nested objects - used for better IDE display
  */
-type ExpandDeep<T> = T extends object
-  ? T extends infer O
-    ? { [K in keyof O]: ExpandDeep<O[K]> }
-    : never
-  : T
+type ExpandDeep<T> = T extends object ? (T extends infer O ? { [K in keyof O]: ExpandDeep<O[K]> } : never) : T
 
 /**
  * Makes an inferred payload recursively optional for progressive filling.
@@ -219,14 +214,10 @@ type PartyToDataType<P extends FormParty> = P extends { partyType: 'person' }
  */
 type PartiesToDataType<Parties extends Record<string, FormParty>> = {
   // Required parties - must be present
-  -readonly [K in keyof Parties as Parties[K] extends { required: true }
-    ? K
-    : never]: PartyToDataType<Parties[K]>
+  -readonly [K in keyof Parties as Parties[K] extends { required: true } ? K : never]: PartyToDataType<Parties[K]>
 } & {
   // Optional parties - can be omitted
-  -readonly [K in keyof Parties as Parties[K] extends { required: true }
-    ? never
-    : K]?: PartyToDataType<Parties[K]>
+  -readonly [K in keyof Parties as Parties[K] extends { required: true } ? never : K]?: PartyToDataType<Parties[K]>
 }
 
 /**
@@ -235,14 +226,10 @@ type PartiesToDataType<Parties extends Record<string, FormParty>> = {
  */
 type AnnexesToDataType<Annexes extends Record<string, FormAnnex>> = {
   // Required annexes - must be present
-  -readonly [K in keyof Annexes as Annexes[K] extends { required: true }
-    ? K
-    : never]: Attachment
+  -readonly [K in keyof Annexes as Annexes[K] extends { required: true } ? K : never]: Attachment
 } & {
   // Optional annexes - can be omitted
-  -readonly [K in keyof Annexes as Annexes[K] extends { required: true }
-    ? never
-    : K]?: Attachment
+  -readonly [K in keyof Annexes as Annexes[K] extends { required: true } ? never : K]?: Attachment
 }
 
 type RequiredKeys<Definitions extends Record<string, unknown>> = {
@@ -511,10 +498,13 @@ function compileField(field: FormField): JsonSchema {
       return withDefault({ type: 'string', pattern: COUNTRY_CODE_PATTERN }, field)
 
     case 'region':
-      return withDefault({
-        type: 'string',
-        pattern: field.country === undefined ? REGION_CODE_PATTERN : `^${field.country}-[A-Z0-9]{1,3}$`,
-      }, field)
+      return withDefault(
+        {
+          type: 'string',
+          pattern: field.country === undefined ? REGION_CODE_PATTERN : `^${field.country}-[A-Z0-9]{1,3}$`,
+        },
+        field,
+      )
 
     case 'money': {
       const schema = compositeJsonSchema('money')

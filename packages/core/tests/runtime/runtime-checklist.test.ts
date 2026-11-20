@@ -276,9 +276,7 @@ describe('DraftChecklist', () => {
       const checklist = createBooleanChecklist() // No layers
       const filled = checklist.fill({ task1: true, task2: false, task3: true })
 
-      await expect(
-        filled.render()
-      ).rejects.toThrow('Checklist has no layers defined')
+      await expect(filled.render()).rejects.toThrow('Checklist has no layers defined')
     })
   })
 

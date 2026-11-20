@@ -6,8 +6,19 @@ function presenceIssues(fields: Readonly<Record<string, FormField>>, path: strin
     const at = [...path, key]
     if (field.type === 'fieldset') return presenceIssues(field.fields, [...at, 'fields'])
     const nested = field.type === 'list' ? presenceIssues({ item: field.item as FormField }, at) : []
-    const least = field.type === 'list' ? { name: 'minItems', count: field.minItems } : field.type === 'multiselect' ? { name: 'min', count: field.min } : undefined
-    if (least === undefined || least.count === undefined || least.count < 1 || (field.required !== undefined && field.required !== false)) return nested
+    const least =
+      field.type === 'list'
+        ? { name: 'minItems', count: field.minItems }
+        : field.type === 'multiselect'
+          ? { name: 'min', count: field.min }
+          : undefined
+    if (
+      least === undefined ||
+      least.count === undefined ||
+      least.count < 1 ||
+      (field.required !== undefined && field.required !== false)
+    )
+      return nested
     const what = field.type === 'list' ? 'list' : 'multiselect'
     return [
       {

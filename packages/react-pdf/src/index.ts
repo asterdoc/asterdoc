@@ -26,8 +26,8 @@ export {
   type PdfRenderResult,
   type PreparedPdfInput,
   type RenderPdfOptions,
-} from "./render";
-export { takumiAdapter } from "./adapters/takumi";
+} from './render'
+export { takumiAdapter } from './adapters/takumi'
 // The furniture vocabulary is the browser entry's, because one declaration
 // serves both outputs; the refusal is re-exported here because this is the
 // surface that produces the bytes it stands in front of.
@@ -51,13 +51,13 @@ export {
   type PageCounter,
   type PageFurniture,
   type StampMeasure,
-} from "@asterdoc/react";
-export { withDrawnPaper, withTokenOverride } from "./token-override";
+} from '@asterdoc/react'
+export { withDrawnPaper, withTokenOverride } from './token-override'
 export {
   SigningMarkerProvider,
   useSigningMarks,
   type SigningMarkerProviderProps,
-} from "@asterdoc/react";
+} from '@asterdoc/react'
 export {
   bindComponent,
   MissingSigningMarkerError,
@@ -68,7 +68,7 @@ export {
   type ReactLayerComponent,
   type ReactLayerComponentProps,
   type ReactLayerRendererOptions,
-} from "./layer";
+} from './layer'
 export {
   resolveFontResource,
   resolveFontResources,
@@ -77,7 +77,7 @@ export {
   type PdfFontFile,
   type PdfFontResource,
   type PdfImage,
-} from "./resources";
+} from './resources'
 export {
   preparePdfTree,
   recordOnce,
@@ -85,8 +85,8 @@ export {
   KEEP_REPEAT_ATTRIBUTE,
   type PageBreakPlan,
   type PreparedTree,
-} from "./tree";
-export { PDF_RESET_STYLESHEET } from "./reset";
+} from './tree'
+export { PDF_RESET_STYLESHEET } from './reset'
 export {
   INITIAL_VALUE_CLASSES,
   isSupportedClass,
@@ -95,4 +95,4 @@ export {
   unsupportedClasses,
   type ClassFamily,
   type ProbeHarness,
-} from "./tailwind";
+} from './tailwind'

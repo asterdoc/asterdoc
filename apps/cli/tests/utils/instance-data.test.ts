@@ -78,7 +78,9 @@ describe('validateFormPayload composite shapes', () => {
   })
 
   it('rejects a bbox with flat north/south/east/west keys', async () => {
-    const result = validateFormPayload(await formApi.load(form), { fields: { area: { north: 0, south: 0, east: 0, west: 0 } } })
+    const result = validateFormPayload(await formApi.load(form), {
+      fields: { area: { north: 0, south: 0, east: 0, west: 0 } },
+    })
     expect(result.success).toBe(false)
     expect(errorsOf(result).map((error) => error.field)).toEqual(
       expect.arrayContaining(['fields.area.southWest', 'fields.area.northEast']),
@@ -96,7 +98,9 @@ describe('validateFormPayload composite shapes', () => {
   })
 
   it('rejects a person without the required name', async () => {
-    const result = validateFormPayload(await formApi.load(form), { fields: { who: { firstName: 'Ada', lastName: 'Lovelace' } } })
+    const result = validateFormPayload(await formApi.load(form), {
+      fields: { who: { firstName: 'Ada', lastName: 'Lovelace' } },
+    })
     expect(result.success).toBe(false)
     expect(errorsOf(result).map((error) => error.field)).toContain('fields.who.name')
   })

@@ -32,10 +32,7 @@ async function runCli(args: string[], cwd: string, timeout = 30000) {
 /**
  * Create a project in the temp directory with the test registry configured
  */
-async function setupProject(
-  tempDir: string,
-  projectName: string = 'test-project'
-): Promise<void> {
+async function setupProject(tempDir: string, projectName: string = 'test-project'): Promise<void> {
   // Initialize project
   await runCli(['init', '--yes', '--name', projectName], tempDir)
 
@@ -53,11 +50,7 @@ async function setupProject(
 /**
  * Wrapper that creates a temp directory, runs the test, then cleans up.
  */
-function createIntegrationTest(
-  name: string,
-  testFn: (tempDir: string) => Promise<void>,
-  timeout: number = 60000
-) {
+function createIntegrationTest(name: string, testFn: (tempDir: string) => Promise<void>, timeout: number = 60000) {
   it(
     name,
     async () => {
@@ -68,7 +61,7 @@ function createIntegrationTest(
         await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {})
       }
     },
-    timeout
+    timeout,
   )
 }
 
@@ -105,32 +98,41 @@ describe('Registry Integration Tests', () => {
       expect(data.length).toBeGreaterThan(0)
     })
 
-    createIntegrationTest('shows the editions and versions of each artifact, with the current edition and latest version marked', async (tempDir) => {
-      await setupProject(tempDir)
-      const result = await runCli(['search', '--registry', '@acme'], tempDir)
-      expect(result.exitCode).toBe(0)
-      // The default release is beside the reference: the publisher's current edition, not the newest
-      expect(result.stdout).toContain('@acme/w4 2024 v1.1.0')
-      expect(result.stdout).toContain('Editions:')
-      expect(result.stdout).toContain('2024 (current)  2024: 1.1.0 (latest), 1.0.0')
-      expect(result.stdout).toContain('2025  2025: 1.0.0 (latest)')
-      expect(result.stdout.indexOf('2024 (current)')).toBeLessThan(result.stdout.indexOf('2025  2025'))
-      // An artifact with no editions: the latest version first, then by precedence
-      expect(result.stdout).toContain('@acme/pet-policy v1.1.0')
-      expect(result.stdout).toContain('Versions: 1.1.0 (latest), 2.0.0-beta.1, 1.0.0')
-    })
+    createIntegrationTest(
+      'shows the editions and versions of each artifact, with the current edition and latest version marked',
+      async (tempDir) => {
+        await setupProject(tempDir)
+        const result = await runCli(['search', '--registry', '@acme'], tempDir)
+        expect(result.exitCode).toBe(0)
+        // The default release is beside the reference: the publisher's current edition, not the newest
+        expect(result.stdout).toContain('@acme/w4 2024 v1.1.0')
+        expect(result.stdout).toContain('Editions:')
+        expect(result.stdout).toContain('2024 (current)  2024: 1.1.0 (latest), 1.0.0')
+        expect(result.stdout).toContain('2025  2025: 1.0.0 (latest)')
+        expect(result.stdout.indexOf('2024 (current)')).toBeLessThan(result.stdout.indexOf('2025  2025'))
+        // An artifact with no editions: the latest version first, then by precedence
+        expect(result.stdout).toContain('@acme/pet-policy v1.1.0')
+        expect(result.stdout).toContain('Versions: 1.1.0 (latest), 2.0.0-beta.1, 1.0.0')
+      },
+    )
 
     createIntegrationTest('carries every edition and version in --json', async (tempDir) => {
       await setupProject(tempDir)
       const result = await runCli(['search', '--json', '--registry', '@acme'], tempDir)
       const data = JSON.parse(result.stdout) as Array<Record<string, unknown>>
-      const w4 = data.find((item) => item.name === 'w4') as { currentEdition: string; editions: Record<string, { latestVersion: string; versions: Record<string, { path: string; sha256: string }> }> }
+      const w4 = data.find((item) => item.name === 'w4') as {
+        currentEdition: string
+        editions: Record<string, { latestVersion: string; versions: Record<string, { path: string; sha256: string }> }>
+      }
       expect(w4.currentEdition).toBe('2024')
       expect(Object.keys(w4.editions).sort()).toEqual(['2024', '2025'])
       expect(w4.editions['2024']!.latestVersion).toBe('1.1.0')
       expect(w4.editions['2024']!.versions['1.0.0']!.path).toBe('w4/2024/1.0.0/w4.json')
       expect(w4).not.toHaveProperty('version')
-      const petPolicy = data.find((item) => item.name === 'pet-policy') as { latestVersion: string; versions: Record<string, unknown> }
+      const petPolicy = data.find((item) => item.name === 'pet-policy') as {
+        latestVersion: string
+        versions: Record<string, unknown>
+      }
       expect(petPolicy.latestVersion).toBe('1.1.0')
       expect(Object.keys(petPolicy.versions).sort()).toEqual(['1.0.0', '1.1.0', '2.0.0-beta.1'])
     })
@@ -199,8 +201,12 @@ describe('Registry Integration Tests', () => {
       const result = await runCli(['add', '@acme/residential-lease', '--layers', 'all'], tempDir)
       expect(result.exitCode).toBe(0)
       expect(result.stdout).toContain('Added')
-      expect(await fs.readFile(path.join(tempDir, 'artifacts', '@acme', 'residential-lease-legal.md'), 'utf8'))
-        .toBe(await fs.readFile(path.join(testRegistryRoot, 'r', 'residential-lease', '1.0.0', 'residential-lease-legal.md'), 'utf8'))
+      expect(await fs.readFile(path.join(tempDir, 'artifacts', '@acme', 'residential-lease-legal.md'), 'utf8')).toBe(
+        await fs.readFile(
+          path.join(testRegistryRoot, 'r', 'residential-lease', '1.0.0', 'residential-lease-legal.md'),
+          'utf8',
+        ),
+      )
     })
 
     createIntegrationTest('creates lock file entry', async (tempDir) => {

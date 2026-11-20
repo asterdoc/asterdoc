@@ -26,7 +26,12 @@ const appearance = {
     officeAddress: { type: 'address', label: 'Office address' },
     yearsInPractice: { type: 'number', label: 'Years in practice', min: 0, max: 70 },
     admittedOn: { type: 'date', label: 'Date admitted' },
-    barNumber: { type: 'text', label: 'Bar number', visible: 'fields.isAttorney == true', required: 'fields.isAttorney == true' },
+    barNumber: {
+      type: 'text',
+      label: 'Bar number',
+      visible: 'fields.isAttorney == true',
+      required: 'fields.isAttorney == true',
+    },
     licensingState: {
       type: 'enum',
       label: 'Licensing state',
@@ -37,15 +42,29 @@ const appearance = {
         { value: 'OH', label: 'Ohio' },
       ],
     },
-    orderDetails: { type: 'text', label: 'Order details', visible: 'fields.status == "am"', required: 'fields.status == "am"' },
-    stateBarSection: { type: 'text', label: 'State bar section', visible: 'fields.licensingState == "CA"', required: 'fields.licensingState == "CA"' },
+    orderDetails: {
+      type: 'text',
+      label: 'Order details',
+      visible: 'fields.status == "am"',
+      required: 'fields.status == "am"',
+    },
+    stateBarSection: {
+      type: 'text',
+      label: 'State bar section',
+      visible: 'fields.licensingState == "CA"',
+      required: 'fields.licensingState == "CA"',
+    },
   },
   parties: {
     client: { label: 'Client', partyType: 'person', min: 1, max: 1 },
   },
   rules: {
     realName: { expr: 'fields.name != "Nobody"', severity: 'error', message: 'Give a real name' },
-    longCareer: { expr: 'fields.yearsInPractice == null or fields.yearsInPractice <= 60', severity: 'warning', message: 'More than 60 years in practice is unusual' },
+    longCareer: {
+      expr: 'fields.yearsInPractice == null or fields.yearsInPractice <= 60',
+      severity: 'warning',
+      message: 'More than 60 years in practice is unusual',
+    },
   },
 }
 
@@ -58,7 +77,21 @@ interface NextJson {
   problems: Array<{ path: string; message: string }>
   rules: Array<{ path: string; message: string }>
   summary?: { requiredDone: number; requiredTotal: number }
-  open?: Array<{ key: string; kind: string; required: boolean; type?: string; options?: unknown; constraints?: unknown; shape?: string; format?: string; description?: string; pages?: number[]; prints?: string[]; conditional?: boolean; input?: string }>
+  open?: Array<{
+    key: string
+    kind: string
+    required: boolean
+    type?: string
+    options?: unknown
+    constraints?: unknown
+    shape?: string
+    format?: string
+    description?: string
+    pages?: number[]
+    prints?: string[]
+    conditional?: boolean
+    input?: string
+  }>
   waiting?: { count: number; on: string[] }
   warnings?: Array<{ ruleId: string; message: string }>
   pagesFrom?: { layer: string; path: string }
@@ -73,15 +106,19 @@ const blankPdf = [
   '%%EOF',
 ].join('\n')
 
-const boxesPdf = (names: string[]) => [
-  '%PDF-1.4',
-  `1 0 obj << /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${names.map((_, index) => `${index + 4} 0 R`).join(' ')}] >> >> endobj`,
-  '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
-  `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [${names.map((_, index) => `${index + 4} 0 R`).join(' ')}] >> endobj`,
-  ...names.map((name, index) => `${index + 4} 0 obj << /FT /Tx /T (${name}) /Subtype /Widget /Rect [20 ${700 - index * 20} 300 ${714 - index * 20}] /P 3 0 R /DA (/Helv 10 Tf 0 g) >> endobj`),
-  'trailer << /Root 1 0 R >>',
-  '%%EOF',
-].join('\n')
+const boxesPdf = (names: string[]) =>
+  [
+    '%PDF-1.4',
+    `1 0 obj << /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${names.map((_, index) => `${index + 4} 0 R`).join(' ')}] >> >> endobj`,
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [${names.map((_, index) => `${index + 4} 0 R`).join(' ')}] >> endobj`,
+    ...names.map(
+      (name, index) =>
+        `${index + 4} 0 obj << /FT /Tx /T (${name}) /Subtype /Widget /Rect [20 ${700 - index * 20} 300 ${714 - index * 20}] /P 3 0 R /DA (/Helv 10 Tf 0 g) >> endobj`,
+    ),
+    'trailer << /Root 1 0 R >>',
+    '%%EOF',
+  ].join('\n')
 
 const NAME_BOXES = boxesPdf(['family', 'given', 'company'])
 
@@ -114,8 +151,21 @@ describe('asterdoc data next', () => {
 
   it('without data, gives the whole first batch and names the answers that more fields wait on', async () => {
     const output = await next()
-    expect(keys(output)).toEqual(['client', 'isAttorney', 'name', 'status', 'officeAddress', 'yearsInPractice', 'admittedOn'])
-    expect(output.open!.filter((target) => target.required).map((target) => target.key)).toEqual(['client', 'isAttorney', 'name', 'status'])
+    expect(keys(output)).toEqual([
+      'client',
+      'isAttorney',
+      'name',
+      'status',
+      'officeAddress',
+      'yearsInPractice',
+      'admittedOn',
+    ])
+    expect(output.open!.filter((target) => target.required).map((target) => target.key)).toEqual([
+      'client',
+      'isAttorney',
+      'name',
+      'status',
+    ])
     expect(output.waiting).toEqual({ count: 4, on: ['isAttorney', 'status'] })
     expect(output.complete).toBe(false)
   })
@@ -137,19 +187,32 @@ describe('asterdoc data next', () => {
 
   it('opens the next level as a batch once the first answers are in the data file', async () => {
     const output = await next({ fields: level0, parties: client })
-    expect(keys(output)).toEqual(['barNumber', 'licensingState', 'orderDetails', 'officeAddress', 'yearsInPractice', 'admittedOn'])
+    expect(keys(output)).toEqual([
+      'barNumber',
+      'licensingState',
+      'orderDetails',
+      'officeAddress',
+      'yearsInPractice',
+      'admittedOn',
+    ])
     expect(output.waiting).toEqual({ count: 1, on: ['licensingState'] })
     expect(output.summary).toMatchObject({ requiredDone: 4 })
   })
 
   it('opens a field two levels down only after the answer it depends on', async () => {
-    const output = await next({ fields: { ...level0, barNumber: '0094127', licensingState: 'CA', orderDetails: 'Suspended in 2019' }, parties: client })
+    const output = await next({
+      fields: { ...level0, barNumber: '0094127', licensingState: 'CA', orderDetails: 'Suspended in 2019' },
+      parties: client,
+    })
     expect(keys(output)).toEqual(['stateBarSection', 'officeAddress', 'yearsInPractice', 'admittedOn'])
     expect(output.complete).toBe(false)
   })
 
   it('reports complete when no required field is open and every rule passes, with the optional fields still listed', async () => {
-    const output = await next({ fields: { isAttorney: false, name: 'Nadia Calloway', status: 'am_not' }, parties: client })
+    const output = await next({
+      fields: { isAttorney: false, name: 'Nadia Calloway', status: 'am_not' },
+      parties: client,
+    })
     expect(output.complete).toBe(true)
     expect(keys(output)).toEqual(['officeAddress', 'yearsInPractice', 'admittedOn'])
     expect(output.open!.every((target) => !target.required)).toBe(true)
@@ -179,7 +242,9 @@ describe('asterdoc data next', () => {
       return result.stdout
     }
     const warned = await text(65)
-    expect(warned).toContain('Warnings (the form accepts these values, but each is probably wrong: check it against the facts):')
+    expect(warned).toContain(
+      'Warnings (the form accepts these values, but each is probably wrong: check it against the facts):',
+    )
     expect(warned).toContain('  - rules.longCareer: More than 60 years in practice is unusual')
     expect(warned).toContain('Ready to render, with 2 optional targets still open')
     expect(warned).toContain('Correct each value under Warnings, or keep it and name it in your report.')
@@ -193,20 +258,35 @@ describe('asterdoc data next', () => {
     const output = await next({ fields: { ...fields, barNumber: '254301' }, parties: client })
     expect(output.complete).toBe(false)
     expect(output.problems).toEqual([
-      { path: 'fields.barNumber', message: 'A value is given, but this field does not apply. It applies when: fields.isAttorney == true' },
+      {
+        path: 'fields.barNumber',
+        message: 'A value is given, but this field does not apply. It applies when: fields.isAttorney == true',
+      },
     ])
     expect(keys(output)).toEqual(['officeAddress', 'yearsInPractice', 'admittedOn'])
-    const applies = await next({ fields: { ...fields, isAttorney: true, barNumber: '254301', licensingState: 'OH' }, parties: client })
+    const applies = await next({
+      fields: { ...fields, isAttorney: true, barNumber: '254301', licensingState: 'OH' },
+      parties: client,
+    })
     expect(applies.problems).toEqual([])
     expect(applies.complete).toBe(true)
   })
 
   it('refuses to render a form that has a value for a field that does not apply', async () => {
-    const data = await write('data.json', { fields: { isAttorney: false, name: 'Nadia Calloway', status: 'am_not', barNumber: '254301' }, parties: client })
-    await write('appearance.json', { ...appearance, layers: { text: { kind: 'inline', mimeType: 'text/plain', text: '{{fields.name}}' } }, defaultLayer: 'text' })
+    const data = await write('data.json', {
+      fields: { isAttorney: false, name: 'Nadia Calloway', status: 'am_not', barNumber: '254301' },
+      parties: client,
+    })
+    await write('appearance.json', {
+      ...appearance,
+      layers: { text: { kind: 'inline', mimeType: 'text/plain', text: '{{fields.name}}' } },
+      defaultLayer: 'text',
+    })
     const result = await runCli(['render', formFile, '--data', data, '--out', path.join(dir, 'out.txt')])
     expect(result.exitCode).not.toBe(0)
-    expect(result.stderr).toContain('fields.barNumber: A value is given, but this field does not apply. It applies when: fields.isAttorney == true')
+    expect(result.stderr).toContain(
+      'fields.barNumber: A value is given, but this field does not apply. It applies when: fields.isAttorney == true',
+    )
   })
 
   describe('with a PDF layer that prints the client name in parts', () => {
@@ -214,12 +294,17 @@ describe('asterdoc data next', () => {
     const splitName = { family: 'parties.client.lastName', given: 'parties.client.firstName' }
     const problem = {
       path: 'parties.client',
-      message: 'The "pdf" layer prints this party\'s name from lastName and firstName, and the party gives none of them. Its name would not print. Give them next to name.',
+      message:
+        'The "pdf" layer prints this party\'s name from lastName and firstName, and the party gives none of them. Its name would not print. Give them next to name.',
     }
 
     beforeEach(async () => {
       await fs.writeFile(path.join(dir, 'appearance.pdf'), NAME_BOXES)
-      await write('appearance.json', { ...appearance, layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'appearance.pdf', bindings: splitName } }, defaultLayer: 'pdf' })
+      await write('appearance.json', {
+        ...appearance,
+        layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'appearance.pdf', bindings: splitName } },
+        defaultLayer: 'pdf',
+      })
     })
 
     it('says on the open party which members the form prints', async () => {
@@ -232,7 +317,10 @@ describe('asterdoc data next', () => {
       const nameOnly = await next({ fields, parties: client })
       expect(nameOnly.complete).toBe(false)
       expect(nameOnly.problems).toEqual([problem])
-      const withParts = await next({ fields, parties: { client: { name: 'Elena Quintero', firstName: 'Elena', lastName: 'Quintero' } } })
+      const withParts = await next({
+        fields,
+        parties: { client: { name: 'Elena Quintero', firstName: 'Elena', lastName: 'Quintero' } },
+      })
       expect(withParts.problems).toEqual([])
       expect(withParts.complete).toBe(true)
     })
@@ -247,7 +335,11 @@ describe('asterdoc data next', () => {
 
   describe('with a party that can be a person or an organization, on a PDF layer that prints the name parts and the legal name', () => {
     const fields = { isAttorney: false, name: 'Nadia Calloway', status: 'am_not' }
-    const boxes = { family: 'parties.client.lastName', given: 'parties.client.firstName', company: 'parties.client.legalName' }
+    const boxes = {
+      family: 'parties.client.lastName',
+      given: 'parties.client.firstName',
+      company: 'parties.client.legalName',
+    }
 
     beforeEach(async () => {
       await fs.writeFile(path.join(dir, 'appearance.pdf'), NAME_BOXES)
@@ -261,13 +353,22 @@ describe('asterdoc data next', () => {
 
     it('gives both shapes, says how the kind is read, and asks only for the printed members that the kind has', async () => {
       const text = (await runCli(['data', 'next', formFile])).stdout
-      expect(text).toMatch(/\n {2}\[required\] client \(party, any[^\n]*\): Client\n {6}shape: person: \{[^\n]*firstName[^\n]*\} or organization: \{[^\n]*legalName[^\n]*\}\n/)
-      expect(text).toContain('      prints: lastName, firstName, legalName (the form prints these: give each one that the kind of the party has)\n')
-      expect(text).toContain('      input: The members say which kind the party is. For an organization give `legalName` next to `name`')
+      expect(text).toMatch(
+        /\n {2}\[required\] client \(party, any[^\n]*\): Client\n {6}shape: person: \{[^\n]*firstName[^\n]*\} or organization: \{[^\n]*legalName[^\n]*\}\n/,
+      )
+      expect(text).toContain(
+        '      prints: lastName, firstName, legalName (the form prints these: give each one that the kind of the party has)\n',
+      )
+      expect(text).toContain(
+        '      input: The members say which kind the party is. For an organization give `legalName` next to `name`',
+      )
     })
 
     it('is complete for an organization that gives its legal name, and names an organization that gives only a name as a problem', async () => {
-      const company = await next({ fields, parties: { client: { name: 'Larkmoor Foods', legalName: 'Larkmoor Foods LLC' } } })
+      const company = await next({
+        fields,
+        parties: { client: { name: 'Larkmoor Foods', legalName: 'Larkmoor Foods LLC' } },
+      })
       expect(company.problems).toEqual([])
       expect(company.complete).toBe(true)
       const nameOnly = await next({ fields, parties: { client: { name: 'Larkmoor Foods' } } })
@@ -275,7 +376,8 @@ describe('asterdoc data next', () => {
       expect(nameOnly.problems).toEqual([
         {
           path: 'parties.client',
-          message: 'The "pdf" layer prints this party\'s name from lastName, firstName and legalName, and the party gives none of them. Its name would not print. Give them next to name.',
+          message:
+            'The "pdf" layer prints this party\'s name from lastName, firstName and legalName, and the party gives none of them. Its name would not print. Give them next to name.',
         },
       ])
     })
@@ -289,17 +391,29 @@ describe('asterdoc data next', () => {
   })
 
   it('prints the batch as text by default, with the command for the next pass', async () => {
-    const result = await runCli(['data', 'next', formFile, '--data', await write('data.json', { fields: level0, parties: client })])
+    const result = await runCli([
+      'data',
+      'next',
+      formFile,
+      '--data',
+      await write('data.json', { fields: level0, parties: client }),
+    ])
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('[required] barNumber (text): Bar number')
     expect(result.stdout).toContain('options: "CA" = California; "OH" = Ohio')
     expect(result.stdout).toContain('Waiting: 1 more can open after answers to: licensingState.')
-    expect(result.stdout).toContain(`Next: add the values to ${path.join(dir, 'data.json')} and run: asterdoc data next ${formFile} --data ${path.join(dir, 'data.json')}`)
+    expect(result.stdout).toContain(
+      `Next: add the values to ${path.join(dir, 'data.json')} and run: asterdoc data next ${formFile} --data ${path.join(dir, 'data.json')}`,
+    )
   })
 
   describe('the text output', () => {
     const done = { isAttorney: false, name: 'Nadia Calloway', status: 'am_not' }
-    const everyOptional = { officeAddress: { line1: '1 Main St', locality: 'Columbus', region: 'OH', postalCode: '43215', country: 'US' }, yearsInPractice: 12, admittedOn: '2014-05-01' }
+    const everyOptional = {
+      officeAddress: { line1: '1 Main St', locality: 'Columbus', region: 'OH', postalCode: '43215', country: 'US' },
+      yearsInPractice: 12,
+      admittedOn: '2014-05-01',
+    }
     const text = async (data?: unknown, ...flags: string[]) => {
       const args = ['data', 'next', formFile, ...flags]
       if (data !== undefined) args.push('--data', await write('data.json', data))
@@ -311,13 +425,19 @@ describe('asterdoc data next', () => {
 
     it('says in its second line that the data is not ready while a required target is open or a rule is not met', async () => {
       expect(secondLine(await text())).toBe('Not ready to render: 4 required targets are open.')
-      expect(secondLine(await text({ fields: { ...done, name: 'Nobody' }, parties: client }))).toBe('Not ready to render: 1 rule is not met.')
-      expect(secondLine(await text({ fields: { isAttorney: false, status: 'am_not' }, parties: client }))).toBe('Not ready to render: 1 required target is open.')
+      expect(secondLine(await text({ fields: { ...done, name: 'Nobody' }, parties: client }))).toBe(
+        'Not ready to render: 1 rule is not met.',
+      )
+      expect(secondLine(await text({ fields: { isAttorney: false, status: 'am_not' }, parties: client }))).toBe(
+        'Not ready to render: 1 required target is open.',
+      )
     })
 
     it('does not call the data complete while an optional target is open', async () => {
       const ready = await text({ fields: done, parties: client })
-      expect(secondLine(ready)).toBe('Ready to render, with 3 optional targets still open: fill each one you have a fact for first.')
+      expect(secondLine(ready)).toBe(
+        'Ready to render, with 3 optional targets still open: fill each one you have a fact for first.',
+      )
       expect(ready).not.toContain('Complete')
       const complete = await text({ fields: { ...done, ...everyOptional }, parties: client })
       expect(secondLine(complete)).toBe('Complete: no target is open and every rule passes.')
@@ -327,13 +447,23 @@ describe('asterdoc data next', () => {
     it('with data, gives one line to an optional target that no answer opened, and describes the others in full', async () => {
       const output = await text({ fields: level0, parties: client })
       expect(output).toContain('In short form (3): the optional targets that no answer opened.')
-      expect(output).toContain('  officeAddress (address): Office address\n  yearsInPractice (number): Years in practice\n  admittedOn (date): Date admitted\n')
+      expect(output).toContain(
+        '  officeAddress (address): Office address\n  yearsInPractice (number): Years in practice\n  admittedOn (date): Date admitted\n',
+      )
       expect(output).not.toContain('shape: address')
-      expect(output).toContain('  [required] licensingState (enum): Licensing state\n      options: "CA" = California; "OH" = Ohio')
+      expect(output).toContain(
+        '  [required] licensingState (enum): Licensing state\n      options: "CA" = California; "OH" = Ohio',
+      )
     })
 
     it('describes in full an optional target that an answer opened', async () => {
-      formFile = await write('appearance.json', { ...appearance, fields: { ...appearance.fields, firmName: { type: 'text', label: 'Firm name', maxLength: 60, visible: 'fields.isAttorney == true' } } })
+      formFile = await write('appearance.json', {
+        ...appearance,
+        fields: {
+          ...appearance.fields,
+          firmName: { type: 'text', label: 'Firm name', maxLength: 60, visible: 'fields.isAttorney == true' },
+        },
+      })
       const output = await text({ fields: level0, parties: client })
       expect(output).toContain('  firmName (text): Firm name\n      limits: maxLength 60')
       expect(output.indexOf('firmName')).toBeLessThan(output.indexOf('In short form'))
@@ -358,24 +488,42 @@ describe('asterdoc data next', () => {
           type: 'fieldset',
           fields: {
             familyName: { type: 'text', label: 'Family name', required: true, maxLength: 47 },
-            relation: { type: 'enum', label: 'Relation', enum: [{ value: 'child', label: 'Child' }, { value: 'stepchild', label: 'Stepchild' }] },
+            relation: {
+              type: 'enum',
+              label: 'Relation',
+              enum: [
+                { value: 'child', label: 'Child' },
+                { value: 'stepchild', label: 'Stepchild' },
+              ],
+            },
           },
         },
       }
-      formFile = await write('appearance.json', { ...appearance, fields: { ...appearance.fields, children, nicknames: { type: 'list', label: 'Nicknames', item: { type: 'text' } } } })
+      formFile = await write('appearance.json', {
+        ...appearance,
+        fields: {
+          ...appearance.fields,
+          children,
+          nicknames: { type: 'list', label: 'Nicknames', item: { type: 'text' } },
+        },
+      })
       const output = await text()
-      expect(output).toContain([
-        '  children (list): Children',
-        '      limits: maxItems 2',
-        '      rows: one object for each row, with these fields:',
-        '        [required] familyName (text): Family name',
-        '            limits: maxLength 47',
-        '        relation (enum): Relation',
-        '            options: "child"; "stepchild"',
-        '',
-      ].join('\n'))
+      expect(output).toContain(
+        [
+          '  children (list): Children',
+          '      limits: maxItems 2',
+          '      rows: one object for each row, with these fields:',
+          '        [required] familyName (text): Family name',
+          '            limits: maxLength 47',
+          '        relation (enum): Relation',
+          '            options: "child"; "stepchild"',
+          '',
+        ].join('\n'),
+      )
       expect(output).toContain('  nicknames (list): Nicknames\n      rows: text\n')
-      expect(await text({ fields: { ...done, children: [{ familyName: 'Calloway', relation: 'child' }] }, parties: client })).not.toContain('Problems in the data')
+      expect(
+        await text({ fields: { ...done, children: [{ familyName: 'Calloway', relation: 'child' }] }, parties: client }),
+      ).not.toContain('Problems in the data')
     })
 
     it('names the draft render for data that is not ready, and not before the first values or while a value is refused', async () => {
@@ -388,11 +536,23 @@ describe('asterdoc data next', () => {
 
     it('writes an option whose label repeats its value once, and a long option list with one option to a line', async () => {
       const states = ['AK', 'AL', 'AR'].map((value) => ({ value, label: value }))
-      const reasons = Array.from({ length: 12 }, (_, index) => ({ value: `reason_${index}`, label: `Reason ${index}: a statement long enough to fill the line` }))
-      formFile = await write('appearance.json', { ...appearance, fields: { ...appearance.fields, state: { type: 'enum', label: 'State', enum: states }, reason: { type: 'enum', label: 'Reason', enum: reasons } } })
+      const reasons = Array.from({ length: 12 }, (_, index) => ({
+        value: `reason_${index}`,
+        label: `Reason ${index}: a statement long enough to fill the line`,
+      }))
+      formFile = await write('appearance.json', {
+        ...appearance,
+        fields: {
+          ...appearance.fields,
+          state: { type: 'enum', label: 'State', enum: states },
+          reason: { type: 'enum', label: 'Reason', enum: reasons },
+        },
+      })
       const output = await text()
       expect(output).toContain('      options: "AK"; "AL"; "AR"\n')
-      expect(output).toContain('      options:\n        "reason_0" = Reason 0: a statement long enough to fill the line\n        "reason_1" = ')
+      expect(output).toContain(
+        '      options:\n        "reason_0" = Reason 0: a statement long enough to fill the line\n        "reason_1" = ',
+      )
     })
 
     it('marks only the required targets, and says once that every other target is optional', async () => {
@@ -406,33 +566,65 @@ describe('asterdoc data next', () => {
     it('prints a long option list in full once, and refers to it from each later target with the same list', async () => {
       const codes = Array.from({ length: 30 }, (_, index) => ({ value: `S${index}` }))
       const state = (label: string) => ({ type: 'enum', label, enum: codes })
-      const yesNo = (label: string) => ({ type: 'enum', label, enum: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] })
-      formFile = await write('appearance.json', { ...appearance, fields: { ...appearance.fields, homeState: state('Home state'), workState: state('Work state'), sworn: yesNo('Sworn'), served: yesNo('Served') } })
+      const yesNo = (label: string) => ({
+        type: 'enum',
+        label,
+        enum: [
+          { value: 'yes', label: 'Yes' },
+          { value: 'no', label: 'No' },
+        ],
+      })
+      formFile = await write('appearance.json', {
+        ...appearance,
+        fields: {
+          ...appearance.fields,
+          homeState: state('Home state'),
+          workState: state('Work state'),
+          sworn: yesNo('Sworn'),
+          served: yesNo('Served'),
+        },
+      })
       const output = await text()
       expect(output).toContain('  homeState (enum): Home state\n      options: "S0"; "S1"; ')
       expect(output).toContain('  workState (enum): Work state\n      options: the same as homeState\n')
-      expect(output).toContain('  sworn (enum): Sworn\n      options: "yes"; "no"\n  served (enum): Served\n      options: "yes"; "no"\n')
+      expect(output).toContain(
+        '  sworn (enum): Sworn\n      options: "yes"; "no"\n  served (enum): Served\n      options: "yes"; "no"\n',
+      )
       const later = await text({ fields: { ...done, homeState: 'S1' }, parties: client }, '--full')
       expect(later).toContain('  workState (enum): Work state\n      options: "S0"; "S1"; ')
     })
 
     it('says that a role with room for several parties takes a list, and refuses one party given as an object', async () => {
-      formFile = await write('appearance.json', { ...appearance, parties: { ...appearance.parties, witnesses: { label: 'Witnesses', partyType: 'person', min: 0, max: 3 } } })
+      formFile = await write('appearance.json', {
+        ...appearance,
+        parties: { ...appearance.parties, witnesses: { label: 'Witnesses', partyType: 'person', min: 0, max: 3 } },
+      })
       const first = await text()
       expect(first).toContain('\n  witnesses (party, person): Witnesses\n')
-      expect(first).toContain('      list: this role takes a list: write an array with one person object for each party\n')
+      expect(first).toContain(
+        '      list: this role takes a list: write an array with one person object for each party\n',
+      )
       expect(first).toContain('      limits: maxItems 3\n')
       expect(first.split('[required] client (party, person)')[1]!.split('[')[0]).not.toContain('list:')
       const refused = await text({ fields: done, parties: { ...client, witnesses: { name: 'Omar Haddad' } } })
       expect(refused).toContain('parties.witnesses')
-      expect(await text({ fields: done, parties: { ...client, witnesses: [{ name: 'Omar Haddad' }] } })).not.toContain('Problems in the data')
+      expect(await text({ fields: done, parties: { ...client, witnesses: [{ name: 'Omar Haddad' }] } })).not.toContain(
+        'Problems in the data',
+      )
     })
 
     it('says how to write a telephone number', async () => {
-      formFile = await write('appearance.json', { ...appearance, fields: { ...appearance.fields, phone: { type: 'phone', label: 'Daytime telephone' } } })
-      expect(await text()).toContain('      input: `number` is the full international number with no spaces or marks: +, the country code, the national number (+12154852665).')
+      formFile = await write('appearance.json', {
+        ...appearance,
+        fields: { ...appearance.fields, phone: { type: 'phone', label: 'Daytime telephone' } },
+      })
+      expect(await text()).toContain(
+        '      input: `number` is the full international number with no spaces or marks: +, the country code, the national number (+12154852665).',
+      )
       const refused = await text({ fields: { phone: { number: '6145550142' } } })
-      expect(refused).toContain('  - fields.phone.number: Must be the full international number with no spaces or marks: +, the country code, the national number, such as +14155552671')
+      expect(refused).toContain(
+        '  - fields.phone.number: Must be the full international number with no spaces or marks: +, the country code, the national number, such as +14155552671',
+      )
       expect(await text({ fields: { phone: { number: '+16145550142' } } })).not.toContain('Problems in the data')
     })
   })
@@ -470,7 +662,11 @@ describe('asterdoc data next', () => {
       years: 'yearsInPractice',
     }
     const pdfLayer = (file: string) => ({ kind: 'file', mimeType: 'application/pdf', path: file, bindings })
-    const withLayers = (layers: Record<string, unknown>, defaultLayer?: string) => ({ ...appearance, layers, ...(defaultLayer && { defaultLayer }) })
+    const withLayers = (layers: Record<string, unknown>, defaultLayer?: string) => ({
+      ...appearance,
+      layers,
+      ...(defaultLayer && { defaultLayer }),
+    })
     const pagesOf = (output: NextJson) => Object.fromEntries(output.open!.map((target) => [target.key, target.pages]))
 
     beforeEach(async () => {
@@ -554,10 +750,12 @@ describe('asterdoc data next', () => {
         return `${pageRef(page)} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [${refs}] >> endobj`
       })
       let at = 0
-      const fieldObjects = pages.flatMap((boxes, page) => boxes.map((name, row) => {
-        const ref = fieldRef(at++)
-        return `${ref} 0 obj << /FT /Tx /T (${name}) /Subtype /Widget /Rect [20 ${700 - row * 20} 300 ${714 - row * 20}] /P ${pageRef(page)} 0 R /DA (/Helv 10 Tf 0 g) >> endobj`
-      }))
+      const fieldObjects = pages.flatMap((boxes, page) =>
+        boxes.map((name, row) => {
+          const ref = fieldRef(at++)
+          return `${ref} 0 obj << /FT /Tx /T (${name}) /Subtype /Widget /Rect [20 ${700 - row * 20} 300 ${714 - row * 20}] /P ${pageRef(page)} 0 R /DA (/Helv 10 Tf 0 g) >> endobj`
+        }),
+      )
       return [
         '%PDF-1.4',
         `1 0 obj << /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${names.map((_, i) => `${fieldRef(i)} 0 R`).join(' ')}] >> >> endobj`,
@@ -583,7 +781,14 @@ describe('asterdoc data next', () => {
     const nicknames = { type: 'list', label: 'Nicknames', maxItems: 2, item: { type: 'text', maxLength: 20 } }
     const extras = { type: 'list', label: 'Extras', maxItems: 3, item: { type: 'text', maxLength: 20 } }
     const remarks = { type: 'list', label: 'Remarks', maxItems: 2, item: { type: 'text', maxLength: 20 } }
-    const roster = { $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'roster', version: '1.0.0', title: 'Roster', fields: { workers, nicknames, extras, remarks } }
+    const roster = {
+      $schema: ASTERDOC_SCHEMA_URL,
+      kind: 'form',
+      name: 'roster',
+      version: '1.0.0',
+      title: 'Roster',
+      fields: { workers, nicknames, extras, remarks },
+    }
     const bindings = {
       w0_family: 'workers[0].familyName',
       w0_dob: 'workers[0].dateOfBirth',
@@ -597,26 +802,37 @@ describe('asterdoc data next', () => {
       remark0: 'remarks[0]',
       remark1: 'remarks[1]',
     }
-    const rosterPdf = pagedPdf([['w0_family', 'nick0', 'extra0', 'extra1'], ['w0_dob', 'remark0', 'remark1'], ['w1_family', 'w1_dob', 'nick1', 'extra2']])
+    const rosterPdf = pagedPdf([
+      ['w0_family', 'nick0', 'extra0', 'extra1'],
+      ['w0_dob', 'remark0', 'remark1'],
+      ['w1_family', 'w1_dob', 'nick1', 'extra2'],
+    ])
 
     beforeEach(async () => {
       await fs.writeFile(path.join(dir, 'roster.pdf'), rosterPdf)
-      formFile = await write('roster.json', { ...roster, layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'roster.pdf', bindings } } })
+      formFile = await write('roster.json', {
+        ...roster,
+        layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'roster.pdf', bindings } },
+      })
     })
 
     it('prints the page of each row field beside it, and one page note for a row whose fields share a page', async () => {
       const result = await runCli(['data', 'next', formFile])
       expect(result.exitCode, result.stderr).toBe(0)
-      expect(result.stdout).toContain([
-        '  workers (list, pages 1, 2, 3): Workers',
-        '      limits: maxItems 2',
-        '      rows: one object for each row, with these fields:',
-        '      every field of the row prints on: workers[1] page 3',
-        '        [required] familyName (text, workers[0] page 1): Family name',
-        '            limits: maxLength 40',
-        '        dateOfBirth (date, workers[0] page 2): Date of birth',
-      ].join('\n'))
-      expect(result.stdout).toContain('  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n')
+      expect(result.stdout).toContain(
+        [
+          '  workers (list, pages 1, 2, 3): Workers',
+          '      limits: maxItems 2',
+          '      rows: one object for each row, with these fields:',
+          '      every field of the row prints on: workers[1] page 3',
+          '        [required] familyName (text, workers[0] page 1): Family name',
+          '            limits: maxLength 40',
+          '        dateOfBirth (date, workers[0] page 2): Date of birth',
+        ].join('\n'),
+      )
+      expect(result.stdout).toContain(
+        '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
+      )
     })
 
     it('writes one note for a run of rows on the same pages, and none when every row prints on the pages of the list', async () => {
@@ -627,7 +843,8 @@ describe('asterdoc data next', () => {
 
     it('gives the pages of each row in the JSON output', async () => {
       const output = await next()
-      const rowPages = (key: string) => (output.open!.find((target) => target.key === key) as { rowPages?: unknown }).rowPages
+      const rowPages = (key: string) =>
+        (output.open!.find((target) => target.key === key) as { rowPages?: unknown }).rowPages
       expect(rowPages('workers')).toEqual([
         { path: 'workers[0]', pages: [1, 2], fields: { familyName: [1], dateOfBirth: [2] } },
         { path: 'workers[1]', pages: [3] },
@@ -656,11 +873,19 @@ describe('asterdoc data next', () => {
       version: '1.0.0',
       title: 'Household',
       fields: { spouse: { type: 'person', label: 'Spouse' } },
-      layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'household.pdf', bindings: { family: 'spouse.lastName', given: 'spouse.firstName' } } },
+      layers: {
+        pdf: {
+          kind: 'file',
+          mimeType: 'application/pdf',
+          path: 'household.pdf',
+          bindings: { family: 'spouse.lastName', given: 'spouse.firstName' },
+        },
+      },
     }
     const problem = {
       path: 'fields.spouse',
-      message: 'The "pdf" layer prints this name from lastName and firstName, and the value gives none of them. The name would not print. Give them next to name.',
+      message:
+        'The "pdf" layer prints this name from lastName and firstName, and the value gives none of them. The name would not print. Give them next to name.',
     }
 
     beforeEach(async () => {
@@ -672,7 +897,9 @@ describe('asterdoc data next', () => {
       const nameOnly = await next({ fields: { spouse: { name: 'Elena Quintero' } } })
       expect(nameOnly.complete).toBe(false)
       expect(nameOnly.problems).toEqual([problem])
-      const withParts = await next({ fields: { spouse: { name: 'Elena Quintero', firstName: 'Elena', lastName: 'Quintero' } } })
+      const withParts = await next({
+        fields: { spouse: { name: 'Elena Quintero', firstName: 'Elena', lastName: 'Quintero' } },
+      })
       expect(withParts.problems).toEqual([])
       expect(withParts.complete).toBe(true)
     })
@@ -689,7 +916,14 @@ describe('asterdoc data next', () => {
   })
 
   it('refuses an artifact that is not a form', async () => {
-    const file = await write('checklist.json', { $schema: ASTERDOC_SCHEMA_URL, kind: 'checklist', name: 'list', version: '1.0.0', title: 'List', items: [] })
+    const file = await write('checklist.json', {
+      $schema: ASTERDOC_SCHEMA_URL,
+      kind: 'checklist',
+      name: 'list',
+      version: '1.0.0',
+      title: 'List',
+      items: [],
+    })
     const result = await runCli(['data', 'next', file])
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('Expected form artifact')

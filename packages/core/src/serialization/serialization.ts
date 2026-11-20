@@ -1,11 +1,11 @@
-import { stringify as stringifyYaml, parse as parseYaml } from "yaml"
-import { ASTERDOC_SCHEMA_URL } from "@asterdoc/schemas"
+import { stringify as stringifyYaml, parse as parseYaml } from 'yaml'
+import { ASTERDOC_SCHEMA_URL } from '@asterdoc/schemas'
 
 // Re-export types from centralized types.ts
-export type { SerializationFormat, SerializationOptions } from "@/types"
+export type { SerializationFormat, SerializationOptions } from '@/types'
 
 // Import for internal use
-import type { SerializationFormat, SerializationOptions } from "@/types"
+import type { SerializationFormat, SerializationOptions } from '@/types'
 
 /**
  * Custom error for serialization failures
@@ -13,11 +13,11 @@ import type { SerializationFormat, SerializationOptions } from "@/types"
 export class SerializationError extends Error {
   constructor(
     message: string,
-    public readonly format: SerializationFormat | "unknown",
-    public readonly cause?: Error
+    public readonly format: SerializationFormat | 'unknown',
+    public readonly cause?: Error,
   ) {
     super(message)
-    this.name = "SerializationError"
+    this.name = 'SerializationError'
   }
 }
 
@@ -32,10 +32,7 @@ export class SerializationError extends Error {
  * @param options - Serialization options
  * @returns YAML string, optionally with schema comment for IDE validation
  */
-export function toYAML(
-  data: unknown,
-  options: SerializationOptions = {}
-): string {
+export function toYAML(data: unknown, options: SerializationOptions = {}): string {
   const { yamlIndent = 2, sortKeys = false, includeSchema = true } = options
 
   try {
@@ -50,11 +47,7 @@ export function toYAML(
 
     return yaml
   } catch (error) {
-    throw new SerializationError(
-      "Failed to serialize to YAML",
-      "yaml",
-      error as Error
-    )
+    throw new SerializationError('Failed to serialize to YAML', 'yaml', error as Error)
   }
 }
 
@@ -65,11 +58,7 @@ export function fromYAML<T = unknown>(content: string): T {
   try {
     return parseYaml(content) as T
   } catch (error) {
-    throw new SerializationError(
-      "Failed to parse YAML",
-      "yaml",
-      error as Error
-    )
+    throw new SerializationError('Failed to parse YAML', 'yaml', error as Error)
   }
 }
 
@@ -91,10 +80,7 @@ export function fromYAML<T = unknown>(content: string): T {
  */
 export function parse<T = unknown>(content: string): T {
   if (!content.trim()) {
-    throw new SerializationError(
-      "Unable to parse content: content is empty",
-      "unknown"
-    )
+    throw new SerializationError('Unable to parse content: content is empty', 'unknown')
   }
 
   try {
@@ -108,10 +94,6 @@ export function parse<T = unknown>(content: string): T {
     return parseYaml(content) as T
   } catch (error) {
     const cause = error as Error
-    throw new SerializationError(
-      `Unable to parse content as JSON or YAML: ${cause.message}`,
-      "unknown",
-      cause
-    )
+    throw new SerializationError(`Unable to parse content as JSON or YAML: ${cause.message}`, 'unknown', cause)
   }
 }

@@ -6,28 +6,28 @@
  */
 
 import type {
-	Address,
-	Bbox,
-	Coordinate,
-	Duration,
-	Identification,
-	Metadata,
-	Money,
-	Organization,
-	Person,
-	Phone,
+  Address,
+  Bbox,
+  Coordinate,
+  Duration,
+  Identification,
+  Metadata,
+  Money,
+  Organization,
+  Person,
+  Phone,
 } from '@asterdoc/types'
 import {
-	AddressSchema,
-	BboxSchema,
-	CoordinateSchema,
-	DurationSchema,
-	IdentificationSchema,
-	MetadataSchema,
-	MoneySchema,
-	OrganizationSchema,
-	PersonSchema,
-	PhoneSchema,
+  AddressSchema,
+  BboxSchema,
+  CoordinateSchema,
+  DurationSchema,
+  IdentificationSchema,
+  MetadataSchema,
+  MoneySchema,
+  OrganizationSchema,
+  PersonSchema,
+  PhoneSchema,
 } from '@asterdoc/schemas'
 import { createParser } from './zod-parser'
 
@@ -49,10 +49,7 @@ export const parseOrganization = createParser<Organization>('Organization', Orga
 
 export const parsePhone = createParser<Phone>('Phone', PhoneSchema)
 
-export const parseIdentification = createParser<Identification>(
-	'Identification',
-	IdentificationSchema,
-)
+export const parseIdentification = createParser<Identification>('Identification', IdentificationSchema)
 
 export const parseMetadata = createParser<Metadata>('Metadata', MetadataSchema)
 

@@ -363,40 +363,50 @@ title: Empty Name
       })
 
       test('throws LoadError for missing kind', async () => {
-        await expect(load({
+        await expect(
+          load({
             name: 'no-kind',
             version: '1.0.0',
             title: 'No Kind',
-          })).rejects.toThrow(LoadError)
-        await expect(load({
+          }),
+        ).rejects.toThrow(LoadError)
+        await expect(
+          load({
             name: 'no-kind',
             version: '1.0.0',
             title: 'No Kind',
-          })).rejects.toThrow(/missing or invalid "kind" field/)
+          }),
+        ).rejects.toThrow(/missing or invalid "kind" field/)
       })
 
       test('throws LoadError for non-string kind', async () => {
-        await expect(load({
+        await expect(
+          load({
             kind: 123,
             name: 'invalid-kind',
             version: '1.0.0',
             title: 'Invalid Kind',
-          })).rejects.toThrow(LoadError)
+          }),
+        ).rejects.toThrow(LoadError)
       })
 
       test('throws LoadError for unknown kind', async () => {
-        await expect(load({
+        await expect(
+          load({
             kind: 'unknown',
             name: 'unknown',
             version: '1.0.0',
             title: 'Unknown',
-          })).rejects.toThrow(LoadError)
-        await expect(load({
+          }),
+        ).rejects.toThrow(LoadError)
+        await expect(
+          load({
             kind: 'unknown',
             name: 'unknown',
             version: '1.0.0',
             title: 'Unknown',
-          })).rejects.toThrow(/Unknown artifact kind: "unknown"/)
+          }),
+        ).rejects.toThrow(/Unknown artifact kind: "unknown"/)
       })
     })
   })
@@ -523,7 +533,7 @@ title: Empty Name
 
   describe('integration', () => {
     test('loaded instance has all expected methods', async () => {
-      const instance = await load(formYAML) as FormInstance<any>
+      const instance = (await load(formYAML)) as FormInstance<any>
 
       // Base instance methods
       expect(typeof instance.validate).toBe('function')
@@ -556,7 +566,7 @@ title: Empty Name
     })
 
     test('loaded form can parse data', async () => {
-      const instance = await load(formYAML) as FormInstance<any>
+      const instance = (await load(formYAML)) as FormInstance<any>
       const result = instance.safeParseData({ fields: { name: 'John' } })
 
       expect(result.success).toBe(true)

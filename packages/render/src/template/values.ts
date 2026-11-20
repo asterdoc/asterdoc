@@ -38,7 +38,14 @@ function own<T>(record: Readonly<Record<string, T>> | undefined, key: string): T
 
 const TEXT = 'text'
 const PERSON_MEMBERS = { name: TEXT, title: TEXT, firstName: TEXT, middleName: TEXT, lastName: TEXT, suffix: TEXT }
-const ORGANIZATION_MEMBERS = { name: TEXT, legalName: TEXT, domicile: TEXT, entityType: TEXT, entityId: TEXT, taxId: TEXT }
+const ORGANIZATION_MEMBERS = {
+  name: TEXT,
+  legalName: TEXT,
+  domicile: TEXT,
+  entityType: TEXT,
+  entityId: TEXT,
+  taxId: TEXT,
+}
 
 /**
  * The presentation kind of each member of a structured value, by the kind of

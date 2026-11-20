@@ -1,9 +1,9 @@
-import { getRegistryItem } from "@/lib/component-registry-content";
-import { RegistryCodeBlock } from "./registry-code-block";
+import { getRegistryItem } from '@/lib/component-registry-content'
+import { RegistryCodeBlock } from './registry-code-block'
 
 export interface ComponentInstallationProps {
   /** Registry name of the component, e.g. "field". */
-  name: string;
+  name: string
 }
 
 /**
@@ -16,36 +16,33 @@ export interface ComponentInstallationProps {
  * not just the first.
  */
 export function ComponentInstallation({ name }: ComponentInstallationProps) {
-  const item = getRegistryItem(name);
-  const files = item.files;
-  const registryDeps = (item.registryDependencies ?? []).map((dep) =>
-    dep.replace(/^@asterdoc\//, ""),
-  );
+  const item = getRegistryItem(name)
+  const files = item.files
+  const registryDeps = (item.registryDependencies ?? []).map((dep) => dep.replace(/^@asterdoc\//, ''))
 
   return (
     <div className="flex flex-col gap-4">
       <RegistryCodeBlock lang="bash" code={`npx shadcn@4 add @asterdoc/${name}`} />
       <p className="text-sm text-fd-muted-foreground">
-        Or, with the Asterdoc CLI, which writes the namespace into{" "}
-        <code>components.json</code> for you:
+        Or, with the Asterdoc CLI, which writes the namespace into <code>components.json</code> for you:
       </p>
       <RegistryCodeBlock lang="bash" code={`npx asterdoc add ${name}`} />
       {files.length > 0 ? (
         <p className="text-sm text-fd-muted-foreground">
-          Installs to{" "}
+          Installs to{' '}
           {files.map((file, index) => (
             <span key={file.target}>
-              {index > 0 ? (index === files.length - 1 ? ", and " : ", ") : null}
+              {index > 0 ? (index === files.length - 1 ? ', and ' : ', ') : null}
               <code>{file.target}</code>
             </span>
           ))}
           {registryDeps.length > 0 ? (
             <>
-              {" "}
-              and brings along{" "}
+              {' '}
+              and brings along{' '}
               {registryDeps.map((dep, index) => (
                 <span key={dep}>
-                  {index > 0 ? ", " : null}
+                  {index > 0 ? ', ' : null}
                   <code>{dep}</code>
                 </span>
               ))}
@@ -55,5 +52,5 @@ export function ComponentInstallation({ name }: ComponentInstallationProps) {
         </p>
       ) : null}
     </div>
-  );
+  )
 }

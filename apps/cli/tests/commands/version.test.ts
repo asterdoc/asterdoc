@@ -28,7 +28,10 @@ function runVersion(args: string[]) {
 
 function writeForm(version: string): string {
   const file = path.join(repo, 'my-form.json')
-  fs.writeFileSync(file, `${JSON.stringify({ $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'my-form', version, fields: {} }, null, 2)}\n`)
+  fs.writeFileSync(
+    file,
+    `${JSON.stringify({ $schema: ASTERDOC_SCHEMA_URL, kind: 'form', name: 'my-form', version, fields: {} }, null, 2)}\n`,
+  )
   return file
 }
 

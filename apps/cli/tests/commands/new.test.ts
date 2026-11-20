@@ -57,10 +57,7 @@ describe('CLI New Command', () => {
     })
 
     it('should create a form artifact with --yes flag', async () => {
-      const result = await executeCliCommand(
-        ['new', 'form', 'test-form', '--yes'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'form', 'test-form', '--yes'], { cwd: tempDir })
 
       expect(result.exitCode).toBe(0)
       expect(result.stdout).toContain('Created')
@@ -73,10 +70,9 @@ describe('CLI New Command', () => {
     })
 
     it('should create form in YAML format', async () => {
-      const result = await executeCliCommand(
-        ['new', 'form', 'yaml-form', '--yes', '--format', 'yaml'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'form', 'yaml-form', '--yes', '--format', 'yaml'], {
+        cwd: tempDir,
+      })
 
       expect(result.exitCode).toBe(0)
 
@@ -88,10 +84,7 @@ describe('CLI New Command', () => {
     })
 
     it('should support dry-run mode', async () => {
-      const result = await executeCliCommand(
-        ['new', 'form', 'dry-form', '--yes', '--dry-run'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'form', 'dry-form', '--yes', '--dry-run'], { cwd: tempDir })
 
       expect(result.exitCode).toBe(0)
       expect(result.stdout).toContain('kind')
@@ -116,7 +109,10 @@ describe('CLI New Command', () => {
     })
 
     it('ends with exit code 0 and no error text when the prompts are cancelled', async () => {
-      const result = await executeCliCommand(['new', 'form', 'cancelled'], { cwd: tempDir, input: [{ prompt: 'Title:', reply: '\x03' }] })
+      const result = await executeCliCommand(['new', 'form', 'cancelled'], {
+        cwd: tempDir,
+        input: [{ prompt: 'Title:', reply: '\x03' }],
+      })
       expect(result.stdout).toContain('Cancelled.')
       expect(result.stderr).toBe('')
       expect(result.exitCode).toBe(0)
@@ -145,10 +141,7 @@ describe('CLI New Command', () => {
     })
 
     it('should create a document artifact with --yes flag', async () => {
-      const result = await executeCliCommand(
-        ['new', 'document', 'test-doc', '--yes'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'document', 'test-doc', '--yes'], { cwd: tempDir })
 
       expect(result.exitCode).toBe(0)
       expect(result.stdout).toContain('Created')
@@ -169,10 +162,7 @@ describe('CLI New Command', () => {
     })
 
     it('should create a checklist artifact with --yes flag', async () => {
-      const result = await executeCliCommand(
-        ['new', 'checklist', 'test-checklist', '--yes'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'checklist', 'test-checklist', '--yes'], { cwd: tempDir })
 
       expect(result.exitCode).toBe(0)
       expect(result.stdout).toContain('Created')
@@ -193,10 +183,7 @@ describe('CLI New Command', () => {
     })
 
     it('should create a bundle artifact with --yes flag', async () => {
-      const result = await executeCliCommand(
-        ['new', 'bundle', 'test-bundle', '--yes'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'bundle', 'test-bundle', '--yes'], { cwd: tempDir })
 
       expect(result.exitCode).toBe(0)
       expect(result.stdout).toContain('Created')
@@ -210,10 +197,9 @@ describe('CLI New Command', () => {
 
   describe('new form (options)', () => {
     it('should create form with custom --slug', async () => {
-      const result = await executeCliCommand(
-        ['new', 'form', 'My Test Form', '--yes', '--slug', 'custom-slug'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'form', 'My Test Form', '--yes', '--slug', 'custom-slug'], {
+        cwd: tempDir,
+      })
 
       expect(result.exitCode).toBe(0)
 
@@ -222,10 +208,9 @@ describe('CLI New Command', () => {
     })
 
     it('should create form with custom --title', async () => {
-      const result = await executeCliCommand(
-        ['new', 'form', 'titled-form', '--yes', '--title', 'My Custom Title'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'form', 'titled-form', '--yes', '--title', 'My Custom Title'], {
+        cwd: tempDir,
+      })
 
       expect(result.exitCode).toBe(0)
 
@@ -241,7 +226,7 @@ describe('CLI New Command', () => {
     it('should create form with --description', async () => {
       const result = await executeCliCommand(
         ['new', 'form', 'desc-form', '--yes', '--description', 'A test description'],
-        { cwd: tempDir }
+        { cwd: tempDir },
       )
 
       expect(result.exitCode).toBe(0)
@@ -254,10 +239,9 @@ describe('CLI New Command', () => {
     })
 
     it('should create form with --code', async () => {
-      const result = await executeCliCommand(
-        ['new', 'form', 'coded-form', '--yes', '--code', 'FORM-001'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'form', 'coded-form', '--yes', '--code', 'FORM-001'], {
+        cwd: tempDir,
+      })
 
       expect(result.exitCode).toBe(0)
 
@@ -271,7 +255,7 @@ describe('CLI New Command', () => {
     it('should create form with --artifact-version', async () => {
       const result = await executeCliCommand(
         ['new', 'form', 'versioned-form', '--yes', '--artifact-version', '2.5.0'],
-        { cwd: tempDir }
+        { cwd: tempDir },
       )
 
       expect(result.exitCode).toBe(0)
@@ -286,7 +270,7 @@ describe('CLI New Command', () => {
     it('should create form with --field options', async () => {
       const result = await executeCliCommand(
         ['new', 'form', 'fielded-form', '--yes', '--field', 'email:email', '--field', 'age:number'],
-        { cwd: tempDir }
+        { cwd: tempDir },
       )
 
       expect(result.exitCode).toBe(0)
@@ -305,7 +289,7 @@ describe('CLI New Command', () => {
       it(`scaffolds a ${type} field that passes asterdoc validate`, async () => {
         const createResult = await executeCliCommand(
           ['new', 'form', `${type}-field-form`, '--yes', '--field', `sample:${type}`],
-          { cwd: tempDir }
+          { cwd: tempDir },
         )
 
         expect(createResult.exitCode).toBe(0)
@@ -322,10 +306,9 @@ describe('CLI New Command', () => {
     })
 
     it('should fail with a non-zero exit code and list valid types for an unknown --field type', async () => {
-      const result = await executeCliCommand(
-        ['new', 'form', 'bad-field-form', '--yes', '--field', 'x:strng'],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'form', 'bad-field-form', '--yes', '--field', 'x:strng'], {
+        cwd: tempDir,
+      })
 
       expect(result.exitCode).not.toBe(0)
       expect(result.stderr).toContain('strng')
@@ -341,10 +324,7 @@ describe('CLI New Command', () => {
     it('should create form in custom --dir', async () => {
       const subDir = 'artifacts'
 
-      const result = await executeCliCommand(
-        ['new', 'form', 'dir-form', '--yes', '--dir', subDir],
-        { cwd: tempDir }
-      )
+      const result = await executeCliCommand(['new', 'form', 'dir-form', '--yes', '--dir', subDir], { cwd: tempDir })
 
       expect(result.exitCode).toBe(0)
 
@@ -370,7 +350,7 @@ describe('CLI New Command', () => {
     it('should create checklist with --item options', async () => {
       const result = await executeCliCommand(
         ['new', 'checklist', 'todo-list', '--yes', '--item', 'Task 1', '--item', 'Task 2', '--item', 'Task 3'],
-        { cwd: tempDir }
+        { cwd: tempDir },
       )
 
       expect(result.exitCode).toBe(0)
@@ -387,14 +367,22 @@ describe('CLI New Command', () => {
     it('should create document with all metadata options', async () => {
       const result = await executeCliCommand(
         [
-          'new', 'document', 'full-doc', '--yes',
-          '--title', 'Full Document',
-          '--description', 'A complete test',
-          '--code', 'DOC-100',
-          '--artifact-version', '3.0.0',
-          '--format', 'yaml',
+          'new',
+          'document',
+          'full-doc',
+          '--yes',
+          '--title',
+          'Full Document',
+          '--description',
+          'A complete test',
+          '--code',
+          'DOC-100',
+          '--artifact-version',
+          '3.0.0',
+          '--format',
+          'yaml',
         ],
-        { cwd: tempDir }
+        { cwd: tempDir },
       )
 
       expect(result.exitCode).toBe(0)
@@ -408,7 +396,7 @@ describe('CLI New Command', () => {
     it('should create bundle with metadata', async () => {
       const result = await executeCliCommand(
         ['new', 'bundle', 'full-bundle', '--yes', '--title', 'Full Bundle', '--description', 'A test bundle'],
-        { cwd: tempDir }
+        { cwd: tempDir },
       )
 
       expect(result.exitCode).toBe(0)

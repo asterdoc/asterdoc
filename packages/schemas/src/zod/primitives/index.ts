@@ -1,19 +1,51 @@
-export { AddressSchema } from './address';
-export { AttachmentSchema } from './attachment';
-export { ChecksumSchema } from './checksum';
-export { BboxSchema } from './bbox';
-export { CoordinateSchema } from './coordinate';
-export { DurationSchema, ISO_8601_DURATION_PATTERN, ISO_8601_DURATION_REGEX } from './duration';
-export { IdentificationSchema } from './identification';
-export { MetadataSchema } from './metadata';
-export { CurrencyCodeSchema, MoneySchema } from './money';
-export { OrganizationSchema } from './organization';
-export { PersonSchema } from './person';
-export { RuntimeOrganizationSchema, RuntimePersonSchema } from './runtime-party';
-export { PhoneSchema } from './phone';
-export { SignatureSchema } from './signature';
-export { ARTIFACT_NAME_PATTERN, ARTIFACT_REFERENCE_PATTERN, IDENTIFIER_PATTERN, REGISTRY_NAMESPACE_PATTERN } from './name';
-export { ARTIFACT_VERSION_PATTERN, REGISTRY_VERSION_PATTERN, compareArtifactVersions } from './version';
-export { ARTIFACT_ADDRESS_PATTERN, ARTIFACT_COORDINATE_PATTERN, COORDINATE_SEGMENT_PATTERN, CURRENT_EDITION, EDITION_KEY_MAX_LENGTH, EDITION_KEY_PATTERN, EDITION_KEY_SCHEMA_PATTERN, LATEST_VERSION, RESERVED_EDITION_KEYS, formatArtifactCoordinate, isEditionSelector, isReservedEditionKey, isVersionSelector, parseArtifactCoordinate, type ArtifactCoordinate } from './artifact-coordinate';
-export { REGISTRY_ITEM_NAME_MAX_LENGTH, REGISTRY_REFERENCE_PATTERN, formatRegistryReference, parseRegistryReference, type RegistryReference } from './registry-reference';
-export { ArtifactCoordinateSchema, EditionKeySchema, EditionSelectorSchema, VersionSelectorSchema } from './artifact-selectors';
+export { AddressSchema } from './address'
+export { AttachmentSchema } from './attachment'
+export { ChecksumSchema } from './checksum'
+export { BboxSchema } from './bbox'
+export { CoordinateSchema } from './coordinate'
+export { DurationSchema, ISO_8601_DURATION_PATTERN, ISO_8601_DURATION_REGEX } from './duration'
+export { IdentificationSchema } from './identification'
+export { MetadataSchema } from './metadata'
+export { CurrencyCodeSchema, MoneySchema } from './money'
+export { OrganizationSchema } from './organization'
+export { PersonSchema } from './person'
+export { RuntimeOrganizationSchema, RuntimePersonSchema } from './runtime-party'
+export { PhoneSchema } from './phone'
+export { SignatureSchema } from './signature'
+export {
+  ARTIFACT_NAME_PATTERN,
+  ARTIFACT_REFERENCE_PATTERN,
+  IDENTIFIER_PATTERN,
+  REGISTRY_NAMESPACE_PATTERN,
+} from './name'
+export { ARTIFACT_VERSION_PATTERN, REGISTRY_VERSION_PATTERN, compareArtifactVersions } from './version'
+export {
+  ARTIFACT_ADDRESS_PATTERN,
+  ARTIFACT_COORDINATE_PATTERN,
+  COORDINATE_SEGMENT_PATTERN,
+  CURRENT_EDITION,
+  EDITION_KEY_MAX_LENGTH,
+  EDITION_KEY_PATTERN,
+  EDITION_KEY_SCHEMA_PATTERN,
+  LATEST_VERSION,
+  RESERVED_EDITION_KEYS,
+  formatArtifactCoordinate,
+  isEditionSelector,
+  isReservedEditionKey,
+  isVersionSelector,
+  parseArtifactCoordinate,
+  type ArtifactCoordinate,
+} from './artifact-coordinate'
+export {
+  REGISTRY_ITEM_NAME_MAX_LENGTH,
+  REGISTRY_REFERENCE_PATTERN,
+  formatRegistryReference,
+  parseRegistryReference,
+  type RegistryReference,
+} from './registry-reference'
+export {
+  ArtifactCoordinateSchema,
+  EditionKeySchema,
+  EditionSelectorSchema,
+  VersionSelectorSchema,
+} from './artifact-selectors'

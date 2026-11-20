@@ -13,52 +13,52 @@
  * what to do about it.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from 'vitest'
 
-import { overflowProposalData } from "../../components/src/examples/proposal-data";
-import { ProposalDocument } from "../../components/src/examples/proposal-document";
+import { overflowProposalData } from '../../components/src/examples/proposal-data'
+import { ProposalDocument } from '../../components/src/examples/proposal-document'
 
-vi.mock("../src/adapters/chromium", () => {
-  const failure = new Error(
-    "Cannot find package 'tailwindcss' imported from chunk-KRLXQBW2.js"
-  ) as Error & { code: string };
-  failure.code = "ERR_MODULE_NOT_FOUND";
-  throw failure;
-});
+vi.mock('../src/adapters/chromium', () => {
+  const failure = new Error("Cannot find package 'tailwindcss' imported from chunk-KRLXQBW2.js") as Error & {
+    code: string
+  }
+  failure.code = 'ERR_MODULE_NOT_FOUND'
+  throw failure
+})
 
-describe("asking for an adapter whose optional peers are missing", () => {
-  it("names the adapter, both peers, and both installation paths", async () => {
-    const { MissingAdapterPeerError, renderPdf } = await import("../src");
+describe('asking for an adapter whose optional peers are missing', () => {
+  it('names the adapter, both peers, and both installation paths', async () => {
+    const { MissingAdapterPeerError, renderPdf } = await import('../src')
 
-    let thrown: unknown;
+    let thrown: unknown
     try {
-      await renderPdf(<ProposalDocument data={overflowProposalData} />, { adapter: "chromium" });
+      await renderPdf(<ProposalDocument data={overflowProposalData} />, { adapter: 'chromium' })
     } catch (error) {
-      thrown = error;
+      thrown = error
     }
 
-    expect(thrown).toBeInstanceOf(MissingAdapterPeerError);
-    const error = thrown as InstanceType<typeof MissingAdapterPeerError>;
+    expect(thrown).toBeInstanceOf(MissingAdapterPeerError)
+    const error = thrown as InstanceType<typeof MissingAdapterPeerError>
 
-    expect(error.adapter).toBe("chromium");
-    expect(error.peers).toEqual(["puppeteer", "tailwindcss"]);
-    expect(error.message).toContain('The "chromium" PDF adapter could not be loaded');
-    expect(error.message).toContain("@asterdoc/react-pdf");
-    expect(error.message).toContain("npm install puppeteer tailwindcss");
+    expect(error.adapter).toBe('chromium')
+    expect(error.peers).toEqual(['puppeteer', 'tailwindcss'])
+    expect(error.message).toContain('The "chromium" PDF adapter could not be loaded')
+    expect(error.message).toContain('@asterdoc/react-pdf')
+    expect(error.message).toContain('npm install puppeteer tailwindcss')
     // Whatever the loader actually said is carried through rather than
     // replaced, so the real cause stays readable and stays attached.
-    expect(error.cause).toBeInstanceOf(Error);
-    expect(error.message).toContain((error.cause as Error).message);
-  });
+    expect(error.cause).toBeInstanceOf(Error)
+    expect(error.message).toContain((error.cause as Error).message)
+  })
 
-  it("leaves the default adapter reachable in the same process", async () => {
-    const { renderPdf } = await import("../src");
-    const { proposalLogoImage } = await import("../../components/src/examples/pdf");
+  it('leaves the default adapter reachable in the same process', async () => {
+    const { renderPdf } = await import('../src')
+    const { proposalLogoImage } = await import('../../components/src/examples/pdf')
 
     const { bytes } = await renderPdf(<ProposalDocument data={overflowProposalData} />, {
       images: [await proposalLogoImage()],
-    });
+    })
 
-    expect(bytes.length).toBeGreaterThan(0);
-  }, 60_000);
-});
+    expect(bytes.length).toBeGreaterThan(0)
+  }, 60_000)
+})

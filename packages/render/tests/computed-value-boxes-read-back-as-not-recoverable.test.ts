@@ -45,20 +45,26 @@ const statusOf = (result: Awaited<ReturnType<typeof extractPdfData>>, path: stri
   result.report.entries.find((entry) => entry.path === path)
 
 describe('a box bound to a computed value', () => {
-  it.each(['defs.eligible', 'defs.tier', 'defs.region', 'defs.summary'])('reads %s back as not recoverable when the box holds a value', async (path) => {
-    const result = await extractPdfData({ pdf: pdf(true), form, bindings })
+  it.each(['defs.eligible', 'defs.tier', 'defs.region', 'defs.summary'])(
+    'reads %s back as not recoverable when the box holds a value',
+    async (path) => {
+      const result = await extractPdfData({ pdf: pdf(true), form, bindings })
 
-    expect(statusOf(result, path)).toMatchObject({
-      status: 'not_recoverable',
-      reason: 'Computed values are derived from other data, not read back.',
-    })
-  })
+      expect(statusOf(result, path)).toMatchObject({
+        status: 'not_recoverable',
+        reason: 'Computed values are derived from other data, not read back.',
+      })
+    },
+  )
 
-  it.each(['defs.eligible', 'defs.tier', 'defs.region', 'defs.summary'])('reads %s back as empty when the box holds no value', async (path) => {
-    const result = await extractPdfData({ pdf: pdf(false), form, bindings })
+  it.each(['defs.eligible', 'defs.tier', 'defs.region', 'defs.summary'])(
+    'reads %s back as empty when the box holds no value',
+    async (path) => {
+      const result = await extractPdfData({ pdf: pdf(false), form, bindings })
 
-    expect(statusOf(result, path)).toMatchObject({ status: 'empty' })
-  })
+      expect(statusOf(result, path)).toMatchObject({ status: 'empty' })
+    },
+  )
 
   it('leaves computed values out of the data and still reads the field-bound boxes', async () => {
     const result = await extractPdfData({ pdf: pdf(true), form, bindings })

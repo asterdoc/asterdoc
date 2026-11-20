@@ -6,10 +6,22 @@ import { upgradeArtifact, validate, type Artifact } from '@asterdoc/core'
 import { describeRegistryReleaseFailure, formatRegistryReference, resolveRegistryRelease } from '@asterdoc/schemas'
 import { LocalFileSystem } from '../utils/local-fs.js'
 
-import type { AddOptions, OutputFormat, ArtifactKind, ResolvedRegistry, RegistryItemSummary, RegistryRelease } from '../types.js'
+import type {
+  AddOptions,
+  OutputFormat,
+  ArtifactKind,
+  ResolvedRegistry,
+  RegistryItemSummary,
+  RegistryRelease,
+} from '../types.js'
 import { parseArtifactArg, resolveRegistry, createRegistryFromUrl, parseNamespaceOnly } from '../utils/registry.js'
 import { addComponents, COMPONENT_ITEMS, COMPONENT_NAMESPACE, isComponentName } from './add-component.js'
-import { registryClient, RegistryFetchError, RegistryReleaseMismatchError, type RegistryItem } from '../utils/registry-client.js'
+import {
+  registryClient,
+  RegistryFetchError,
+  RegistryReleaseMismatchError,
+  type RegistryItem,
+} from '../utils/registry-client.js'
 import { formatInstalledRelease, formatRelease } from '../utils/registry-manifest.js'
 import { lockFileManager } from '../utils/lock.js'
 import { configManager } from '../utils/config.js'
@@ -83,10 +95,7 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
 
   // Determine cache options
   const skipCache = options.cache === false
-  const cacheTtl = skipCache ? 0 : await configManager.getEffectiveCacheTtl(
-    artifactNamespace,
-    options.cacheTtl
-  )
+  const cacheTtl = skipCache ? 0 : await configManager.getEffectiveCacheTtl(artifactNamespace, options.cacheTtl)
 
   // Fetch artifact from registry
   spinner.start(`Fetching ${artifactFull}...`)
@@ -163,7 +172,11 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
     upgradeArtifact(registryItem, { required: true })
   } catch (error) {
     console.error(kleur.red(error instanceof Error ? error.message : String(error)))
-    console.error(kleur.gray(`Nothing was installed: this SDK cannot read the schema version the registry serves ${artifactFull} at.`))
+    console.error(
+      kleur.gray(
+        `Nothing was installed: this SDK cannot read the schema version the registry serves ${artifactFull} at.`,
+      ),
+    )
     throw new CliExit(1)
   }
 
@@ -213,7 +226,7 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
   const artifactKind = registryItem.kind as ArtifactKind
 
   // Determine primary file extension based on format
-  const primaryExt = format === 'ts' ? 'ts' : (format === 'json' || format === 'typed') ? 'json' : 'yaml'
+  const primaryExt = format === 'ts' ? 'ts' : format === 'json' || format === 'typed' ? 'json' : 'yaml'
   const artifactFileName = `${artifactName}.${primaryExt}`
 
   // Validate artifact path to prevent path traversal (defense in depth)
@@ -232,15 +245,17 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
   const verifiedFiles: VerifiedFile[] = []
   const failures: FileFailure[] = []
 
-  const fetchVerified = async (label: string, filePath: string, destination: string, checksum: string, sourceUrl = `${artifactDir}/${filePath}`): Promise<Buffer | null> => {
+  const fetchVerified = async (
+    label: string,
+    filePath: string,
+    destination: string,
+    checksum: string,
+    sourceUrl = `${artifactDir}/${filePath}`,
+  ): Promise<Buffer | null> => {
     spinner.start(`Downloading ${label}: ${filePath}...`)
     let cause: string
     try {
-      const content = Buffer.from(await registryClient.fetchLayerBinary(
-        registry,
-        sourceUrl,
-        allowedContentTypes
-      ))
+      const content = Buffer.from(await registryClient.fetchLayerBinary(registry, sourceUrl, allowedContentTypes))
       const checksumResult = verifyChecksum(content, checksum)
       if (checksumResult.valid) {
         await assertNotSymlink(destination)
@@ -250,9 +265,12 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
       }
       cause = `checksum mismatch (expected ${checksumResult.expected}, got ${checksumResult.actual}); the file may have been tampered with or corrupted`
     } catch (error) {
-      cause = error instanceof SymlinkError
-        ? `the destination is a symlink, which is not allowed (${error.message})`
-        : error instanceof Error ? error.message : String(error)
+      cause =
+        error instanceof SymlinkError
+          ? `the destination is a symlink, which is not allowed (${error.message})`
+          : error instanceof Error
+            ? error.message
+            : String(error)
     }
     spinner.fail(`Failed ${label}: ${filePath}`)
     failures.push({ label, path: filePath, cause })
@@ -267,7 +285,11 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
     for (const layerKey of layerKeys) {
       const layer = registryItem.layers[layerKey]
       if (!layer) {
-        failures.push({ label: `layer "${layerKey}"`, path: layerKey, cause: 'requested layer is not declared by the artifact' })
+        failures.push({
+          label: `layer "${layerKey}"`,
+          path: layerKey,
+          cause: 'requested layer is not declared by the artifact',
+        })
         continue
       }
       if (layer.kind !== 'file') continue
@@ -283,7 +305,13 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
         continue
       }
 
-      const layerContent = await fetchVerified(`layer "${layerKey}"`, layer.path, sanitizedPath, layer.checksum, layer.url ?? `${artifactDir}/${layer.path}`)
+      const layerContent = await fetchVerified(
+        `layer "${layerKey}"`,
+        layer.path,
+        sanitizedPath,
+        layer.checksum,
+        layer.url ?? `${artifactDir}/${layer.path}`,
+      )
       if (layerContent) {
         downloadedLayers[layerKey] = { content: layerContent, path: layer.path }
       }
@@ -291,12 +319,20 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
       // A declared font travels with its layer, verified the same way.
       if (typeof layer.font === 'object') {
         if (!layer.font.checksum) {
-          failures.push({ label: `font of layer "${layerKey}"`, path: layer.font.path, cause: 'missing required checksum' })
+          failures.push({
+            label: `font of layer "${layerKey}"`,
+            path: layer.font.path,
+            cause: 'missing required checksum',
+          })
           continue
         }
         const sanitizedFontPath = sanitizePath(namespaceDir, layer.font.path)
         if (!sanitizedFontPath) {
-          failures.push({ label: `font of layer "${layerKey}"`, path: layer.font.path, cause: 'path traversal detected' })
+          failures.push({
+            label: `font of layer "${layerKey}"`,
+            path: layer.font.path,
+            cause: 'path traversal detected',
+          })
           continue
         }
         await fetchVerified(`font of layer "${layerKey}"`, layer.font.path, sanitizedFontPath, layer.font.checksum)
@@ -330,11 +366,17 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
 
   if (failures.length > 0) {
     console.error()
-    console.error(kleur.red(`Could not add ${artifactFull} ${installedLabel}: ${failures.length === 1 ? '1 file' : `${failures.length} files`} failed to download or verify.`))
+    console.error(
+      kleur.red(
+        `Could not add ${artifactFull} ${installedLabel}: ${failures.length === 1 ? '1 file' : `${failures.length} files`} failed to download or verify.`,
+      ),
+    )
     for (const failure of failures) {
       console.error(kleur.red(`  • ${failure.label} (${failure.path}): ${failure.cause}`))
     }
-    console.error(kleur.gray('Nothing was installed. Try again, or contact the registry maintainer if it keeps failing.'))
+    console.error(
+      kleur.gray('Nothing was installed. Try again, or contact the registry maintainer if it keeps failing.'),
+    )
     throw new CliExit(1)
   }
 
@@ -399,9 +441,7 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
 
   // Update lock file
   const isUpdate = lockFileManager.getArtifact(artifactFull) !== null
-  const lockArtifactPath = format === 'ts'
-    ? sanitizePath(namespaceDir, `${artifactName}.json`)!
-    : sanitizedArtifactPath
+  const lockArtifactPath = format === 'ts' ? sanitizePath(namespaceDir, `${artifactName}.json`)! : sanitizedArtifactPath
   const lockedArtifact = lockFileManager.createLockedArtifact({
     kind: artifactKind,
     edition: installed.edition,
@@ -425,7 +465,7 @@ async function installArtifact(opts: InstallArtifactOpts): Promise<void> {
     {
       hasHeaders: !!registry.headers && Object.keys(registry.headers).length > 0,
       ...registryTelemetry,
-    }
+    },
   )
 
   // Success message
@@ -458,235 +498,255 @@ export function createAddCommand(): Command {
   const add = new Command('add')
 
   add
-    .argument('<targets...>', 'Artifact reference (@namespace/name[/edition][@version]), namespace (@namespace), direct URL (https://...), or one or more document component names')
-    .description('Add an artifact from a registry, or one or more document components from the Asterdoc component registry')
+    .argument(
+      '<targets...>',
+      'Artifact reference (@namespace/name[/edition][@version]), namespace (@namespace), direct URL (https://...), or one or more document component names',
+    )
+    .description(
+      'Add an artifact from a registry, or one or more document components from the Asterdoc component registry',
+    )
     .option('--layers <layers>', 'Layers to download (comma-separated, or "all")')
     .option('--output <output>', 'Output format: json, yaml, typed (json + .d.ts), or ts (TypeScript module)')
-    .option('--header <header>', 'HTTP header for direct URL auth (format: "Name: Value"). Can be used multiple times.', collectHeader, {})
+    .option(
+      '--header <header>',
+      'HTTP header for direct URL auth (format: "Name: Value"). Can be used multiple times.',
+      collectHeader,
+      {},
+    )
     .option('--cache-ttl <seconds>', 'Cache TTL in seconds (0 = no cache, default: use config)', parseInt)
     .option('--no-cache', 'Skip cache and fetch fresh')
     .option('--registry <url>', `Component registry URL template for ${COMPONENT_NAMESPACE} (must contain {name})`)
     .option('--dry-run', 'For a component, print the install command instead of running it')
-    .action(async (targets: string[], options: AddOptions & { header: Record<string, string>; cache?: boolean; registry?: string; dryRun?: boolean }) => {
-      const spinner = ora()
+    .action(
+      async (
+        targets: string[],
+        options: AddOptions & { header: Record<string, string>; cache?: boolean; registry?: string; dryRun?: boolean },
+      ) => {
+        const spinner = ora()
 
-      try {
-        if (options.output && !['json', 'yaml', 'typed', 'ts'].includes(options.output)) {
-          console.error(kleur.red(`Invalid output format: ${options.output}`))
-          process.exitCode = 1
-          return
-        }
-        // 0. A known item name is a document component, installed through the
-        // shadcn CLI. Everything else is an artifact, which is always
-        // namespaced or a URL, so the two cannot be confused for one another.
-        // A bare name that is not an item falls through and is rejected below,
-        // naming both forms, rather than reaching the shadcn CLI to 404.
-        //
-        // `asterdoc add` is variadic so several components install in one call:
-        // more than one target requires every one of them to be a known
-        // component (mixing a component with an artifact reference, or
-        // naming more than one artifact, is not supported), and each target
-        // gets its own reported result even though the underlying shadcn
-        // install is one combined invocation.
-        if (targets.length > 1) {
-          const unknown = targets.filter((target) => !isComponentName(target))
-          if (unknown.length > 0) {
-            console.error(
-              kleur.red(
-                `Not a document component: ${unknown.join(', ')}. ` +
-                  'Several targets in one `asterdoc add` must all be component names ' +
-                  `(${COMPONENT_ITEMS.join(', ')}); an artifact reference is added one at a time.`,
-              ),
-            )
+        try {
+          if (options.output && !['json', 'yaml', 'typed', 'ts'].includes(options.output)) {
+            console.error(kleur.red(`Invalid output format: ${options.output}`))
+            process.exitCode = 1
+            return
+          }
+          // 0. A known item name is a document component, installed through the
+          // shadcn CLI. Everything else is an artifact, which is always
+          // namespaced or a URL, so the two cannot be confused for one another.
+          // A bare name that is not an item falls through and is rejected below,
+          // naming both forms, rather than reaching the shadcn CLI to 404.
+          //
+          // `asterdoc add` is variadic so several components install in one call:
+          // more than one target requires every one of them to be a known
+          // component (mixing a component with an artifact reference, or
+          // naming more than one artifact, is not supported), and each target
+          // gets its own reported result even though the underlying shadcn
+          // install is one combined invocation.
+          if (targets.length > 1) {
+            const unknown = targets.filter((target) => !isComponentName(target))
+            if (unknown.length > 0) {
+              console.error(
+                kleur.red(
+                  `Not a document component: ${unknown.join(', ')}. ` +
+                    'Several targets in one `asterdoc add` must all be component names ' +
+                    `(${COMPONENT_ITEMS.join(', ')}); an artifact reference is added one at a time.`,
+                ),
+              )
+              process.exitCode = 1
+              return
+            }
+
+            // One `addComponents` call per name, not one combined shadcn
+            // invocation for all of them: each name's result has to be real,
+            // and a single call sharing one exit code across several items
+            // cannot tell a failure in one from a failure in all. shadcn is
+            // fast enough per item that this costs nothing worth avoiding.
+            let exitCode = 0
+            for (const target of targets) {
+              const code = await addComponents([target], {
+                registry: options.registry,
+                dryRun: options.dryRun,
+              })
+              if (!options.dryRun) {
+                console.log(code === 0 ? kleur.green(`✓ Added ${target}`) : kleur.red(`✗ ${target}`))
+              }
+              if (code !== 0) exitCode = code
+            }
+            if (exitCode !== 0) process.exitCode = exitCode
+            return
+          }
+
+          const artifact = targets[0]!
+
+          if (isComponentName(artifact)) {
+            const code = await addComponents([artifact], {
+              registry: options.registry,
+              dryRun: options.dryRun,
+            })
+            if (code !== 0) process.exitCode = code
+            return
+          }
+
+          // 1. Parse artifact argument (reference, namespace-only, or direct URL)
+          const parsed = parseArtifactArg(artifact)
+          const nsOnly = !parsed ? parseNamespaceOnly(artifact) : null
+
+          // An artifact always names its registry; there is no default namespace.
+          if (!parsed && !nsOnly && BARE_NAME_PATTERN.test(artifact)) {
+            console.error(kleur.red(`"${artifact}" is not a document component.`))
+            console.error(kleur.gray(`To add an artifact, name its registry: asterdoc add @registry/${artifact}`))
+            console.error(kleur.gray(`Document components: ${COMPONENT_ITEMS.join(', ')}`))
             process.exitCode = 1
             return
           }
 
-          // One `addComponents` call per name, not one combined shadcn
-          // invocation for all of them: each name's result has to be real,
-          // and a single call sharing one exit code across several items
-          // cannot tell a failure in one from a failure in all. shadcn is
-          // fast enough per item that this costs nothing worth avoiding.
-          let exitCode = 0
-          for (const target of targets) {
-            const code = await addComponents([target], {
-              registry: options.registry,
-              dryRun: options.dryRun,
-            })
-            if (!options.dryRun) {
-              console.log(code === 0 ? kleur.green(`✓ Added ${target}`) : kleur.red(`✗ ${target}`))
+          if (!parsed && !nsOnly) {
+            console.error(kleur.red(`Invalid artifact: ${artifact}`))
+            console.error(kleur.gray('Expected format:'))
+            console.error(
+              kleur.gray('  @namespace/artifact-name (registry reference: current edition, latest version)'),
+            )
+            console.error(
+              kleur.gray(
+                '  @namespace/artifact-name/edition@version (one edition, one version; each part is optional)',
+              ),
+            )
+            console.error(kleur.gray('  @namespace              (browse all artifacts)'))
+            console.error(kleur.gray('  https://registry.example.com/r/artifact.json (direct URL)'))
+            console.error(kleur.gray(`  field                   (document component: ${COMPONENT_ITEMS.join(', ')})`))
+            process.exitCode = 1
+            return
+          }
+
+          // 2. Find project root
+          const projectRoot = await findRepoRoot()
+          if (!projectRoot) {
+            console.error(kleur.red(PROJECT_REQUIRED_MESSAGE))
+            console.error(kleur.gray("Run 'asterdoc init' to initialize a project first."))
+            process.exitCode = 1
+            return
+          }
+
+          // Load project config
+          await configManager.loadProjectManifest(projectRoot)
+
+          // 3. Initialize lock file manager
+          await lockFileManager.init(projectRoot)
+
+          // 3b. Initialize cache with config
+          const cacheDir = await configManager.getCacheDirectory()
+          await registryClient.initCache({ directory: cacheDir })
+
+          // --- Namespace-only browse mode ---
+          if (nsOnly) {
+            spinner.start(`Resolving registry for ${nsOnly.namespace}...`)
+            const registry = await resolveRegistry(nsOnly.namespace)
+            spinner.succeed(`Registry: ${registry.baseUrl}`)
+
+            // Determine cache options
+            const skipCache = options.cache === false
+            const cacheTtl = skipCache
+              ? 0
+              : await configManager.getEffectiveCacheTtl(nsOnly.namespace, options.cacheTtl)
+
+            spinner.start(`Fetching artifact index...`)
+            const index = await registryClient.fetchIndex(registry, { cacheTtl, skipCache })
+            spinner.stop()
+
+            if (index.items.length === 0) {
+              console.log(kleur.yellow(`No artifacts found in ${nsOnly.namespace}`))
+              return
             }
-            if (code !== 0) exitCode = code
-          }
-          if (exitCode !== 0) process.exitCode = exitCode
-          return
-        }
 
-        const artifact = targets[0]!
-
-        if (isComponentName(artifact)) {
-          const code = await addComponents([artifact], {
-            registry: options.registry,
-            dryRun: options.dryRun,
-          })
-          if (code !== 0) process.exitCode = code
-          return
-        }
-
-        // 1. Parse artifact argument (reference, namespace-only, or direct URL)
-        const parsed = parseArtifactArg(artifact)
-        const nsOnly = !parsed ? parseNamespaceOnly(artifact) : null
-
-        // An artifact always names its registry; there is no default namespace.
-        if (!parsed && !nsOnly && BARE_NAME_PATTERN.test(artifact)) {
-          console.error(kleur.red(`"${artifact}" is not a document component.`))
-          console.error(kleur.gray(`To add an artifact, name its registry: asterdoc add @registry/${artifact}`))
-          console.error(kleur.gray(`Document components: ${COMPONENT_ITEMS.join(', ')}`))
-          process.exitCode = 1
-          return
-        }
-
-        if (!parsed && !nsOnly) {
-          console.error(kleur.red(`Invalid artifact: ${artifact}`))
-          console.error(kleur.gray('Expected format:'))
-          console.error(kleur.gray('  @namespace/artifact-name (registry reference: current edition, latest version)'))
-          console.error(kleur.gray('  @namespace/artifact-name/edition@version (one edition, one version; each part is optional)'))
-          console.error(kleur.gray('  @namespace              (browse all artifacts)'))
-          console.error(kleur.gray('  https://registry.example.com/r/artifact.json (direct URL)'))
-          console.error(kleur.gray(`  field                   (document component: ${COMPONENT_ITEMS.join(', ')})`))
-          process.exitCode = 1
-          return
-        }
-
-        // 2. Find project root
-        const projectRoot = await findRepoRoot()
-        if (!projectRoot) {
-          console.error(kleur.red(PROJECT_REQUIRED_MESSAGE))
-          console.error(kleur.gray("Run 'asterdoc init' to initialize a project first."))
-          process.exitCode = 1
-          return
-        }
-
-        // Load project config
-        await configManager.loadProjectManifest(projectRoot)
-
-        // 3. Initialize lock file manager
-        await lockFileManager.init(projectRoot)
-
-        // 3b. Initialize cache with config
-        const cacheDir = await configManager.getCacheDirectory()
-        await registryClient.initCache({ directory: cacheDir })
-
-        // --- Namespace-only browse mode ---
-        if (nsOnly) {
-          spinner.start(`Resolving registry for ${nsOnly.namespace}...`)
-          const registry = await resolveRegistry(nsOnly.namespace)
-          spinner.succeed(`Registry: ${registry.baseUrl}`)
-
-          // Determine cache options
-          const skipCache = options.cache === false
-          const cacheTtl = skipCache ? 0 : await configManager.getEffectiveCacheTtl(
-            nsOnly.namespace,
-            options.cacheTtl
-          )
-
-          spinner.start(`Fetching artifact index...`)
-          const index = await registryClient.fetchIndex(registry, { cacheTtl, skipCache })
-          spinner.stop()
-
-          if (index.items.length === 0) {
-            console.log(kleur.yellow(`No artifacts found in ${nsOnly.namespace}`))
-            return
-          }
-
-          const { selected } = await prompts({
-            type: 'multiselect',
-            name: 'selected',
-            message: `Select artifacts to add from ${nsOnly.namespace}`,
-            choices: index.items.map((item: RegistryItemSummary) => {
-              const defaultRelease = resolveRegistryRelease(item)
-              const label = defaultRelease.ok ? ` ${formatRelease(defaultRelease.release)}` : ''
-              return {
-                title: `${item.name} ${kleur.dim(`(${item.kind}${label})`)}`,
-                description: item.title || item.description || '',
-                value: item,
-              }
-            }),
-            instructions: false,
-            hint: 'Space to select, Enter to confirm',
-          })
-
-          if (!selected || selected.length === 0) {
-            console.log(kleur.gray('No artifacts selected.'))
-            return
-          }
-
-          // Install each selected artifact
-          for (const item of selected as RegistryItemSummary[]) {
-            await installArtifact({
-              registry,
-              artifactName: item.name,
-              artifactNamespace: nsOnly.namespace,
-              artifactFull: `${nsOnly.namespace}/${item.name}`,
-              projectRoot,
-              options,
-              spinner,
+            const { selected } = await prompts({
+              type: 'multiselect',
+              name: 'selected',
+              message: `Select artifacts to add from ${nsOnly.namespace}`,
+              choices: index.items.map((item: RegistryItemSummary) => {
+                const defaultRelease = resolveRegistryRelease(item)
+                const label = defaultRelease.ok ? ` ${formatRelease(defaultRelease.release)}` : ''
+                return {
+                  title: `${item.name} ${kleur.dim(`(${item.kind}${label})`)}`,
+                  description: item.title || item.description || '',
+                  value: item,
+                }
+              }),
+              instructions: false,
+              hint: 'Space to select, Enter to confirm',
             })
+
+            if (!selected || selected.length === 0) {
+              console.log(kleur.gray('No artifacts selected.'))
+              return
+            }
+
+            // Install each selected artifact
+            for (const item of selected as RegistryItemSummary[]) {
+              await installArtifact({
+                registry,
+                artifactName: item.name,
+                artifactNamespace: nsOnly.namespace,
+                artifactFull: `${nsOnly.namespace}/${item.name}`,
+                projectRoot,
+                options,
+                spinner,
+              })
+            }
+
+            return
           }
 
-          return
+          // --- Single artifact mode (existing behavior) ---
+          const parsedArg = parsed!
+          let registry: ResolvedRegistry
+          let artifactName: string
+          let artifactNamespace: string
+          let artifactFull: string
+          let resolvedUrl: string | undefined
+          let edition: string | undefined
+          let version: string | undefined
+
+          if (parsedArg.type === 'url') {
+            const headers = Object.keys(options.header).length > 0 ? options.header : undefined
+            registry = createRegistryFromUrl(parsedArg.baseUrl, parsedArg.namespace, headers)
+            artifactName = parsedArg.name
+            artifactNamespace = parsedArg.namespace
+            artifactFull = `${parsedArg.namespace}/${parsedArg.name}`
+            resolvedUrl = parsedArg.artifactUrl
+
+            spinner.start(`Fetching from ${parsedArg.artifactUrl}...`)
+          } else {
+            spinner.start(`Resolving registry for ${parsedArg.ref.namespace}...`)
+            registry = await resolveRegistry(parsedArg.ref.namespace)
+            artifactName = parsedArg.ref.name
+            artifactNamespace = parsedArg.ref.namespace
+            artifactFull = parsedArg.ref.full
+            edition = parsedArg.ref.edition
+            version = parsedArg.ref.version
+
+            spinner.succeed(`Registry: ${registry.baseUrl}`)
+          }
+
+          await installArtifact({
+            registry,
+            artifactName,
+            artifactNamespace,
+            artifactFull,
+            edition,
+            version,
+            resolvedUrl,
+            projectRoot,
+            options,
+            spinner,
+          })
+        } catch (error) {
+          if (error instanceof CliExit) throw error
+          spinner.fail('Failed')
+          console.error(kleur.red(error instanceof Error ? error.message : String(error)))
+          process.exitCode = 1
         }
-
-        // --- Single artifact mode (existing behavior) ---
-        const parsedArg = parsed!
-        let registry: ResolvedRegistry
-        let artifactName: string
-        let artifactNamespace: string
-        let artifactFull: string
-        let resolvedUrl: string | undefined
-        let edition: string | undefined
-        let version: string | undefined
-
-        if (parsedArg.type === 'url') {
-          const headers = Object.keys(options.header).length > 0 ? options.header : undefined
-          registry = createRegistryFromUrl(parsedArg.baseUrl, parsedArg.namespace, headers)
-          artifactName = parsedArg.name
-          artifactNamespace = parsedArg.namespace
-          artifactFull = `${parsedArg.namespace}/${parsedArg.name}`
-          resolvedUrl = parsedArg.artifactUrl
-
-          spinner.start(`Fetching from ${parsedArg.artifactUrl}...`)
-        } else {
-          spinner.start(`Resolving registry for ${parsedArg.ref.namespace}...`)
-          registry = await resolveRegistry(parsedArg.ref.namespace)
-          artifactName = parsedArg.ref.name
-          artifactNamespace = parsedArg.ref.namespace
-          artifactFull = parsedArg.ref.full
-          edition = parsedArg.ref.edition
-          version = parsedArg.ref.version
-
-          spinner.succeed(`Registry: ${registry.baseUrl}`)
-        }
-
-        await installArtifact({
-          registry,
-          artifactName,
-          artifactNamespace,
-          artifactFull,
-          edition,
-          version,
-          resolvedUrl,
-          projectRoot,
-          options,
-          spinner,
-        })
-      } catch (error) {
-        if (error instanceof CliExit) throw error
-        spinner.fail('Failed')
-        console.error(kleur.red(error instanceof Error ? error.message : String(error)))
-        process.exitCode = 1
-      }
-    })
+      },
+    )
 
   return add
 }
@@ -700,5 +760,8 @@ function parseLayerOption(layersOption: string, availableLayers: string[]): stri
   if (layersOption.toLowerCase() === 'all') {
     return availableLayers
   }
-  return layersOption.split(',').map((s) => s.trim()).filter(Boolean)
+  return layersOption
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
 }

@@ -60,11 +60,7 @@ interface EvaluationState {
  * `parent` is the row of the enclosing list when the list sits inside another
  * list item (`enclosingRow` is that row, or absent at the top level).
  */
-function rowContext(
-  state: EvaluationState,
-  row: RowFrame,
-  enclosingRow: RowFrame | undefined,
-): EvaluationContext {
+function rowContext(state: EvaluationState, row: RowFrame, enclosingRow: RowFrame | undefined): EvaluationContext {
   return withRowReferences(state.formContext, {
     item: row.value,
     itemOrigin: row.origin,
@@ -110,26 +106,18 @@ function evaluateRepeatedItem(
   parentVisible: boolean,
   row: RowFrame,
 ): void {
-  const visible = parentVisible && evaluateCondition(
-    field.visible,
-    context,
-    state,
-    DEFAULTS.visible,
-    [...fullId.split('.'), 'visible'],
-  )
-  const required = visible && evaluateCondition(
-    field.required,
-    context,
-    state,
-    DEFAULTS.required,
-    [...fullId.split('.'), 'required'],
-  )
+  const visible =
+    parentVisible &&
+    evaluateCondition(field.visible, context, state, DEFAULTS.visible, [...fullId.split('.'), 'visible'])
+  const required =
+    visible && evaluateCondition(field.required, context, state, DEFAULTS.required, [...fullId.split('.'), 'required'])
   state.fields.set(fullId, { fieldId: fullId, visible, required, disabled: false, value })
 
   if (field.type === 'fieldset') {
-    const nested = value !== null && typeof value === 'object' && !Array.isArray(value)
-      ? value as Record<string, unknown>
-      : undefined
+    const nested =
+      value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined
     evaluateFields(field.fields, nested, context, state, fullId, visible, row)
   } else if (field.type === 'list' && Array.isArray(value)) {
     evaluateRows(field.item, value, fullId, state, visible, row)
@@ -200,20 +188,12 @@ function evaluateFields(
     }
 
     // Effective visibility cascades from the parent; required follows from it.
-    const visible = parentVisible && evaluateCondition(
-      field.visible,
-      context,
-      state,
-      DEFAULTS.visible,
-      [...fullId.split('.'), 'visible'],
-    )
-    const required = visible && evaluateCondition(
-      field.required,
-      context,
-      state,
-      DEFAULTS.required,
-      [...fullId.split('.'), 'required'],
-    )
+    const visible =
+      parentVisible &&
+      evaluateCondition(field.visible, context, state, DEFAULTS.visible, [...fullId.split('.'), 'visible'])
+    const required =
+      visible &&
+      evaluateCondition(field.required, context, state, DEFAULTS.required, [...fullId.split('.'), 'required'])
 
     // Create field runtime state
     // Note: disabled is not yet in the schema, so we default to false
@@ -250,28 +230,17 @@ function evaluateFields(
 function evaluateAnnexes(
   annexes: Record<string, FormAnnex> | undefined,
   context: EvaluationContext,
-  state: EvaluationState
+  state: EvaluationState,
 ): void {
   if (!annexes) return
 
   for (const [annexId, annex] of Object.entries(annexes)) {
     // Evaluate conditional expressions
-    const visible = evaluateCondition(
-      annex.visible,
-      context,
-      state,
-      DEFAULTS.visible,
-      ['annexes', annexId, 'visible'],
-    )
+    const visible = evaluateCondition(annex.visible, context, state, DEFAULTS.visible, ['annexes', annexId, 'visible'])
     // Requiredness is effective only while the annex is visible. A hidden
     // required annex keeps its stored value but cannot block completion.
-    const required = visible && evaluateCondition(
-      annex.required,
-      context,
-      state,
-      DEFAULTS.required,
-      ['annexes', annexId, 'required'],
-    )
+    const required =
+      visible && evaluateCondition(annex.required, context, state, DEFAULTS.required, ['annexes', annexId, 'required'])
 
     const annexState: AnnexRuntimeState = {
       annexId,
@@ -330,15 +299,12 @@ function evaluateAnnexes(
  * }
  * ```
  */
-export function evaluateFormDefs(
-  form: Form,
-  data: FormDataPayload,
-): FormEvaluationResult {
-	let releaseContext: (() => void) | undefined
+export function evaluateFormDefs(form: Form, data: FormDataPayload): FormEvaluationResult {
+  let releaseContext: (() => void) | undefined
   try {
     // Build evaluation context (includes evaluated defs keys)
     const { context, issues: definitionIssues } = evaluateFormContext(form, data)
-		releaseContext = markEvaluationContextReusable(context)
+    releaseContext = markEvaluationContextReusable(context)
 
     // Initialize evaluation state
     const state: EvaluationState = {
@@ -374,11 +340,11 @@ export function evaluateFormDefs(
       issues: state.issues,
     }
 
-		releaseContext()
-		releaseContext = undefined
-		return { value: runtimeState }
+    releaseContext()
+    releaseContext = undefined
+    return { value: runtimeState }
   } catch (e) {
-		releaseContext?.()
+    releaseContext?.()
     const error = e instanceof Error ? e : new Error(String(e))
 
     // Keep Standard Schema's failure result for context/definition errors.

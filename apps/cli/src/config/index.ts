@@ -6,9 +6,9 @@
  * Console configuration
  */
 export interface ConsoleConfig {
-	baseUrl: string;
+  baseUrl: string
 }
 
 export const consoleConfig: ConsoleConfig = {
-	baseUrl: 'https://console.asterdoc.com',
-};
+  baseUrl: 'https://console.asterdoc.com',
+}

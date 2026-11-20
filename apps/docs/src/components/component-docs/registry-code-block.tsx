@@ -1,4 +1,4 @@
-import { DynamicCodeBlock } from "fumadocs-ui/components/dynamic-codeblock";
+import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock'
 
 /**
  * A syntax-highlighted code block for source known only at request time
@@ -11,17 +11,15 @@ export function RegistryCodeBlock({
   code,
   path,
 }: {
-  lang: string;
-  code: string;
+  lang: string
+  code: string
   /** File path caption shown above the block, e.g. "components/asterdoc/field.tsx". */
-  path?: string;
+  path?: string
 }) {
   return (
     <div className="not-prose my-4 overflow-x-auto">
-      {path ? (
-        <p className="mb-2 font-mono text-xs text-fd-muted-foreground">{path}</p>
-      ) : null}
+      {path ? <p className="mb-2 font-mono text-xs text-fd-muted-foreground">{path}</p> : null}
       <DynamicCodeBlock lang={lang} code={code} />
     </div>
-  );
+  )
 }

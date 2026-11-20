@@ -15,10 +15,7 @@ describe('CLI attach command', () => {
   beforeEach(async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'asterdoc-attach-'))
     // Copy fixture artifact into temp dir so we can attach without modifying source
-    await fs.copyFile(
-      path.join(fixturesDir, 'pet-addendum.yaml'),
-      path.join(tmpDir, 'pet-addendum.yaml')
-    )
+    await fs.copyFile(path.join(fixturesDir, 'pet-addendum.yaml'), path.join(tmpDir, 'pet-addendum.yaml'))
     // Create a dummy file to attach
     await fs.writeFile(path.join(tmpDir, 'readme.txt'), 'Hello world')
   })
@@ -40,9 +37,7 @@ describe('CLI attach command', () => {
   it('should attach a file with --yes --dry-run', async () => {
     const artifact = path.join(tmpDir, 'pet-addendum.yaml')
     const file = path.join(tmpDir, 'readme.txt')
-    const result = await executeCliCommand([
-      'attach', artifact, file, '--yes', '--dry-run', '--name', 'readme',
-    ])
+    const result = await executeCliCommand(['attach', artifact, file, '--yes', '--dry-run', '--name', 'readme'])
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('Layer to add')
@@ -52,9 +47,7 @@ describe('CLI attach command', () => {
   it('should attach a file non-interactively', async () => {
     const artifact = path.join(tmpDir, 'pet-addendum.yaml')
     const file = path.join(tmpDir, 'readme.txt')
-    const result = await executeCliCommand([
-      'attach', artifact, file, '--yes', '--name', 'readme',
-    ])
+    const result = await executeCliCommand(['attach', artifact, file, '--yes', '--name', 'readme'])
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('Attached')
@@ -62,9 +55,7 @@ describe('CLI attach command', () => {
 
   it('should fail for non-existent attachment file', async () => {
     const artifact = path.join(tmpDir, 'pet-addendum.yaml')
-    const result = await executeCliCommand([
-      'attach', artifact, '/tmp/nonexistent.pdf', '--yes',
-    ])
+    const result = await executeCliCommand(['attach', artifact, '/tmp/nonexistent.pdf', '--yes'])
 
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('File not found')
@@ -78,10 +69,7 @@ describe('CLI attach command', () => {
     beforeEach(async () => {
       artifactDir = path.join(tmpDir, 'project')
       await fs.mkdir(artifactDir)
-      await fs.rename(
-        path.join(tmpDir, 'pet-addendum.yaml'),
-        path.join(artifactDir, 'pet-addendum.yaml')
-      )
+      await fs.rename(path.join(tmpDir, 'pet-addendum.yaml'), path.join(artifactDir, 'pet-addendum.yaml'))
       outsideFile = path.join(tmpDir, 'readme.txt')
     })
 
@@ -98,10 +86,9 @@ describe('CLI attach command', () => {
     })
 
     it('names the containment rule for a relative ../ path', async () => {
-      const result = await executeCliCommand(
-        ['attach', 'pet-addendum.yaml', '../readme.txt', '--yes'],
-        { cwd: artifactDir }
-      )
+      const result = await executeCliCommand(['attach', 'pet-addendum.yaml', '../readme.txt', '--yes'], {
+        cwd: artifactDir,
+      })
 
       expect(result.exitCode).toBe(1)
       expect(result.stderr).toContain("it is outside the artifact's directory")
@@ -112,10 +99,9 @@ describe('CLI attach command', () => {
       // resolved against cwd, as the CLI reads it, it is outside
       await fs.writeFile(path.join(tmpDir, 'project-readme.txt'), 'outside')
 
-      const result = await executeCliCommand(
-        ['attach', 'project/pet-addendum.yaml', 'project-readme.txt', '--yes'],
-        { cwd: tmpDir }
-      )
+      const result = await executeCliCommand(['attach', 'project/pet-addendum.yaml', 'project-readme.txt', '--yes'], {
+        cwd: tmpDir,
+      })
 
       expect(result.exitCode).toBe(1)
       expect(result.stderr).toContain("it is outside the artifact's directory")
@@ -125,7 +111,7 @@ describe('CLI attach command', () => {
       await fs.writeFile(path.join(artifactDir, 'inside.txt'), 'inside')
       const result = await executeCliCommand(
         ['attach', 'project/pet-addendum.yaml', 'project/inside.txt', '--yes', '--name', 'inside'],
-        { cwd: tmpDir }
+        { cwd: tmpDir },
       )
 
       expect(result.exitCode).toBe(0)

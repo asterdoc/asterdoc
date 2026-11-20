@@ -18,4 +18,4 @@ export {
   chromiumAdapter,
   chromiumExecutable,
   closeChromium,
-} from "./adapters/chromium";
+} from './adapters/chromium'

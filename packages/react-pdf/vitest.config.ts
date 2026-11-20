@@ -1,16 +1,16 @@
-import { workerBudget } from "@asterdoc/vitest-config";
-import path from "node:path";
-import { configDefaults, defineConfig } from "vitest/config";
+import { workerBudget } from '@asterdoc/vitest-config'
+import path from 'node:path'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
     ...workerBudget(),
     globals: true,
-    environment: "node",
-    include: ["tests/**/*.test.{ts,tsx}"],
+    environment: 'node',
+    include: ['tests/**/*.test.{ts,tsx}'],
     // The parity suite needs the lab's dev server and a Chrome. It has its own
     // config and script (`test:parity`).
-    exclude: [...configDefaults.exclude, "tests/parity/**"],
+    exclude: [...configDefaults.exclude, 'tests/parity/**'],
     /**
      * Stated, not left to the default. The PDF engine's font registry is global
      * to the process: once any render embeds the marker face, every later render
@@ -27,9 +27,9 @@ export default defineConfig({
     // is never two copies of itself. `@asterdoc/react` is the built package, as
     // it is for any consumer.
     alias: [
-      { find: /^@asterdoc\/react-pdf$/, replacement: path.resolve(__dirname, "./src/index.ts") },
-      { find: /^@asterdoc\/react-pdf\/check$/, replacement: path.resolve(__dirname, "./src/check.ts") },
-      { find: /^@asterdoc\/react-pdf\/chromium$/, replacement: path.resolve(__dirname, "./src/chromium.ts") },
+      { find: /^@asterdoc\/react-pdf$/, replacement: path.resolve(__dirname, './src/index.ts') },
+      { find: /^@asterdoc\/react-pdf\/check$/, replacement: path.resolve(__dirname, './src/check.ts') },
+      { find: /^@asterdoc\/react-pdf\/chromium$/, replacement: path.resolve(__dirname, './src/chromium.ts') },
     ],
   },
-});
+})

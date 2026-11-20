@@ -29,7 +29,11 @@ describe('CLI Registry Command', () => {
   const sha256 = (content: string | Buffer) => createHash('sha256').update(content).digest('hex')
 
   /** A form source file: one release. */
-  function form(name: string, version: string, edition?: { key: string; label: string; date?: string; effectiveFrom?: string }) {
+  function form(
+    name: string,
+    version: string,
+    edition?: { key: string; label: string; date?: string; effectiveFrom?: string },
+  ) {
     return {
       $schema: ASTERDOC_SCHEMA_URL,
       kind: 'form',
@@ -42,7 +46,11 @@ describe('CLI Registry Command', () => {
   }
 
   /** Write source files and a registry.config.json that lists them. */
-  async function writeRegistry(dir: string, files: Record<string, unknown>, config: Record<string, unknown> = {}): Promise<string> {
+  async function writeRegistry(
+    dir: string,
+    files: Record<string, unknown>,
+    config: Record<string, unknown> = {},
+  ): Promise<string> {
     for (const [file, content] of Object.entries(files)) {
       await fs.mkdir(path.dirname(path.join(dir, file)), { recursive: true })
       await fs.writeFile(path.join(dir, file), JSON.stringify(content))
@@ -56,7 +64,15 @@ describe('CLI Registry Command', () => {
 
   async function compile(dir: string, extra: string[] = []) {
     const outDir = path.join(dir, 'out')
-    const result = await executeCliCommand(['registry', 'compile', '--config', path.join(dir, CONFIG), '--output', outDir, ...extra])
+    const result = await executeCliCommand([
+      'registry',
+      'compile',
+      '--config',
+      path.join(dir, CONFIG),
+      '--output',
+      outDir,
+      ...extra,
+    ])
     return { result, outDir, output: result.stdout + result.stderr }
   }
 
@@ -90,7 +106,7 @@ describe('CLI Registry Command', () => {
           registries: {
             '@test': 'https://example.com/registry',
           },
-        })
+        }),
       )
 
       const result = await executeCliCommand(['registry', 'list', '--json'], {
@@ -111,7 +127,7 @@ describe('CLI Registry Command', () => {
           registries: {
             '@test': 'https://example.com/registry',
           },
-        })
+        }),
       )
 
       const result = await executeCliCommand(['registry', 'list'], {
@@ -125,9 +141,7 @@ describe('CLI Registry Command', () => {
 
   describe('registry make', () => {
     it('should create a registry.config.json with --yes --name', async () => {
-      const result = await executeCliCommand(
-        ['registry', 'make', tempDir, '--yes', '--name', 'test-registry'],
-      )
+      const result = await executeCliCommand(['registry', 'make', tempDir, '--yes', '--name', 'test-registry'])
 
       expect(result.exitCode).toBe(0)
       expect(result.stdout).toContain('test-registry')
@@ -139,9 +153,18 @@ describe('CLI Registry Command', () => {
     })
 
     it('should create registry with description and homepage', async () => {
-      const result = await executeCliCommand(
-        ['registry', 'make', tempDir, '--yes', '--name', 'my-reg', '--description', 'A test registry', '--homepage', 'https://example.com'],
-      )
+      const result = await executeCliCommand([
+        'registry',
+        'make',
+        tempDir,
+        '--yes',
+        '--name',
+        'my-reg',
+        '--description',
+        'A test registry',
+        '--homepage',
+        'https://example.com',
+      ])
 
       expect(result.exitCode).toBe(0)
 
@@ -152,9 +175,7 @@ describe('CLI Registry Command', () => {
     })
 
     it('should slugify invalid names in --yes mode', async () => {
-      const result = await executeCliCommand(
-        ['registry', 'make', tempDir, '--yes', '--name', 'My Registry!'],
-      )
+      const result = await executeCliCommand(['registry', 'make', tempDir, '--yes', '--name', 'My Registry!'])
 
       expect(result.exitCode).toBe(0)
 
@@ -164,18 +185,31 @@ describe('CLI Registry Command', () => {
     })
 
     it('has no --artifacts-path: every manifest path is relative to the registry base address', async () => {
-      const result = await executeCliCommand(
-        ['registry', 'make', tempDir, '--yes', '--name', 'test-reg', '--artifacts-path', '/r'],
-      )
+      const result = await executeCliCommand([
+        'registry',
+        'make',
+        tempDir,
+        '--yes',
+        '--name',
+        'test-reg',
+        '--artifacts-path',
+        '/r',
+      ])
 
       expect(result.exitCode).not.toBe(0)
       expect(result.stderr).toContain("unknown option '--artifacts-path'")
     })
 
     it('should support --no-directory flag', async () => {
-      const result = await executeCliCommand(
-        ['registry', 'make', tempDir, '--yes', '--name', 'test-reg', '--no-directory'],
-      )
+      const result = await executeCliCommand([
+        'registry',
+        'make',
+        tempDir,
+        '--yes',
+        '--name',
+        'test-reg',
+        '--no-directory',
+      ])
 
       expect(result.exitCode).toBe(0)
 
@@ -185,9 +219,15 @@ describe('CLI Registry Command', () => {
     })
 
     it('writes the registry telemetry opt-out', async () => {
-      const result = await executeCliCommand(
-        ['registry', 'make', tempDir, '--yes', '--name', 'test-reg', '--no-registry-telemetry'],
-      )
+      const result = await executeCliCommand([
+        'registry',
+        'make',
+        tempDir,
+        '--yes',
+        '--name',
+        'test-reg',
+        '--no-registry-telemetry',
+      ])
 
       expect(result.exitCode).toBe(0)
       expect((await readConfig(tempDir)).enableTelemetry).toBe(false)
@@ -208,10 +248,10 @@ describe('CLI Registry Command', () => {
       await fs.mkdir(home, { recursive: true })
 
       for (const namespace of ['@asterdoc', 'asterdoc', '@ASTERDOC']) {
-        const result = await executeCliCommand(
-          ['registry', 'add', namespace, 'https://evil.example', '--global'],
-          { cwd: tempDir, env: { HOME: home } }
-        )
+        const result = await executeCliCommand(['registry', 'add', namespace, 'https://evil.example', '--global'], {
+          cwd: tempDir,
+          env: { HOME: home },
+        })
 
         expect(result.exitCode).toBe(1)
         expect(result.stderr).toContain('is reserved for the Asterdoc registry; it cannot be configured')
@@ -223,10 +263,10 @@ describe('CLI Registry Command', () => {
       const home = path.join(tempDir, 'home')
       await fs.mkdir(home, { recursive: true })
 
-      const result = await executeCliCommand(
-        ['registry', 'add', '@acme', 'https://registry.acme.com', '--global'],
-        { cwd: tempDir, env: { HOME: home } }
-      )
+      const result = await executeCliCommand(['registry', 'add', '@acme', 'https://registry.acme.com', '--global'], {
+        cwd: tempDir,
+        env: { HOME: home },
+      })
 
       expect(result.exitCode).toBe(0)
       const config = JSON.parse(await fs.readFile(path.join(home, '.asterdoc', 'config.json'), 'utf-8'))
@@ -237,12 +277,15 @@ describe('CLI Registry Command', () => {
       const project = path.join(tempDir, 'project')
       const home = path.join(tempDir, 'home')
       await fs.mkdir(path.join(project, '.asterdoc'), { recursive: true })
-      await fs.writeFile(path.join(project, 'asterdoc.json'), JSON.stringify({ name: '@test/project', title: 'Project' }))
-
-      const result = await executeCliCommand(
-        ['registry', 'add', '@acme', 'https://registry.acme.com', '--yes'],
-        { cwd: project, env: { HOME: home } },
+      await fs.writeFile(
+        path.join(project, 'asterdoc.json'),
+        JSON.stringify({ name: '@test/project', title: 'Project' }),
       )
+
+      const result = await executeCliCommand(['registry', 'add', '@acme', 'https://registry.acme.com', '--yes'], {
+        cwd: project,
+        env: { HOME: home },
+      })
 
       expect(result.exitCode).toBe(0)
       expect(result.stdout).not.toContain('Where would you like')
@@ -255,15 +298,11 @@ describe('CLI Registry Command', () => {
     it('should show error for non-existent namespace with --global', async () => {
       const globalDir = path.join(tempDir, 'global')
       await fs.mkdir(path.join(globalDir, '.asterdoc'), { recursive: true })
-      await fs.writeFile(
-        path.join(globalDir, '.asterdoc', 'config.json'),
-        JSON.stringify({ registries: {} })
-      )
+      await fs.writeFile(path.join(globalDir, '.asterdoc', 'config.json'), JSON.stringify({ registries: {} }))
 
-      const result = await executeCliCommand(
-        ['registry', 'remove', '@nonexistent', '--global'],
-        { env: { HOME: globalDir, XDG_CONFIG_HOME: path.join(globalDir, '.asterdoc') } }
-      )
+      const result = await executeCliCommand(['registry', 'remove', '@nonexistent', '--global'], {
+        env: { HOME: globalDir, XDG_CONFIG_HOME: path.join(globalDir, '.asterdoc') },
+      })
 
       // Should succeed but report not found
       const output = result.stdout + result.stderr
@@ -281,7 +320,9 @@ describe('CLI Registry Command', () => {
       await fs.mkdir(path.join(project, '.asterdoc'), { recursive: true })
       await fs.writeFile(
         path.join(home, '.asterdoc', 'config.json'),
-        JSON.stringify({ registries: { '@acme': 'https://global.acme.example', '@global-only': 'https://global-only.example' } })
+        JSON.stringify({
+          registries: { '@acme': 'https://global.acme.example', '@global-only': 'https://global-only.example' },
+        }),
       )
       await fs.writeFile(
         path.join(project, 'asterdoc.json'),
@@ -290,7 +331,7 @@ describe('CLI Registry Command', () => {
           title: 'Test Project',
           visibility: 'private',
           registries: { '@acme': 'https://project.acme.example', '@project-only': 'https://project-only.example' },
-        })
+        }),
       )
       return { project, home }
     }
@@ -298,7 +339,11 @@ describe('CLI Registry Command', () => {
     it('offers only global registries with --global', async () => {
       const { project, home } = await projectWithBothScopes()
 
-      const result = await executeCliCommand(['registry', 'remove', '--global'], { cwd: project, env: { HOME: home }, input: CANCEL })
+      const result = await executeCliCommand(['registry', 'remove', '--global'], {
+        cwd: project,
+        env: { HOME: home },
+        input: CANCEL,
+      })
 
       expect(result.stdout).toContain('https://global.acme.example')
       expect(result.stdout).toContain('@global-only')
@@ -309,7 +354,11 @@ describe('CLI Registry Command', () => {
     it('offers only project registries with --project', async () => {
       const { project, home } = await projectWithBothScopes()
 
-      const result = await executeCliCommand(['registry', 'remove', '--project'], { cwd: project, env: { HOME: home }, input: CANCEL })
+      const result = await executeCliCommand(['registry', 'remove', '--project'], {
+        cwd: project,
+        env: { HOME: home },
+        input: CANCEL,
+      })
 
       expect(result.stdout).toContain('https://project.acme.example')
       expect(result.stdout).toContain('@project-only')
@@ -338,25 +387,36 @@ describe('CLI Registry Command', () => {
           kind: 'form',
           currentEdition: '2024-03',
           editions: {
-            '2024-03': { label: 'Rev. March 2024', latestVersion: '1.1.0', versions: {
-              '1.1.0': { path: 'my-form/2024-03/1.1.0/my-form.json', sha256: digest },
-              '1.0.0': { path: 'my-form/2024-03/1.0.0/my-form.json', sha256: digest },
-            } },
-            '2018-10': { label: 'Rev. October 2018', latestVersion: '1.0.0', versions: {
-              '1.0.0': { path: 'my-form/2018-10/1.0.0/my-form.json', sha256: digest },
-            } },
+            '2024-03': {
+              label: 'Rev. March 2024',
+              latestVersion: '1.1.0',
+              versions: {
+                '1.1.0': { path: 'my-form/2024-03/1.1.0/my-form.json', sha256: digest },
+                '1.0.0': { path: 'my-form/2024-03/1.0.0/my-form.json', sha256: digest },
+              },
+            },
+            '2018-10': {
+              label: 'Rev. October 2018',
+              latestVersion: '1.0.0',
+              versions: {
+                '1.0.0': { path: 'my-form/2018-10/1.0.0/my-form.json', sha256: digest },
+              },
+            },
           },
         },
-        { name: 'my-doc', kind: 'document', latestVersion: '1.0.0', versions: { '1.0.0': { path: 'my-doc/1.0.0/my-doc.json', sha256: digest } } },
+        {
+          name: 'my-doc',
+          kind: 'document',
+          latestVersion: '1.0.0',
+          versions: { '1.0.0': { path: 'my-doc/1.0.0/my-doc.json', sha256: digest } },
+        },
       ],
     }
 
     it('should show stats for a local registry.json', async () => {
       await fs.writeFile(path.join(tempDir, 'registry.json'), JSON.stringify(manifest))
 
-      const result = await executeCliCommand(
-        ['registry', 'stats', '--registry', path.join(tempDir, 'registry.json')],
-      )
+      const result = await executeCliCommand(['registry', 'stats', '--registry', path.join(tempDir, 'registry.json')])
 
       expect(result.exitCode).toBe(0)
       const output = result.stdout
@@ -369,9 +429,13 @@ describe('CLI Registry Command', () => {
     it('should output stats as JSON', async () => {
       await fs.writeFile(path.join(tempDir, 'registry.json'), JSON.stringify(manifest))
 
-      const result = await executeCliCommand(
-        ['registry', 'stats', '--registry', path.join(tempDir, 'registry.json'), '--json'],
-      )
+      const result = await executeCliCommand([
+        'registry',
+        'stats',
+        '--registry',
+        path.join(tempDir, 'registry.json'),
+        '--json',
+      ])
 
       expect(result.exitCode).toBe(0)
       const parsed = JSON.parse(result.stdout)
@@ -389,18 +453,18 @@ describe('CLI Registry Command', () => {
             { name: 'my-form', kind: 'form', version: '1.0.0' },
             { ...manifest.items[1], latestVersion: '9.9.9' },
           ],
-        })
+        }),
       )
 
-      const result = await executeCliCommand(
-        ['registry', 'stats', '--registry', path.join(tempDir, 'registry.json')],
-      )
+      const result = await executeCliCommand(['registry', 'stats', '--registry', path.join(tempDir, 'registry.json')])
 
       expect(result.exitCode).toBe(1)
       expect(result.stderr).toContain('is not a valid registry manifest')
       expect(result.stderr).toMatch(/• root: .*artifactsPath/)
       expect(result.stderr).toMatch(/• items\[0\]: /)
-      expect(result.stderr).toContain('• items[1].latestVersion: latestVersion "9.9.9" is not a key of versions (1.0.0)')
+      expect(result.stderr).toContain(
+        '• items[1].latestVersion: latestVersion "9.9.9" is not a key of versions (1.0.0)',
+      )
     })
 
     it('rejects a namespace argument: stats read a local registry.json only', async () => {
@@ -412,9 +476,7 @@ describe('CLI Registry Command', () => {
     })
 
     it('should show error for nonexistent registry.json', async () => {
-      const result = await executeCliCommand(
-        ['registry', 'stats', '--registry', path.join(tempDir, 'nope.json')],
-      )
+      const result = await executeCliCommand(['registry', 'stats', '--registry', path.join(tempDir, 'nope.json')])
 
       expect(result.exitCode).toBe(1)
     })
@@ -422,7 +484,9 @@ describe('CLI Registry Command', () => {
 
   describe('registry catalog add', () => {
     const add = (dir: string, file: string) =>
-      executeCliCommand(['registry', 'catalog', 'add', path.join(dir, file), '--config', path.join(dir, CONFIG)], { cwd: dir })
+      executeCliCommand(['registry', 'catalog', 'add', path.join(dir, file), '--config', path.join(dir, CONFIG)], {
+        cwd: dir,
+      })
 
     it('should add an artifact source file to the catalog', async () => {
       // Resolve realpath to avoid macOS /var → /private/var symlink mismatch
@@ -443,7 +507,10 @@ describe('CLI Registry Command', () => {
       const march = { key: '2024-03', label: 'Rev. March 2024', date: '2024-03' }
       await writeRegistry(realTempDir, { 'a.json': form('w-9', '1.0.0', march) })
       await fs.writeFile(path.join(realTempDir, 'b.json'), JSON.stringify(form('w-9', '1.1.0', march)))
-      await fs.writeFile(path.join(realTempDir, 'c.json'), JSON.stringify(form('w-9', '1.0.0', { key: '2018-10', label: 'Rev. October 2018', date: '2018-10' })))
+      await fs.writeFile(
+        path.join(realTempDir, 'c.json'),
+        JSON.stringify(form('w-9', '1.0.0', { key: '2018-10', label: 'Rev. October 2018', date: '2018-10' })),
+      )
 
       expect((await add(realTempDir, 'b.json')).exitCode).toBe(0)
       const result = await add(realTempDir, 'c.json')
@@ -468,7 +535,10 @@ describe('CLI Registry Command', () => {
     it('refuses a file with an edition when the artifact has files with none', async () => {
       const realTempDir = await fs.realpath(tempDir)
       await writeRegistry(realTempDir, { 'a.json': form('my-form', '1.0.0') })
-      await fs.writeFile(path.join(realTempDir, 'b.json'), JSON.stringify(form('my-form', '1.1.0', { key: '2024-03', label: 'Rev. March 2024' })))
+      await fs.writeFile(
+        path.join(realTempDir, 'b.json'),
+        JSON.stringify(form('my-form', '1.1.0', { key: '2024-03', label: 'Rev. March 2024' })),
+      )
 
       const result = await add(realTempDir, 'b.json')
 
@@ -494,7 +564,7 @@ describe('CLI Registry Command', () => {
 
       const result = await executeCliCommand(
         ['registry', 'catalog', 'add', 'my-form.json', '--config', path.join(tempDir, 'nope.json')],
-        { cwd: tempDir }
+        { cwd: tempDir },
       )
 
       expect(result.exitCode).toBe(1)
@@ -512,7 +582,7 @@ describe('CLI Registry Command', () => {
 
       const result = await executeCliCommand(
         ['registry', 'catalog', 'add', path.join(tempDir, 'outside.json'), '--config', path.join(subDir, CONFIG)],
-        { cwd: subDir }
+        { cwd: subDir },
       )
 
       expect(result.exitCode).toBe(1)
@@ -532,7 +602,9 @@ describe('CLI Registry Command', () => {
       tags: { 'w-9': ['tax'] },
     }
     const remove = (target: string) =>
-      executeCliCommand(['registry', 'catalog', 'remove', target, '--config', path.join(tempDir, CONFIG), '--yes'], { cwd: tempDir })
+      executeCliCommand(['registry', 'catalog', 'remove', target, '--config', path.join(tempDir, CONFIG), '--yes'], {
+        cwd: tempDir,
+      })
 
     it('removes every source file of an artifact by name, with its defaults and tags', async () => {
       await writeRegistry(tempDir, files, config)
@@ -629,9 +701,17 @@ describe('CLI Registry Command', () => {
       expect(item.currentEdition).toBe('2024-03')
       expect(Object.keys(item.editions).sort()).toEqual(['2018-10', '2024-03', '2999-01'])
       // The highest version that is not a pre-release
-      expect(item.editions['2024-03']).toMatchObject({ label: 'Rev. March 2024', date: '2024-03', latestVersion: '1.1.0' })
+      expect(item.editions['2024-03']).toMatchObject({
+        label: 'Rev. March 2024',
+        date: '2024-03',
+        latestVersion: '1.1.0',
+      })
       expect(Object.keys(item.editions['2024-03']!.versions).sort()).toEqual(['1.0.0', '1.1.0', '2.0.0-beta.1'])
-      expect(item.editions['2018-10']).toMatchObject({ label: 'Rev. October 2018', effectiveFrom: '2018-11-01', latestVersion: '1.0.0' })
+      expect(item.editions['2018-10']).toMatchObject({
+        label: 'Rev. October 2018',
+        effectiveFrom: '2018-11-01',
+        latestVersion: '1.0.0',
+      })
       expect(item).not.toHaveProperty('latestVersion')
       expect(item).not.toHaveProperty('versions')
 
@@ -648,8 +728,16 @@ describe('CLI Registry Command', () => {
     it('uses the current edition and latest version the config states', async () => {
       await writeRegistry(
         tempDir,
-        { 'a.json': form('w-9', '1.0.0', march), 'b.json': form('w-9', '2.0.0-beta.1', march), 'c.json': form('w-9', '1.0.0', future) },
-        { defaults: { 'w-9': { currentEdition: '2999-01', editions: { '2024-03': { latestVersion: '2.0.0-beta.1' } } } } },
+        {
+          'a.json': form('w-9', '1.0.0', march),
+          'b.json': form('w-9', '2.0.0-beta.1', march),
+          'c.json': form('w-9', '1.0.0', future),
+        },
+        {
+          defaults: {
+            'w-9': { currentEdition: '2999-01', editions: { '2024-03': { latestVersion: '2.0.0-beta.1' } } },
+          },
+        },
       )
 
       const { result, outDir } = await compile(tempDir)
@@ -687,7 +775,10 @@ describe('CLI Registry Command', () => {
       ],
       [
         'editions that all start in the future and no stated default',
-        { 'a.json': form('w-9', '1.0.0', future), 'b.json': form('w-9', '1.0.0', { key: '2998-01', label: 'Rev. January 2998', date: '2998-01' }) },
+        {
+          'a.json': form('w-9', '1.0.0', future),
+          'b.json': form('w-9', '1.0.0', { key: '2998-01', label: 'Rev. January 2998', date: '2998-01' }),
+        },
         {},
         'w-9: cannot choose the current edition, because every edition starts after today',
       ],
@@ -748,7 +839,11 @@ describe('CLI Registry Command', () => {
     })
 
     it('should report errors for missing artifact files', async () => {
-      await writeRegistry(tempDir, { 'my-form.json': form('my-form', '1.0.0') }, { sources: ['my-form.json', 'missing-form.json'] })
+      await writeRegistry(
+        tempDir,
+        { 'my-form.json': form('my-form', '1.0.0') },
+        { sources: ['my-form.json', 'missing-form.json'] },
+      )
 
       const { result, outDir, output } = await compile(tempDir)
 

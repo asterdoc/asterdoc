@@ -7,12 +7,15 @@ import { describe, expect, it } from 'vitest'
 import { createFormatter } from '../../src/index'
 
 describe('Undefined organization members do not change party identity', () => {
-	const formatter = createFormatter()
-	it('undefined org member does not make a name-only party an organization', () => {
-		const baseline = formatter.safeFormatParty({ name: 'Jane' })
-		expect(formatter.safeFormatParty({ name: 'Jane', taxId: undefined } as never)).toEqual(baseline)
-	})
-	it('undefined org member does not make a person party ambiguous', () => {
-		expect(formatter.safeFormatParty({ firstName: 'Jane', lastName: 'Doe', taxId: undefined } as never)).toMatchObject({ status: 'formatted', value: 'Jane Doe' })
-	})
+  const formatter = createFormatter()
+  it('undefined org member does not make a name-only party an organization', () => {
+    const baseline = formatter.safeFormatParty({ name: 'Jane' })
+    expect(formatter.safeFormatParty({ name: 'Jane', taxId: undefined } as never)).toEqual(baseline)
+  })
+  it('undefined org member does not make a person party ambiguous', () => {
+    expect(formatter.safeFormatParty({ firstName: 'Jane', lastName: 'Doe', taxId: undefined } as never)).toMatchObject({
+      status: 'formatted',
+      value: 'Jane Doe',
+    })
+  })
 })

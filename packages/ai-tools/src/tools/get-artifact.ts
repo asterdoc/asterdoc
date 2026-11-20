@@ -1,87 +1,103 @@
 import type { AsterdocToolsConfig } from '../config'
-import { GetArtifactInputSchema, type GetArtifactInput, type GetArtifactOutput, type InstructionContent } from '../contracts'
+import {
+  GetArtifactInputSchema,
+  type GetArtifactInput,
+  type GetArtifactOutput,
+  type InstructionContent,
+} from '../contracts'
 import { errorFromUnknown } from '../errors'
 import {
-	bytesToBase64,
-	bytesToText,
-	fetchPolicyFromConfig,
-	fetchRegistryArtifact,
-	MAX_INSTRUCTIONS_SIZE,
-	registryUrlFromConfig,
-	resolveRelativeUrl,
-	safeFetch,
-	summarizeRegistryReleases,
+  bytesToBase64,
+  bytesToText,
+  fetchPolicyFromConfig,
+  fetchRegistryArtifact,
+  MAX_INSTRUCTIONS_SIZE,
+  registryUrlFromConfig,
+  resolveRelativeUrl,
+  safeFetch,
+  summarizeRegistryReleases,
 } from '../registry-client'
 
 type ContentRef =
-	| { kind: 'inline'; text: string }
-	| { kind: 'file'; path: string; mimeType: string; title?: string; description?: string; checksum?: string }
+  | { kind: 'inline'; text: string }
+  | { kind: 'file'; path: string; mimeType: string; title?: string; description?: string; checksum?: string }
 
 function contentRef(value: unknown): ContentRef | undefined {
-	if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
-	const ref = value as Record<string, unknown>
-	if (ref.kind === 'inline' && typeof ref.text === 'string') return { kind: 'inline', text: ref.text }
-	if (ref.kind === 'file' && typeof ref.path === 'string' && typeof ref.mimeType === 'string') {
-		return { kind: 'file', path: ref.path, mimeType: ref.mimeType }
-	}
-	return undefined
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const ref = value as Record<string, unknown>
+  if (ref.kind === 'inline' && typeof ref.text === 'string') return { kind: 'inline', text: ref.text }
+  if (ref.kind === 'file' && typeof ref.path === 'string' && typeof ref.mimeType === 'string') {
+    return { kind: 'file', path: ref.path, mimeType: ref.mimeType }
+  }
+  return undefined
 }
 
 function isText(mimeType: string): boolean {
-	return mimeType.startsWith('text/') || /json|xml|yaml|markdown/i.test(mimeType)
+  return mimeType.startsWith('text/') || /json|xml|yaml|markdown/i.test(mimeType)
 }
 
-async function resolveRef(ref: ContentRef, artifactUrl: string, config?: AsterdocToolsConfig): Promise<InstructionContent> {
-	if (ref.kind === 'inline') return { kind: 'inline', content: ref.text, encoding: 'utf-8' }
-	const url = resolveRelativeUrl(new URL('.', artifactUrl).toString(), ref.path, 'Instruction path')
-	const response = await safeFetch(url.toString(), MAX_INSTRUCTIONS_SIZE, config?.fetch, fetchPolicyFromConfig(config))
-	const bytes = new Uint8Array(await response.arrayBuffer())
-	return {
-		kind: 'file',
-		mime_type: ref.mimeType,
-		path: ref.path,
-		content: isText(ref.mimeType) ? bytesToText(bytes) : bytesToBase64(bytes),
-		encoding: isText(ref.mimeType) ? 'utf-8' : 'base64',
-	}
+async function resolveRef(
+  ref: ContentRef,
+  artifactUrl: string,
+  config?: AsterdocToolsConfig,
+): Promise<InstructionContent> {
+  if (ref.kind === 'inline') return { kind: 'inline', content: ref.text, encoding: 'utf-8' }
+  const url = resolveRelativeUrl(new URL('.', artifactUrl).toString(), ref.path, 'Instruction path')
+  const response = await safeFetch(url.toString(), MAX_INSTRUCTIONS_SIZE, config?.fetch, fetchPolicyFromConfig(config))
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  return {
+    kind: 'file',
+    mime_type: ref.mimeType,
+    path: ref.path,
+    content: isText(ref.mimeType) ? bytesToText(bytes) : bytesToBase64(bytes),
+    encoding: isText(ref.mimeType) ? 'utf-8' : 'base64',
+  }
 }
 
 export async function executeGetArtifact(
-	input: GetArtifactInput | Record<string, unknown>,
-	config?: AsterdocToolsConfig,
+  input: GetArtifactInput | Record<string, unknown>,
+  config?: AsterdocToolsConfig,
 ): Promise<GetArtifactOutput> {
-	try {
-		const normalized = GetArtifactInputSchema.parse(input)
-		const registryUrl = registryUrlFromConfig(normalized.registry_url, config)
-		if (!registryUrl) return { error: { code: 'missing_registry_url', message: 'registry_url is required, or configure defaultRegistryUrl.' } }
-		const { artifact, artifactUrl, baseUrl, item, release } = await fetchRegistryArtifact(
-			registryUrl,
-			{ name: normalized.artifact_name, edition: normalized.edition, version: normalized.version },
-			config?.fetch,
-			config,
-		)
-		const { upgradeArtifact } = await import('@asterdoc/core')
-		upgradeArtifact(artifact, { required: true })
-		const output: GetArtifactOutput = {
-			artifact,
-			artifact_name: normalized.artifact_name,
-			...(release.edition ? { edition: release.edition.key } : {}),
-			version: release.version,
-			releases: summarizeRegistryReleases(item),
-			base_url: baseUrl,
-		}
-		if (normalized.include_instructions !== false) {
-			const ref = contentRef(artifact.instructions)
-			if (ref) output.instructions = await resolveRef(ref, artifactUrl, config)
-		}
-		if (normalized.include_agent_instructions !== false) {
-			const ref = contentRef(artifact.agentInstructions)
-			if (ref) output.agent_instructions = await resolveRef(ref, artifactUrl, config)
-		}
-		return output
-	} catch (error) {
-		const artifactName = input && typeof input === 'object' && 'artifact_name' in input && typeof input.artifact_name === 'string'
-			? input.artifact_name
-			: undefined
-		return { ...(artifactName ? { artifact_name: artifactName } : {}), error: errorFromUnknown(error, 'artifact_fetch_error') }
-	}
+  try {
+    const normalized = GetArtifactInputSchema.parse(input)
+    const registryUrl = registryUrlFromConfig(normalized.registry_url, config)
+    if (!registryUrl)
+      return {
+        error: { code: 'missing_registry_url', message: 'registry_url is required, or configure defaultRegistryUrl.' },
+      }
+    const { artifact, artifactUrl, baseUrl, item, release } = await fetchRegistryArtifact(
+      registryUrl,
+      { name: normalized.artifact_name, edition: normalized.edition, version: normalized.version },
+      config?.fetch,
+      config,
+    )
+    const { upgradeArtifact } = await import('@asterdoc/core')
+    upgradeArtifact(artifact, { required: true })
+    const output: GetArtifactOutput = {
+      artifact,
+      artifact_name: normalized.artifact_name,
+      ...(release.edition ? { edition: release.edition.key } : {}),
+      version: release.version,
+      releases: summarizeRegistryReleases(item),
+      base_url: baseUrl,
+    }
+    if (normalized.include_instructions !== false) {
+      const ref = contentRef(artifact.instructions)
+      if (ref) output.instructions = await resolveRef(ref, artifactUrl, config)
+    }
+    if (normalized.include_agent_instructions !== false) {
+      const ref = contentRef(artifact.agentInstructions)
+      if (ref) output.agent_instructions = await resolveRef(ref, artifactUrl, config)
+    }
+    return output
+  } catch (error) {
+    const artifactName =
+      input && typeof input === 'object' && 'artifact_name' in input && typeof input.artifact_name === 'string'
+        ? input.artifact_name
+        : undefined
+    return {
+      ...(artifactName ? { artifact_name: artifactName } : {}),
+      error: errorFromUnknown(error, 'artifact_fetch_error'),
+    }
+  }
 }

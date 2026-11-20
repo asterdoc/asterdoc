@@ -37,37 +37,37 @@ export type SigningFieldType = 'signature' | 'initials' | 'date_signed' | 'capac
  * Coordinates use PDF standard: points from origin, where 1 point = 1/72 inch.
  */
 export interface SigningField {
-	/** Unique identifier for this field. */
-	id: string
-	/** 0-based index into the signers array (for ordering). */
-	signerIndex: number
-	/** Reference to signer ID in the signers registry. */
-	signerId: string
-	/** Type of signing field. */
-	type: SigningFieldType
-	/** 1-based page number where this field appears. */
-	page: number
-	/** X coordinate in points from left edge of page. */
-	x: number
-	/** Y coordinate in points from top edge of page. */
-	y: number
-	/** Width of the field in points. */
-	width: number
-	/** Height of the field in points. */
-	height: number
-	/** Alternative positioning using text anchor. */
-	anchor?: {
-		/** Text string to search for in the document. */
-		text: string
-		/** Horizontal offset from anchor in points. */
-		offsetX: number
-		/** Vertical offset from anchor in points. */
-		offsetY: number
-	}
-	/** Whether this field is required. Defaults to true. */
-	required?: boolean
-	/** Human-readable label for the field. */
-	label?: string
+  /** Unique identifier for this field. */
+  id: string
+  /** 0-based index into the signers array (for ordering). */
+  signerIndex: number
+  /** Reference to signer ID in the signers registry. */
+  signerId: string
+  /** Type of signing field. */
+  type: SigningFieldType
+  /** 1-based page number where this field appears. */
+  page: number
+  /** X coordinate in points from left edge of page. */
+  x: number
+  /** Y coordinate in points from top edge of page. */
+  y: number
+  /** Width of the field in points. */
+  width: number
+  /** Height of the field in points. */
+  height: number
+  /** Alternative positioning using text anchor. */
+  anchor?: {
+    /** Text string to search for in the document. */
+    text: string
+    /** Horizontal offset from anchor in points. */
+    offsetX: number
+    /** Vertical offset from anchor in points. */
+    offsetY: number
+  }
+  /** Whether this field is required. Defaults to true. */
+  required?: boolean
+  /** Human-readable label for the field. */
+  label?: string
 }
 
 // ============================================================================
@@ -84,27 +84,27 @@ export interface SigningField {
  * @typeParam F - The form definition type
  */
 export interface SealingRequest<F extends Form = Form> {
-	/** The form definition. */
-	form: F
-	/** Field values keyed by field identifier. */
-	fields: Record<string, unknown>
-	/** Party data keyed by role identifier. */
-	parties: Record<string, RuntimeParty | RuntimeParty[]>
-	/** Global registry of signers with their adopted signatures. */
-	signers: Record<string, Signer>
-	/** Maps parties to their signatories. Structure: role -> partyId -> signatories. */
-	signatories: Record<string, Record<string, PartySignatory[]>>
-	/** Target layer key for rendering (e.g., 'docx', 'markdown'). */
-	targetLayer: string
-	/**
-	 * Signature fields placed by anchor text, still awaiting position resolution.
-	 * Present when at least one `signatures` slot bound to a filled party uses
-	 * `placement.anchor`. Absent when no such slot resolves.
-	 * Each field carries its signer binding and anchor info; page/x/y are
-	 * placeholders. Core resolves positions by locating the anchor text in the
-	 * converted PDF (the `locate` option overrides the locator).
-	 */
-	anchorFields?: SigningField[]
+  /** The form definition. */
+  form: F
+  /** Field values keyed by field identifier. */
+  fields: Record<string, unknown>
+  /** Party data keyed by role identifier. */
+  parties: Record<string, RuntimeParty | RuntimeParty[]>
+  /** Global registry of signers with their adopted signatures. */
+  signers: Record<string, Signer>
+  /** Maps parties to their signatories. Structure: role -> partyId -> signatories. */
+  signatories: Record<string, Record<string, PartySignatory[]>>
+  /** Target layer key for rendering (e.g., 'docx', 'markdown'). */
+  targetLayer: string
+  /**
+   * Signature fields placed by anchor text, still awaiting position resolution.
+   * Present when at least one `signatures` slot bound to a filled party uses
+   * `placement.anchor`. Absent when no such slot resolves.
+   * Each field carries its signer binding and anchor info; page/x/y are
+   * placeholders. Core resolves positions by locating the anchor text in the
+   * converted PDF (the `locate` option overrides the locator).
+   */
+  anchorFields?: SigningField[]
 }
 
 /**
@@ -114,12 +114,12 @@ export interface SealingRequest<F extends Form = Form> {
  * Contains the signature field coordinates and PDF hash for verification.
  */
 export interface SealingResult {
-	/** Array of signing fields with their coordinates on the PDF. */
-	signatureMap: SigningField[]
-	/** SHA-256 hash of the canonical PDF for integrity verification. */
-	canonicalPdfHash: string
-	/** Optional bytes of the canonical PDF. */
-	canonicalPdfBytes?: Uint8Array
+  /** Array of signing fields with their coordinates on the PDF. */
+  signatureMap: SigningField[]
+  /** SHA-256 hash of the canonical PDF for integrity verification. */
+  canonicalPdfHash: string
+  /** Optional bytes of the canonical PDF. */
+  canonicalPdfBytes?: Uint8Array
 }
 
 /**
@@ -136,10 +136,10 @@ export interface SealingResult {
  * `part` names the bundle part the content belongs to, in a packet's record.
  */
 export type UncoveredContent =
-	| { kind: 'layer'; layer: string; path: string; part?: string }
-	| { kind: 'font'; layer: string; path: string; part?: string }
-	| { kind: 'render-font'; layer: string; via: 'renderer' | 'adapter'; part?: string }
-	| { kind: 'annex'; part: string }
+  | { kind: 'layer'; layer: string; path: string; part?: string }
+  | { kind: 'font'; layer: string; path: string; part?: string }
+  | { kind: 'render-font'; layer: string; via: 'renderer' | 'adapter'; part?: string }
+  | { kind: 'annex'; part: string }
 
 /**
  * What a seal records about the definition it sealed.
@@ -150,37 +150,37 @@ export type UncoveredContent =
  * across SDK releases.
  */
 export interface SealIntegrity {
-	/** `sha256:` digest of the stored definition's RFC 8785 canonical JSON. */
-	contentHash: string
-	/** The `@asterdoc/core` version that sealed. */
-	sdkVersion: string
-	/** The schema version the stored definition declared, when it was upgraded in memory to seal. */
-	migratedFrom?: string
-	/** What the hash does not cover; empty when it covers everything. */
-	uncovered: UncoveredContent[]
+  /** `sha256:` digest of the stored definition's RFC 8785 canonical JSON. */
+  contentHash: string
+  /** The `@asterdoc/core` version that sealed. */
+  sdkVersion: string
+  /** The schema version the stored definition declared, when it was upgraded in memory to seal. */
+  migratedFrom?: string
+  /** What the hash does not cover; empty when it covers everything. */
+  uncovered: UncoveredContent[]
 }
 
 /** A rendered native layer supplied to a non-PDF sealing adapter. */
 export interface SealAdapterDocument {
-	content: string | Uint8Array
-	mimeType: string
+  content: string | Uint8Array
+  mimeType: string
 }
 
 /** Input to an adapter that converts a rendered layer into a PDF. */
 export interface SealAdapterRequest<F extends Form = Form> extends SealingRequest<F> {
-	document: SealAdapterDocument
+  document: SealAdapterDocument
 }
 
 /** Adapter output. Core flattens and hashes these PDF bytes after conversion. */
 export interface SealAdapterResult {
-	pdf: Uint8Array
-	/** Resolved fields for anchor/extraction modes, when applicable. */
-	signatureMap?: SigningField[]
+  pdf: Uint8Array
+  /** Resolved fields for anchor/extraction modes, when applicable. */
+  signatureMap?: SigningField[]
 }
 
 /** Converts a rendered non-PDF document into PDF for the common sealing pipeline. */
 export interface SealAdapter {
-	convert<F extends Form>(request: SealAdapterRequest<F>): Promise<SealAdapterResult>
+  convert<F extends Form>(request: SealAdapterRequest<F>): Promise<SealAdapterResult>
 }
 
 // ============================================================================
@@ -189,23 +189,23 @@ export interface SealAdapter {
 
 /** A placement query resolved against converted PDF bytes. */
 export interface AnchorLocateQuery {
-	id: string
-	kind: 'anchor'
-	/** Literal document text to find. Must be unique unless `occurrence` picks one. */
-	text: string
-	/** 1-based match index in reading order when the text appears more than once. */
-	occurrence?: number
+  id: string
+  kind: 'anchor'
+  /** Literal document text to find. Must be unique unless `occurrence` picks one. */
+  text: string
+  /** 1-based match index in reading order when the text appears more than once. */
+  occurrence?: number
 }
 
 /** A resolved placement in PDF points, y measured from the top page edge. */
 export interface LocateHit {
-	id: string
-	/** 1-based page number. */
-	page: number
-	x: number
-	y: number
-	width: number
-	height: number
+  id: string
+  /** 1-based page number. */
+  page: number
+  x: number
+  y: number
+  width: number
+  height: number
 }
 
 /**
@@ -213,5 +213,5 @@ export interface LocateHit {
  * all-or-nothing: throw when any query cannot be resolved deterministically.
  */
 export interface SealLocator {
-	locate(pdf: Uint8Array, queries: AnchorLocateQuery[]): Promise<LocateHit[]>
+  locate(pdf: Uint8Array, queries: AnchorLocateQuery[]): Promise<LocateHit[]>
 }

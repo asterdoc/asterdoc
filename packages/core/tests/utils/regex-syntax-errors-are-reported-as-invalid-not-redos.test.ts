@@ -9,11 +9,15 @@ import { describe, test, expect } from 'vitest'
 import { assertSafePattern, isSafePattern, UnsafePatternError } from '@/utils/safe-pattern'
 
 describe('Regex syntax errors are reported as invalid, not as ReDoS', () => {
-	test.each(['(abc', '[a-', 'a{2,1}'])('%s is a syntax error, not ReDoS', (pattern) => {
-		expect(() => new RegExp(pattern)).toThrow(SyntaxError)
-		expect(isSafePattern(pattern).reason).toBe('invalid')
-		let err: UnsafePatternError | undefined
-		try { assertSafePattern(pattern) } catch (e) { err = e as UnsafePatternError }
-		expect(err?.reason).toBe('invalid')
-	})
+  test.each(['(abc', '[a-', 'a{2,1}'])('%s is a syntax error, not ReDoS', (pattern) => {
+    expect(() => new RegExp(pattern)).toThrow(SyntaxError)
+    expect(isSafePattern(pattern).reason).toBe('invalid')
+    let err: UnsafePatternError | undefined
+    try {
+      assertSafePattern(pattern)
+    } catch (e) {
+      err = e as UnsafePatternError
+    }
+    expect(err?.reason).toBe('invalid')
+  })
 })

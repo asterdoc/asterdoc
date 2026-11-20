@@ -1,5 +1,5 @@
-import { CURRENT_EDITION, EDITION_SOURCE, LATEST_VERSION, SEGMENT_SOURCE, VERSION_SOURCE } from './artifact-coordinate';
-import { REGISTRY_NAMESPACE_PATTERN } from './name';
+import { CURRENT_EDITION, EDITION_SOURCE, LATEST_VERSION, SEGMENT_SOURCE, VERSION_SOURCE } from './artifact-coordinate'
+import { REGISTRY_NAMESPACE_PATTERN } from './name'
 
 /**
  * File registry references
@@ -24,10 +24,10 @@ import { REGISTRY_NAMESPACE_PATTERN } from './name';
  * caller chooses the grammar by the namespace before it parses.
  */
 
-const NAMESPACE_SOURCE = REGISTRY_NAMESPACE_PATTERN.source.slice(1, -1);
+const NAMESPACE_SOURCE = REGISTRY_NAMESPACE_PATTERN.source.slice(1, -1)
 
 /** The longest artifact name a registry manifest lists. */
-export const REGISTRY_ITEM_NAME_MAX_LENGTH = 128;
+export const REGISTRY_ITEM_NAME_MAX_LENGTH = 128
 
 /**
  * The name position of a reference: one coordinate segment of at most
@@ -35,7 +35,7 @@ export const REGISTRY_ITEM_NAME_MAX_LENGTH = 128;
  * item. The lookahead ends at the `/` of an edition, the `@` of a version, or
  * the end of the reference.
  */
-const NAME_SOURCE = `(?=[a-z0-9-]{1,${REGISTRY_ITEM_NAME_MAX_LENGTH}}(?:[/@]|$))${SEGMENT_SOURCE}`;
+const NAME_SOURCE = `(?=[a-z0-9-]{1,${REGISTRY_ITEM_NAME_MAX_LENGTH}}(?:[/@]|$))${SEGMENT_SOURCE}`
 
 /**
  * A full file registry reference: `@ns/name`, an optional `/edition` (a key
@@ -44,24 +44,24 @@ const NAME_SOURCE = `(?=[a-z0-9-]{1,${REGISTRY_ITEM_NAME_MAX_LENGTH}}(?:[/@]|$))
  * named groups, so JSON Schema validators in other languages accept it.
  */
 export const REGISTRY_REFERENCE_PATTERN = new RegExp(
-	`^${NAMESPACE_SOURCE}/${NAME_SOURCE}(?:/(?:${EDITION_SOURCE}))?(?:@(?:${VERSION_SOURCE}))?$`,
-);
+  `^${NAMESPACE_SOURCE}/${NAME_SOURCE}(?:/(?:${EDITION_SOURCE}))?(?:@(?:${VERSION_SOURCE}))?$`,
+)
 
 /** The reference pattern with named parts, for parsing only. */
 const REFERENCE_PARTS = new RegExp(
-	`^(?<namespace>${NAMESPACE_SOURCE})/(?<name>${NAME_SOURCE})(?:/(?<edition>${EDITION_SOURCE}))?(?:@(?<version>${VERSION_SOURCE}))?$`,
-);
+  `^(?<namespace>${NAMESPACE_SOURCE})/(?<name>${NAME_SOURCE})(?:/(?<edition>${EDITION_SOURCE}))?(?:@(?<version>${VERSION_SOURCE}))?$`,
+)
 
 /** The parts of a file registry reference. */
 export interface RegistryReference {
-	/** The registry namespace with its leading `@`, such as `@acme`. */
-	readonly namespace: string;
-	/** The artifact name: the `name` of an item in the registry manifest. */
-	readonly name: string;
-	/** An edition key. Omitted: the artifact's current edition. */
-	readonly edition?: string;
-	/** A SemVer version. Omitted: the latest version. */
-	readonly version?: string;
+  /** The registry namespace with its leading `@`, such as `@acme`. */
+  readonly namespace: string
+  /** The artifact name: the `name` of an item in the registry manifest. */
+  readonly name: string
+  /** An edition key. Omitted: the artifact's current edition. */
+  readonly edition?: string
+  /** A SemVer version. Omitted: the latest version. */
+  readonly version?: string
 }
 
 /**
@@ -71,20 +71,20 @@ export interface RegistryReference {
  * is not a reference.
  */
 export function parseRegistryReference(value: string): RegistryReference | undefined {
-	const match = REFERENCE_PARTS.exec(value);
-	if (!match) return undefined;
-	const { namespace, name, edition, version } = match.groups as {
-		namespace: string;
-		name: string;
-		edition?: string;
-		version?: string;
-	};
-	return {
-		namespace,
-		name,
-		...(edition !== undefined && edition !== CURRENT_EDITION && { edition }),
-		...(version !== undefined && version !== LATEST_VERSION && { version }),
-	};
+  const match = REFERENCE_PARTS.exec(value)
+  if (!match) return undefined
+  const { namespace, name, edition, version } = match.groups as {
+    namespace: string
+    name: string
+    edition?: string
+    version?: string
+  }
+  return {
+    namespace,
+    name,
+    ...(edition !== undefined && edition !== CURRENT_EDITION && { edition }),
+    ...(version !== undefined && version !== LATEST_VERSION && { version }),
+  }
 }
 
 /**
@@ -93,7 +93,7 @@ export function parseRegistryReference(value: string): RegistryReference | undef
  * selectors `current` and `latest` are never written.
  */
 export function formatRegistryReference(reference: RegistryReference): string {
-	const edition = reference.edition === undefined ? '' : `/${reference.edition}`;
-	const version = reference.version === undefined ? '' : `@${reference.version}`;
-	return `${reference.namespace}/${reference.name}${edition}${version}`;
+  const edition = reference.edition === undefined ? '' : `/${reference.edition}`
+  const version = reference.version === undefined ? '' : `@${reference.version}`
+  return `${reference.namespace}/${reference.name}${edition}${version}`
 }

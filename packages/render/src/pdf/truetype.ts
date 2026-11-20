@@ -40,7 +40,10 @@ export interface TrueTypeFont {
   codePoints(): number[]
 }
 
-interface Table { offset: number; length: number }
+interface Table {
+  offset: number
+  length: number
+}
 
 function tag(bytes: Uint8Array, offset: number): string {
   return String.fromCharCode(bytes[offset]!, bytes[offset + 1]!, bytes[offset + 2]!, bytes[offset + 3]!)
@@ -51,12 +54,18 @@ export function parseTrueType(bytes: Uint8Array): TrueTypeFont {
   if (bytes.length < 12) throw new FontProgramError('unreadable', 'the data is too short to be a font')
   const signature = tag(bytes, 0)
   if (signature === 'OTTO') {
-    throw new FontProgramError('unsupported-format', 'it is an OpenType font with CFF outlines; use a font with TrueType outlines (.ttf)')
+    throw new FontProgramError(
+      'unsupported-format',
+      'it is an OpenType font with CFF outlines; use a font with TrueType outlines (.ttf)',
+    )
   }
-  if (signature === 'ttcf') throw new FontProgramError('unsupported-format', 'it is a font collection; use a single .ttf font')
-  if (signature === 'wOFF' || signature === 'wOF2') throw new FontProgramError('unsupported-format', 'it is a WOFF web font; use the .ttf font it was made from')
+  if (signature === 'ttcf')
+    throw new FontProgramError('unsupported-format', 'it is a font collection; use a single .ttf font')
+  if (signature === 'wOFF' || signature === 'wOF2')
+    throw new FontProgramError('unsupported-format', 'it is a WOFF web font; use the .ttf font it was made from')
   const version = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0)
-  if (version !== 0x00010000 && signature !== 'true') throw new FontProgramError('unreadable', 'it is not a TrueType or OpenType font')
+  if (version !== 0x00010000 && signature !== 'true')
+    throw new FontProgramError('unreadable', 'it is not a TrueType or OpenType font')
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const u16 = (offset: number) => view.getUint16(offset)
@@ -69,13 +78,17 @@ export function parseTrueType(bytes: Uint8Array): TrueTypeFont {
     for (let index = 0; index < count; index++) {
       const record = 12 + index * 16
       const table = { offset: u32(record + 8), length: u32(record + 12) }
-      if (table.offset + table.length > bytes.length) throw new FontProgramError('unreadable', `its ${tag(bytes, record)} table is truncated`)
+      if (table.offset + table.length > bytes.length)
+        throw new FontProgramError('unreadable', `its ${tag(bytes, record)} table is truncated`)
       tables.set(tag(bytes, record), table)
     }
     const required = (name: string): Table => {
       const table = tables.get(name)
       if (!table) {
-        throw new FontProgramError(name === 'glyf' || name === 'loca' ? 'unsupported-format' : 'unreadable', `it has no ${name} table`)
+        throw new FontProgramError(
+          name === 'glyf' || name === 'loca' ? 'unsupported-format' : 'unreadable',
+          `it has no ${name} table`,
+        )
       }
       return table
     }
@@ -97,8 +110,10 @@ export function parseTrueType(bytes: Uint8Array): TrueTypeFont {
     const os2 = tables.get('OS/2')
     if (os2) {
       const fsType = u16(os2.offset + 8)
-      if ((fsType & 0x000f) === 0x0002) throw new FontProgramError('not-embeddable', 'its license forbids embedding (restricted license)')
-      if ((fsType & 0x0200) !== 0) throw new FontProgramError('not-embeddable', 'its license allows embedding bitmaps only')
+      if ((fsType & 0x000f) === 0x0002)
+        throw new FontProgramError('not-embeddable', 'its license forbids embedding (restricted license)')
+      if ((fsType & 0x0200) !== 0)
+        throw new FontProgramError('not-embeddable', 'its license allows embedding bitmaps only')
       const os2Version = u16(os2.offset)
       if (os2Version >= 2 && os2.length >= 90) capHeight = i16(os2.offset + 88)
       if (ascent === 0 && descent === 0) {
@@ -111,7 +126,7 @@ export function parseTrueType(bytes: Uint8Array): TrueTypeFont {
     const italicAngle = post ? view.getInt32(post.offset + 4) / 65536 : 0
     const fixedPitch = post ? u32(post.offset + 12) !== 0 : false
 
-    const glyphOffset = (glyph: number) => longLoca ? u32(loca + glyph * 4) : u16(loca + glyph * 2) * 2
+    const glyphOffset = (glyph: number) => (longLoca ? u32(loca + glyph * 4) : u16(loca + glyph * 2) * 2)
     const hasOutline = (glyph: number) => glyph > 0 && glyph < numGlyphs && glyphOffset(glyph + 1) > glyphOffset(glyph)
     const advance = (glyph: number) => {
       const metric = Math.min(glyph, numberOfHMetrics - 1)
@@ -234,7 +249,8 @@ function nameOf(table: Table | undefined, bytes: Uint8Array, u16: (offset: numbe
     const raw = bytes.subarray(start, start + length)
     if (platform === 3 || platform === 0) {
       let text = ''
-      for (let offset = 0; offset + 1 < raw.length; offset += 2) text += String.fromCharCode((raw[offset]! << 8) | raw[offset + 1]!)
+      for (let offset = 0; offset + 1 < raw.length; offset += 2)
+        text += String.fromCharCode((raw[offset]! << 8) | raw[offset + 1]!)
       return text
     }
     return String.fromCharCode(...raw)
@@ -262,7 +278,8 @@ export function subsetTrueType(bytes: Uint8Array, glyphs: Iterable<number>): Uin
   const glyf = tables.get('glyf')!
   const numGlyphs = view.getUint16(tables.get('maxp')!.offset + 4)
   const longLoca = view.getInt16(head.offset + 50) === 1
-  const offsetOf = (glyph: number) => longLoca ? view.getUint32(loca.offset + glyph * 4) : view.getUint16(loca.offset + glyph * 2) * 2
+  const offsetOf = (glyph: number) =>
+    longLoca ? view.getUint32(loca.offset + glyph * 4) : view.getUint16(loca.offset + glyph * 2) * 2
 
   const kept = new Set<number>([0])
   const pending = [...glyphs].filter((glyph) => glyph > 0 && glyph < numGlyphs)
@@ -337,7 +354,13 @@ export function subsetTrueType(bytes: Uint8Array, glyphs: Iterable<number>): Uin
     for (let char = 0; char < 4; char++) out[record + char] = name.charCodeAt(char)
     let checksum = 0
     for (let word = 0; word < content.length; word += 4) {
-      checksum = (checksum + (((content[word] ?? 0) << 24) | ((content[word + 1] ?? 0) << 16) | ((content[word + 2] ?? 0) << 8) | (content[word + 3] ?? 0))) >>> 0
+      checksum =
+        (checksum +
+          (((content[word] ?? 0) << 24) |
+            ((content[word + 1] ?? 0) << 16) |
+            ((content[word + 2] ?? 0) << 8) |
+            (content[word + 3] ?? 0))) >>>
+        0
     }
     outView.setUint32(record + 4, checksum)
     outView.setUint32(record + 8, offset)

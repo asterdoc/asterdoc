@@ -8,4 +8,4 @@ export type {
   InlineBundleItem,
   PathBundleItem,
   RegistryBundleItem,
-} from "./item";
+} from './item'

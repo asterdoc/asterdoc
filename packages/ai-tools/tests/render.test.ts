@@ -137,19 +137,22 @@ describe('executeRender', () => {
       })
 
       expect(result.success).toBe(false)
-      expect(result.error).toMatchObject({ code: 'layer_files_unreachable', message: expect.stringContaining('Give base_url') })
+      expect(result.error).toMatchObject({
+        code: 'layer_files_unreachable',
+        message: expect.stringContaining('Give base_url'),
+      })
     })
   })
 
   describe('invalid artifact', () => {
-		it('reports a valid bundle as unsupported before looking for a layer', async () => {
-			const result = await executeRender({
-				source: 'artifact',
-				artifact: { $schema: ASTERDOC_SCHEMA_URL, kind: 'bundle', name: 'packet', contents: [] },
-			})
+    it('reports a valid bundle as unsupported before looking for a layer', async () => {
+      const result = await executeRender({
+        source: 'artifact',
+        artifact: { $schema: ASTERDOC_SCHEMA_URL, kind: 'bundle', name: 'packet', contents: [] },
+      })
 
-			expect(result).toMatchObject({ success: false, artifact_kind: 'bundle', error: { code: 'unsupported_artifact' } })
-		})
+      expect(result).toMatchObject({ success: false, artifact_kind: 'bundle', error: { code: 'unsupported_artifact' } })
+    })
 
     it('returns error for non-form artifact', async () => {
       const result = await executeRender({
@@ -241,7 +244,11 @@ describe('executeRender', () => {
         layers: { markdown: { kind: 'inline' as const, mimeType: 'text/markdown', text: 'Agreed: {{fields.agreed}}' } },
       }
 
-      const result = await executeRender({ source: 'artifact' as const, artifact: form, data: { fields: { agreed: false } } })
+      const result = await executeRender({
+        source: 'artifact' as const,
+        artifact: form,
+        data: { fields: { agreed: false } },
+      })
 
       expect(result.success).toBe(true)
     })

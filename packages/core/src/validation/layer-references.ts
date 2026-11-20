@@ -40,12 +40,18 @@ function noFlowEngine(mimeType: string): string | undefined {
  * directives mean the template does not parse, which the template check
  * reports instead.
  */
-export function flowPlacementIssues(key: string, layer: Layer, directives: SigningDirectiveUse[] | undefined): StandardSchemaV1.Issue[] {
+export function flowPlacementIssues(
+  key: string,
+  layer: Layer,
+  directives: SigningDirectiveUse[] | undefined,
+): StandardSchemaV1.Issue[] {
   if (!directives) return []
   const issues: StandardSchemaV1.Issue[] = []
   for (const [slotId, slot] of Object.entries(layer.signatures ?? {})) {
     if (slot.placement !== 'flow' || !FLOW_SLOT_TYPES.has(slot.type)) continue
-    const placed = directives.some((use) => use.directive === slot.type && (use.location === undefined || use.location === slotId))
+    const placed = directives.some(
+      (use) => use.directive === slot.type && (use.location === undefined || use.location === slotId),
+    )
     if (!placed) {
       issues.push({
         message: `Layer "${key}", slot "${slotId}": no {{${slot.type}(..., "${slotId}")}} in the template places this 'flow' slot`,
@@ -87,12 +93,18 @@ export function validateLayerReferences(artifact: LayeredArtifact): StandardSche
       const at = `Layer "${key}", slot "${slotId}"`
       const path = ['layers', key, 'signatures', slotId]
       if (!Object.hasOwn(parties, slot.party.role)) {
-        issues.push({ message: `${at}: party role "${slot.party.role}" is not declared; declared roles: ${listed(roles)}`, path })
+        issues.push({
+          message: `${at}: party role "${slot.party.role}" is not declared; declared roles: ${listed(roles)}`,
+          path,
+        })
       }
       if (slot.placement !== 'flow') continue
       const engine = noFlowEngine(layer.mimeType)
       if (engine) {
-        issues.push({ message: `${at}: 'flow' placement needs a text-template layer; ${engine} layers use absolute or anchor placement`, path })
+        issues.push({
+          message: `${at}: 'flow' placement needs a text-template layer; ${engine} layers use absolute or anchor placement`,
+          path,
+        })
       }
       if (!FLOW_SLOT_TYPES.has(slot.type)) {
         issues.push({ message: `${at}: 'flow' placement supports signature and initials, not "${slot.type}"`, path })

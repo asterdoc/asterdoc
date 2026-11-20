@@ -1,11 +1,18 @@
-import { formatFieldOptions, formatterFor, mergeFormats } from "@asterdoc/render";
-import { formatParties } from "@asterdoc/render/text/field-formatter";
-import type { ValueFormat } from "@asterdoc/types";
+import { formatFieldOptions, formatterFor, mergeFormats } from '@asterdoc/render'
+import { formatParties } from '@asterdoc/render/text/field-formatter'
+import type { ValueFormat } from '@asterdoc/types'
 
-import { useUnresolvedPathCollector } from "../components/check-context";
-import { elementFormatProblems } from "../lib/format";
-import { partyTargets } from "../lib/format-targets";
-import { useArtifact, useDocumentFormatting, useFieldGroup, useParty, usePartialPlaceholder, type FieldBinding } from "./artifact";
+import { useUnresolvedPathCollector } from '../components/check-context'
+import { elementFormatProblems } from '../lib/format'
+import { partyTargets } from '../lib/format-targets'
+import {
+  useArtifact,
+  useDocumentFormatting,
+  useFieldGroup,
+  useParty,
+  usePartialPlaceholder,
+  type FieldBinding,
+} from './artifact'
 
 /**
  * The field paths a party's organization, address, and contact lines print
@@ -21,11 +28,11 @@ import { useArtifact, useDocumentFormatting, useFieldGroup, useParty, usePartial
  */
 export interface PartyContactPaths {
   /** Path of the field naming the organization the party acts for. */
-  organization?: string;
+  organization?: string
   /** Path of the party's address field. */
-  address?: string;
+  address?: string
   /** Path of the party's contact field, or several (a phone and an email) printed together. */
-  contact?: string | readonly string[];
+  contact?: string | readonly string[]
 }
 
 /**
@@ -37,36 +44,40 @@ export interface PartyContactPaths {
  * party past how many it was actually filled with.
  */
 export class PartyIndexOutOfRangeError extends Error {
-  constructor(readonly role: string, readonly index: number, readonly count: number) {
+  constructor(
+    readonly role: string,
+    readonly index: number,
+    readonly count: number,
+  ) {
     super(
-      `Party role "${role}" has ${count} ${count === 1 ? "party" : "parties"} filled; index ${index} is out of range.`
-    );
-    this.name = "PartyIndexOutOfRangeError";
+      `Party role "${role}" has ${count} ${count === 1 ? 'party' : 'parties'} filled; index ${index} is out of range.`,
+    )
+    this.name = 'PartyIndexOutOfRangeError'
   }
 }
 
 export interface PartyContactBinding {
-  role: string;
-  index: number;
-  roleLabel: string;
+  role: string
+  index: number
+  roleLabel: string
   /** The party's own name, or an organization's name and legal details, through the shared formatter. */
-  nameText: string;
+  nameText: string
   /** The bound organization field's text. Undefined when no path is bound or the field is blank. */
-  organizationText?: string;
+  organizationText?: string
   /** The bound address field's text. Undefined when no path is bound or the field is blank. */
-  addressText?: string;
+  addressText?: string
   /**
    * The bound contact fields' texts, joined into one line. Undefined when no
    * path is bound or every bound field is blank.
    */
-  contactText?: string;
+  contactText?: string
 }
 
-const EMPTY_PATHS: PartyContactPaths = {};
+const EMPTY_PATHS: PartyContactPaths = {}
 
 function lineText(bindings: readonly FieldBinding[]): string | undefined {
-  const texts = bindings.filter((binding) => !binding.blank).map((binding) => binding.text);
-  return texts.length > 0 ? texts.join(", ") : undefined;
+  const texts = bindings.filter((binding) => !binding.blank).map((binding) => binding.text)
+  return texts.length > 0 ? texts.join(', ') : undefined
 }
 
 /**
@@ -84,50 +95,53 @@ export function usePartyContact(
   role: string,
   index = 0,
   paths: PartyContactPaths = EMPTY_PATHS,
-  format?: ValueFormat
+  format?: ValueFormat,
 ): PartyContactBinding {
-  const artifact = useArtifact();
-  const parties = useParty(role);
-  const formatting = useDocumentFormatting();
-  const collector = useUnresolvedPathCollector();
-  const partialPlaceholder = usePartialPlaceholder();
-  const contactPaths = paths.contact === undefined ? [] : typeof paths.contact === "string" ? [paths.contact] : paths.contact;
-  const bound = [paths.organization, paths.address].filter((path): path is string => path !== undefined);
-  const path = `parties.${role}[${index}]`;
-  const targets = partyTargets(artifact, role, index);
-  const fields = useFieldGroup([...bound, ...contactPaths], format, { path, targets });
-  const definition = artifact.parties?.[role];
-  const roleLabel = definition?.label ?? role;
-  const party = parties[index];
+  const artifact = useArtifact()
+  const parties = useParty(role)
+  const formatting = useDocumentFormatting()
+  const collector = useUnresolvedPathCollector()
+  const partialPlaceholder = usePartialPlaceholder()
+  const contactPaths =
+    paths.contact === undefined ? [] : typeof paths.contact === 'string' ? [paths.contact] : paths.contact
+  const bound = [paths.organization, paths.address].filter((path): path is string => path !== undefined)
+  const path = `parties.${role}[${index}]`
+  const targets = partyTargets(artifact, role, index)
+  const fields = useFieldGroup([...bound, ...contactPaths], format, { path, targets })
+  const definition = artifact.parties?.[role]
+  const roleLabel = definition?.label ?? role
+  const party = parties[index]
 
   if (party === undefined) {
     if (collector) {
       // An undeclared role was already reported by `useParty` above; only a
       // declared role with too few filled parties is a fresh fault here.
-      if (Object.hasOwn(artifact.parties ?? {}, role)) collector.report(`party:${role}[${index}]`);
-      return { role, index, roleLabel, nameText: formatting.blank };
+      if (Object.hasOwn(artifact.parties ?? {}, role)) collector.report(`party:${role}[${index}]`)
+      return { role, index, roleLabel, nameText: formatting.blank }
     }
     // A partial document is still being filled, so a party not answered yet
     // prints the document's placeholder, as an unanswered `Field` does. A
     // finished document missing one is a fault and fails by name.
-    if (partialPlaceholder !== undefined) return { role, index, roleLabel, nameText: partialPlaceholder };
-    throw new PartyIndexOutOfRangeError(role, index, parties.length);
+    if (partialPlaceholder !== undefined) return { role, index, roleLabel, nameText: partialPlaceholder }
+    throw new PartyIndexOutOfRangeError(role, index, parties.length)
   }
 
-  const admitted = format !== undefined && elementFormatProblems(format, []).length === 0 ? format : undefined;
-  const effective = admitted === undefined ? formatting.presentation : mergeFormats(formatting.presentation, admitted);
-  const nameText = String(formatParties(
-    formatterFor(formatting.formatter, effective),
-    artifact,
-    party,
-    path,
-    formatFieldOptions(effective, { progressive: formatting.progressive }),
-    role
-  ) ?? formatting.blank);
-  let next = 0;
-  const organizationText = paths.organization === undefined ? undefined : lineText([fields[next++]!]);
-  const addressText = paths.address === undefined ? undefined : lineText([fields[next++]!]);
-  const contactText = contactPaths.length === 0 ? undefined : lineText(fields.slice(next));
+  const admitted = format !== undefined && elementFormatProblems(format, []).length === 0 ? format : undefined
+  const effective = admitted === undefined ? formatting.presentation : mergeFormats(formatting.presentation, admitted)
+  const nameText = String(
+    formatParties(
+      formatterFor(formatting.formatter, effective),
+      artifact,
+      party,
+      path,
+      formatFieldOptions(effective, { progressive: formatting.progressive }),
+      role,
+    ) ?? formatting.blank,
+  )
+  let next = 0
+  const organizationText = paths.organization === undefined ? undefined : lineText([fields[next++]!])
+  const addressText = paths.address === undefined ? undefined : lineText([fields[next++]!])
+  const contactText = contactPaths.length === 0 ? undefined : lineText(fields.slice(next))
 
-  return { role, index, roleLabel, nameText, organizationText, addressText, contactText };
+  return { role, index, roleLabel, nameText, organizationText, addressText, contactText }
 }

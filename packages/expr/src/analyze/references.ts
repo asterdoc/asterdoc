@@ -14,69 +14,68 @@ import type { Expr } from '../ast/nodes'
 import { staticPath } from '../ast/paths'
 
 export interface References {
-	/** Dotted paths rooted at an identifier, sorted and de-duplicated. */
-	readonly paths: readonly string[]
-	/** False if any reference path passes through a dynamic (index) segment. */
-	readonly fullyStatic: boolean
+  /** Dotted paths rooted at an identifier, sorted and de-duplicated. */
+  readonly paths: readonly string[]
+  /** False if any reference path passes through a dynamic (index) segment. */
+  readonly fullyStatic: boolean
 }
 
-
 export function extractReferences(ast: Expr): References {
-	const paths = new Set<string>()
-	let fullyStatic = true
+  const paths = new Set<string>()
+  let fullyStatic = true
 
-	const visit = (node: Expr): void => {
-		switch (node.kind) {
-			case 'Identifier':
-				paths.add(node.name)
-				return
-			case 'Member': {
-				const path = staticPath(node)
-				if (path !== null) {
-					paths.add(path)
-				} else {
-					// Base is not a static chain (e.g. a call or index result).
-					visit(node.object)
-				}
-				return
-			}
-			case 'Index':
-				// Literal indices are fixed; an evaluated index makes the dependency dynamic.
-				if (node.index.kind !== 'NumberLiteral' && node.index.kind !== 'StringLiteral') fullyStatic = false
-				visit(node.object)
-				visit(node.index)
-				return
-			case 'Unary':
-				visit(node.operand)
-				return
-			case 'Binary':
-			case 'Logical':
-				visit(node.left)
-				visit(node.right)
-				return
-			case 'Membership':
-				visit(node.element)
-				visit(node.collection)
-				return
-			case 'Conditional':
-				visit(node.test)
-				visit(node.consequent)
-				visit(node.alternate)
-				return
-			case 'Call':
-				for (const arg of node.args) visit(arg)
-				return
-			case 'ArrayLiteral':
-				for (const el of node.elements) visit(el)
-				return
-			case 'NumberLiteral':
-			case 'StringLiteral':
-			case 'BooleanLiteral':
-			case 'NullLiteral':
-				return
-		}
-	}
+  const visit = (node: Expr): void => {
+    switch (node.kind) {
+      case 'Identifier':
+        paths.add(node.name)
+        return
+      case 'Member': {
+        const path = staticPath(node)
+        if (path !== null) {
+          paths.add(path)
+        } else {
+          // Base is not a static chain (e.g. a call or index result).
+          visit(node.object)
+        }
+        return
+      }
+      case 'Index':
+        // Literal indices are fixed; an evaluated index makes the dependency dynamic.
+        if (node.index.kind !== 'NumberLiteral' && node.index.kind !== 'StringLiteral') fullyStatic = false
+        visit(node.object)
+        visit(node.index)
+        return
+      case 'Unary':
+        visit(node.operand)
+        return
+      case 'Binary':
+      case 'Logical':
+        visit(node.left)
+        visit(node.right)
+        return
+      case 'Membership':
+        visit(node.element)
+        visit(node.collection)
+        return
+      case 'Conditional':
+        visit(node.test)
+        visit(node.consequent)
+        visit(node.alternate)
+        return
+      case 'Call':
+        for (const arg of node.args) visit(arg)
+        return
+      case 'ArrayLiteral':
+        for (const el of node.elements) visit(el)
+        return
+      case 'NumberLiteral':
+      case 'StringLiteral':
+      case 'BooleanLiteral':
+      case 'NullLiteral':
+        return
+    }
+  }
 
-	visit(ast)
-	return { paths: [...paths].sort(), fullyStatic }
+  visit(ast)
+  return { paths: [...paths].sort(), fullyStatic }
 }

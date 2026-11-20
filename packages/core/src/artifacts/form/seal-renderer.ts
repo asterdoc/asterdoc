@@ -23,22 +23,22 @@
  */
 
 import {
-	FieldType,
-	LocateError,
-	encode as encodeMarker,
-	locate as locatePlacements,
-	pageTextRuns,
+  FieldType,
+  LocateError,
+  encode as encodeMarker,
+  locate as locatePlacements,
+  pageTextRuns,
 } from '@asterdoc/render/pdf'
 import type { LocateHit } from '@asterdoc/render/pdf'
 import { INITIALS_RULE, SIGNATURE_RULE } from './signing-rules'
 import type {
-	Layer,
-	AsterdocRenderer,
-	RendererLayer,
-	RenderRequest,
-	SignatureSlot,
-	SigningField,
-	SigningMarker,
+  Layer,
+  AsterdocRenderer,
+  RendererLayer,
+  RenderRequest,
+  SignatureSlot,
+  SigningField,
+  SigningMarker,
 } from '@asterdoc/types'
 import { findRegisteredRenderer, isReactLayerMimeType, type RendererRegistry } from '@/rendering/renderer-registry'
 import type { TextSignatureOptions } from '@asterdoc/render/text'
@@ -51,7 +51,7 @@ export type SealRenderer = AsterdocRenderer<RendererLayer, string | Uint8Array>
 const MARKER_ALPHABET = /[⠀⠁⠂⠄]/
 
 /** What an engine writes for a codepoint no embedded font covers. */
-const LOST_GLYPH = "\u0000"
+const LOST_GLYPH = '\u0000'
 
 /**
  * The registered renderer that produces this layer's PDF on its own, if there
@@ -63,11 +63,11 @@ const LOST_GLYPH = "\u0000"
  * path.
  */
 export function selectSealRenderer(
-	layerSpec: Layer,
-	renderers: RendererRegistry | undefined,
+  layerSpec: Layer,
+  renderers: RendererRegistry | undefined,
 ): SealRenderer | undefined {
-	if (!isReactLayerMimeType(layerSpec.mimeType)) return undefined
-	return findRegisteredRenderer(renderers, layerSpec.mimeType) as SealRenderer | undefined
+  if (!isReactLayerMimeType(layerSpec.mimeType)) return undefined
+  return findRegisteredRenderer(renderers, layerSpec.mimeType) as SealRenderer | undefined
 }
 
 /**
@@ -77,13 +77,14 @@ export function selectSealRenderer(
  * registered renderer. Either brings fonts the content hash cannot cover.
  */
 export function sealDrawing(
-	layerSpec: Layer,
-	options: { renderer?: unknown; renderers?: RendererRegistry },
+  layerSpec: Layer,
+  options: { renderer?: unknown; renderers?: RendererRegistry },
 ): { renderer: boolean; adapter: boolean } {
-	return {
-		renderer: options.renderer !== undefined || findRegisteredRenderer(options.renderers, layerSpec.mimeType) !== undefined,
-		adapter: layerSpec.mimeType !== 'application/pdf' && selectSealRenderer(layerSpec, options.renderers) === undefined,
-	}
+  return {
+    renderer:
+      options.renderer !== undefined || findRegisteredRenderer(options.renderers, layerSpec.mimeType) !== undefined,
+    adapter: layerSpec.mimeType !== 'application/pdf' && selectSealRenderer(layerSpec, options.renderers) === undefined,
+  }
 }
 
 /**
@@ -96,23 +97,23 @@ export function sealDrawing(
  * party's block, and has no notion of a signer index.
  */
 export function signingMarkersFor(
-	slots: Record<string, SignatureSlot>,
-	flow: readonly SigningField[],
+  slots: Record<string, SignatureSlot>,
+  flow: readonly SigningField[],
 ): SigningMarker[] {
-	const markers: SigningMarker[] = []
-	for (const field of flow) {
-		const slot = slots[field.id]
-		if (!slot) continue
-		const type = field.type === 'initials' ? 'initials' : 'signature'
-		markers.push({
-			slot: field.id,
-			role: slot.party.role,
-			index: slot.party.index ?? 0,
-			type,
-			marker: encodeMarker(field.signerIndex, type === 'initials' ? FieldType.INITIALS : FieldType.SIGNATURE),
-		})
-	}
-	return markers
+  const markers: SigningMarker[] = []
+  for (const field of flow) {
+    const slot = slots[field.id]
+    if (!slot) continue
+    const type = field.type === 'initials' ? 'initials' : 'signature'
+    markers.push({
+      slot: field.id,
+      role: slot.party.role,
+      index: slot.party.index ?? 0,
+      type,
+      marker: encodeMarker(field.signerIndex, type === 'initials' ? FieldType.INITIALS : FieldType.SIGNATURE),
+    })
+  }
+  return markers
 }
 
 /**
@@ -123,41 +124,41 @@ export function signingMarkersFor(
  * would, which is what makes the sealed document the document.
  */
 export function withSigningMarkers(renderer: SealRenderer, markers: readonly SigningMarker[]): SealRenderer {
-	return {
-		id: renderer.id,
-		render: (request: RenderRequest<RendererLayer>) =>
-			renderer.render({ ...request, ctx: { ...request.ctx, signing: { markers } } }),
-	}
+  return {
+    id: renderer.id,
+    render: (request: RenderRequest<RendererLayer>) =>
+      renderer.render({ ...request, ctx: { ...request.ctx, signing: { markers } } }),
+  }
 }
 
 /** What one seal pass needs to know. */
 export interface SealPassInput {
-	/** The layer being sealed. */
-	layerSpec: Layer
-	/** True when the layer places at least one slot in flow. */
-	flow: boolean
-	/** The registered renderer that writes the PDF itself, if there is one. */
-	sealRenderer: SealRenderer | undefined
-	/** Markers for this layer's flow slots. Empty when it places none in flow. */
-	markers: readonly SigningMarker[]
-	/** Core's own marker-injecting text renderer, built per pass. */
-	textRenderer: (withMarkers: boolean) => SealRenderer
-	/** `SealOptions.renderer`. */
-	override: SealRenderer | undefined
-	/** `SealOptions.renderers`. */
-	renderers: RendererRegistry | undefined
-	/** Runs one render of the target layer with the renderer this module chose. */
-	render: (renderer: SealRenderer) => Promise<string | Uint8Array>
-	/** Turns rendered content into PDF bytes. Not called when the renderer wrote them. */
-	convert: (content: string | Uint8Array) => Promise<Uint8Array>
+  /** The layer being sealed. */
+  layerSpec: Layer
+  /** True when the layer places at least one slot in flow. */
+  flow: boolean
+  /** The registered renderer that writes the PDF itself, if there is one. */
+  sealRenderer: SealRenderer | undefined
+  /** Markers for this layer's flow slots. Empty when it places none in flow. */
+  markers: readonly SigningMarker[]
+  /** Core's own marker-injecting text renderer, built per pass. */
+  textRenderer: (withMarkers: boolean) => SealRenderer
+  /** `SealOptions.renderer`. */
+  override: SealRenderer | undefined
+  /** `SealOptions.renderers`. */
+  renderers: RendererRegistry | undefined
+  /** Runs one render of the target layer with the renderer this module chose. */
+  render: (renderer: SealRenderer) => Promise<string | Uint8Array>
+  /** Turns rendered content into PDF bytes. Not called when the renderer wrote them. */
+  convert: (content: string | Uint8Array) => Promise<Uint8Array>
 }
 
 /** One seal pass over the target layer. */
 export interface SealPass {
-	/** Renders the layer, with or without the flow markers. */
-	render(withMarkers: boolean): Promise<string | Uint8Array>
-	/** The same pass as PDF bytes, converted only when the renderer did not write them. */
-	pdf(withMarkers: boolean): Promise<Uint8Array>
+  /** Renders the layer, with or without the flow markers. */
+  render(withMarkers: boolean): Promise<string | Uint8Array>
+  /** The same pass as PDF bytes, converted only when the renderer did not write them. */
+  pdf(withMarkers: boolean): Promise<Uint8Array>
 }
 
 /**
@@ -180,33 +181,31 @@ export interface SealPass {
  * text instead.
  */
 export function createSealPass(input: SealPassInput): SealPass {
-	const rendererFor = (withMarkers: boolean): SealRenderer => {
-		if (input.sealRenderer) {
-			return withMarkers ? withSigningMarkers(input.sealRenderer, input.markers) : input.sealRenderer
-		}
-		if (input.flow) return input.textRenderer(withMarkers)
-		const registered = findRegisteredRenderer(input.renderers, input.layerSpec.mimeType) as
-			| SealRenderer
-			| undefined
-		return input.override ?? registered ?? input.textRenderer(false)
-	}
+  const rendererFor = (withMarkers: boolean): SealRenderer => {
+    if (input.sealRenderer) {
+      return withMarkers ? withSigningMarkers(input.sealRenderer, input.markers) : input.sealRenderer
+    }
+    if (input.flow) return input.textRenderer(withMarkers)
+    const registered = findRegisteredRenderer(input.renderers, input.layerSpec.mimeType) as SealRenderer | undefined
+    return input.override ?? registered ?? input.textRenderer(false)
+  }
 
-	const render = (withMarkers: boolean) => input.render(rendererFor(withMarkers))
+  const render = (withMarkers: boolean) => input.render(rendererFor(withMarkers))
 
-	return {
-		render,
-		async pdf(withMarkers: boolean): Promise<Uint8Array> {
-			const rendered = await render(withMarkers)
-			if (!input.sealRenderer) return input.convert(rendered)
-			if (typeof rendered === 'string') {
-				const problem =
-					`the renderer registered for ${input.layerSpec.mimeType} returned text; ` +
-					'a layer sealed without a converter must render PDF bytes'
-				throw new SealConfigError(`Cannot seal: ${problem}`, [problem])
-			}
-			return rendered
-		},
-	}
+  return {
+    render,
+    async pdf(withMarkers: boolean): Promise<Uint8Array> {
+      const rendered = await render(withMarkers)
+      if (!input.sealRenderer) return input.convert(rendered)
+      if (typeof rendered === 'string') {
+        const problem =
+          `the renderer registered for ${input.layerSpec.mimeType} returned text; ` +
+          'a layer sealed without a converter must render PDF bytes'
+        throw new SealConfigError(`Cannot seal: ${problem}`, [problem])
+      }
+      return rendered
+    },
+  }
 }
 
 /**
@@ -220,23 +219,23 @@ export function createSealPass(input: SealPassInput): SealPass {
  * nothing: the markers arrived and the failure is something else.
  */
 async function glyphCoverageHint(pdf: Uint8Array): Promise<string> {
-	let text: string
-	try {
-		const pages = await pageTextRuns(pdf)
-		text = pages.map((page) => page.runs.map((run) => run.text).join('')).join('')
-	} catch {
-		// The hint is a courtesy. A PDF core cannot read is something the caller
-		// should hear about from the placement error itself.
-		return ''
-	}
-	if (MARKER_ALPHABET.test(text)) return ''
-	return (
-		' The converted PDF carries no marker codepoint at all' +
-		(text.includes(LOST_GLYPH) ? ', and does carry U+0000 where one belongs' : '') +
-		'. A marker is eight braille codepoints (U+2800, U+2801, U+2802, U+2804) and a renderer writes ' +
-		'U+0000 for any codepoint its embedded fonts do not cover, so the likeliest cause is glyph ' +
-		'coverage: embed a face covering them for the marker pass.'
-	)
+  let text: string
+  try {
+    const pages = await pageTextRuns(pdf)
+    text = pages.map((page) => page.runs.map((run) => run.text).join('')).join('')
+  } catch {
+    // The hint is a courtesy. A PDF core cannot read is something the caller
+    // should hear about from the placement error itself.
+    return ''
+  }
+  if (MARKER_ALPHABET.test(text)) return ''
+  return (
+    ' The converted PDF carries no marker codepoint at all' +
+    (text.includes(LOST_GLYPH) ? ', and does carry U+0000 where one belongs' : '') +
+    '. A marker is eight braille codepoints (U+2800, U+2801, U+2802, U+2804) and a renderer writes ' +
+    'U+0000 for any codepoint its embedded fonts do not cover, so the likeliest cause is glyph ' +
+    'coverage: embed a face covering them for the marker pass.'
+  )
 }
 
 /**
@@ -249,20 +248,20 @@ async function glyphCoverageHint(pdf: Uint8Array): Promise<string> {
  * @throws {LocateError} naming every slot that did not resolve.
  */
 export async function locateFlowMarkers(pdf: Uint8Array, flow: readonly SigningField[]): Promise<LocateHit[]> {
-	try {
-		return await locatePlacements(
-			pdf,
-			flow.map((field) => ({
-				id: field.id,
-				kind: 'marker' as const,
-				signerIndex: field.signerIndex,
-				fieldType: field.type === 'signature' ? FieldType.SIGNATURE : FieldType.INITIALS,
-			})),
-		)
-	} catch (error) {
-		if (!(error instanceof LocateError)) throw error
-		throw new LocateError(error.message + (await glyphCoverageHint(pdf)), error.failures)
-	}
+  try {
+    return await locatePlacements(
+      pdf,
+      flow.map((field) => ({
+        id: field.id,
+        kind: 'marker' as const,
+        signerIndex: field.signerIndex,
+        fieldType: field.type === 'signature' ? FieldType.SIGNATURE : FieldType.INITIALS,
+      })),
+    )
+  } catch (error) {
+    if (!(error instanceof LocateError)) throw error
+    throw new LocateError(error.message + (await glyphCoverageHint(pdf)), error.failures)
+  }
 }
 
 /**
@@ -272,30 +271,30 @@ export async function locateFlowMarkers(pdf: Uint8Array, flow: readonly SigningF
  * transfer to the clean pass.
  */
 export function flowTextSignatureOptions(flow: readonly SigningField[], withMarkers: boolean): TextSignatureOptions {
-	const flowById = new Map(flow.map((field) => [field.id, field]))
-	return {
-		format: 'text',
-		placeholder: {
-			signature: (context) => {
-				const field = withMarkers ? flowById.get(context.locationId) : undefined
-				const prefix = field && field.type === 'signature' ? encodeMarker(field.signerIndex, FieldType.SIGNATURE) : ''
-				return prefix + SIGNATURE_RULE
-			},
-			initials: (context) => {
-				const field = withMarkers ? flowById.get(context.locationId) : undefined
-				const prefix = field && field.type === 'initials' ? encodeMarker(field.signerIndex, FieldType.INITIALS) : ''
-				return prefix + INITIALS_RULE
-			},
-		},
-	}
+  const flowById = new Map(flow.map((field) => [field.id, field]))
+  return {
+    format: 'text',
+    placeholder: {
+      signature: (context) => {
+        const field = withMarkers ? flowById.get(context.locationId) : undefined
+        const prefix = field && field.type === 'signature' ? encodeMarker(field.signerIndex, FieldType.SIGNATURE) : ''
+        return prefix + SIGNATURE_RULE
+      },
+      initials: (context) => {
+        const field = withMarkers ? flowById.get(context.locationId) : undefined
+        const prefix = field && field.type === 'initials' ? encodeMarker(field.signerIndex, FieldType.INITIALS) : ''
+        return prefix + INITIALS_RULE
+      },
+    },
+  }
 }
 
 /** Flow slots placed on the clean render, and that render's PDF. */
 export interface FlowPlacements {
-	/** Each flow slot with the box its marker resolved to. */
-	flowResolved: SigningField[]
-	/** The clean (marker-free) render: the canonical document. */
-	cleanPdf: Uint8Array
+  /** Each flow slot with the box its marker resolved to. */
+  flowResolved: SigningField[]
+  /** The clean (marker-free) render: the canonical document. */
+  cleanPdf: Uint8Array
 }
 
 /**
@@ -312,39 +311,40 @@ export interface FlowPlacements {
  * @throws {Error} when a slot's marker is missing or its box drifted.
  */
 export async function resolveFlowPlacements(pass: SealPass, flow: readonly SigningField[]): Promise<FlowPlacements> {
-	const markerHits = await locateFlowMarkers(await pass.pdf(true), flow)
-	const markersById = new Map(markerHits.map((hit) => [hit.id, hit]))
-	const flowResolved: SigningField[] = []
-	for (const field of flow) {
-		const hit = markersById.get(field.id)
-		if (!hit) throw new Error(`Marker for flow slot "${field.id}" was not found in the converted PDF.`)
-		flowResolved.push({ ...field, page: hit.page, x: hit.x, y: hit.y, width: hit.width, height: hit.height })
-	}
+  const markerHits = await locateFlowMarkers(await pass.pdf(true), flow)
+  const markersById = new Map(markerHits.map((hit) => [hit.id, hit]))
+  const flowResolved: SigningField[] = []
+  for (const field of flow) {
+    const hit = markersById.get(field.id)
+    if (!hit) throw new Error(`Marker for flow slot "${field.id}" was not found in the converted PDF.`)
+    flowResolved.push({ ...field, page: hit.page, x: hit.x, y: hit.y, width: hit.width, height: hit.height })
+  }
 
-	const cleanPdf = await pass.pdf(false)
-	const cleanPages = await pageTextRuns(cleanPdf)
-	for (const field of flowResolved) {
-		const page = cleanPages[field.page - 1]
-		if (!page) throw new Error(`Flow slot "${field.id}" resolved to page ${field.page}, which the clean render does not have.`)
-		const pageHeight = page.mediaBox[3] - page.mediaBox[1]
-		const expectedRawY = pageHeight - field.y - field.height + page.mediaBox[1]
-		const expectedX = field.x + page.mediaBox[0]
-		// The clean render merges the label and placeholder into one text run,
-		// so the box must fall INSIDE a run on the same line that still carries
-		// the placeholder underscores.
-		const near = page.runs.some(
-			(run) =>
-				Math.abs(run.y - expectedRawY) <= 3 &&
-				run.text.includes('_') &&
-				run.x - 3 <= expectedX &&
-				expectedX <= run.x + run.width + 3,
-		)
-		if (!near) {
-			throw new Error(
-				`Flow slot "${field.id}" drifted between the marker pass and the clean render (page ${field.page}). ` +
-				'The marker run likely changed a line wrap; use anchor placement for this slot or widen its placeholder.',
-			)
-		}
-	}
-	return { flowResolved, cleanPdf }
+  const cleanPdf = await pass.pdf(false)
+  const cleanPages = await pageTextRuns(cleanPdf)
+  for (const field of flowResolved) {
+    const page = cleanPages[field.page - 1]
+    if (!page)
+      throw new Error(`Flow slot "${field.id}" resolved to page ${field.page}, which the clean render does not have.`)
+    const pageHeight = page.mediaBox[3] - page.mediaBox[1]
+    const expectedRawY = pageHeight - field.y - field.height + page.mediaBox[1]
+    const expectedX = field.x + page.mediaBox[0]
+    // The clean render merges the label and placeholder into one text run,
+    // so the box must fall INSIDE a run on the same line that still carries
+    // the placeholder underscores.
+    const near = page.runs.some(
+      (run) =>
+        Math.abs(run.y - expectedRawY) <= 3 &&
+        run.text.includes('_') &&
+        run.x - 3 <= expectedX &&
+        expectedX <= run.x + run.width + 3,
+    )
+    if (!near) {
+      throw new Error(
+        `Flow slot "${field.id}" drifted between the marker pass and the clean render (page ${field.page}). ` +
+          'The marker run likely changed a line wrap; use anchor placement for this slot or widen its placeholder.',
+      )
+    }
+  }
+  return { flowResolved, cleanPdf }
 }

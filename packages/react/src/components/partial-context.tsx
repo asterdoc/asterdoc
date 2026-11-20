@@ -19,22 +19,22 @@
  * its own, for the reason `useSigningMarks` is.
  */
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from 'react'
 
-const PartialValuesContext = createContext(false);
+const PartialValuesContext = createContext(false)
 
 export interface PartialValuesProviderProps {
   /** True while the tree below is a document that is still being filled. */
-  partial: boolean;
-  children?: ReactNode;
+  partial: boolean
+  children?: ReactNode
 }
 
 /** Turns partial mode on, or off, for the tree below. */
 export function PartialValuesProvider({ partial, children }: PartialValuesProviderProps) {
-  return <PartialValuesContext.Provider value={partial}>{children}</PartialValuesContext.Provider>;
+  return <PartialValuesContext.Provider value={partial}>{children}</PartialValuesContext.Provider>
 }
 
 /** True when the surrounding caller said the document is still being filled. */
 export function usePartialValues(): boolean {
-  return useContext(PartialValuesContext);
+  return useContext(PartialValuesContext)
 }

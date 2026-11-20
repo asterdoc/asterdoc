@@ -36,7 +36,13 @@ function withoutCase(format: ValueFormat): ValueFormat {
  *
  * @throws {TemplateError} naming the field, when an expression fails.
  */
-export function bindingTemplatePrinter({ data, form, formatter, format, expressions }: BindingTemplatePrinterOptions): (binding: ParsedLayerBinding) => string | undefined {
+export function bindingTemplatePrinter({
+  data,
+  form,
+  formatter,
+  format,
+  expressions,
+}: BindingTemplatePrinterOptions): (binding: ParsedLayerBinding) => string | undefined {
   let shared: TemplateData | undefined
   return ({ field, template, format: bindingFormat }) => {
     if (!template) return undefined
@@ -47,7 +53,8 @@ export function bindingTemplatePrinter({ data, form, formatter, format, expressi
     shared ??= templateData(data, data, form, expressions)
     const { context, resolveRaw } = shared
     const resolveData = form
-      ? (segments: readonly string[]) => formatValueAt(data, form, localized, templateSlotPart(segments)!.source, options)
+      ? (segments: readonly string[]) =>
+          formatValueAt(data, form, localized, templateSlotPart(segments)!.source, options)
       : shared.resolveData
     const scope = new TemplateScope(context, {
       formatter: localized,

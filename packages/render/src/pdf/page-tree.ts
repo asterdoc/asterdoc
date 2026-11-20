@@ -8,7 +8,16 @@
  * The catalog itself is `PdfModel.catalog()`, read from the trailer's `/Root`.
  */
 
-import { isDict, isName, isRef, type PdfDict, type PdfModel, type PdfObject, type PdfRef, type PdfValue } from './syntax'
+import {
+  isDict,
+  isName,
+  isRef,
+  type PdfDict,
+  type PdfModel,
+  type PdfObject,
+  type PdfRef,
+  type PdfValue,
+} from './syntax'
 
 /** Page attributes an interior node may hold on its children's behalf. */
 export const INHERITED_PAGE_KEYS = ['Resources', 'MediaBox', 'CropBox', 'Rotate'] as const
@@ -109,9 +118,7 @@ export function addPageResource(
   // The page's own entry first, and freshly: an earlier widget or overlay on
   // this page has already written its resource dictionary there, and reading
   // the walk's snapshot instead would drop it.
-  const resources = cloneDict(
-    model.dict(page.record.value.entries.get('Resources') ?? page.inherited.get('Resources')),
-  )
+  const resources = cloneDict(model.dict(page.record.value.entries.get('Resources') ?? page.inherited.get('Resources')))
   const entries = cloneDict(model.dict(resources.entries.get(category)))
   const holds = (candidate: string, value = entries.entries.get(candidate)) =>
     value !== undefined && !(isRef(value) && value.object === ref.object && value.generation === ref.generation)

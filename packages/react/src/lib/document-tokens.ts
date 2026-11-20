@@ -32,54 +32,53 @@
  * silence.
  */
 
-import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from 'react'
 
 import {
   resolveDocumentTokens,
   DOCUMENT_TOKEN_INPUT_KEYS,
   type DocumentTokens,
   type DocumentTokensInput,
-} from "./tokens";
+} from './tokens'
 
 /** Marks `Document` and `Bundle` as places a token set may be declared. */
-export const DOCUMENT_ROOT = Symbol.for("asterdoc.react.documentRoot");
+export const DOCUMENT_ROOT = Symbol.for('asterdoc.react.documentRoot')
 
 /** Marks `TokenOverrideProvider`, whose tokens are a layer rather than a root. */
-export const TOKEN_OVERRIDE = Symbol.for("asterdoc.react.tokenOverride");
+export const TOKEN_OVERRIDE = Symbol.for('asterdoc.react.tokenOverride')
 
 /** What a marked component type carries. */
 export interface TokenMarkers {
-  [DOCUMENT_ROOT]?: true;
-  [TOKEN_OVERRIDE]?: true;
+  [DOCUMENT_ROOT]?: true
+  [TOKEN_OVERRIDE]?: true
 }
 
 /** More than one document root under one piece of page furniture. */
 export class MultipleDocumentRootsError extends Error {
   /** How many roots were found. */
-  readonly count: number;
+  readonly count: number
 
   constructor(count: number) {
     super(
       `${count} document roots were handed to one preview. One sheet is drawn on one paper, ` +
-        "so the furniture has to be able to name a single root: wrap the documents in a " +
-        "<Bundle>, which is one root holding many documents, or give each its own <Pages>."
-    );
-    this.name = "MultipleDocumentRootsError";
-    this.count = count;
+        'so the furniture has to be able to name a single root: wrap the documents in a ' +
+        '<Bundle>, which is one root holding many documents, or give each its own <Pages>.',
+    )
+    this.name = 'MultipleDocumentRootsError'
+    this.count = count
   }
 }
 
 /** An element's props, as far as this walk cares. */
 interface TokenProps {
-  tokens?: unknown;
-  children?: ReactNode;
+  tokens?: unknown
+  children?: ReactNode
 }
 
 function markers(element: ReactElement): TokenMarkers {
-  return (typeof element.type === "function" ||
-    (typeof element.type === "object" && element.type !== null))
+  return typeof element.type === 'function' || (typeof element.type === 'object' && element.type !== null)
     ? (element.type as TokenMarkers)
-    : {};
+    : {}
 }
 
 /**
@@ -91,18 +90,16 @@ function markers(element: ReactElement): TokenMarkers {
  * gets a message naming the token.
  */
 function isTokenInput(value: unknown): value is DocumentTokensInput {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  return Object.keys(value).every((key) =>
-    (DOCUMENT_TOKEN_INPUT_KEYS as readonly string[]).includes(key)
-  );
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  return Object.keys(value).every((key) => (DOCUMENT_TOKEN_INPUT_KEYS as readonly string[]).includes(key))
 }
 
 /** One root the walk found, with the overrides that were on its own branch. */
 interface FoundRoot {
-  tokens: DocumentTokensInput | undefined;
+  tokens: DocumentTokensInput | undefined
   /** The innermost override above this root, matching what context would give it. */
-  override: DocumentTokensInput | undefined;
-  overridden: boolean;
+  override: DocumentTokensInput | undefined
+  overridden: boolean
 }
 
 /**
@@ -113,17 +110,17 @@ interface FoundRoot {
  * recording it would brand a root it does not contain.
  */
 function walk(node: ReactNode, branch: FoundRoot, roots: FoundRoot[]): void {
-  if (node === null || node === undefined || typeof node !== "object") return;
+  if (node === null || node === undefined || typeof node !== 'object') return
 
   if (Array.isArray(node)) {
-    for (const child of node) walk(child as ReactNode, branch, roots);
-    return;
+    for (const child of node) walk(child as ReactNode, branch, roots)
+    return
   }
 
-  if (!isValidElement(node)) return;
-  const element = node;
-  const props = (element.props ?? {}) as TokenProps;
-  const mark = markers(element);
+  if (!isValidElement(node)) return
+  const element = node
+  const props = (element.props ?? {}) as TokenProps
+  const mark = markers(element)
 
   if (mark[TOKEN_OVERRIDE] === true) {
     // Innermost wins, as the context it stands in for would.
@@ -131,19 +128,19 @@ function walk(node: ReactNode, branch: FoundRoot, roots: FoundRoot[]): void {
       tokens: undefined,
       override: isTokenInput(props.tokens) ? props.tokens : undefined,
       overridden: true,
-    };
-    walk(props.children, inner, roots);
-    return;
+    }
+    walk(props.children, inner, roots)
+    return
   }
 
   if (mark[DOCUMENT_ROOT] === true) {
-    roots.push({ ...branch, tokens: isTokenInput(props.tokens) ? props.tokens : undefined });
-    return;
+    roots.push({ ...branch, tokens: isTokenInput(props.tokens) ? props.tokens : undefined })
+    return
   }
 
   // The children a component was given are already-built elements, so walking
   // them calls nothing. What is never followed is what a component *renders*.
-  walk(props.children, branch, roots);
+  walk(props.children, branch, roots)
 }
 
 /**
@@ -155,15 +152,9 @@ function walk(node: ReactNode, branch: FoundRoot, roots: FoundRoot[]): void {
  * @throws {MultipleDocumentRootsError} when the element holds more than one root.
  * @throws {InvalidDocumentTokenError} when a declared value is one no renderer can act on.
  */
-export function documentTokensOf(
-  element: ReactNode,
-  override?: DocumentTokensInput
-): DocumentTokens {
-  const root = onlyRoot(element);
-  return resolveDocumentTokens(
-    root?.tokens,
-    root?.overridden === true ? root.override : override
-  );
+export function documentTokensOf(element: ReactNode, override?: DocumentTokensInput): DocumentTokens {
+  const root = onlyRoot(element)
+  return resolveDocumentTokens(root?.tokens, root?.overridden === true ? root.override : override)
 }
 
 /**
@@ -172,8 +163,8 @@ export function documentTokensOf(
  * @throws {MultipleDocumentRootsError} when the element holds more than one.
  */
 function onlyRoot(element: ReactNode): FoundRoot | undefined {
-  const roots: FoundRoot[] = [];
-  walk(element, { tokens: undefined, override: undefined, overridden: false }, roots);
-  if (roots.length > 1) throw new MultipleDocumentRootsError(roots.length);
-  return roots[0];
+  const roots: FoundRoot[] = []
+  walk(element, { tokens: undefined, override: undefined, overridden: false }, roots)
+  if (roots.length > 1) throw new MultipleDocumentRootsError(roots.length)
+  return roots[0]
 }

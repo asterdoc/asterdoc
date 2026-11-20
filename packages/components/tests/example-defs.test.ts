@@ -1,5 +1,5 @@
-import { a } from "@asterdoc/core";
-import { describe, expect, it } from "vitest";
+import { a } from '@asterdoc/core'
+import { describe, expect, it } from 'vitest'
 
 import {
   arabicLetterData,
@@ -10,7 +10,7 @@ import {
   purchaseOrderSpec,
   shortInvoiceData,
   shortProposalData,
-} from "../src/examples";
+} from '../src/examples'
 
 /**
  * Every sample artifact with computed money must evaluate at every point of a
@@ -24,59 +24,59 @@ import {
  */
 
 interface Money {
-  amount: unknown;
-  currency: unknown;
+  amount: unknown
+  currency: unknown
 }
 
 const EXAMPLES = [
-  { name: "purchase order", spec: purchaseOrderSpec, data: purchaseOrderData },
-  { name: "proposal", spec: proposalSpec, data: shortProposalData },
-  { name: "arabic letter", spec: arabicLetterSpec, data: arabicLetterData },
-  { name: "invoice", spec: invoiceSpec, data: shortInvoiceData },
-] as const;
+  { name: 'purchase order', spec: purchaseOrderSpec, data: purchaseOrderData },
+  { name: 'proposal', spec: proposalSpec, data: shortProposalData },
+  { name: 'arabic letter', spec: arabicLetterSpec, data: arabicLetterData },
+  { name: 'invoice', spec: invoiceSpec, data: shortInvoiceData },
+] as const
 
 async function evaluate(spec: unknown, fields: Record<string, unknown>) {
-  const form = await a.form.load(spec);
-  const draft = form.safeFill({ fields, parties: {} } as never);
-  if (!draft.success) throw new Error(`the fill did not parse: ${draft.error.message}`);
-  const state = draft.data.runtimeState;
-  const money = (key: string) => state.defsValues.get(key) as Money | undefined;
-  return { resolved: state.resolved, issues: state.issues, money };
+  const form = await a.form.load(spec)
+  const draft = form.safeFill({ fields, parties: {} } as never)
+  if (!draft.success) throw new Error(`the fill did not parse: ${draft.error.message}`)
+  const state = draft.data.runtimeState
+  const money = (key: string) => state.defsValues.get(key) as Money | undefined
+  return { resolved: state.resolved, issues: state.issues, money }
 }
 
 describe.each(EXAMPLES)("the $name's computed money", ({ spec, data }) => {
-  it("evaluates before anything is answered, with no tax or total yet", async () => {
-    const { resolved, issues, money } = await evaluate(spec, {});
-    expect(issues).toEqual([]);
-    expect(resolved).toBe(true);
-    expect(money("tax")?.amount).toBeNull();
-    expect(money("total")?.amount).toBeNull();
-  });
+  it('evaluates before anything is answered, with no tax or total yet', async () => {
+    const { resolved, issues, money } = await evaluate(spec, {})
+    expect(issues).toEqual([])
+    expect(resolved).toBe(true)
+    expect(money('tax')?.amount).toBeNull()
+    expect(money('total')?.amount).toBeNull()
+  })
 
-  it("evaluates with every answer but the tax rate, with no tax or total yet", async () => {
-    const { taxRatePercent: _rate, ...rest } = data.fields;
-    const { resolved, money } = await evaluate(spec, rest);
-    expect(resolved).toBe(true);
-    expect(money("tax")?.amount).toBeNull();
-    expect(money("total")?.amount).toBeNull();
-  });
+  it('evaluates with every answer but the tax rate, with no tax or total yet', async () => {
+    const { taxRatePercent: _rate, ...rest } = data.fields
+    const { resolved, money } = await evaluate(spec, rest)
+    expect(resolved).toBe(true)
+    expect(money('tax')?.amount).toBeNull()
+    expect(money('total')?.amount).toBeNull()
+  })
 
-  it("computes tax and total once every input has landed", async () => {
-    const { resolved, money } = await evaluate(spec, data.fields);
-    expect(resolved).toBe(true);
-    const tax = Number(money("tax")?.amount);
-    const total = Number(money("total")?.amount);
-    const subtotal = Number(money("subtotal")?.amount);
-    expect(tax).toBeGreaterThan(0);
-    expect(total).toBeCloseTo(subtotal + tax, 2);
-  });
-});
+  it('computes tax and total once every input has landed', async () => {
+    const { resolved, money } = await evaluate(spec, data.fields)
+    expect(resolved).toBe(true)
+    const tax = Number(money('tax')?.amount)
+    const total = Number(money('total')?.amount)
+    const subtotal = Number(money('subtotal')?.amount)
+    expect(tax).toBeGreaterThan(0)
+    expect(total).toBeCloseTo(subtotal + tax, 2)
+  })
+})
 
 describe("the purchase order's totals", () => {
   it("are the sample's exact figures", async () => {
-    const { money } = await evaluate(purchaseOrderSpec, purchaseOrderData.fields);
-    expect(Number(money("subtotal")?.amount)).toBe(121_766);
-    expect(Number(money("tax")?.amount)).toBeCloseTo(10_045.695, 3);
-    expect(Number(money("total")?.amount)).toBeCloseTo(131_811.695, 3);
-  });
-});
+    const { money } = await evaluate(purchaseOrderSpec, purchaseOrderData.fields)
+    expect(Number(money('subtotal')?.amount)).toBe(121_766)
+    expect(Number(money('tax')?.amount)).toBeCloseTo(10_045.695, 3)
+    expect(Number(money('total')?.amount)).toBeCloseTo(131_811.695, 3)
+  })
+})

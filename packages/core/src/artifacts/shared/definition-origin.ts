@@ -11,9 +11,9 @@ import { deepClone } from '@/utils/clone'
  * a definition made in memory.
  */
 export interface DefinitionOrigin<T> {
-	readonly stored: T
-	readonly migratedFrom: SchemaVersion | undefined
-	readonly read: string
+  readonly stored: T
+  readonly migratedFrom: SchemaVersion | undefined
+  readonly read: string
 }
 
 /**
@@ -21,13 +21,13 @@ export interface DefinitionOrigin<T> {
  * dated `$schema` first, or with none.
  */
 export function serializableArtifact<T extends object>(data: T, includeSchema = true): T {
-	const definition = { ...data } as T & { $schema?: unknown }
-	delete definition.$schema
-	return includeSchema ? ({ $schema: ASTERDOC_SCHEMA_URL, ...definition } as T) : definition
+  const definition = { ...data } as T & { $schema?: unknown }
+  delete definition.$schema
+  return includeSchema ? ({ $schema: ASTERDOC_SCHEMA_URL, ...definition } as T) : definition
 }
 
 function declaresSchema(input: unknown): boolean {
-	return typeof input === 'object' && input !== null && typeof (input as { $schema?: unknown }).$schema === 'string'
+  return typeof input === 'object' && input !== null && typeof (input as { $schema?: unknown }).$schema === 'string'
 }
 
 /**
@@ -36,12 +36,12 @@ function declaresSchema(input: unknown): boolean {
  * earlier one). Any other input was made in memory and has no origin.
  */
 export function originOf<T extends object>(
-	input: unknown,
-	definition: T,
-	migratedFrom: SchemaVersion | undefined,
+  input: unknown,
+  definition: T,
+  migratedFrom: SchemaVersion | undefined,
 ): DefinitionOrigin<T> | undefined {
-	if (!declaresSchema(input) && migratedFrom === undefined) return undefined
-	return { stored: deepClone(input) as T, migratedFrom, read: canonicalJson(definition) }
+  if (!declaresSchema(input) && migratedFrom === undefined) return undefined
+  return { stored: deepClone(input) as T, migratedFrom, read: canonicalJson(definition) }
 }
 
 /**
@@ -49,23 +49,23 @@ export function originOf<T extends object>(
  * form, so it cannot be compared with what was read, hashed or cloned.
  */
 export class DefinitionNotJsonError extends Error {
-	constructor(cause: TypeError) {
-		super(
-			`The definition was changed after it was read and no longer has a JSON form: ${cause.message}. ` +
-				'Write only strings, finite numbers, booleans, null, arrays and plain objects into a definition.',
-			{ cause },
-		)
-		this.name = 'DefinitionNotJsonError'
-	}
+  constructor(cause: TypeError) {
+    super(
+      `The definition was changed after it was read and no longer has a JSON form: ${cause.message}. ` +
+        'Write only strings, finite numbers, booleans, null, arrays and plain objects into a definition.',
+      { cause },
+    )
+    this.name = 'DefinitionNotJsonError'
+  }
 }
 
 function canonicalDefinition(definition: unknown): string {
-	try {
-		return canonicalJson(definition)
-	} catch (error) {
-		if (error instanceof TypeError) throw new DefinitionNotJsonError(error)
-		throw error
-	}
+  try {
+    return canonicalJson(definition)
+  } catch (error) {
+    if (error instanceof TypeError) throw new DefinitionNotJsonError(error)
+    throw error
+  }
 }
 
 /**
@@ -75,7 +75,7 @@ function canonicalDefinition(definition: unknown): string {
  * a value with no JSON form.
  */
 export function originFor<T>(origin: DefinitionOrigin<T> | undefined, definition: T): DefinitionOrigin<T> | undefined {
-	return origin && canonicalDefinition(definition) === origin.read ? origin : undefined
+  return origin && canonicalDefinition(definition) === origin.read ? origin : undefined
 }
 
 /**
@@ -83,13 +83,13 @@ export function originFor<T>(origin: DefinitionOrigin<T> | undefined, definition
  * the definition read; `undefined` once it was changed.
  */
 export function migratedFromOf<T>(origin: DefinitionOrigin<T> | undefined, definition: T): SchemaVersion | undefined {
-	if (!origin?.migratedFrom) return undefined
-	try {
-		return originFor(origin, definition)?.migratedFrom
-	} catch (error) {
-		if (error instanceof DefinitionNotJsonError) return undefined
-		throw error
-	}
+  if (!origin?.migratedFrom) return undefined
+  try {
+    return originFor(origin, definition)?.migratedFrom
+  } catch (error) {
+    if (error instanceof DefinitionNotJsonError) return undefined
+    throw error
+  }
 }
 
 /**
@@ -97,7 +97,7 @@ export function migratedFromOf<T>(origin: DefinitionOrigin<T> | undefined, defin
  * made in memory, what `toJSON()` writes for it. The caller must not change it.
  */
 export function storedDefinition<T extends object>(origin: DefinitionOrigin<T> | undefined, definition: T): T {
-	return origin ? origin.stored : serializableArtifact(definition)
+  return origin ? origin.stored : serializableArtifact(definition)
 }
 
 /**
@@ -105,10 +105,10 @@ export function storedDefinition<T extends object>(origin: DefinitionOrigin<T> |
  * the current schema version, and its origin.
  */
 export function restoreDefinition<T extends object>(
-	stored: T,
-	options: SchemaReadOptions | undefined,
+  stored: T,
+  options: SchemaReadOptions | undefined,
 ): { definition: T; origin: DefinitionOrigin<T> | undefined } {
-	const { artifact, migratedFrom } = upgradeArtifact(stored, { strictSchema: options?.strictSchema })
-	const definition = deepClone(artifact)
-	return { definition, origin: originOf(stored, definition, migratedFrom) }
+  const { artifact, migratedFrom } = upgradeArtifact(stored, { strictSchema: options?.strictSchema })
+  const definition = deepClone(artifact)
+  return { definition, origin: originOf(stored, definition, migratedFrom) }
 }

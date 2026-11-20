@@ -14,10 +14,7 @@ describe('CLI detach command', () => {
 
   beforeEach(async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'asterdoc-detach-'))
-    await fs.copyFile(
-      path.join(fixturesDir, 'pet-addendum.yaml'),
-      path.join(tmpDir, 'pet-addendum.yaml')
-    )
+    await fs.copyFile(path.join(fixturesDir, 'pet-addendum.yaml'), path.join(tmpDir, 'pet-addendum.yaml'))
   })
 
   afterEach(async () => {

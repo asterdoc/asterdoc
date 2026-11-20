@@ -16,14 +16,8 @@ import { describe, expect, test } from 'vitest'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const registryDir = path.join(root, 'public/r')
 const page = readFileSync(path.join(root, 'content/docs/components/index.mdx'), 'utf8')
-const installationPage = readFileSync(
-  path.join(root, 'content/docs/components/installation.mdx'),
-  'utf8',
-)
-const componentPage = (name: string) => readFileSync(
-  path.join(root, 'content/docs/components', `${name}.mdx`),
-  'utf8',
-)
+const installationPage = readFileSync(path.join(root, 'content/docs/components/installation.mdx'), 'utf8')
+const componentPage = (name: string) => readFileSync(path.join(root, 'content/docs/components', `${name}.mdx`), 'utf8')
 /** Names with their own reference page, linked internally instead of to the registry JSON. */
 const referencePages = new Set([
   'bundle',
@@ -48,12 +42,7 @@ const referencePages = new Set([
 ])
 
 /** Blocks with their own reference page, nested under Components' Blocks group. */
-const blockReferencePages = new Set([
-  'invoice',
-  'purchase-order',
-  'vendor-packet',
-  'engagement-letter',
-])
+const blockReferencePages = new Set(['invoice', 'purchase-order', 'vendor-packet', 'engagement-letter'])
 
 interface RegistryIndex {
   name: string
@@ -61,9 +50,7 @@ interface RegistryIndex {
   items: { name: string; type: string; description: string }[]
 }
 
-const index = JSON.parse(
-  readFileSync(path.join(registryDir, 'registry.json'), 'utf8'),
-) as RegistryIndex
+const index = JSON.parse(readFileSync(path.join(registryDir, 'registry.json'), 'utf8')) as RegistryIndex
 
 describe('the served registry', () => {
   test('is served from this site', () => {
@@ -94,12 +81,10 @@ describe('the components page', () => {
   })
 
   test('lists nothing the registry does not serve', () => {
-    const registryLinked = [
-      ...page.matchAll(/\[`([a-z-]+)`\]\(https:\/\/docs\.asterdoc\.com\/r\//g),
-    ].map((match) => match[1])
-    const pageLinked = [...page.matchAll(/\[`([a-z-]+)`\]\(\/components\//g)].map(
+    const registryLinked = [...page.matchAll(/\[`([a-z-]+)`\]\(https:\/\/docs\.asterdoc\.com\/r\//g)].map(
       (match) => match[1],
     )
+    const pageLinked = [...page.matchAll(/\[`([a-z-]+)`\]\(\/components\//g)].map((match) => match[1])
     const listed = [...registryLinked, ...pageLinked]
     const served = new Set(index.items.map((item) => item.name))
 
@@ -121,8 +106,9 @@ describe('the components page', () => {
   test('runs the Asterdoc CLI through the asterdoc package', () => {
     expect(installationPage).toContain('npx asterdoc add field')
     expect(installationPage).not.toMatch(/asterdoc-cli|@asterdoc\/cli/)
-    expect(readFileSync(path.join(root, 'src/components/component-docs/component-installation.tsx'), 'utf8'))
-      .toContain('npx asterdoc add ${name}')
+    expect(readFileSync(path.join(root, 'src/components/component-docs/component-installation.tsx'), 'utf8')).toContain(
+      'npx asterdoc add ${name}',
+    )
   })
 
   test('keeps component reference copy aligned with the component contracts', () => {

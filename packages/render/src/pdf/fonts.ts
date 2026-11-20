@@ -53,7 +53,10 @@ function parseToUnicode(cmap: string): Map<number, string> {
       const low = Number.parseInt(entry[1]!, 16)
       const targets = [...entry[3]!.matchAll(/<([0-9a-fA-F]+)>/g)]
       for (let offset = 0; offset < targets.length; offset++) {
-        map.set(low + offset, hexToString(targets[offset]![1]!.padStart(Math.ceil(targets[offset]![1]!.length / 4) * 4, '0')))
+        map.set(
+          low + offset,
+          hexToString(targets[offset]![1]!.padStart(Math.ceil(targets[offset]![1]!.length / 4) * 4, '0')),
+        )
       }
     }
   }

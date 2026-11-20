@@ -42,7 +42,7 @@ describe('Registry Client Error Classes', () => {
         'File too large',
         'https://example.com/layer.pdf',
         50 * 1024 * 1024, // 50MB
-        20 * 1024 * 1024 // 20MB limit
+        20 * 1024 * 1024, // 20MB limit
       )
       expect(error.name).toBe('FileSizeExceededError')
       expect(error.message).toBe('File too large')
@@ -122,7 +122,7 @@ describe('RegistryClient network fetches', () => {
 
   function stubFetch(respond: (url: string, init: RequestInit) => Promise<Response> | Response) {
     const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) =>
-      respond(String(input), init ?? {})
+      respond(String(input), init ?? {}),
     )
     vi.stubGlobal('fetch', fetchMock)
     return fetchMock
@@ -161,7 +161,12 @@ describe('RegistryClient network fetches', () => {
   describe('registry JSON', () => {
     it('fetches an exact item URL without requesting the registry index', async () => {
       const itemUrl = 'https://registry.example.com/custom/form.json'
-      const fetchMock = stubFetch(() => new Response(JSON.stringify({ name: 'form', kind: 'form', version: '1.0.0' }), { headers: { 'content-type': 'application/json' } }))
+      const fetchMock = stubFetch(
+        () =>
+          new Response(JSON.stringify({ name: 'form', kind: 'form', version: '1.0.0' }), {
+            headers: { 'content-type': 'application/json' },
+          }),
+      )
       const result = await (await newClient()).fetchItemUrl(itemUrl, registry.headers)
       expect(result.url).toBe(itemUrl)
       expect(result.item.name).toBe('form')
@@ -170,7 +175,12 @@ describe('RegistryClient network fetches', () => {
     })
 
     it('parses YAML registry items', async () => {
-      stubFetch(() => new Response('name: lease\nkind: document\nversion: 1.0.0\n', { headers: { 'content-type': 'application/yaml' } }))
+      stubFetch(
+        () =>
+          new Response('name: lease\nkind: document\nversion: 1.0.0\n', {
+            headers: { 'content-type': 'application/yaml' },
+          }),
+      )
       const result = await (await newClient()).fetchItemUrl('https://registry.example.com/items/lease.yaml')
       expect(result.item).toMatchObject({ name: 'lease', kind: 'document', version: '1.0.0' })
     })
@@ -178,7 +188,7 @@ describe('RegistryClient network fetches', () => {
     it('parses the index and sends Accept plus registry headers', async () => {
       const index = { name: 'test', items: [] }
       const fetchMock = stubFetch(
-        () => new Response(JSON.stringify(index), { headers: { 'content-type': 'application/json' } })
+        () => new Response(JSON.stringify(index), { headers: { 'content-type': 'application/json' } }),
       )
 
       await expect((await newClient()).fetchIndex(registry, noCache)).resolves.toMatchObject(index)
@@ -208,9 +218,16 @@ describe('RegistryClient network fetches', () => {
       const client = await newClient()
       const staleRegistry = { ...registry, baseUrl: 'https://stale.example.com' }
       const { cacheManager } = await import('../../src/utils/cache.js')
-      await cacheManager.set('https://stale.example.com/registry.json', { name: 'test', items: [{ name: 'w-9', kind: 'form', version: '1.0.0' }] }, 3600)
+      await cacheManager.set(
+        'https://stale.example.com/registry.json',
+        { name: 'test', items: [{ name: 'w-9', kind: 'form', version: '1.0.0' }] },
+        3600,
+      )
       const fetchMock = stubFetch(
-        () => new Response(JSON.stringify({ name: 'test', items: [] }), { headers: { 'content-type': 'application/json' } })
+        () =>
+          new Response(JSON.stringify({ name: 'test', items: [] }), {
+            headers: { 'content-type': 'application/json' },
+          }),
       )
 
       const index = await client.fetchIndex(staleRegistry, { cacheTtl: 3600 })
@@ -241,7 +258,7 @@ describe('RegistryClient network fetches', () => {
         () =>
           new Response('{}', {
             headers: { 'content-type': 'application/json', 'content-length': String(limit + 1) },
-          })
+          }),
       )
 
       const error = await (await newClient()).fetchIndex(registry, noCache).catch((e: unknown) => e)
@@ -258,7 +275,7 @@ describe('RegistryClient network fetches', () => {
         () =>
           new Response(streamOf(Array.from({ length: 11 }, () => chunk)), {
             headers: { 'content-type': 'application/json' },
-          })
+          }),
       )
 
       const error = await (await newClient()).fetchIndex(registry, noCache).catch((e: unknown) => e)
@@ -277,7 +294,7 @@ describe('RegistryClient network fetches', () => {
       const error = await pending
       expect(error).toBeInstanceOf(RequestTimeoutError)
       expect((error as RequestTimeoutError).message).toBe(
-        `Request timed out after ${NETWORK_TIMEOUTS.CONNECT_TIMEOUT}ms`
+        `Request timed out after ${NETWORK_TIMEOUTS.CONNECT_TIMEOUT}ms`,
       )
       expect((error as RequestTimeoutError).url).toBe(indexUrl)
     })
@@ -293,10 +310,14 @@ describe('RegistryClient network fetches', () => {
     })
   })
 
-
-
   describe('release file', () => {
-    const artifact = { name: 'w-9', kind: 'form', version: '1.1.0', edition: { key: '2024-03', label: 'Rev. March 2024' }, fields: {} }
+    const artifact = {
+      name: 'w-9',
+      kind: 'form',
+      version: '1.1.0',
+      edition: { key: '2024-03', label: 'Rev. March 2024' },
+      fields: {},
+    }
     const body = JSON.stringify(artifact)
     const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
     const item = (digest: string): RegistryItemSummary => ({
@@ -329,21 +350,35 @@ describe('RegistryClient network fetches', () => {
 
     it('refuses bytes that do not match the sha256 the manifest lists', async () => {
       serve(body.replace('Rev. March 2024', 'Rev. March 2025'))
-      const error = await (await newClient()).fetchRelease(registry, 'w-9', releaseOf(sha256(body))).catch((e: unknown) => e)
+      const error = await (await newClient())
+        .fetchRelease(registry, 'w-9', releaseOf(sha256(body)))
+        .catch((e: unknown) => e)
       expect(error).toBeInstanceOf(RegistryReleaseMismatchError)
-      expect((error as Error).message).toContain('Checksum mismatch for https://registry.example.com/w-9/2024-03/1.1.0/w-9.json')
+      expect((error as Error).message).toContain(
+        'Checksum mismatch for https://registry.example.com/w-9/2024-03/1.1.0/w-9.json',
+      )
       expect((error as Error).message).toContain(sha256(body))
     })
 
     it.each([
       ['name', { ...artifact, name: 'w-8' }, 'name "w-9" expected, the file has "w-8"'],
       ['version', { ...artifact, version: '1.0.0' }, 'version "1.1.0" expected, the file has "1.0.0"'],
-      ['edition', { ...artifact, edition: { key: '2018-10', label: 'Rev. October 2018' } }, 'edition "2024-03" expected, the file has "2018-10"'],
-      ['missing edition', { name: 'w-9', kind: 'form', version: '1.1.0' }, 'edition "2024-03" expected, the file has none'],
+      [
+        'edition',
+        { ...artifact, edition: { key: '2018-10', label: 'Rev. October 2018' } },
+        'edition "2024-03" expected, the file has "2018-10"',
+      ],
+      [
+        'missing edition',
+        { name: 'w-9', kind: 'form', version: '1.1.0' },
+        'edition "2024-03" expected, the file has none',
+      ],
     ])('refuses a file with the right checksum and another %s', async (_what, other, expected) => {
       const text = JSON.stringify(other)
       serve(text)
-      const error = await (await newClient()).fetchRelease(registry, 'w-9', releaseOf(sha256(text))).catch((e: unknown) => e)
+      const error = await (await newClient())
+        .fetchRelease(registry, 'w-9', releaseOf(sha256(text)))
+        .catch((e: unknown) => e)
       expect(error).toBeInstanceOf(RegistryReleaseMismatchError)
       expect((error as Error).message).toContain('is not the release the registry manifest lists')
       expect((error as Error).message).toContain(expected)
@@ -356,7 +391,7 @@ describe('RegistryClient network fetches', () => {
         () =>
           new Response(streamOf([new Uint8Array([0x25, 0x50]), new Uint8Array([0x44, 0x46, 0x00])]), {
             headers: { 'content-type': 'application/pdf' },
-          })
+          }),
       )
 
       const buffer = await (await newClient()).fetchLayerBinary(registry, layerUrl)
@@ -371,7 +406,7 @@ describe('RegistryClient network fetches', () => {
         () =>
           new Response(streamOf([chunk, chunk, new Uint8Array(1)]), {
             headers: { 'content-type': 'application/pdf' },
-          })
+          }),
       )
 
       const error = await (await newClient()).fetchLayerBinary(registry, layerUrl).catch((e: unknown) => e)

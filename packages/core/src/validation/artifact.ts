@@ -1,10 +1,7 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { Form, Document, Checklist, Bundle } from '@asterdoc/types'
 import { validateLogic, type LogicValidatableArtifact } from '@/logic'
-import {
-  validateInlineTemplates,
-  type TemplateArtifact,
-} from '@/logic/design-time/validation/validate-templates'
+import { validateInlineTemplates, type TemplateArtifact } from '@/logic/design-time/validation/validate-templates'
 import { parse } from '@/serialization/serialization'
 import { findLoneSurrogates, LONE_SURROGATE_MESSAGE } from '@/integrity/canonical-json'
 import { validatePdfBindingPaths } from './pdf-bindings'
@@ -57,10 +54,7 @@ function validateSchema<T = unknown>(artifact: unknown): StandardSchemaV1.Result
 
   const kind = (artifact as { kind: unknown }).kind
 
-  if (
-    typeof kind !== 'string' ||
-    !['form', 'document', 'checklist', 'bundle'].includes(kind)
-  ) {
+  if (typeof kind !== 'string' || !['form', 'document', 'checklist', 'bundle'].includes(kind)) {
     return {
       issues: [
         {
@@ -135,10 +129,7 @@ function isLogicValidatable(kind: string): kind is LogicKind {
  * }
  * ```
  */
-export function validate<T = unknown>(
-  input: unknown,
-  options: ValidateOptions = {}
-): StandardSchemaV1.Result<T> {
+export function validate<T = unknown>(input: unknown, options: ValidateOptions = {}): StandardSchemaV1.Result<T> {
   const upgraded = upgradeToValidate(input, options)
   if ('issues' in upgraded) return upgraded
   const artifact = upgraded.artifact
@@ -156,7 +147,7 @@ export function validate<T = unknown>(
  */
 function upgradeToValidate(
   input: unknown,
-  options: ValidateOptions
+  options: ValidateOptions,
 ): { artifact: unknown } | { issues: StandardSchemaV1.Issue[] } {
   const upgraded = upgradeForValidation(input, { strictSchema: options.strictSchema })
   if (!('issues' in upgraded)) return upgraded
@@ -173,16 +164,13 @@ function upgradeToValidate(
  */
 export function validateDefinition<T = unknown>(
   input: unknown,
-  options: ValidateOptions = {}
+  options: ValidateOptions = {},
 ): StandardSchemaV1.Result<T> {
   const upgraded = upgradeToValidate(input, options)
   return 'issues' in upgraded ? upgraded : checkDefinition<T>(upgraded.artifact, options)
 }
 
-function checkDefinition<T>(
-  artifact: unknown,
-  options: ValidateOptions
-): StandardSchemaV1.Result<T> {
+function checkDefinition<T>(artifact: unknown, options: ValidateOptions): StandardSchemaV1.Result<T> {
   const { schema: validateSchemaOption = true, logic = true, collectAllErrors = true } = options
 
   const allIssues: StandardSchemaV1.Issue[] = []
@@ -283,14 +271,14 @@ function isFormDefinition(artifact: unknown): artifact is Form {
 
 /** Whether an artifact kind has template layers: a form, a document or a checklist. */
 export function hasTemplateLayers(artifact: unknown): artifact is TemplateArtifact {
-  return typeof artifact === 'object'
-    && artifact !== null
-    && TEMPLATE_KINDS.has(String((artifact as { kind?: unknown }).kind))
+  return (
+    typeof artifact === 'object' &&
+    artifact !== null &&
+    TEMPLATE_KINDS.has(String((artifact as { kind?: unknown }).kind))
+  )
 }
 
-export const parseArtifact = (
-  content: string
-): Form | Document | Checklist | Bundle => {
+export const parseArtifact = (content: string): Form | Document | Checklist | Bundle => {
   let parsed: unknown
 
   try {

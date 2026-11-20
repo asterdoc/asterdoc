@@ -1,9 +1,9 @@
-import { getBlockUsageFiles } from "@/lib/component-registry-content";
-import { RegistryCodeBlock } from "./registry-code-block";
+import { getBlockUsageFiles } from '@/lib/component-registry-content'
+import { RegistryCodeBlock } from './registry-code-block'
 
 export interface BlockUsageProps {
   /** Registry name of the block, e.g. "invoice". */
-  name: string;
+  name: string
 }
 
 /**
@@ -19,18 +19,18 @@ export interface BlockUsageProps {
  * block gives a consumer.
  */
 export function BlockUsage({ name }: BlockUsageProps) {
-  const { composition, data } = getBlockUsageFiles(name);
+  const { composition, data } = getBlockUsageFiles(name)
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium text-fd-foreground">Composition</p>
-        <RegistryCodeBlock lang="tsx" code={composition.content ?? ""} path={composition.target} />
+        <RegistryCodeBlock lang="tsx" code={composition.content ?? ''} path={composition.target} />
       </div>
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium text-fd-foreground">Sample data</p>
-        <RegistryCodeBlock lang="ts" code={data.content ?? ""} path={data.target} />
+        <RegistryCodeBlock lang="ts" code={data.content ?? ''} path={data.target} />
       </div>
     </div>
-  );
+  )
 }

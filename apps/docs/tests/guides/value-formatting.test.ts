@@ -68,24 +68,33 @@ describe('Formatting values guide', () => {
 
     test('prints the layer format and the placeholder modifiers', async () => {
       const output = await draft.render({ layer: 'summary' })
-      expect(output).toBe([
-        'Name: DOE, JANE Q.',
-        'Born in: Canada',
-        'State: California (CA)',
-        'SSN: 123-45-6789 / 123456789',
-        'Phone: (202) 555-0143',
-        'Born: 06/15/1990, year 1990',
-        'Fee: $1,235',
-      ].join('\n'))
+      expect(output).toBe(
+        [
+          'Name: DOE, JANE Q.',
+          'Born in: Canada',
+          'State: California (CA)',
+          'SSN: 123-45-6789 / 123456789',
+          'Phone: (202) 555-0143',
+          'Born: 06/15/1990, year 1990',
+          'Fee: $1,235',
+        ].join('\n'),
+      )
     })
 
     test('the same data prints as stored on a layer with no format', async () => {
       const plain = await a.form.load({
         name: 'intake-plain',
-        fields: { birthCountry: { type: 'country', label: 'Country of birth' }, ssn: { type: 'text', label: 'SSN', mask: '###-##-####' } },
-        layers: { summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.birthCountry }} {{ fields.ssn }}' } },
+        fields: {
+          birthCountry: { type: 'country', label: 'Country of birth' },
+          ssn: { type: 'text', label: 'SSN', mask: '###-##-####' },
+        },
+        layers: {
+          summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.birthCountry }} {{ fields.ssn }}' },
+        },
       })
-      const output = await plain.fill({ fields: { birthCountry: 'Canada', ssn: '123456789' } }).render({ layer: 'summary' })
+      const output = await plain
+        .fill({ fields: { birthCountry: 'Canada', ssn: '123456789' } })
+        .render({ layer: 'summary' })
       expect(output).toBe('CA 123-45-6789')
     })
   })
@@ -116,7 +125,9 @@ describe('Formatting values guide', () => {
       name: 'modifiers',
       version: '1.0.0',
       fields: { note: { type: 'text', label: 'Note' }, dob: { type: 'date', label: 'Date of birth' } },
-      layers: { summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.note | phone.style="national" }}' } },
+      layers: {
+        summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.note | phone.style="national" }}' },
+      },
     }
 
     test('a key that does not apply to the value kind is a template error', () => {
@@ -127,39 +138,49 @@ describe('Formatting values guide', () => {
     })
 
     test('a modifier that applies passes', () => {
-      const result = validate({ ...definition, layers: { summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.dob | part="year" }}' } } })
+      const result = validate({
+        ...definition,
+        layers: { summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.dob | part="year" }}' } },
+      })
       expect(result.issues).toBeUndefined()
     })
   })
 
   describe('reading a filled PDF back', async () => {
     const P = 'topmostSubform[0].Page1[0].'
-    const w9 = await a.form.load({
-      name: 'w9-format',
-      fields: {
-        name: { type: 'text', label: 'Name', required: true },
-        ssn: { type: 'text', label: 'SSN', mask: '###-##-####' },
-      },
-      layers: {
-        pdf: {
-          kind: 'file',
-          mimeType: 'application/pdf',
-          path: 'w9.pdf',
-          format: { case: 'upper' },
-          bindings: {
-            [`${P}f1_01[0]`]: 'fields.name',
-            [`${P}f1_11[0]`]: 'fields.ssn:1',
-            [`${P}f1_12[0]`]: 'fields.ssn:2',
-            [`${P}f1_13[0]`]: 'fields.ssn:3',
+    const w9 = await a.form.load(
+      {
+        name: 'w9-format',
+        fields: {
+          name: { type: 'text', label: 'Name', required: true },
+          ssn: { type: 'text', label: 'SSN', mask: '###-##-####' },
+        },
+        layers: {
+          pdf: {
+            kind: 'file',
+            mimeType: 'application/pdf',
+            path: 'w9.pdf',
+            format: { case: 'upper' },
+            bindings: {
+              [`${P}f1_01[0]`]: 'fields.name',
+              [`${P}f1_11[0]`]: 'fields.ssn:1',
+              [`${P}f1_12[0]`]: 'fields.ssn:2',
+              [`${P}f1_13[0]`]: 'fields.ssn:3',
+            },
           },
         },
       },
-    }, { resolver: createFsResolver({ root: pdfs }) })
+      { resolver: createFsResolver({ root: pdfs }) },
+    )
 
     test('upper case prints, and reads back lossy; mask groups join back exactly', async () => {
       const pdf = await w9.fill({ fields: { name: 'Jordan Lee', ssn: '000123456' } }).render({ layer: 'pdf' })
       if (typeof pdf === 'string') throw new Error('a PDF layer renders bytes')
-      const printed = Object.fromEntries((await inspectAcroFormFields(new Uint8Array(pdf))).filter((field) => field.value).map((field) => [field.name, field.value]))
+      const printed = Object.fromEntries(
+        (await inspectAcroFormFields(new Uint8Array(pdf)))
+          .filter((field) => field.value)
+          .map((field) => [field.name, field.value]),
+      )
       expect(printed[`${P}f1_01[0]`]).toBe('JORDAN LEE')
       expect([printed[`${P}f1_11[0]`], printed[`${P}f1_12[0]`], printed[`${P}f1_13[0]`]]).toEqual(['000', '12', '3456'])
 
@@ -172,30 +193,41 @@ describe('Formatting values guide', () => {
 
   describe('a PDF binding template', async () => {
     const P = 'topmostSubform[0].Page1[0].'
-    const w9 = await a.form.load({
-      name: 'w9-template',
-      fields: {
-        name: { type: 'text', label: 'Name', required: true },
-        city: { type: 'text', label: 'City' },
-        dob: { type: 'date', label: 'Date of birth' },
-      },
-      layers: {
-        pdf: {
-          kind: 'file',
-          mimeType: 'application/pdf',
-          path: 'w9.pdf',
-          bindings: {
-            [`${P}f1_01[0]`]: { template: 'c/o {{fields.name}}, {{fields.city}}', format: { case: 'upper' } },
-            [`${P}f1_02[0]`]: { template: '{{fields.dob | part="month"}}/{{fields.dob | part="day"}}/{{fields.dob | part="year"}}' },
+    const w9 = await a.form.load(
+      {
+        name: 'w9-template',
+        fields: {
+          name: { type: 'text', label: 'Name', required: true },
+          city: { type: 'text', label: 'City' },
+          dob: { type: 'date', label: 'Date of birth' },
+        },
+        layers: {
+          pdf: {
+            kind: 'file',
+            mimeType: 'application/pdf',
+            path: 'w9.pdf',
+            bindings: {
+              [`${P}f1_01[0]`]: { template: 'c/o {{fields.name}}, {{fields.city}}', format: { case: 'upper' } },
+              [`${P}f1_02[0]`]: {
+                template: '{{fields.dob | part="month"}}/{{fields.dob | part="day"}}/{{fields.dob | part="year"}}',
+              },
+            },
           },
         },
       },
-    }, { resolver: createFsResolver({ root: pdfs }) })
+      { resolver: createFsResolver({ root: pdfs }) },
+    )
 
     test('case on the binding changes the whole box, and a placeholder takes a part', async () => {
-      const pdf = await w9.fill({ fields: { name: 'Harbor Ledger', city: 'Boston', dob: '1990-03-05' } }).render({ layer: 'pdf' })
+      const pdf = await w9
+        .fill({ fields: { name: 'Harbor Ledger', city: 'Boston', dob: '1990-03-05' } })
+        .render({ layer: 'pdf' })
       if (typeof pdf === 'string') throw new Error('a PDF layer renders bytes')
-      const printed = Object.fromEntries((await inspectAcroFormFields(new Uint8Array(pdf))).filter((field) => field.value).map((field) => [field.name, field.value]))
+      const printed = Object.fromEntries(
+        (await inspectAcroFormFields(new Uint8Array(pdf)))
+          .filter((field) => field.value)
+          .map((field) => [field.name, field.value]),
+      )
       expect(printed[`${P}f1_01[0]`]).toBe('C/O HARBOR LEDGER, BOSTON')
       expect(printed[`${P}f1_02[0]`]).toBe('03/05/1990')
     })
@@ -207,7 +239,14 @@ describe('Formatting values guide', () => {
         name: 'both',
         version: '1.0.0',
         fields: { name: { type: 'text', label: 'Name' } },
-        layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'w9.pdf', bindings: { [`${P}f1_01[0]`]: { path: 'fields.name', template: '{{fields.name}}' } } } },
+        layers: {
+          pdf: {
+            kind: 'file',
+            mimeType: 'application/pdf',
+            path: 'w9.pdf',
+            bindings: { [`${P}f1_01[0]`]: { path: 'fields.name', template: '{{fields.name}}' } },
+          },
+        },
       })
       expect(result.issues?.map((issue) => issue.message).join(' ')).toContain('either path')
     })

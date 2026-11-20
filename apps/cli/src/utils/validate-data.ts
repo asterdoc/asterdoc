@@ -40,19 +40,19 @@ type PayloadFailure = {
   stopped: boolean
 }
 
-export type PayloadValidationResult = ({ success: true } & FilledDraft | PayloadFailure) & { warnings: RuleWarning[] }
+export type PayloadValidationResult = (({ success: true } & FilledDraft) | PayloadFailure) & { warnings: RuleWarning[] }
 
 /** The payload of a draft: complete or not, each value in it was accepted. */
-export type DraftValidationResult =
-  | ({ success: true; open: string[] } & FilledDraft)
-  | PayloadFailure
+export type DraftValidationResult = ({ success: true; open: string[] } & FilledDraft) | PayloadFailure
 
 function fillFailure(error: Error): PayloadFailure {
-  if (error instanceof FormValidationError) return { success: false, errors: error.errors, ruleErrors: [], stopped: true }
+  if (error instanceof FormValidationError)
+    return { success: false, errors: error.errors, ruleErrors: [], stopped: true }
   return { success: false, errors: [{ field: 'root', message: error.message }], ruleErrors: [], stopped: true }
 }
 
-export const MORE_ERRORS_MAY_FOLLOW = 'More errors may follow: the check stops at the first step that fails (value types, then masks, then required fields and rules). Fix these and run it again.'
+export const MORE_ERRORS_MAY_FOLLOW =
+  'More errors may follow: the check stops at the first step that fails (value types, then masks, then required fields and rules). Fix these and run it again.'
 
 function payloadOf(draft: DraftForm<Form>, fields: Record<string, unknown>): FilledPayload {
   return {
@@ -72,13 +72,19 @@ export function batchProblems(batch: FillBatch): FillBatchProblem[] {
 }
 
 /** Fill the loaded form with the payload and validate it, as the SDK does: whether the data matches the artifact. */
-export function validateFormPayload(instance: FormInstance<Form>, payload: Record<string, unknown>): PayloadValidationResult {
+export function validateFormPayload(
+  instance: FormInstance<Form>,
+  payload: Record<string, unknown>,
+): PayloadValidationResult {
   const filled = instance.safeFill(payload as never)
   if (!filled.success) return { ...fillFailure(filled.error), warnings: [] }
 
   const draft = filled.data
   const result = draft.validate()
-  const warnings = result.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' }))
+  const warnings = result.rules.warnings.map((rule) => ({
+    ruleId: rule.ruleId,
+    message: rule.message ?? 'Rule failed',
+  }))
   if (!result.valid) {
     return { success: false, errors: result.errors, ruleErrors: result.rules.errors, stopped: false, warnings }
   }
@@ -88,7 +94,9 @@ export function validateFormPayload(instance: FormInstance<Form>, payload: Recor
 
 export function printRuleWarnings(warnings: readonly RuleWarning[], print: (line: string) => void): void {
   if (warnings.length === 0) return
-  print(kleur.yellow('Warnings (the form accepts these values, but each is probably wrong: check it against the facts):'))
+  print(
+    kleur.yellow('Warnings (the form accepts these values, but each is probably wrong: check it against the facts):'),
+  )
   for (const warning of warnings) print(`  - rules.${warning.ruleId}: ${warning.message}`)
 }
 
@@ -101,7 +109,10 @@ const TARGET_ROOTS = { field: 'fields', party: 'parties', annex: 'annexes' } as 
  * do not: each is returned in `open`, as the line `validateFormPayload`
  * reports for it.
  */
-export function validateDraftPayload(instance: FormInstance<Form>, payload: Record<string, unknown>): DraftValidationResult {
+export function validateDraftPayload(
+  instance: FormInstance<Form>,
+  payload: Record<string, unknown>,
+): DraftValidationResult {
   const filled = instance.safeFill(payload as never)
   if (!filled.success) return fillFailure(filled.error)
 
@@ -109,14 +120,25 @@ export function validateDraftPayload(instance: FormInstance<Form>, payload: Reco
   const batch = draft.getFillBatch()
   const problems = batchProblems(batch)
   if (problems.length > 0) {
-    return { success: false, errors: problems.map((problem) => ({ field: problem.path || 'root', message: problem.message })), ruleErrors: [], stopped: true }
+    return {
+      success: false,
+      errors: problems.map((problem) => ({ field: problem.path || 'root', message: problem.message })),
+      ruleErrors: [],
+      stopped: true,
+    }
   }
 
   const result = draft.validate()
-  const openTargets = new Set(batch.open.filter((target) => target.required).map((target) => `${TARGET_ROOTS[target.kind]}.${target.key}`))
+  const openTargets = new Set(
+    batch.open.filter((target) => target.required).map((target) => `${TARGET_ROOTS[target.kind]}.${target.key}`),
+  )
   const faults = result.errors.filter((error) => !openTargets.has(error.field))
   if (faults.length > 0) return { success: false, errors: faults, ruleErrors: [], stopped: false }
-  return { success: true, ...filledDraft(draft), open: result.valid ? [] : formatPayloadErrors(result.errors, result.rules.errors) }
+  return {
+    success: true,
+    ...filledDraft(draft),
+    open: result.valid ? [] : formatPayloadErrors(result.errors, result.rules.errors),
+  }
 }
 
 /** Print validation errors and failed rules, one per line. */
@@ -130,10 +152,7 @@ export function formatRenderProblems(problems: readonly ValidationError[]): stri
   return problems.map((problem) => `${problem.field}: ${problem.message.replace(/^Layer "[^"]*": /, '')}`)
 }
 
-export function formatPayloadErrors(
-  errors: ValidationError[],
-  ruleErrors: RuleValidationResult[]
-): string[] {
+export function formatPayloadErrors(errors: ValidationError[], ruleErrors: RuleValidationResult[]): string[] {
   return [
     ...errors.map((error) => `${error.field || 'root'}: ${error.message}`),
     ...ruleErrors.map((rule) => `rules.${rule.ruleId}: ${rule.message ?? 'Rule failed'}`),

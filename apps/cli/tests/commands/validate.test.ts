@@ -134,10 +134,13 @@ describe('CLI Validate Command', () => {
     it('should fail validation for missing required fields', async () => {
       // Create an invalid artifact (missing kind)
       const invalidPath = path.join(tempDir, 'invalid.json')
-      await fs.writeFile(invalidPath, JSON.stringify({
-        name: 'invalid-artifact',
-        version: '1.0.0',
-      }))
+      await fs.writeFile(
+        invalidPath,
+        JSON.stringify({
+          name: 'invalid-artifact',
+          version: '1.0.0',
+        }),
+      )
 
       const result = await executeCliCommand(['validate', invalidPath])
 
@@ -221,7 +224,6 @@ describe('CLI Validate Command', () => {
       expect(parsed.ok).toBe(true)
       expect(parsed.layersSkipped).toBe(true)
     })
-
   })
 
   describe('validate document artifact', () => {
@@ -244,32 +246,37 @@ describe('CLI Validate Command', () => {
   describe('validate layer checks', () => {
     it('fails on a missing layer file', async () => {
       const artifactPath = path.join(tempDir, 'bad-layers.json')
-      await fs.writeFile(artifactPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'bad-layers',
-        version: '1.0.0',
-        title: 'Bad Layers',
-        fields: {
-          name: { type: 'text', label: 'Name', required: true },
-        },
-        defaultLayer: 'pdf',
-        layers: {
-          pdf: {
-            kind: 'file',
-            mimeType: 'application/pdf',
-            path: './nonexistent.pdf',
+      await fs.writeFile(
+        artifactPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'bad-layers',
+          version: '1.0.0',
+          title: 'Bad Layers',
+          fields: {
+            name: { type: 'text', label: 'Name', required: true },
           },
-        },
-      }))
+          defaultLayer: 'pdf',
+          layers: {
+            pdf: {
+              kind: 'file',
+              mimeType: 'application/pdf',
+              path: './nonexistent.pdf',
+            },
+          },
+        }),
+      )
 
       const result = await executeCliCommand(['validate', artifactPath, '--json'])
 
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([{
-        message: 'Layer file not found: ./nonexistent.pdf',
-        path: ['layers', 'pdf', 'path'],
-      }])
+      expect(JSON.parse(result.stdout).errors).toEqual([
+        {
+          message: 'Layer file not found: ./nonexistent.pdf',
+          path: ['layers', 'pdf', 'path'],
+        },
+      ])
       const human = await executeCliCommand(['validate', artifactPath])
       expect(human.exitCode).toBe(1)
       expect(human.stdout).toContain('✗ Validation failed')
@@ -279,35 +286,43 @@ describe('CLI Validate Command', () => {
       const artifactPath = path.join(tempDir, 'font-layer.json')
       await fs.copyFile(path.join(fixturesDir, 'pet-addendum.pdf'), path.join(tempDir, 'form.pdf'))
       await fs.copyFile(path.join(coreFixturesDir, 'cyrillic-boxes.ttf'), path.join(tempDir, 'font.ttf'))
-      await fs.writeFile(artifactPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'font-layer',
-        fields: {},
-        layers: {
-          pdf: {
-            kind: 'file',
-            mimeType: 'application/pdf',
-            path: 'form.pdf',
-            ...(checksums.layer && { checksum: checksums.layer }),
-            font: { path: 'font.ttf', ...(checksums.font && { checksum: checksums.font }) },
+      await fs.writeFile(
+        artifactPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'font-layer',
+          fields: {},
+          layers: {
+            pdf: {
+              kind: 'file',
+              mimeType: 'application/pdf',
+              path: 'form.pdf',
+              ...(checksums.layer && { checksum: checksums.layer }),
+              font: { path: 'font.ttf', ...(checksums.font && { checksum: checksums.font }) },
+            },
           },
-        },
-      }))
+        }),
+      )
       return artifactPath
     }
     const checksumOf = async (file: string) =>
-      `sha256:${createHash('sha256').update(await fs.readFile(path.join(tempDir, file))).digest('hex')}`
+      `sha256:${createHash('sha256')
+        .update(await fs.readFile(path.join(tempDir, file)))
+        .digest('hex')}`
 
     it('warns for a layer file and a font with no checksum, which render and seal cannot verify', async () => {
       const result = await executeCliCommand(['validate', await writeFontLayer({}), '--json'])
 
       expect(result.exitCode).toBe(0)
-      const unverified = 'No checksum set, so render and seal cannot verify the file and the content hash does not cover it. Run `asterdoc fix` to add one.'
-      expect(JSON.parse(result.stdout).warnings).toEqual(expect.arrayContaining([
-        { kind: 'checksum-missing', message: unverified, path: ['layers', 'pdf', 'checksum'] },
-        { kind: 'checksum-missing', message: unverified, path: ['layers', 'pdf', 'font', 'checksum'] },
-      ]))
+      const unverified =
+        'No checksum set, so render and seal cannot verify the file and the content hash does not cover it. Run `asterdoc fix` to add one.'
+      expect(JSON.parse(result.stdout).warnings).toEqual(
+        expect.arrayContaining([
+          { kind: 'checksum-missing', message: unverified, path: ['layers', 'pdf', 'checksum'] },
+          { kind: 'checksum-missing', message: unverified, path: ['layers', 'pdf', 'font', 'checksum'] },
+        ]),
+      )
     })
 
     it('does not warn when the layer file and its font have checksums', async () => {
@@ -336,13 +351,16 @@ describe('CLI Validate Command', () => {
     const write = async (template: string) => {
       const formPath = path.join(tempDir, 'templated.json')
       await fs.writeFile(path.join(tempDir, 'terms.md'), template)
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'templated',
-        fields: { qty: { type: 'number', label: 'Quantity' } },
-        layers: { md: { kind: 'file', mimeType: 'text/markdown', path: 'terms.md' } },
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'templated',
+          fields: { qty: { type: 'number', label: 'Quantity' } },
+          layers: { md: { kind: 'file', mimeType: 'text/markdown', path: 'terms.md' } },
+        }),
+      )
       return formPath
     }
 
@@ -363,44 +381,59 @@ describe('CLI Validate Command', () => {
     const write = async (defaultLayer: string, template: string) => {
       const formPath = path.join(tempDir, 'signed.json')
       await fs.writeFile(path.join(tempDir, 'terms.md'), template)
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'signed',
-        parties: { client: { label: 'Client', partyType: 'person', signature: { required: true } } },
-        layers: {
-          md: {
-            kind: 'file',
-            mimeType: 'text/markdown',
-            path: 'terms.md',
-            signatures: { 'client-sig': { party: { role: 'client' }, type: 'signature', placement: 'flow' } },
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'signed',
+          parties: { client: { label: 'Client', partyType: 'person', signature: { required: true } } },
+          layers: {
+            md: {
+              kind: 'file',
+              mimeType: 'text/markdown',
+              path: 'terms.md',
+              signatures: { 'client-sig': { party: { role: 'client' }, type: 'signature', placement: 'flow' } },
+            },
           },
-        },
-        defaultLayer,
-      }))
+          defaultLayer,
+        }),
+      )
       return formPath
     }
 
     it('fails on an unknown defaultLayer, naming it', async () => {
-      const result = await executeCliCommand(['validate', await write('pdf', '{{signature(parties.client, "client-sig")}}'), '--json'])
+      const result = await executeCliCommand([
+        'validate',
+        await write('pdf', '{{signature(parties.client, "client-sig")}}'),
+        '--json',
+      ])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([{
-        message: 'defaultLayer "pdf" names no layer; declared layers: "md"',
-        path: ['defaultLayer'],
-      }])
+      expect(JSON.parse(result.stdout).errors).toEqual([
+        {
+          message: 'defaultLayer "pdf" names no layer; declared layers: "md"',
+          path: ['defaultLayer'],
+        },
+      ])
     })
 
     it('fails on a flow slot the file template does not place, naming the layer and slot', async () => {
       const result = await executeCliCommand(['validate', await write('md', 'No signature line.'), '--json'])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([{
-        message: 'Layer "md", slot "client-sig": no {{signature(..., "client-sig")}} in the template places this \'flow\' slot',
-        path: ['layers', 'md', 'signatures', 'client-sig'],
-      }])
+      expect(JSON.parse(result.stdout).errors).toEqual([
+        {
+          message:
+            'Layer "md", slot "client-sig": no {{signature(..., "client-sig")}} in the template places this \'flow\' slot',
+          path: ['layers', 'md', 'signatures', 'client-sig'],
+        },
+      ])
     })
 
     it('passes when every slot is placed', async () => {
-      const result = await executeCliCommand(['validate', await write('md', '{{signature(parties.client, "client-sig")}}')])
+      const result = await executeCliCommand([
+        'validate',
+        await write('md', '{{signature(parties.client, "client-sig")}}'),
+      ])
       expect(result.exitCode).toBe(0)
     })
   })
@@ -430,13 +463,23 @@ describe('CLI Validate Command', () => {
     const write = async (field: Record<string, unknown>) => {
       const formPath = path.join(tempDir, 'bound.json')
       await fs.writeFile(path.join(tempDir, 'bound.pdf'), textFieldPdf('amountSource', 48, 12))
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'bound',
-        fields: { amountSource: { label: 'Source', ...field } },
-        layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'bound.pdf', bindings: { amountSource: 'amountSource' } } },
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'bound',
+          fields: { amountSource: { label: 'Source', ...field } },
+          layers: {
+            pdf: {
+              kind: 'file',
+              mimeType: 'application/pdf',
+              path: 'bound.pdf',
+              bindings: { amountSource: 'amountSource' },
+            },
+          },
+        }),
+      )
       return formPath
     }
 
@@ -444,10 +487,14 @@ describe('CLI Validate Command', () => {
       const result = await executeCliCommand(['validate', await write({ type: 'text', maxLength: 200 }), '--json'])
       expect(result.exitCode).toBe(1)
       const parsed = JSON.parse(result.stdout)
-      expect(parsed.errors).toEqual([expect.objectContaining({
-        message: expect.stringMatching(/^Layer "pdf", PDF field "amountSource" \(bound to fields\.amountSource\): .*maxLength 200/),
-        path: ['layers', 'pdf', 'bindings', 'amountSource'],
-      })])
+      expect(parsed.errors).toEqual([
+        expect.objectContaining({
+          message: expect.stringMatching(
+            /^Layer "pdf", PDF field "amountSource" \(bound to fields\.amountSource\): .*maxLength 200/,
+          ),
+          path: ['layers', 'pdf', 'bindings', 'amountSource'],
+        }),
+      ])
     })
 
     it('passes a bound value that fits', async () => {
@@ -460,9 +507,11 @@ describe('CLI Validate Command', () => {
       const formPath = await write({ type: 'text' })
       const json = await executeCliCommand(['validate', formPath, '--json'])
       expect(json.exitCode).toBe(0)
-      expect(JSON.parse(json.stdout).warnings).toContainEqual(expect.objectContaining({
-        message: expect.stringContaining('fields.amountSource has no maxLength or pattern'),
-      }))
+      expect(JSON.parse(json.stdout).warnings).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringContaining('fields.amountSource has no maxLength or pattern'),
+        }),
+      )
       const human = await executeCliCommand(['validate', formPath])
       expect(human.exitCode).toBe(0)
       expect(human.stdout).toContain('fields.amountSource has no maxLength or pattern')
@@ -473,26 +522,41 @@ describe('CLI Validate Command', () => {
     const write = async (instructions: Record<string, unknown>) => {
       const formPath = path.join(tempDir, 'guided.json')
       await fs.writeFile(path.join(tempDir, 'guide.md'), 'Fill it in.')
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'guided',
-        fields: { name: { type: 'text', label: 'Name' } },
-        ...instructions,
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'guided',
+          fields: { name: { type: 'text', label: 'Name' } },
+          ...instructions,
+        }),
+      )
       return formPath
     }
 
     it('fails on a missing instructions file', async () => {
-      const result = await executeCliCommand(['validate', await write({ instructions: { kind: 'file', mimeType: 'text/markdown', path: 'missing.md' } }), '--json'])
+      const result = await executeCliCommand([
+        'validate',
+        await write({ instructions: { kind: 'file', mimeType: 'text/markdown', path: 'missing.md' } }),
+        '--json',
+      ])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([{ message: 'Content file not found: missing.md', path: ['instructions', 'path'] }])
+      expect(JSON.parse(result.stdout).errors).toEqual([
+        { message: 'Content file not found: missing.md', path: ['instructions', 'path'] },
+      ])
     })
 
     it('fails on a missing agentInstructions file', async () => {
-      const result = await executeCliCommand(['validate', await write({ agentInstructions: { kind: 'file', mimeType: 'text/markdown', path: 'missing.md' } }), '--json'])
+      const result = await executeCliCommand([
+        'validate',
+        await write({ agentInstructions: { kind: 'file', mimeType: 'text/markdown', path: 'missing.md' } }),
+        '--json',
+      ])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([{ message: 'Content file not found: missing.md', path: ['agentInstructions', 'path'] }])
+      expect(JSON.parse(result.stdout).errors).toEqual([
+        { message: 'Content file not found: missing.md', path: ['agentInstructions', 'path'] },
+      ])
     })
 
     it('fails on an instructions path that exists but cannot be read, as validateLayers does', async () => {
@@ -500,17 +564,23 @@ describe('CLI Validate Command', () => {
       const formPath = await write({ instructions: { kind: 'file', mimeType: 'text/markdown', path: 'guide-dir' } })
       const result = await executeCliCommand(['validate', formPath, '--json'])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toContainEqual(expect.objectContaining({
-        message: expect.stringMatching(/^instructions could not be read from "guide-dir"/),
-        path: ['instructions'],
-      }))
+      expect(JSON.parse(result.stdout).errors).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringMatching(/^instructions could not be read from "guide-dir"/),
+          path: ['instructions'],
+        }),
+      )
       const human = await executeCliCommand(['validate', formPath])
       expect(human.exitCode).toBe(1)
       expect(human.stdout).toContain('instructions could not be read from "guide-dir"')
     })
 
     it('passes a readable instructions file', async () => {
-      const result = await executeCliCommand(['validate', await write({ instructions: { kind: 'file', mimeType: 'text/markdown', path: 'guide.md' } }), '--json'])
+      const result = await executeCliCommand([
+        'validate',
+        await write({ instructions: { kind: 'file', mimeType: 'text/markdown', path: 'guide.md' } }),
+        '--json',
+      ])
       expect(result.exitCode).toBe(0)
       expect(JSON.parse(result.stdout).errors).toEqual([])
     })
@@ -521,21 +591,28 @@ describe('CLI Validate Command', () => {
     const write = async (bindings: Record<string, string>) => {
       const formPath = path.join(tempDir, 'pet.json')
       await fs.copyFile(path.join(fixturesDir, 'pet-addendum.pdf'), path.join(tempDir, 'pet.pdf'))
-      await fs.writeFile(formPath, JSON.stringify({
-        $schema: ASTERDOC_SCHEMA_URL,
-        kind: 'form',
-        name: 'pet',
-        fields: {
-          petName: { type: 'text', label: 'Pet name', maxLength: 10 },
-          petWeight: { type: 'number', label: 'Weight', min: 0, max: 100 },
-        },
-        layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'pet.pdf', bindings } },
-      }))
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'pet',
+          fields: {
+            petName: { type: 'text', label: 'Pet name', maxLength: 10 },
+            petWeight: { type: 'number', label: 'Weight', min: 0, max: 100 },
+          },
+          layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'pet.pdf', bindings } },
+        }),
+      )
       return formPath
     }
 
     it('passes a correct PDF layer', async () => {
-      const result = await executeCliCommand(['validate', await write({ name: 'petName', weight: 'fields.petWeight' }), '--json'])
+      const result = await executeCliCommand([
+        'validate',
+        await write({ name: 'petName', weight: 'fields.petWeight' }),
+        '--json',
+      ])
       expect(result.exitCode).toBe(0)
       expect(JSON.parse(result.stdout).errors).toEqual([])
     })
@@ -543,29 +620,43 @@ describe('CLI Validate Command', () => {
     it('fails inverted bindings, naming the key', async () => {
       const result = await executeCliCommand(['validate', await write({ petName: 'name' }), '--json'])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([expect.objectContaining({
-        message: expect.stringMatching(/^Layer "pdf", binding "petName": "name" is not a known Asterdoc path.*The key "petName" is a field of this artifact/),
-        path: ['layers', 'pdf', 'bindings', 'petName'],
-      })])
+      expect(JSON.parse(result.stdout).errors).toEqual([
+        expect.objectContaining({
+          message: expect.stringMatching(
+            /^Layer "pdf", binding "petName": "name" is not a known Asterdoc path.*The key "petName" is a field of this artifact/,
+          ),
+          path: ['layers', 'pdf', 'bindings', 'petName'],
+        }),
+      ])
     })
 
     it('fails an unknown value path, naming the key', async () => {
-      const result = await executeCliCommand(['validate', await write({ name: 'petName', weight: 'petHeight' }), '--json'])
+      const result = await executeCliCommand([
+        'validate',
+        await write({ name: 'petName', weight: 'petHeight' }),
+        '--json',
+      ])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([expect.objectContaining({
-        message: expect.stringMatching(/^Layer "pdf", binding "weight": "petHeight" is not a known Asterdoc path/),
-        path: ['layers', 'pdf', 'bindings', 'weight'],
-      })])
+      expect(JSON.parse(result.stdout).errors).toEqual([
+        expect.objectContaining({
+          message: expect.stringMatching(/^Layer "pdf", binding "weight": "petHeight" is not a known Asterdoc path/),
+          path: ['layers', 'pdf', 'bindings', 'weight'],
+        }),
+      ])
     })
 
     it('fails a key that is not an AcroForm field, naming the key', async () => {
       const formPath = await write({ name: 'petName', pet_weight: 'petWeight' })
       const result = await executeCliCommand(['validate', formPath, '--json'])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([expect.objectContaining({
-        message: expect.stringMatching(/^Layer "pdf", binding "pet_weight": "pet_weight" is not an AcroForm field in "pet\.pdf"/),
-        path: ['layers', 'pdf', 'bindings', 'pet_weight'],
-      })])
+      expect(JSON.parse(result.stdout).errors).toEqual([
+        expect.objectContaining({
+          message: expect.stringMatching(
+            /^Layer "pdf", binding "pet_weight": "pet_weight" is not an AcroForm field in "pet\.pdf"/,
+          ),
+          path: ['layers', 'pdf', 'bindings', 'pet_weight'],
+        }),
+      ])
       const human = await executeCliCommand(['validate', formPath])
       expect(human.exitCode).toBe(1)
       expect(human.stdout).toContain('"pet_weight" is not an AcroForm field')

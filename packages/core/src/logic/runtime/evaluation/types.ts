@@ -92,11 +92,7 @@ export interface PartyContextEntry {
  * Decides whether one list row takes part in aggregation, evaluating the row's
  * `visible` conditions against the context that is evaluating the aggregate.
  */
-export type ContextRowVisibility = (
-  listPath: string,
-  indices: readonly number[],
-  context: EvaluationContext,
-) => boolean
+export type ContextRowVisibility = (listPath: string, indices: readonly number[], context: EvaluationContext) => boolean
 
 /**
  * Where a context carries the signing state the party predicates read
@@ -178,10 +174,10 @@ export interface ExpressionResult<T = unknown> {
   value?: T
   /** Error message if evaluation failed */
   error?: string
-	/** Stable expression-engine failure category. */
-	code?: EvalErrorCode
-	/** Source location when the failure is attributable to expression text. */
-	span?: Span
+  /** Stable expression-engine failure category. */
+  code?: EvalErrorCode
+  /** Source location when the failure is attributable to expression text. */
+  span?: Span
 }
 
 /**

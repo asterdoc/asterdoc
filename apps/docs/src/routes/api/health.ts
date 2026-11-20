@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from '@tanstack/react-router'
 
 /**
  * Unauthenticated health endpoint for the Cress monitor.
@@ -19,25 +19,25 @@ import { createFileRoute } from "@tanstack/react-router";
  * would sit in the same namespace as a page someone could later write.
  */
 type HealthReport = {
-	status: "ok" | "degraded" | "down";
-	timestamp: string;
-};
+  status: 'ok' | 'degraded' | 'down'
+  timestamp: string
+}
 
-export const Route = createFileRoute("/api/health")({
-	server: {
-		handlers: {
-			GET: () => {
-				const body: HealthReport = {
-					status: "ok",
-					timestamp: new Date().toISOString(),
-				};
-				return new Response(JSON.stringify(body), {
-					headers: {
-						"content-type": "application/json; charset=utf-8",
-						"cache-control": "no-store",
-					},
-				});
-			},
-		},
-	},
-});
+export const Route = createFileRoute('/api/health')({
+  server: {
+    handlers: {
+      GET: () => {
+        const body: HealthReport = {
+          status: 'ok',
+          timestamp: new Date().toISOString(),
+        }
+        return new Response(JSON.stringify(body), {
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'no-store',
+          },
+        })
+      },
+    },
+  },
+})

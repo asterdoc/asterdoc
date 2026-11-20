@@ -16,7 +16,13 @@ import { readTextInput, resolveArtifactTarget } from '../utils/io.js'
 import { parseDataInput, toFormPayload } from '../utils/data-input.js'
 import { loadValidatedArtifact } from '../utils/artifact-file.js'
 import { createLayerRenderer } from '@asterdoc/render'
-import { formatPayloadErrors, formatRenderProblems, validateDraftPayload, validateFormPayload, type FilledPayload } from '../utils/validate-data.js'
+import {
+  formatPayloadErrors,
+  formatRenderProblems,
+  validateDraftPayload,
+  validateFormPayload,
+  type FilledPayload,
+} from '../utils/validate-data.js'
 import { loadFormFile } from '../utils/load-form.js'
 import { readBack, readBackLines, readBackPasses, type ReadBack } from '../utils/read-back.js'
 
@@ -47,8 +53,14 @@ export function createRenderCommand(): Command {
     .option('--format <style>', 'Summary format: pretty|json', 'pretty')
     .option('--layer <key>', 'Layer key to use (defaults to defaultLayer, else the first declared layer)')
     .option('--dry-run', 'Validate and resolve layer without rendering')
-    .option('--draft', 'Render data that is not complete: a required field with no value prints empty, and the command lists each one')
-    .option('--check', 'After a PDF render with --data and --out: read the PDF back and compare each value with the data')
+    .option(
+      '--draft',
+      'Render data that is not complete: a required field with no value prints empty, and the command lists each one',
+    )
+    .option(
+      '--check',
+      'After a PDF render with --data and --out: read the PDF back and compare each value with the data',
+    )
     .action(async (artifactTarget: string, options: RenderOptions) => {
       try {
         const format = normalizeFormatOption(options.format ?? 'pretty')
@@ -68,7 +80,10 @@ export function createRenderCommand(): Command {
         const layerKey = resolveLayerKey(layers, undefined, defaultLayer, { layer: options.layer })
         const layer = layers[layerKey]!
 
-        if (options.check && !(isForm(artifact) && options.data && options.out && layer.mimeType.toLowerCase() === 'application/pdf')) {
+        if (
+          options.check &&
+          !(isForm(artifact) && options.data && options.out && layer.mimeType.toLowerCase() === 'application/pdf')
+        ) {
           throw new Error(CHECK_NEEDS)
         }
 
@@ -127,7 +142,8 @@ export function createRenderCommand(): Command {
 
           // Log data source if not writing to file (when outputting to stdout)
           if (options.data && parsedData && !options.out && format === 'pretty') {
-            const sourceDesc = parsedData.source === 'stdin' ? 'stdin' : parsedData.source === 'inline' ? 'inline JSON' : options.data
+            const sourceDesc =
+              parsedData.source === 'stdin' ? 'stdin' : parsedData.source === 'inline' ? 'inline JSON' : options.data
             console.error(kleur.gray(`Data from: ${sourceDesc}`))
           }
         } else if (options.data && !isForm(artifact)) {
@@ -154,15 +170,21 @@ export function createRenderCommand(): Command {
             console.log(`  Layer: ${layerKey}`)
             console.log(`  Type: ${layer.mimeType}`)
           } else {
-            console.log(JSON.stringify({
-              success: true,
-              output: options.out,
-              artifact: artifact.name,
-              layer: layerKey,
-              mimeType: layer.mimeType,
-              ...(options.draft && { draft: { open: draftOpen } }),
-              ...(checked && { check: { passed: readBackPasses(checked), ...checked } }),
-            }, null, 2))
+            console.log(
+              JSON.stringify(
+                {
+                  success: true,
+                  output: options.out,
+                  artifact: artifact.name,
+                  layer: layerKey,
+                  mimeType: layer.mimeType,
+                  ...(options.draft && { draft: { open: draftOpen } }),
+                  ...(checked && { check: { passed: readBackPasses(checked), ...checked } }),
+                },
+                null,
+                2,
+              ),
+            )
           }
           if (checked && format === 'pretty') for (const line of readBackLines(options.out, checked)) console.log(line)
         } else {
@@ -174,7 +196,11 @@ export function createRenderCommand(): Command {
           }
         }
         if (draftOpen.length > 0 && !(options.out && format === 'json')) {
-          console.error(kleur.yellow(`Draft: the data is not complete. ${draftOpen.length === 1 ? 'This is' : 'These are'} still open:`))
+          console.error(
+            kleur.yellow(
+              `Draft: the data is not complete. ${draftOpen.length === 1 ? 'This is' : 'These are'} still open:`,
+            ),
+          )
           for (const line of draftOpen) console.error(`  - ${line}`)
         }
         if (checked && !readBackPasses(checked)) process.exitCode = 1

@@ -37,7 +37,7 @@
  * by name. The template would clip it rather than reflow the page.
  */
 
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup } from 'react-dom/server'
 
 import {
   assertFurnitureBandFits,
@@ -47,34 +47,28 @@ import {
   type FurnitureBandSlot,
   type PageFurniture,
   type StampMeasure,
-} from "@asterdoc/react";
-import type { PdfPageGeometry } from "../adapter";
-import { PAGE_COUNTER_CLASSES } from "./counters";
+} from '@asterdoc/react'
+import type { PdfPageGeometry } from '../adapter'
+import { PAGE_COUNTER_CLASSES } from './counters'
 
 /** The class Chromium's print templates fill with each counter a component marked. */
-export const CHROMIUM_COUNTER_CLASS = PAGE_COUNTER_CLASSES;
+export const CHROMIUM_COUNTER_CLASS = PAGE_COUNTER_CLASSES
 
 /**
  * Every class Chromium's print templates fill with text of their own.
  *
  * A band keeps none of them, save the counter hooks a marked slot is given.
  */
-export const CHROMIUM_TEMPLATE_CLASSES: readonly string[] = [
-  "date",
-  "title",
-  "url",
-  "pageNumber",
-  "totalPages",
-];
+export const CHROMIUM_TEMPLATE_CLASSES: readonly string[] = ['date', 'title', 'url', 'pageNumber', 'totalPages']
 
 /** Every declared slot, as the markup the printed page carries. */
 export interface FurnitureMarkup {
   /** The top band's content. */
-  header?: string;
+  header?: string
   /** The bottom band's content. */
-  footer?: string;
+  footer?: string
   /** The whole-sheet layer's content. */
-  stamp?: string;
+  stamp?: string
 }
 
 /**
@@ -85,27 +79,27 @@ export interface FurnitureMarkup {
  * counter, so every page would print the same number.
  */
 export function furnitureMarkup(furniture: PageFurniture | undefined): FurnitureMarkup {
-  if (furniture === undefined) return {};
-  const markup: FurnitureMarkup = {};
-  if (furniture.header !== undefined) markup.header = renderToStaticMarkup(furniture.header);
-  if (furniture.footer !== undefined) markup.footer = renderToStaticMarkup(furniture.footer);
+  if (furniture === undefined) return {}
+  const markup: FurnitureMarkup = {}
+  if (furniture.header !== undefined) markup.header = renderToStaticMarkup(furniture.header)
+  if (furniture.footer !== undefined) markup.footer = renderToStaticMarkup(furniture.footer)
   if (furniture.stamp !== undefined) {
-    markup.stamp = renderToStaticMarkup(furniture.stamp);
+    markup.stamp = renderToStaticMarkup(furniture.stamp)
     if (markup.stamp.includes(`${PAGE_COUNTER_ATTRIBUTE}=`)) {
       throw new UnsupportedFurnitureContentError(
-        "chromium",
-        "stamp",
-        "a page counter",
-        "The stamp is printed inside the document, where Chromium fills no counter, so " +
-          "every page would carry the same number. Put the page number in the header or the footer."
-      );
+        'chromium',
+        'stamp',
+        'a page counter',
+        'The stamp is printed inside the document, where Chromium fills no counter, so ' +
+          'every page would carry the same number. Put the page number in the header or the footer.',
+      )
     }
   }
-  return markup;
+  return markup
 }
 
 /** The attribute the stamp's layer is marked with in the printed document. */
-export const STAMP_LAYER_ATTRIBUTE = "data-page-stamp";
+export const STAMP_LAYER_ATTRIBUTE = 'data-page-stamp'
 
 /**
  * The stamp's layer, as markup inside the printed document.
@@ -118,18 +112,18 @@ export const STAMP_LAYER_ATTRIBUTE = "data-page-stamp";
  */
 export function stampLayer(markup: string, geometry: PdfPageGeometry): string {
   const style = [
-    "position: fixed",
+    'position: fixed',
     `top: ${-geometry.marginPx}px`,
     `left: ${-geometry.marginPx}px`,
     `width: ${geometry.widthPx}px`,
     `height: ${geometry.heightPx}px`,
-    "display: flex",
-    "align-items: center",
-    "justify-content: center",
-    "z-index: -1",
-    "pointer-events: none",
-  ].join("; ");
-  return `<div ${STAMP_LAYER_ATTRIBUTE}="true" style="${style}">${markup}</div>`;
+    'display: flex',
+    'align-items: center',
+    'justify-content: center',
+    'z-index: -1',
+    'pointer-events: none',
+  ].join('; ')
+  return `<div ${STAMP_LAYER_ATTRIBUTE}="true" style="${style}">${markup}</div>`
 }
 
 /**
@@ -145,55 +139,55 @@ export function stampLayer(markup: string, geometry: PdfPageGeometry): string {
  * browser.
  */
 export function measureStampInPage(attribute: string): StampMeasure {
-  const layer = document.querySelector(`[${attribute}]`);
+  const layer = document.querySelector(`[${attribute}]`)
   if (!(layer instanceof HTMLElement)) {
-    throw new Error("The printed document carries no stamp layer to measure.");
+    throw new Error('The printed document carries no stamp layer to measure.')
   }
-  const probe = layer.cloneNode(true) as HTMLElement;
-  probe.removeAttribute(attribute);
-  probe.style.position = "absolute";
-  probe.style.top = "0";
-  probe.style.left = "0";
-  probe.style.height = "auto";
-  probe.style.visibility = "hidden";
-  document.body.append(probe);
-  const heightPx = probe.getBoundingClientRect().height;
+  const probe = layer.cloneNode(true) as HTMLElement
+  probe.removeAttribute(attribute)
+  probe.style.position = 'absolute'
+  probe.style.top = '0'
+  probe.style.left = '0'
+  probe.style.height = 'auto'
+  probe.style.visibility = 'hidden'
+  document.body.append(probe)
+  const heightPx = probe.getBoundingClientRect().height
   // On every element rather than inherited from the layer, because a stamp
   // that holds its line together sets that on its own text, and its class
   // would win over anything the layer passes down.
-  for (const element of [probe, ...probe.querySelectorAll<HTMLElement>("*")]) {
-    element.style.setProperty("text-wrap-mode", "wrap", "important");
-    element.style.setProperty("overflow-wrap", "anywhere", "important");
+  for (const element of [probe, ...probe.querySelectorAll<HTMLElement>('*')]) {
+    element.style.setProperty('text-wrap-mode', 'wrap', 'important')
+    element.style.setProperty('overflow-wrap', 'anywhere', 'important')
   }
-  const brokenHeightPx = probe.getBoundingClientRect().height;
-  probe.remove();
-  return { heightPx, brokenHeightPx };
+  const brokenHeightPx = probe.getBoundingClientRect().height
+  probe.remove()
+  return { heightPx, brokenHeightPx }
 }
 
 /** One band to prepare in the page, by slot. */
 export interface BandInput {
   /** The margin it is drawn in. */
-  slot: FurnitureBandSlot;
+  slot: FurnitureBandSlot
   /** Its content, as markup. */
-  html: string;
+  html: string
 }
 
 /** One band as the page laid it out: hooked, its images inlined, and measured. */
 export interface PreparedBand {
   /** The margin it is drawn in. */
-  slot: FurnitureBandSlot;
+  slot: FurnitureBandSlot
   /** Its content, with counter hooks and `data:` images, ready for a template. */
-  html: string;
+  html: string
   /** The height it laid out to at the page's width, in CSS pixels. */
-  heightPx: number;
+  heightPx: number
 }
 
 /** What preparing the bands turned up. */
 export interface PreparedBands {
   /** The bands, in the order they were given. */
-  bands: PreparedBand[];
+  bands: PreparedBand[]
   /** Image `src` values in a band the render supplied no bytes for. */
-  missingImages: string[];
+  missingImages: string[]
   /**
    * The printed document's root font size, in CSS pixels.
    *
@@ -201,21 +195,21 @@ export interface PreparedBands {
    * so a band sized in `rem` would print a fraction of the size the preview
    * draws it at. The template is given the document's own.
    */
-  rootFontSizePx: number;
+  rootFontSizePx: number
 }
 
 /** What the in-page pass needs, since it shares no scope. */
 export interface PrepareBandsSettings {
   /** The paper's width, which is the width a band is laid out at. */
-  widthPx: number;
+  widthPx: number
   /** The document's margin, which a band is indented by. */
-  marginPx: number;
+  marginPx: number
   /** The attribute a counter slot is marked with. */
-  counterAttribute: string;
+  counterAttribute: string
   /** The class each counter is hooked to. */
-  counterClasses: Record<string, string>;
+  counterClasses: Record<string, string>
   /** The classes a template fills, taken off every element before the hooks go on. */
-  templateClasses: readonly string[];
+  templateClasses: readonly string[]
 }
 
 /**
@@ -231,64 +225,64 @@ export interface PrepareBandsSettings {
 export async function prepareBandsInPage(
   bands: BandInput[],
   images: Record<string, string>,
-  settings: PrepareBandsSettings
+  settings: PrepareBandsSettings,
 ): Promise<PreparedBands> {
-  const missingImages: string[] = [];
+  const missingImages: string[] = []
   const hosts = bands.map((band) => {
-    const host = document.createElement("div");
-    host.className = "asterdoc-document";
+    const host = document.createElement('div')
+    host.className = 'asterdoc-document'
     host.style.cssText = [
-      "position: absolute",
-      "left: 0",
-      "top: 0",
-      "visibility: hidden",
-      "box-sizing: border-box",
+      'position: absolute',
+      'left: 0',
+      'top: 0',
+      'visibility: hidden',
+      'box-sizing: border-box',
       `width: ${settings.widthPx}px`,
       `padding-left: ${settings.marginPx}px`,
       `padding-right: ${settings.marginPx}px`,
-    ].join("; ");
-    host.innerHTML = band.html;
+    ].join('; ')
+    host.innerHTML = band.html
     // Off before the measure, so the band measured is the band printed.
-    for (const element of [...host.querySelectorAll("[class]")]) {
-      element.classList.remove(...settings.templateClasses);
-      if (element.classList.length === 0) element.removeAttribute("class");
+    for (const element of [...host.querySelectorAll('[class]')]) {
+      element.classList.remove(...settings.templateClasses)
+      if (element.classList.length === 0) element.removeAttribute('class')
     }
-    document.body.append(host);
-    for (const image of [...host.querySelectorAll("img")]) {
-      const src = image.getAttribute("src") ?? "";
-      const supplied = images[src];
-      if (supplied !== undefined) image.setAttribute("src", supplied);
-      else if (!src.startsWith("data:") && !missingImages.includes(src)) missingImages.push(src);
+    document.body.append(host)
+    for (const image of [...host.querySelectorAll('img')]) {
+      const src = image.getAttribute('src') ?? ''
+      const supplied = images[src]
+      if (supplied !== undefined) image.setAttribute('src', supplied)
+      else if (!src.startsWith('data:') && !missingImages.includes(src)) missingImages.push(src)
     }
-    return { slot: band.slot, host };
-  });
+    return { slot: band.slot, host }
+  })
 
-  await document.fonts.ready;
+  await document.fonts.ready
   await Promise.all(
     hosts.flatMap(({ host }) =>
-      [...host.querySelectorAll("img")].map(async (image) => {
-        if (image.complete) return;
+      [...host.querySelectorAll('img')].map(async (image) => {
+        if (image.complete) return
         await new Promise((resolve) => {
-          image.addEventListener("load", resolve, { once: true });
-          image.addEventListener("error", resolve, { once: true });
-        });
-      })
-    )
-  );
+          image.addEventListener('load', resolve, { once: true })
+          image.addEventListener('error', resolve, { once: true })
+        })
+      }),
+    ),
+  )
 
   const prepared = hosts.map(({ slot, host }) => {
-    const heightPx = host.getBoundingClientRect().height;
+    const heightPx = host.getBoundingClientRect().height
     for (const slotElement of [...host.querySelectorAll(`[${settings.counterAttribute}]`)]) {
-      const hook = settings.counterClasses[slotElement.getAttribute(settings.counterAttribute) ?? ""];
-      if (hook !== undefined) slotElement.classList.add(hook);
+      const hook = settings.counterClasses[slotElement.getAttribute(settings.counterAttribute) ?? '']
+      if (hook !== undefined) slotElement.classList.add(hook)
     }
-    const html = host.innerHTML;
-    host.remove();
-    return { slot, html, heightPx };
-  });
+    const html = host.innerHTML
+    host.remove()
+    return { slot, html, heightPx }
+  })
 
-  const rootFontSizePx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-  return { bands: prepared, missingImages, rootFontSizePx };
+  const rootFontSizePx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+  return { bands: prepared, missingImages, rootFontSizePx }
 }
 
 /**
@@ -298,22 +292,22 @@ export async function prepareBandsInPage(
  */
 export function assertBandsFit(bands: readonly PreparedBand[], geometry: PdfPageGeometry): void {
   for (const band of bands) {
-    assertFurnitureBandFits(band.slot, Math.ceil(band.heightPx), geometry.marginPx);
+    assertFurnitureBandFits(band.slot, Math.ceil(band.heightPx), geometry.marginPx)
   }
 }
 
 /** What a band's template is written against. */
 export interface BandTemplateOptions {
   /** The page's stylesheet, without its page box, with every face inlined. */
-  css: string;
+  css: string
   /** The page both outputs are measured against. */
-  geometry: PdfPageGeometry;
+  geometry: PdfPageGeometry
   /** The document's language. */
-  lang: string;
+  lang: string
   /** Which way the document's lines run. */
-  dir: string;
+  dir: string
   /** The printed document's root font size, which `rem` in a band resolves against. */
-  rootFontSizePx: number;
+  rootFontSizePx: number
 }
 
 /**
@@ -323,7 +317,7 @@ export interface BandTemplateOptions {
  * so a document with a header and no footer is sent an empty footer rather
  * than none.
  */
-export const EMPTY_TEMPLATE = "<span></span>";
+export const EMPTY_TEMPLATE = '<span></span>'
 
 /**
  * One band as a print template: the page's stylesheet, and the band placed at
@@ -334,31 +328,27 @@ export const EMPTY_TEMPLATE = "<span></span>";
  * in economy mode by default and would drop a band's background and lighten its
  * text.
  */
-export function bandTemplate(
-  slot: FurnitureBandSlot,
-  html: string | undefined,
-  options: BandTemplateOptions
-): string {
-  if (html === undefined) return EMPTY_TEMPLATE;
-  const { geometry } = options;
-  const edge = slot === "header" ? "top" : "bottom";
+export function bandTemplate(slot: FurnitureBandSlot, html: string | undefined, options: BandTemplateOptions): string {
+  if (html === undefined) return EMPTY_TEMPLATE
+  const { geometry } = options
+  const edge = slot === 'header' ? 'top' : 'bottom'
   const style = [
-    "position: absolute",
+    'position: absolute',
     `${edge}: ${FURNITURE_EDGE_INSET_PX}px`,
-    "left: 0",
-    "right: 0",
-    "box-sizing: border-box",
+    'left: 0',
+    'right: 0',
+    'box-sizing: border-box',
     `padding-left: ${geometry.marginPx}px`,
     `padding-right: ${geometry.marginPx}px`,
-  ].join("; ");
+  ].join('; ')
   return [
-    "<style>",
+    '<style>',
     options.css,
     `html { font-size: ${options.rootFontSizePx}px; }`,
-    "html, body { margin: 0; padding: 0; background: transparent; " +
-      "-webkit-print-color-adjust: exact; print-color-adjust: exact; }",
-    "</style>",
+    'html, body { margin: 0; padding: 0; background: transparent; ' +
+      '-webkit-print-color-adjust: exact; print-color-adjust: exact; }',
+    '</style>',
     `<div class="asterdoc-document" lang="${options.lang}" dir="${options.dir}" ` +
       `data-page-${slot}="true" style="${style}">${html}</div>`,
-  ].join("\n");
+  ].join('\n')
 }

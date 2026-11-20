@@ -12,7 +12,13 @@
  */
 
 import { z } from 'zod'
-import { REGISTRY_VERSION_PATTERN, SCHEMA_BASE, compareArtifactVersions, type RegistryIndex, type RegistryItemSummary } from '@asterdoc/schemas'
+import {
+  REGISTRY_VERSION_PATTERN,
+  SCHEMA_BASE,
+  compareArtifactVersions,
+  type RegistryIndex,
+  type RegistryItemSummary,
+} from '@asterdoc/schemas'
 import type { Artifact } from '@asterdoc/core'
 import type { LocalFileSystem } from './local-fs.js'
 import { fileReferencesOf, loadValidatedArtifact } from './artifact-file.js'
@@ -70,7 +76,11 @@ export async function readRegistryConfig(storage: LocalFileSystem, configPath: s
   return result.data
 }
 
-export async function writeRegistryConfig(storage: LocalFileSystem, configPath: string, config: RegistryConfig): Promise<void> {
+export async function writeRegistryConfig(
+  storage: LocalFileSystem,
+  configPath: string,
+  config: RegistryConfig,
+): Promise<void> {
   await storage.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`)
 }
 
@@ -110,7 +120,11 @@ export function describeSourceRelease(release: Pick<SourceRelease, 'name' | 'ver
  * refused: two versions that differ only in build metadata have the same
  * precedence, so a manifest could not say which is the later one.
  */
-export async function loadSourceRelease(storage: LocalFileSystem, configDir: string, source: string): Promise<SourceRelease> {
+export async function loadSourceRelease(
+  storage: LocalFileSystem,
+  configDir: string,
+  source: string,
+): Promise<SourceRelease> {
   const sourcePath = storage.joinPath(configDir, source)
   if (leavesFolder(storage.relative(configDir, sourcePath))) {
     throw new Error(`the source file must be in the folder of ${REGISTRY_CONFIG_FILE} or below it`)
@@ -134,14 +148,15 @@ export async function loadSourceRelease(storage: LocalFileSystem, configDir: str
     name: record.name,
     kind: upgraded.kind,
     version: record.version,
-    edition: record.edition === undefined
-      ? null
-      : {
-          key: record.edition.key,
-          label: record.edition.label,
-          ...(record.edition.date !== undefined && { date: record.edition.date }),
-          ...(record.edition.effectiveFrom !== undefined && { effectiveFrom: record.edition.effectiveFrom }),
-        },
+    edition:
+      record.edition === undefined
+        ? null
+        : {
+            key: record.edition.key,
+            label: record.edition.label,
+            ...(record.edition.date !== undefined && { date: record.edition.date }),
+            ...(record.edition.effectiveFrom !== undefined && { effectiveFrom: record.edition.effectiveFrom }),
+          },
   }
 }
 
@@ -204,7 +219,12 @@ interface ChoiceError {
  * The default `latestVersion`: the override when the publisher states one,
  * else the highest version that is not a pre-release.
  */
-function chooseLatestVersion(versions: string[], override: string | undefined, owner: string, fix: string): { version: string } | ChoiceError {
+function chooseLatestVersion(
+  versions: string[],
+  override: string | undefined,
+  owner: string,
+  fix: string,
+): { version: string } | ChoiceError {
   if (override !== undefined) {
     return versions.includes(override)
       ? { version: override }
@@ -226,7 +246,12 @@ function chooseLatestVersion(versions: string[], override: string | undefined, o
  * the only edition when there is one; else the edition that started last and
  * not after today. It is an error when the dates cannot decide.
  */
-function chooseCurrentEdition(name: string, editions: SourceEdition[], override: string | undefined, now: Date): { key: string } | ChoiceError {
+function chooseCurrentEdition(
+  name: string,
+  editions: SourceEdition[],
+  override: string | undefined,
+  now: Date,
+): { key: string } | ChoiceError {
   const keys = editions.map((edition) => edition.key)
   const fix = `defaults["${name}"].currentEdition`
   if (override !== undefined) {
@@ -253,7 +278,10 @@ function chooseCurrentEdition(name: string, editions: SourceEdition[], override:
     .sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0))
   const [latest, next] = started
   if (latest === undefined) {
-    return { undecided: true, error: `${name}: cannot choose the current edition, because every edition starts after today (${day}). ${state}` }
+    return {
+      undecided: true,
+      error: `${name}: cannot choose the current edition, because every edition starts after today (${day}). ${state}`,
+    }
   }
   if (next !== undefined && sameOrContains(latest.start, next.start)) {
     return {
@@ -303,7 +331,9 @@ export function planRegistryItems(
 
     const kinds = [...new Set(group.map((release) => release.kind))]
     if (kinds.length > 1) {
-      itemErrors.push(`${name}: its source files have different kinds (${group.map((release) => `${release.source}: ${release.kind}`).join(', ')}); every release of an artifact has one kind`)
+      itemErrors.push(
+        `${name}: its source files have different kinds (${group.map((release) => `${release.source}: ${release.kind}`).join(', ')}); every release of an artifact has one kind`,
+      )
     }
 
     const seen = new Map<string, SourceRelease>()
@@ -311,7 +341,9 @@ export function planRegistryItems(
       const key = `${release.edition?.key ?? ''}@${release.version}`
       const first = seen.get(key)
       if (first) {
-        itemErrors.push(`${describeSourceRelease(release)}: ${first.source} and ${release.source} are the same release; change the version of one, or remove one`)
+        itemErrors.push(
+          `${describeSourceRelease(release)}: ${first.source} and ${release.source} are the same release; change the version of one, or remove one`,
+        )
       } else {
         seen.set(key, release)
       }
@@ -321,19 +353,29 @@ export function planRegistryItems(
     let currentEdition: string | undefined
     if (withEdition.length === 0) {
       for (const key of ['currentEdition', 'editions'] as const) {
-        if (stated[key] !== undefined) itemErrors.push(`defaults["${name}"].${key}: ${name} has no editions; state latestVersion only`)
+        if (stated[key] !== undefined)
+          itemErrors.push(`defaults["${name}"].${key}: ${name} has no editions; state latestVersion only`)
       }
-      const chosen = chooseLatestVersion(group.map((release) => release.version), stated.latestVersion, name, `defaults["${name}"].latestVersion`)
+      const chosen = chooseLatestVersion(
+        group.map((release) => release.version),
+        stated.latestVersion,
+        name,
+        `defaults["${name}"].latestVersion`,
+      )
       if ('error' in chosen) (chosen.undecided ? itemUndecided : itemErrors).push(chosen.error)
       else groups.push({ edition: null, latestVersion: chosen.version, releases: group })
     } else {
       if (stated.latestVersion !== undefined) {
-        itemErrors.push(`defaults["${name}"].latestVersion: ${name} has editions; state the version inside the edition, as defaults["${name}"].editions["<edition>"].latestVersion`)
+        itemErrors.push(
+          `defaults["${name}"].latestVersion: ${name} has editions; state the version inside the edition, as defaults["${name}"].editions["<edition>"].latestVersion`,
+        )
       }
       const editionKeys = [...new Set(withEdition.map((release) => (release.edition as SourceEdition).key))].sort()
       for (const key of Object.keys(stated.editions ?? {})) {
         if (!editionKeys.includes(key)) {
-          itemErrors.push(`defaults["${name}"].editions["${key}"]: no source file of ${name} has edition "${key}" (${editionKeys.join(', ')})`)
+          itemErrors.push(
+            `defaults["${name}"].editions["${key}"]: no source file of ${name} has edition "${key}" (${editionKeys.join(', ')})`,
+          )
         }
       }
       for (const key of editionKeys) {
@@ -345,7 +387,7 @@ export function planRegistryItems(
           `defaults["${name}"].editions["${key}"].latestVersion`,
         )
         if ('error' in chosen) {
-          (chosen.undecided ? itemUndecided : itemErrors).push(chosen.error)
+          ;(chosen.undecided ? itemUndecided : itemErrors).push(chosen.error)
           continue
         }
         // The edition's facts are the ones its latest version states.
@@ -353,7 +395,12 @@ export function planRegistryItems(
         groups.push({ edition: latest.edition, latestVersion: chosen.version, releases: editionReleases })
       }
       if (groups.length === editionKeys.length) {
-        const chosen = chooseCurrentEdition(name, groups.map((entry) => entry.edition as SourceEdition), stated.currentEdition, now)
+        const chosen = chooseCurrentEdition(
+          name,
+          groups.map((entry) => entry.edition as SourceEdition),
+          stated.currentEdition,
+          now,
+        )
         if ('error' in chosen) (chosen.undecided ? itemUndecided : itemErrors).push(chosen.error)
         else currentEdition = chosen.key
       }
@@ -366,7 +413,9 @@ export function planRegistryItems(
     }
 
     const defaultGroup = groups.find((entry) => (entry.edition?.key ?? undefined) === currentEdition) as PlannedGroup
-    const defaultRelease = defaultGroup.releases.find((release) => release.version === defaultGroup.latestVersion) as SourceRelease
+    const defaultRelease = defaultGroup.releases.find(
+      (release) => release.version === defaultGroup.latestVersion,
+    ) as SourceRelease
     items.push({
       name,
       kind: defaultRelease.kind,
@@ -381,9 +430,10 @@ export function planRegistryItems(
 
 /** The release path a manifest lists: `<name>/<edition>/<version>/<name>.json`, without the edition when there is none. */
 export function releasePath(release: Pick<SourceRelease, 'name' | 'version' | 'edition'>): string {
-  const folder = release.edition === null
-    ? `${release.name}/${release.version}`
-    : `${release.name}/${release.edition.key}/${release.version}`
+  const folder =
+    release.edition === null
+      ? `${release.name}/${release.version}`
+      : `${release.name}/${release.edition.key}/${release.version}`
   return `${folder}/${release.name}.json`
 }
 
@@ -417,7 +467,11 @@ function setPropertyAtPath(target: Record<string, unknown>, propertyPath: string
  * Build one release: the artifact as JSON with the checksum of each file it
  * references, and those files beside it in the release folder.
  */
-async function buildRelease(storage: LocalFileSystem, outputDir: string, release: SourceRelease): Promise<{ files: BuildFile[]; path: string; sha256: string }> {
+async function buildRelease(
+  storage: LocalFileSystem,
+  outputDir: string,
+  release: SourceRelease,
+): Promise<{ files: BuildFile[]; path: string; sha256: string }> {
   const path = releasePath(release)
   const folder = path.slice(0, path.lastIndexOf('/'))
   const releaseDir = storage.joinPath(outputDir, folder)
@@ -494,12 +548,18 @@ export async function buildRegistry(
     }
 
     const versionsOf = (group: PlannedGroup) =>
-      Object.fromEntries(group.releases.flatMap((release) => {
-        const entry = built.get(release)
-        return entry === undefined ? [] : [[release.version, entry]]
-      }))
+      Object.fromEntries(
+        group.releases.flatMap((release) => {
+          const entry = built.get(release)
+          return entry === undefined ? [] : [[release.version, entry]]
+        }),
+      )
 
-    const facts = item.defaultRelease.artifact as unknown as { title?: string; description?: string; layers?: Record<string, unknown> }
+    const facts = item.defaultRelease.artifact as unknown as {
+      title?: string
+      description?: string
+      layers?: Record<string, unknown>
+    }
     const tags = config.tags?.[item.name]
     const common = {
       name: item.name,
@@ -519,10 +579,12 @@ export async function buildRegistry(
       items.push({
         ...common,
         currentEdition: item.currentEdition,
-        editions: Object.fromEntries(item.groups.map((group) => {
-          const { key, ...editionFacts } = group.edition as SourceEdition
-          return [key, { ...editionFacts, latestVersion: group.latestVersion, versions: versionsOf(group) }]
-        })),
+        editions: Object.fromEntries(
+          item.groups.map((group) => {
+            const { key, ...editionFacts } = group.edition as SourceEdition
+            return [key, { ...editionFacts, latestVersion: group.latestVersion, versions: versionsOf(group) }]
+          }),
+        ),
         ...extra,
       })
     }

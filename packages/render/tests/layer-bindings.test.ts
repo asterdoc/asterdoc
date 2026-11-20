@@ -58,11 +58,15 @@ describe('parseBinding', () => {
   it('reads one path, with or without the fields. prefix', () => {
     expect(parseBinding('name').parts).toEqual([{ source: 'name', path: 'name' }])
     expect(parseBinding(' fields.name ').parts).toEqual([{ source: 'fields.name', path: 'name' }])
-    expect(parseBinding('parties.buyer.name').parts).toEqual([{ source: 'parties.buyer.name', path: 'parties.buyer.name' }])
+    expect(parseBinding('parties.buyer.name').parts).toEqual([
+      { source: 'parties.buyer.name', path: 'parties.buyer.name' },
+    ])
   })
 
   it('trims a qualifier and the path before it', () => {
-    expect(parseBinding('fields.status : married').parts).toEqual([{ source: 'fields.status', path: 'status', qualifier: 'married' }])
+    expect(parseBinding('fields.status : married').parts).toEqual([
+      { source: 'fields.status', path: 'status', qualifier: 'married' },
+    ])
     expect(parseBinding('ssn:2').parts).toEqual([{ source: 'ssn', path: 'ssn', qualifier: '2' }])
   })
 
@@ -70,7 +74,9 @@ describe('parseBinding', () => {
     expect(() => parseBinding('fields.city, state ,zip')).toThrow(
       'Binding "fields.city, state ,zip" joins several paths with a comma, which a binding does not do; print several values in one field with a template, such as {"template":"{{fields.city}}, {{fields.state}}, {{fields.zip}}"}.',
     )
-    expect(() => parseBinding({ path: 'lines.0.name, total' })).toThrow('{"template":"{{fields.lines[0].name}}, {{fields.total}}"}')
+    expect(() => parseBinding({ path: 'lines.0.name, total' })).toThrow(
+      '{"template":"{{fields.lines[0].name}}, {{fields.total}}"}',
+    )
     expect(() => parseBinding('city,,zip')).toThrow('{"template":"{{fields.city}}, {{fields.state}}"}')
     expect(() => parseBinding('ssn:1, ssn:2')).toThrow(PdfBindingSyntaxError)
   })
@@ -84,7 +90,10 @@ describe('parseBinding', () => {
 
 describe('parseBinding on a template', () => {
   it('reads the template, its format, and each path its placeholders read', () => {
-    const parsed = parseBinding({ template: '{{fields.city}}, {{fields.state}} {{fields.zip}}', format: { case: 'upper' } })
+    const parsed = parseBinding({
+      template: '{{fields.city}}, {{fields.state}} {{fields.zip}}',
+      format: { case: 'upper' },
+    })
     expect(parsed.path).toBe('{{fields.city}}, {{fields.state}} {{fields.zip}}')
     expect(parsed.format).toEqual({ case: 'upper' })
     expect(parsed.part).toBeUndefined()
@@ -97,7 +106,10 @@ describe('parseBinding on a template', () => {
   })
 
   it('reads a path once however often it prints, a list row by its index, and a computed value under defs', () => {
-    const parsed = parseBinding({ template: '{{fields.lines[1].name}} {{fields.lines[1].name}} {{parties.buyer.name}} {{total}} {{upper(fields.note)}}' })
+    const parsed = parseBinding({
+      template:
+        '{{fields.lines[1].name}} {{fields.lines[1].name}} {{parties.buyer.name}} {{total}} {{upper(fields.note)}}',
+    })
     expect(parsed.parts).toEqual([
       { source: 'fields.lines.1.name', path: 'lines.1.name' },
       { source: 'parties.buyer.name', path: 'parties.buyer.name' },
@@ -112,20 +124,29 @@ describe('parseBinding on a template', () => {
   })
 
   it('gives each text the blocks can print, with the placeholders in it', () => {
-    const { template } = parseBinding({ template: '{{fields.line1}}{{#if fields.line2 != null}}, {{fields.line2 | case="upper"}}{{else}} (no unit){{/if}}' })
+    const { template } = parseBinding({
+      template:
+        '{{fields.line1}}{{#if fields.line2 != null}}, {{fields.line2 | case="upper"}}{{else}} (no unit){{/if}}',
+    })
     expect(template?.variants).toEqual([
-      [{ slot: { source: 'fields.line1', segments: ['fields', 'line1'] } }, { text: ', ' }, { slot: { source: 'fields.line2', segments: ['fields', 'line2'], format: { case: 'upper' } } }],
+      [
+        { slot: { source: 'fields.line1', segments: ['fields', 'line1'] } },
+        { text: ', ' },
+        { slot: { source: 'fields.line2', segments: ['fields', 'line2'], format: { case: 'upper' } } },
+      ],
       [{ slot: { source: 'fields.line1', segments: ['fields', 'line1'] } }, { text: ' (no unit)' }],
     ])
   })
 
   it('names the part a placeholder prints and leaves a computed placeholder without a path', () => {
     const { template } = parseBinding({ template: '{{fields.dob | part="year"}}-{{fields.a + fields.b}}' })
-    expect(template?.variants).toEqual([[
-      { slot: { source: 'fields.dob', segments: ['fields', 'dob'], part: 'year' } },
-      { text: '-' },
-      { slot: { source: 'fields.a + fields.b' } },
-    ]])
+    expect(template?.variants).toEqual([
+      [
+        { slot: { source: 'fields.dob', segments: ['fields', 'dob'], part: 'year' } },
+        { text: '-' },
+        { slot: { source: 'fields.a + fields.b' } },
+      ],
+    ])
   })
 
   it('says when the template holds a line break of its own', () => {
@@ -134,25 +155,32 @@ describe('parseBinding on a template', () => {
   })
 
   it('gives no texts for a template with more block combinations than it expands', () => {
-    const blocks = Array.from({ length: 7 }, (_, index) => `{{#if fields.f${index} != null}}{{fields.f${index}}}{{/if}}`).join('')
+    const blocks = Array.from(
+      { length: 7 },
+      (_, index) => `{{#if fields.f${index} != null}}{{fields.f${index}}}{{/if}}`,
+    ).join('')
     const parsed = parseBinding({ template: blocks })
     expect(parsed.template?.variants).toBeUndefined()
     expect(parsed.parts).toHaveLength(7)
-    expect(parseBinding({ template: blocks.slice(0, blocks.length / 7 * 6) }).template?.variants).toHaveLength(64)
+    expect(parseBinding({ template: blocks.slice(0, (blocks.length / 7) * 6) }).template?.variants).toHaveLength(64)
   })
 
   it('refuses an {{#each}} loop, at any depth', () => {
     expect(() => parseBinding({ template: '{{#each fields.lines}}{{item.name}}{{/each}}' })).toThrow(
       'has a template with an {{#each}} loop; a PDF field prints a fixed text, so bind each list row to its own field, such as fields.lines[0].amount.',
     )
-    expect(() => parseBinding({ template: '{{#if fields.a != null}}{{#each fields.lines}}x{{/each}}{{/if}}' })).toThrow(PdfBindingSyntaxError)
+    expect(() => parseBinding({ template: '{{#if fields.a != null}}{{#each fields.lines}}x{{/each}}{{/if}}' })).toThrow(
+      PdfBindingSyntaxError,
+    )
   })
 
   it('refuses a signing directive', () => {
     expect(() => parseBinding({ template: 'Signed: {{signature(parties.tenant, "sign")}}' })).toThrow(
       'has a template with the signing directive signature(); a PDF layer places signing marks through its signature slots.',
     )
-    expect(() => parseBinding({ template: '{{#unless fields.a}}{{initials(parties.tenant, "i")}}{{/unless}}' })).toThrow('initials()')
+    expect(() =>
+      parseBinding({ template: '{{#unless fields.a}}{{initials(parties.tenant, "i")}}{{/unless}}' }),
+    ).toThrow('initials()')
   })
 
   it('refuses markers that do not pair, with where', () => {
@@ -169,8 +197,12 @@ describe('parseBinding on a template', () => {
   })
 
   it('refuses a binding object with both a path and a template, or with neither', () => {
-    expect(() => parseBinding({ path: 'city', template: '{{fields.city}}' } as never)).toThrow('holds both a path and a template; a binding object holds one of them.')
-    expect(() => parseBinding({ format: {} } as never)).toThrow('is neither a path string nor a binding object with a string path or template.')
+    expect(() => parseBinding({ path: 'city', template: '{{fields.city}}' } as never)).toThrow(
+      'holds both a path and a template; a binding object holds one of them.',
+    )
+    expect(() => parseBinding({ format: {} } as never)).toThrow(
+      'is neither a path string nor a binding object with a string path or template.',
+    )
     expect(() => parseBinding({ template: 7 } as never)).toThrow(PdfBindingSyntaxError)
   })
 

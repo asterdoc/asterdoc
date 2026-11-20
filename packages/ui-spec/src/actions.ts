@@ -6,7 +6,7 @@
  * which artifact field path the value belongs to.
  */
 
-import { assertConcreteFieldPath } from "./spec.js";
+import { assertConcreteFieldPath } from './spec.js'
 
 /**
  * The user submitted a value for a specific field.
@@ -16,23 +16,20 @@ import { assertConcreteFieldPath } from "./spec.js";
  * mapping localized inputs back to canonical values before emitting.
  */
 export type SubmitFieldValueAction = {
-	type: "submitFieldValue";
-	fieldPath: string;
-	value: unknown;
-};
+  type: 'submitFieldValue'
+  fieldPath: string
+  value: unknown
+}
 
 /**
  * Construct a submission action only for a concrete host target. Consumers
  * should use this at the renderer boundary so templates and unbound nodes are
  * rejected before an action reaches a session adapter.
  */
-export function createSubmitFieldValueAction(
-	fieldPath: string | undefined,
-	value: unknown,
-): SubmitFieldValueAction {
-	return {
-		type: "submitFieldValue",
-		fieldPath: assertConcreteFieldPath(fieldPath),
-		value,
-	};
+export function createSubmitFieldValueAction(fieldPath: string | undefined, value: unknown): SubmitFieldValueAction {
+  return {
+    type: 'submitFieldValue',
+    fieldPath: assertConcreteFieldPath(fieldPath),
+    value,
+  }
 }

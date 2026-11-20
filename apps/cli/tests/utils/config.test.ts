@@ -36,7 +36,7 @@ describe('ConfigManager', () => {
           artifacts: {
             dir: 'custom-artifacts',
           },
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -54,7 +54,7 @@ describe('ConfigManager', () => {
           artifacts: {
             dir: 'src/asterdoc/artifacts',
           },
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -73,7 +73,7 @@ describe('ConfigManager', () => {
           artifacts: {
             dir: 'project-artifacts',
           },
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -98,7 +98,7 @@ describe('ConfigManager', () => {
           artifacts: {
             output: 'json',
           },
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -115,7 +115,7 @@ describe('ConfigManager', () => {
           name: '@test/test-project',
           title: 'Test Project',
           visibility: 'private',
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -134,7 +134,7 @@ describe('ConfigManager', () => {
           registries: {
             '@acme': 'https://registry.acme.com',
           },
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -155,7 +155,7 @@ describe('ConfigManager', () => {
               url: 'http://localhost:4567',
             },
           },
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -176,7 +176,7 @@ describe('ConfigManager', () => {
           registries: {
             '@acme': 'https://registry.acme.com',
           },
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -202,7 +202,7 @@ describe('ConfigManager', () => {
           name: '@test/test-project',
           title: 'Test Project',
           visibility: 'private',
-        })
+        }),
       )
 
       await configManager.loadProjectManifest(tempDir)
@@ -337,7 +337,9 @@ describe('ConfigManager', () => {
       await writeRaw(malformed)
 
       await expect(configManager.loadGlobalConfig()).rejects.toThrow(`Invalid JSON in ${configPath()}`)
-      await expect(configManager.setGlobalRegistry('@other', 'https://registry.other.com')).rejects.toThrow(configPath())
+      await expect(configManager.setGlobalRegistry('@other', 'https://registry.other.com')).rejects.toThrow(
+        configPath(),
+      )
       expect(await readRaw()).toBe(malformed)
     })
 
@@ -363,9 +365,9 @@ describe('ConfigManager', () => {
     })
 
     it('refuses to save an invalid config and writes nothing', async () => {
-      await expect(
-        configManager.saveGlobalConfig({ anonymousId: 'not-a-uuid' }),
-      ).rejects.toThrow(`Refusing to write an invalid global config to ${configPath()}`)
+      await expect(configManager.saveGlobalConfig({ anonymousId: 'not-a-uuid' })).rejects.toThrow(
+        `Refusing to write an invalid global config to ${configPath()}`,
+      )
       await expect(fs.access(configPath())).rejects.toThrow()
     })
   })
@@ -374,7 +376,10 @@ describe('ConfigManager', () => {
     const manifestPath = () => join(tempDir, 'asterdoc.json')
 
     it('resolves a relative project cache directory from the project root', async () => {
-      await fs.writeFile(manifestPath(), JSON.stringify({ name: '@test/project', title: 'Project', cache: { directory: 'project-cache' } }))
+      await fs.writeFile(
+        manifestPath(),
+        JSON.stringify({ name: '@test/project', title: 'Project', cache: { directory: 'project-cache' } }),
+      )
       await configManager.loadProjectManifest(tempDir)
       const projectDirectory = await configManager.getCacheDirectory()
       expect(basename(projectDirectory)).toBe('project-cache')
@@ -386,22 +391,28 @@ describe('ConfigManager', () => {
     })
 
     it('loads a manifest the manifest schema accepts', async () => {
-      await fs.writeFile(manifestPath(), JSON.stringify({
-        name: '@test/test-project',
-        title: 'Test Project',
-        artifacts: { output: 'typed' },
-      }))
+      await fs.writeFile(
+        manifestPath(),
+        JSON.stringify({
+          name: '@test/test-project',
+          title: 'Test Project',
+          artifacts: { output: 'typed' },
+        }),
+      )
       const manifest = await configManager.loadProjectManifest(tempDir)
       expect(manifest).toMatchObject({ name: '@test/test-project', visibility: 'private' })
       expect(configManager.getDefaultFormat()).toBe('typed')
     })
 
     it('refuses a manifest with an unknown key, naming the file and key', async () => {
-      await fs.writeFile(manifestPath(), JSON.stringify({
-        name: '@test/test-project',
-        title: 'Test Project',
-        registry: 'https://registry.acme.com',
-      }))
+      await fs.writeFile(
+        manifestPath(),
+        JSON.stringify({
+          name: '@test/test-project',
+          title: 'Test Project',
+          registry: 'https://registry.acme.com',
+        }),
+      )
       await expect(configManager.loadProjectManifest(tempDir)).rejects.toThrow(
         `Invalid project config in ${manifestPath()}: unknown key "registry"`,
       )
@@ -414,13 +425,14 @@ describe('ConfigManager', () => {
   })
 
   describe('registry namespaces', () => {
-    const manifest = (registries?: Record<string, unknown>) => JSON.stringify({
-      $schema: 'https://schema.asterdoc.com/manifest.json',
-      name: '@test/test-project',
-      title: 'Test Project',
-      visibility: 'private',
-      ...(registries ? { registries } : {}),
-    })
+    const manifest = (registries?: Record<string, unknown>) =>
+      JSON.stringify({
+        $schema: 'https://schema.asterdoc.com/manifest.json',
+        name: '@test/test-project',
+        title: 'Test Project',
+        visibility: 'private',
+        ...(registries ? { registries } : {}),
+      })
     const globalConfigPath = () => join(tempDir, '.asterdoc', 'config.json')
     const writeGlobal = async (config: unknown) => {
       await fs.mkdir(join(tempDir, '.asterdoc'), { recursive: true })

@@ -4,10 +4,15 @@ const encoder = new TextEncoder()
 export function blankPdf(fields: readonly string[] = []): Uint8Array {
   const refs = fields.map((_, index) => `${index + 4} 0 R`).join(' ')
   const bodies = [
-    fields.length > 0 ? `<< /Type /Catalog /Pages 2 0 R /AcroForm ${fields.length + 4} 0 R >>` : '<< /Type /Catalog /Pages 2 0 R >>',
+    fields.length > 0
+      ? `<< /Type /Catalog /Pages 2 0 R /AcroForm ${fields.length + 4} 0 R >>`
+      : '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >>${fields.length > 0 ? ` /Annots [${refs}]` : ''} >>`,
-    ...fields.map((name, index) => `<< /FT /Tx /T (${name}) /Subtype /Widget /Rect [20 ${700 - index * 20} 300 ${714 - index * 20}] /P 3 0 R /DA (/Helv 10 Tf 0 g) >>`),
+    ...fields.map(
+      (name, index) =>
+        `<< /FT /Tx /T (${name}) /Subtype /Widget /Rect [20 ${700 - index * 20} 300 ${714 - index * 20}] /P 3 0 R /DA (/Helv 10 Tf 0 g) >>`,
+    ),
     ...(fields.length > 0 ? [`<< /Fields [${refs}] >>`] : []),
   ]
   let pdf = '%PDF-1.5\n'
@@ -30,7 +35,9 @@ export function pdfFilesWith(fields: readonly string[]) {
   return {
     fetch: (async (input: string | URL | Request) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      return url.startsWith(PDF_FILES_URL) && url.endsWith('.pdf') ? new Response(blankPdf(fields)) : new Response('Not found', { status: 404 })
+      return url.startsWith(PDF_FILES_URL) && url.endsWith('.pdf')
+        ? new Response(blankPdf(fields))
+        : new Response('Not found', { status: 404 })
     }) as typeof globalThis.fetch,
   }
 }

@@ -3,318 +3,287 @@
  * Verifies all code examples from the README work correctly
  */
 
-import { describe, test, expect } from "vitest";
-import {
-  a,
-  type InferFormPayload,
-  type MoneyField,
-  type AddressField,
-  type UuidField,
-} from "../src";
+import { describe, test, expect } from 'vitest'
+import { a, type InferFormPayload, type MoneyField, type AddressField, type UuidField } from '../src'
 
-describe("@asterdoc/core - README Examples", () => {
-  describe("Define forms with parties, fields, and validation rules", () => {
-    test("creates residential lease agreement form", () => {
+describe('@asterdoc/core - README Examples', () => {
+  describe('Define forms with parties, fields, and validation rules', () => {
+    test('creates residential lease agreement form', () => {
       const leaseAgreement = a
         .form()
-        .name("residential-lease-agreement")
-        .version("1.0.0")
-        .title("Residential Lease Agreement")
-        .defaultLayer("markdown")
+        .name('residential-lease-agreement')
+        .version('1.0.0')
+        .title('Residential Lease Agreement')
+        .defaultLayer('markdown')
         .layers({
-          markdown: a
-            .layer()
-            .file()
-            .mimeType("text/markdown")
-            .path("fixtures/lease-agreement.md"),
+          markdown: a.layer().file().mimeType('text/markdown').path('fixtures/lease-agreement.md'),
         })
         .parties({
-          landlord: a
-            .party()
-            .label("Landlord")
-            .signature({ required: true }),
-          tenant: a
-            .party()
-            .label("Tenant")
-            .min(1)
-            .max(4)
-            .signature({ required: true }),
+          landlord: a.party().label('Landlord').signature({ required: true }),
+          tenant: a.party().label('Tenant').min(1).max(4).signature({ required: true }),
         })
         .fields({
-          leaseId: { type: "uuid", label: "Lease ID" },
+          leaseId: { type: 'uuid', label: 'Lease ID' },
           propertyAddress: {
-            type: "address",
-            label: "Property Address",
+            type: 'address',
+            label: 'Property Address',
             required: true,
           },
-          monthlyRent: { type: "money", label: "Monthly Rent", required: true },
-          leaseStartDate: { type: "date", label: "Lease Start Date" },
+          monthlyRent: { type: 'money', label: 'Monthly Rent', required: true },
+          leaseStartDate: { type: 'date', label: 'Lease Start Date' },
         })
-        .build();
+        .build()
 
-      expect(leaseAgreement).toBeDefined();
-      expect(leaseAgreement.name).toBe("residential-lease-agreement");
-      expect(leaseAgreement.version).toBe("1.0.0");
-      expect(leaseAgreement.title).toBe("Residential Lease Agreement");
-      expect(Object.keys(leaseAgreement.parties || {})).toHaveLength(2);
-      expect(leaseAgreement.fields).toBeDefined();
-    });
-  });
+      expect(leaseAgreement).toBeDefined()
+      expect(leaseAgreement.name).toBe('residential-lease-agreement')
+      expect(leaseAgreement.version).toBe('1.0.0')
+      expect(leaseAgreement.title).toBe('Residential Lease Agreement')
+      expect(Object.keys(leaseAgreement.parties || {})).toHaveLength(2)
+      expect(leaseAgreement.fields).toBeDefined()
+    })
+  })
 
-  describe("Add file attachments and advanced field types", () => {
-    test("creates commercial lease with annexes", () => {
+  describe('Add file attachments and advanced field types', () => {
+    test('creates commercial lease with annexes', () => {
       const advancedLease = a
         .form()
-        .name("commercial-lease")
-        .version("1.0.0")
-        .title("Commercial Lease Agreement")
+        .name('commercial-lease')
+        .version('1.0.0')
+        .title('Commercial Lease Agreement')
         .allowAdditionalAnnexes(true)
         .annexes({
-          photoId: a.annex().title("Photo ID").required(true),
-          proofOfIncome: a.annex().title("Proof of Income").required(true),
+          photoId: a.annex().title('Photo ID').required(true),
+          proofOfIncome: a.annex().title('Proof of Income').required(true),
         })
         .parties({
-          landlord: a
-            .party()
-            .label("Landlord")
-            .signature({ required: true }),
-          tenant: a
-            .party()
-            .label("Tenant")
-            .max(4)
-            .signature({ required: true }),
+          landlord: a.party().label('Landlord').signature({ required: true }),
+          tenant: a.party().label('Tenant').max(4).signature({ required: true }),
         })
         .fields({
-          leaseId: { type: "uuid", label: "Lease ID", required: true },
+          leaseId: { type: 'uuid', label: 'Lease ID', required: true },
           leaseTermMonths: {
-            type: "number",
-            label: "Lease Term (months)",
+            type: 'number',
+            label: 'Lease Term (months)',
             required: true,
           },
-          monthlyRent: { type: "money", label: "Monthly Rent", required: true },
+          monthlyRent: { type: 'money', label: 'Monthly Rent', required: true },
           petPolicy: {
-            type: "enum",
-            enum: [{ value: "no-pets" }, { value: "small-pets" }, { value: "all-pets" }],
-            label: "Pet Policy",
+            type: 'enum',
+            enum: [{ value: 'no-pets' }, { value: 'small-pets' }, { value: 'all-pets' }],
+            label: 'Pet Policy',
             required: true,
           },
         })
-        .build();
+        .build()
 
-      expect(advancedLease).toBeDefined();
-      expect(advancedLease.name).toBe("commercial-lease");
-      expect(Object.keys(advancedLease.annexes || {})).toHaveLength(2);
-      expect(advancedLease.fields?.petPolicy.type).toBe("enum");
-    });
-  });
+      expect(advancedLease).toBeDefined()
+      expect(advancedLease.name).toBe('commercial-lease')
+      expect(Object.keys(advancedLease.annexes || {})).toHaveLength(2)
+      expect(advancedLease.fields?.petPolicy.type).toBe('enum')
+    })
+  })
 
-  describe("Define static documents with metadata", () => {
-    test("creates lead paint disclosure document", () => {
+  describe('Define static documents with metadata', () => {
+    test('creates lead paint disclosure document', () => {
       const leadPaintDisclosure = a
         .document()
-        .name("lead-paint-disclosure")
-        .version("1.0.0")
-        .title("Lead Paint Disclosure")
-        .code("EPA-747-K-12-001")
-        .issuer("U.S. Environmental Protection Agency")
-        .edition({ key: "2025-12", label: "Rev. December 2025", date: "2025-12" })
-        .metadata({ agency: "EPA/HUD", cfr: "40 CFR 745" })
+        .name('lead-paint-disclosure')
+        .version('1.0.0')
+        .title('Lead Paint Disclosure')
+        .code('EPA-747-K-12-001')
+        .issuer('U.S. Environmental Protection Agency')
+        .edition({ key: '2025-12', label: 'Rev. December 2025', date: '2025-12' })
+        .metadata({ agency: 'EPA/HUD', cfr: '40 CFR 745' })
         .layers({
-          pdf: a
-            .layer()
-            .file()
-            .path("fixtures/lead-paint-disclosure.pdf")
-            .mimeType("application/pdf"),
+          pdf: a.layer().file().path('fixtures/lead-paint-disclosure.pdf').mimeType('application/pdf'),
         })
-        .defaultLayer("pdf")
-        .build();
+        .defaultLayer('pdf')
+        .build()
 
-      expect(leadPaintDisclosure).toBeDefined();
-      expect(leadPaintDisclosure.name).toBe("lead-paint-disclosure");
-      expect(leadPaintDisclosure.kind).toBe("document");
-      expect(leadPaintDisclosure.code).toBe("EPA-747-K-12-001");
-      expect(leadPaintDisclosure.edition?.key).toBe("2025-12");
+      expect(leadPaintDisclosure).toBeDefined()
+      expect(leadPaintDisclosure.name).toBe('lead-paint-disclosure')
+      expect(leadPaintDisclosure.kind).toBe('document')
+      expect(leadPaintDisclosure.code).toBe('EPA-747-K-12-001')
+      expect(leadPaintDisclosure.edition?.key).toBe('2025-12')
       expect(leadPaintDisclosure.metadata).toEqual({
-        agency: "EPA/HUD",
-        cfr: "40 CFR 745",
-      });
-    });
-  });
+        agency: 'EPA/HUD',
+        cfr: '40 CFR 745',
+      })
+    })
+  })
 
-  describe("Define workflow checklists with status tracking", () => {
-    test("creates lease application checklist", () => {
+  describe('Define workflow checklists with status tracking', () => {
+    test('creates lease application checklist', () => {
       const leaseChecklist = a
         .checklist()
-        .name("lease-application-checklist")
-        .version("1.0.0")
-        .title("Lease Application Checklist")
+        .name('lease-application-checklist')
+        .version('1.0.0')
+        .title('Lease Application Checklist')
         .items([
           {
-            id: "application_received",
-            title: "Application Received",
-            status: { kind: "boolean" },
+            id: 'application_received',
+            title: 'Application Received',
+            status: { kind: 'boolean' },
           },
           {
-            id: "credit_check",
-            title: "Credit Check Complete",
-            status: { kind: "boolean" },
+            id: 'credit_check',
+            title: 'Credit Check Complete',
+            status: { kind: 'boolean' },
           },
           {
-            id: "background_check",
-            title: "Background Check Complete",
-            status: { kind: "boolean" },
+            id: 'background_check',
+            title: 'Background Check Complete',
+            status: { kind: 'boolean' },
           },
           {
-            id: "lease_signed",
-            title: "Lease Signed",
-            status: { kind: "boolean" },
+            id: 'lease_signed',
+            title: 'Lease Signed',
+            status: { kind: 'boolean' },
           },
         ])
-        .build();
+        .build()
 
-      expect(leaseChecklist).toBeDefined();
-      expect(leaseChecklist.kind).toBe("checklist");
-      expect(leaseChecklist.items).toHaveLength(4);
-      expect(leaseChecklist.items[0].id).toBe("application_received");
-    });
-  });
+      expect(leaseChecklist).toBeDefined()
+      expect(leaseChecklist.kind).toBe('checklist')
+      expect(leaseChecklist.items).toHaveLength(4)
+      expect(leaseChecklist.items[0].id).toBe('application_received')
+    })
+  })
 
-  describe("Compose artifacts into bundles", () => {
-    test("creates bundle with multiple artifacts", async () => {
+  describe('Compose artifacts into bundles', () => {
+    test('creates bundle with multiple artifacts', async () => {
       const propertyAddress: AddressField = {
-        type: "address",
-        label: "Property Address",
+        type: 'address',
+        label: 'Property Address',
         required: true,
-      };
+      }
       const monthlyRent: MoneyField = {
-        type: "money",
-        label: "Monthly Rent",
+        type: 'money',
+        label: 'Monthly Rent',
         required: true,
-      };
+      }
 
       const residentialLease = a
         .form()
-        .name("residential-lease")
-        .version("1.0.0")
-        .fields({ leaseId: { type: "uuid" }, propertyAddress, monthlyRent })
-        .build();
+        .name('residential-lease')
+        .version('1.0.0')
+        .fields({ leaseId: { type: 'uuid' }, propertyAddress, monthlyRent })
+        .build()
 
       const commercialLease = a
         .form()
-        .name("commercial-lease")
-        .version("1.0.0")
-        .fields({ leaseId: { type: "uuid" }, propertyAddress, monthlyRent })
-        .build();
+        .name('commercial-lease')
+        .version('1.0.0')
+        .fields({ leaseId: { type: 'uuid' }, propertyAddress, monthlyRent })
+        .build()
 
       const leadPaintDisclosure = a
         .document()
-        .name("lead-paint-disclosure")
-        .version("1.0.0")
-        .title("Lead Paint Disclosure")
+        .name('lead-paint-disclosure')
+        .version('1.0.0')
+        .title('Lead Paint Disclosure')
         .layers({
           pdf: {
-            kind: "file",
-            path: "fixtures/lead-paint-disclosure.pdf",
-            mimeType: "application/pdf",
+            kind: 'file',
+            path: 'fixtures/lead-paint-disclosure.pdf',
+            mimeType: 'application/pdf',
           },
         })
-        .build();
+        .build()
 
       const leaseChecklist = a
         .checklist()
-        .name("lease-application-checklist")
-        .version("1.0.0")
-        .title("Lease Application Checklist")
+        .name('lease-application-checklist')
+        .version('1.0.0')
+        .title('Lease Application Checklist')
         .items([
           {
-            id: "application_received",
-            title: "Application Received",
-            status: { kind: "boolean" },
+            id: 'application_received',
+            title: 'Application Received',
+            status: { kind: 'boolean' },
           },
           {
-            id: "credit_check",
-            title: "Credit Check Complete",
-            status: { kind: "boolean" },
+            id: 'credit_check',
+            title: 'Credit Check Complete',
+            status: { kind: 'boolean' },
           },
         ])
-        .build();
+        .build()
 
       const leaseBundle = a
         .bundle()
-        .name("residential-lease-bundle")
-        .version("1.0.0")
+        .name('residential-lease-bundle')
+        .version('1.0.0')
         .contents([
           {
-            type: "inline",
-            key: "residential",
+            type: 'inline',
+            key: 'residential',
             artifact: (await a.form.load(residentialLease)).toJSON({ includeSchema: false }),
           },
           {
-            type: "inline",
-            key: "commercial",
+            type: 'inline',
+            key: 'commercial',
             artifact: (await a.form.load(commercialLease)).toJSON({ includeSchema: false }),
           },
           {
-            type: "inline",
-            key: "disclosure",
+            type: 'inline',
+            key: 'disclosure',
             artifact: leadPaintDisclosure.toJSON({ includeSchema: false }),
           },
-          { type: "inline", key: "checklist", artifact: leaseChecklist.toJSON({ includeSchema: false }) },
+          { type: 'inline', key: 'checklist', artifact: leaseChecklist.toJSON({ includeSchema: false }) },
         ])
-        .build();
+        .build()
 
-      expect(leaseBundle).toBeDefined();
-      expect(leaseBundle.kind).toBe("bundle");
-      expect(leaseBundle.contents).toHaveLength(4);
-    });
-  });
+      expect(leaseBundle).toBeDefined()
+      expect(leaseBundle.kind).toBe('bundle')
+      expect(leaseBundle.contents).toHaveLength(4)
+    })
+  })
 
-  describe("Extract TypeScript types from artifacts and validate", () => {
-    test("infers form data type and validates with correct data", async () => {
+  describe('Extract TypeScript types from artifacts and validate', () => {
+    test('infers form data type and validates with correct data', async () => {
       const leaseAgreement = a
         .form()
-        .name("residential-lease-agreement")
-        .version("1.0.0")
-        .title("Residential Lease Agreement")
+        .name('residential-lease-agreement')
+        .version('1.0.0')
+        .title('Residential Lease Agreement')
         .fields({
-          leaseId: { type: "uuid", label: "Lease ID" },
+          leaseId: { type: 'uuid', label: 'Lease ID' },
           propertyAddress: {
-            type: "address",
-            label: "Property Address",
+            type: 'address',
+            label: 'Property Address',
             required: true,
           },
-          monthlyRent: { type: "money", label: "Monthly Rent", required: true },
-          leaseStartDate: { type: "date", label: "Lease Start Date" },
+          monthlyRent: { type: 'money', label: 'Monthly Rent', required: true },
+          leaseStartDate: { type: 'date', label: 'Lease Start Date' },
         })
-        .build();
+        .build()
 
-      type LeaseData = InferFormPayload<typeof leaseAgreement>;
+      type LeaseData = InferFormPayload<typeof leaseAgreement>
 
       const data: LeaseData = {
         fields: {
-          leaseId: "550e8400-e29b-41d4-a716-446655440000" as const,
+          leaseId: '550e8400-e29b-41d4-a716-446655440000' as const,
           propertyAddress: {
-            line1: "123 Main St",
-            locality: "Portland",
-            region: "OR",
-            postalCode: "97201",
-            country: "USA",
+            line1: '123 Main St',
+            locality: 'Portland',
+            region: 'OR',
+            postalCode: '97201',
+            country: 'USA',
           },
-          monthlyRent: { amount: 1500, currency: "USD" },
-          leaseStartDate: "2024-02-01",
+          monthlyRent: { amount: 1500, currency: 'USD' },
+          leaseStartDate: '2024-02-01',
         },
-      };
+      }
 
       // Verify form is valid
-      expect((await a.form.load(leaseAgreement)).isValid()).toBe(true);
+      expect((await a.form.load(leaseAgreement)).isValid()).toBe(true)
 
       // Fill form with data
-      const filled = (await a.form.load((await (await leaseAgreement)))).fill(data);
-      expect(filled).toBeDefined();
-      expect(filled.fields).toBeDefined();
-      expect(filled.getField("leaseId")).toBe(
-        "550e8400-e29b-41d4-a716-446655440000"
-      );
-    });
-  });
-});
+      const filled = (await a.form.load(await await leaseAgreement)).fill(data)
+      expect(filled).toBeDefined()
+      expect(filled.fields).toBeDefined()
+      expect(filled.getField('leaseId')).toBe('550e8400-e29b-41d4-a716-446655440000')
+    })
+  })
+})

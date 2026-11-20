@@ -10,46 +10,46 @@ import { load, parse } from '@/serialization'
 const bad = 'kind: form\nname: x\nfields:\n  a:\n    type: text\n   label: bad indent\n'
 
 function chain(err: unknown): string {
-	const parts: string[] = []
-	let e: unknown = err
-	while (e instanceof Error) {
-		parts.push(`${e.name}: ${e.message}`)
-		e = (e as Error & { cause?: unknown }).cause
-	}
-	return parts.join(' <- ')
+  const parts: string[] = []
+  let e: unknown = err
+  while (e instanceof Error) {
+    parts.push(`${e.name}: ${e.message}`)
+    e = (e as Error & { cause?: unknown }).cause
+  }
+  return parts.join(' <- ')
 }
 
 describe('A YAML syntax error keeps its reason in parse and load', () => {
-	const yamlReason = (() => {
-		try {
-			parseYaml(bad)
-			return ''
-		} catch (e) {
-			return (e as Error).message.split('\n')[0]!
-		}
-	})()
+  const yamlReason = (() => {
+    try {
+      parseYaml(bad)
+      return ''
+    } catch (e) {
+      return (e as Error).message.split('\n')[0]!
+    }
+  })()
 
-	test('the YAML parser itself reports a reason', () => {
-		expect(yamlReason).not.toBe('')
-	})
+  test('the YAML parser itself reports a reason', () => {
+    expect(yamlReason).not.toBe('')
+  })
 
-	test('parse keeps the YAML reason', () => {
-		let err: unknown
-		try {
-			parse(bad)
-		} catch (e) {
-			err = e
-		}
-		expect(chain(err)).toContain(yamlReason)
-	})
+  test('parse keeps the YAML reason', () => {
+    let err: unknown
+    try {
+      parse(bad)
+    } catch (e) {
+      err = e
+    }
+    expect(chain(err)).toContain(yamlReason)
+  })
 
-	test('load keeps the YAML reason', async () => {
-		let err: unknown
-		try {
-			await load(bad)
-		} catch (e) {
-			err = e
-		}
-		expect(chain(err)).toContain(yamlReason)
-	})
+  test('load keeps the YAML reason', async () => {
+    let err: unknown
+    try {
+      await load(bad)
+    } catch (e) {
+      err = e
+    }
+    expect(chain(err)).toContain(yamlReason)
+  })
 })

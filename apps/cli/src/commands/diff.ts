@@ -4,11 +4,7 @@ import * as Diff from 'diff'
 import { resolve } from 'node:path'
 import { LocalFileSystem } from '../utils/local-fs.js'
 
-import {
-  findRepoRoot,
-  parseAndValidateArtifact,
-  fileExists,
-} from '../utils/project.js'
+import { findRepoRoot, parseAndValidateArtifact, fileExists } from '../utils/project.js'
 import { CliExit } from '../utils/exit.js'
 
 /** Exit statuses follow the POSIX `diff` convention. */

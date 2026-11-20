@@ -6,10 +6,13 @@ import type { FormatterMessages } from './types'
  * English label never leaks into a localized document.
  */
 export class MissingMessageError extends Error {
-	constructor(readonly key: string, readonly locale: string) {
-		super(`No formatter message ${JSON.stringify(key)} is available for locale ${JSON.stringify(locale)}.`)
-		this.name = 'MissingMessageError'
-	}
+  constructor(
+    readonly key: string,
+    readonly locale: string,
+  ) {
+    super(`No formatter message ${JSON.stringify(key)} is available for locale ${JSON.stringify(locale)}.`)
+    this.name = 'MissingMessageError'
+  }
 }
 
 /**
@@ -19,18 +22,18 @@ export class MissingMessageError extends Error {
  * English.
  */
 export function findMessage(messages: FormatterMessages, locale: string, key: string): string | undefined {
-	const exact = messages[locale]?.[key]
-	if (exact !== undefined) return exact
-	const language = locale.split('-')[0]
-	const languageMessages = Object.entries(messages).find(([candidate]) => candidate.split('-')[0] === language)?.[1]
-	return languageMessages?.[key]
+  const exact = messages[locale]?.[key]
+  if (exact !== undefined) return exact
+  const language = locale.split('-')[0]
+  const languageMessages = Object.entries(messages).find(([candidate]) => candidate.split('-')[0] === language)?.[1]
+  return languageMessages?.[key]
 }
 
 /** The message sources one formatting call reads. */
 export interface MessageContext {
-	readonly locale: string
-	readonly messages: FormatterMessages
-	readonly fallbackLocale?: string
+  readonly locale: string
+  readonly messages: FormatterMessages
+  readonly fallbackLocale?: string
 }
 
 /**
@@ -39,11 +42,11 @@ export interface MessageContext {
  * resource the caller must supply.
  */
 export function resolveMessage(context: MessageContext, key: string): string {
-	const message = findMessage(context.messages, context.locale, key)
-	if (message !== undefined) return message
-	if (context.fallbackLocale !== undefined) {
-		const fallbackMessage = findMessage(context.messages, context.fallbackLocale, key)
-		if (fallbackMessage !== undefined) return fallbackMessage
-	}
-	throw new MissingMessageError(key, context.locale)
+  const message = findMessage(context.messages, context.locale, key)
+  if (message !== undefined) return message
+  if (context.fallbackLocale !== undefined) {
+    const fallbackMessage = findMessage(context.messages, context.fallbackLocale, key)
+    if (fallbackMessage !== undefined) return fallbackMessage
+  }
+  throw new MissingMessageError(key, context.locale)
 }

@@ -1,10 +1,5 @@
 import { defaultFormatter } from '../default-formatter'
-import type {
-  Formatter,
-  AsterdocRenderer,
-  RendererLayer,
-  RenderRequest,
-} from '@asterdoc/types'
+import type { Formatter, AsterdocRenderer, RendererLayer, RenderRequest } from '@asterdoc/types'
 import { requestRenderData } from '../render-data'
 import { renderPdf, type RenderPdfOptions } from './render'
 import { requestExpressions, type TemplateExpressionOptions } from '../template/context'
@@ -35,7 +30,9 @@ export function requestPdfOptions(request: RenderRequest<PdfLayer>, options: Pdf
   }
 }
 
-export function pdfRenderer(options: PdfRendererOptions = {}): AsterdocRenderer<PdfLayer & { type: 'pdf' }, Uint8Array> {
+export function pdfRenderer(
+  options: PdfRendererOptions = {},
+): AsterdocRenderer<PdfLayer & { type: 'pdf' }, Uint8Array> {
   return {
     id: 'pdf',
     render(request: RenderRequest<PdfLayer & { type: 'pdf' }>) {

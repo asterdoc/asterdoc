@@ -130,9 +130,10 @@ export async function renderBundlePart(
 }
 
 /** The layers an artifact part declares and the one it renders. */
-function partLayers(
-  entry: RuntimeForm<Form> | RuntimeChecklist<Checklist> | RuntimeDocument<Document>,
-): { layers: Record<string, Layer>; targetLayer: string } {
+function partLayers(entry: RuntimeForm<Form> | RuntimeChecklist<Checklist> | RuntimeDocument<Document>): {
+  layers: Record<string, Layer>
+  targetLayer: string
+} {
   const definition = 'form' in entry ? entry.form : 'checklist' in entry ? entry.checklist : entry.document
   return { layers: definition.layers ?? {}, targetLayer: entry.targetLayer }
 }

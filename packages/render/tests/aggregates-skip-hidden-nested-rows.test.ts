@@ -5,10 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { renderText } from '../src/text/render'
 
 const fields = {
-  lines: [
-    { parts: [{ amount: 1 }, { amount: 2 }] },
-    { parts: [{ amount: 4 }, { amount: 8 }] },
-  ],
+  lines: [{ parts: [{ amount: 1 }, { amount: 2 }] }, { parts: [{ amount: 4 }, { amount: 8 }] }],
 }
 
 function render(hidden: string[]): string {

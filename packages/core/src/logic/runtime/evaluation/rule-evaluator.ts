@@ -101,7 +101,7 @@ export interface FormRulesValidationResult {
 export function buildRuleContext(
   fieldValues: Record<string, unknown>,
   defsValues: Map<string, unknown>,
-  fullContext: EvaluationContext
+  fullContext: EvaluationContext,
 ): EvaluationContext {
   // Object.assign copies the symbol-keyed settings and signing state too.
   return Object.assign({}, fieldValues, fullContext, Object.fromEntries(defsValues))
@@ -127,7 +127,12 @@ function failed(
   }
 }
 
-function evaluateWith(ruleId: string, rule: ValidationRule, context: EvaluationContext, printer: ValuePrinter): RuleValidationResult {
+function evaluateWith(
+  ruleId: string,
+  rule: ValidationRule,
+  context: EvaluationContext,
+  printer: ValuePrinter,
+): RuleValidationResult {
   const outcome = evaluateGate(rule.expr, context)
   if (outcome.status === 'value' && outcome.value) {
     return { ruleId, passed: true, severity: rule.severity ?? 'error', ...(rule.paths && { paths: [...rule.paths] }) }
@@ -136,9 +141,7 @@ function evaluateWith(ruleId: string, rule: ValidationRule, context: EvaluationC
   const record = context as Record<string, unknown>
   const values = reads.map((path) => ({ path, value: printer.print(path, readContextPath(record, path)) }))
   if (outcome.status !== 'failed') return failed(ruleId, rule, rule.message, values)
-  const message = printer.reveals(rule.expr)
-    ? 'Rule expression error'
-    : `Rule expression error: ${outcome.error}`
+  const message = printer.reveals(rule.expr) ? 'Rule expression error' : `Rule expression error: ${outcome.error}`
   return failed(ruleId, rule, message, values)
 }
 
@@ -158,7 +161,7 @@ export function evaluateRule(
   ruleId: string,
   rule: ValidationRule,
   context: EvaluationContext,
-  options: RuleEvaluationOptions = {}
+  options: RuleEvaluationOptions = {},
 ): RuleValidationResult {
   return evaluateWith(ruleId, rule, context, redactingPrinter(options.explain))
 }
@@ -168,7 +171,7 @@ function evaluateAll(
   fieldValues: Record<string, unknown>,
   defsValues: Map<string, unknown>,
   fullContext: EvaluationContext,
-  printerFor: (context: EvaluationContext) => ValuePrinter
+  printerFor: (context: EvaluationContext) => ValuePrinter,
 ): FormRulesValidationResult {
   if (!rules || Object.keys(rules).length === 0) {
     return { valid: true, rules: [], errors: [], warnings: [] }
@@ -198,7 +201,7 @@ export function evaluateRules(
   fieldValues: Record<string, unknown>,
   defsValues: Map<string, unknown>,
   fullContext: EvaluationContext,
-  options: RuleEvaluationOptions = {}
+  options: RuleEvaluationOptions = {},
 ): FormRulesValidationResult {
   return evaluateAll(rules, fieldValues, defsValues, fullContext, () => redactingPrinter(options.explain))
 }
@@ -220,9 +223,9 @@ export function evaluateFormRules(
   fieldValues: Record<string, unknown>,
   defsValues: Map<string, unknown>,
   fullContext: EvaluationContext,
-  options: RuleEvaluationOptions = {}
+  options: RuleEvaluationOptions = {},
 ): FormRulesValidationResult {
   return evaluateAll(form.rules, fieldValues, defsValues, fullContext, (context) =>
-    formValuePrinter(form, new Set(Object.keys(context)), options.explain)
+    formValuePrinter(form, new Set(Object.keys(context)), options.explain),
   )
 }

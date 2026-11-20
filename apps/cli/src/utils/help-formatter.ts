@@ -42,10 +42,7 @@ function getMaxCommandWidth(groups: CommandGroup[]): number {
 /**
  * Format grouped help output for the CLI
  */
-export function formatGroupedHelp(
-  program: Command,
-  groups: CommandGroup[]
-): string {
+export function formatGroupedHelp(program: Command, groups: CommandGroup[]): string {
   const lines: string[] = []
 
   // Header
@@ -82,7 +79,7 @@ export function formatGroupedHelp(
 
   // Global options
   lines.push(kleur.bold('Options:'))
-  const optionWidth = Math.max(...program.options.map(option => option.flags.length))
+  const optionWidth = Math.max(...program.options.map((option) => option.flags.length))
   for (const option of program.options) {
     const padding = ' '.repeat(optionWidth - option.flags.length + 2)
     lines.push(`  ${kleur.white(option.flags)}${padding}${kleur.gray(option.description)}`)
@@ -101,6 +98,6 @@ export function formatGroupedHelp(
  */
 export function configureGroupedHelp(program: Command, groups: CommandGroup[]): void {
   program.configureHelp({
-    formatHelp: () => formatGroupedHelp(program, groups)
+    formatHelp: () => formatGroupedHelp(program, groups),
   })
 }

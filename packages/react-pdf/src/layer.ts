@@ -47,13 +47,13 @@
  * import route off entirely.
  */
 
-import { realpath } from "node:fs/promises";
-import { isAbsolute, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { realpath } from 'node:fs/promises'
+import { isAbsolute, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-import { createElement, type ReactNode } from "react";
-import { mergeFormats } from "@asterdoc/render";
-import { pageTextRuns } from "@asterdoc/render/pdf";
+import { createElement, type ReactNode } from 'react'
+import { mergeFormats } from '@asterdoc/render'
+import { pageTextRuns } from '@asterdoc/render/pdf'
 import type {
   Form,
   AsterdocRenderer,
@@ -61,26 +61,21 @@ import type {
   RendererLayer,
   RenderRequest,
   SigningMarker,
-} from "@asterdoc/types";
+} from '@asterdoc/types'
 
-import {
-  type DocumentData,
-  isOutside,
-  SigningMarkerProvider,
-  type SigningMarks,
-} from "@asterdoc/react";
-import { renderPdf, type RenderPdfOptions } from "./render";
+import { type DocumentData, isOutside, SigningMarkerProvider, type SigningMarks } from '@asterdoc/react'
+import { renderPdf, type RenderPdfOptions } from './render'
 
 /** What a composition receives when core renders it through its layer. */
 export interface ReactLayerComponentProps {
   /** The artifact the layer belongs to. */
-  artifact: Form;
+  artifact: Form
   /** The field values, parties and annexes the form carries. */
-  data: DocumentData;
+  data: DocumentData
 }
 
 /** A composition: the component a React layer's module names. */
-export type ReactLayerComponent = (props: ReactLayerComponentProps) => ReactNode;
+export type ReactLayerComponent = (props: ReactLayerComponentProps) => ReactNode
 
 /** How the renderer binds a layer to a component and renders the PDF. */
 export interface ReactLayerRendererOptions {
@@ -88,7 +83,7 @@ export interface ReactLayerRendererOptions {
    * Components keyed by the layer's `path` or by its key in the artifact.
    * Checked before any import, so a bundled application never needs one.
    */
-  components?: Record<string, ReactLayerComponent>;
+  components?: Record<string, ReactLayerComponent>
   /**
    * Directory the layer's path resolves against, and the boundary the resolved
    * path may not leave. A layer path is relative to the artifact file that
@@ -99,33 +94,33 @@ export interface ReactLayerRendererOptions {
    * through `components`, and an unbound layer fails naming both options.
    * `process.cwd()` is never used.
    */
-  baseDir?: string;
+  baseDir?: string
   /**
    * Export to take from an imported module. Defaults to `default`, which is the
    * convention a composition module follows.
    */
-  exportName?: string;
+  exportName?: string
   /** Everything `renderPdf` takes: the adapter, image bytes, a page plan, the language. */
-  pdf?: RenderPdfOptions;
+  pdf?: RenderPdfOptions
 }
 
 /** Thrown when a React layer's module cannot be turned into a component. */
 export class UnboundReactLayerError extends Error {
   /** The layer's path, exactly as the artifact declares it. */
-  readonly path: string | undefined;
+  readonly path: string | undefined
   /** The layer's key in the artifact. */
-  readonly layer: string | undefined;
+  readonly layer: string | undefined
 
   constructor(path: string | undefined, layer: string | undefined, detail: string, cause?: unknown) {
     super(
-      `Cannot bind the React layer${layer ? ` "${layer}"` : ""}${path ? ` at ${path}` : ""}: ${detail} ` +
+      `Cannot bind the React layer${layer ? ` "${layer}"` : ''}${path ? ` at ${path}` : ''}: ${detail} ` +
         "Bind it either by passing a `components` map keyed by the layer's path or key, " +
-        "or by making the path importable from `baseDir` with a default export.",
-      cause === undefined ? undefined : { cause }
-    );
-    this.name = "UnboundReactLayerError";
-    this.path = path;
-    this.layer = layer;
+        'or by making the path importable from `baseDir` with a default export.',
+      cause === undefined ? undefined : { cause },
+    )
+    this.name = 'UnboundReactLayerError'
+    this.path = path
+    this.layer = layer
   }
 }
 
@@ -139,18 +134,18 @@ export class UnboundReactLayerError extends Error {
  */
 export class UnsupportedReactLayerArtifactError extends Error {
   /** The kind of artifact the layer belongs to. */
-  readonly kind: string;
+  readonly kind: string
   /** The layer's key in the artifact. */
-  readonly layer: string | undefined;
+  readonly layer: string | undefined
 
   constructor(kind: string, layer: string | undefined) {
     super(
-      `Cannot render the React layer${layer ? ` "${layer}"` : ""} of a ${kind}: ` +
-        "a React composition renders a form and its data."
-    );
-    this.name = "UnsupportedReactLayerArtifactError";
-    this.kind = kind;
-    this.layer = layer;
+      `Cannot render the React layer${layer ? ` "${layer}"` : ''} of a ${kind}: ` +
+        'a React composition renders a form and its data.',
+    )
+    this.name = 'UnsupportedReactLayerArtifactError'
+    this.kind = kind
+    this.layer = layer
   }
 }
 
@@ -164,14 +159,14 @@ export class UnsupportedReactLayerArtifactError extends Error {
  * @throws {UnsupportedReactLayerArtifactError} when the request is not a form's.
  */
 function compositionProps(request: RenderRequest<RendererLayer>): ReactLayerComponentProps {
-  if (request.kind !== "form") {
-    throw new UnsupportedReactLayerArtifactError(request.kind, request.template.key);
+  if (request.kind !== 'form') {
+    throw new UnsupportedReactLayerArtifactError(request.kind, request.template.key)
   }
-  const { fields, parties = {}, annexes, defs } = request.data;
+  const { fields, parties = {}, annexes, defs } = request.data
   return {
     artifact: request.artifact,
     data: { fields, parties, ...(annexes && { annexes }), ...(defs && { defs }) },
-  };
+  }
 }
 
 /**
@@ -185,15 +180,14 @@ function compositionProps(request: RenderRequest<RendererLayer>): ReactLayerComp
  */
 export async function bindComponent(
   template: RendererLayer,
-  options: ReactLayerRendererOptions
+  options: ReactLayerRendererOptions,
 ): Promise<ReactLayerComponent> {
-  const { path, key } = template;
-  const mapped =
-    (path ? options.components?.[path] : undefined) ?? (key ? options.components?.[key] : undefined);
-  if (mapped) return mapped;
+  const { path, key } = template
+  const mapped = (path ? options.components?.[path] : undefined) ?? (key ? options.components?.[key] : undefined)
+  if (mapped) return mapped
 
   if (!path) {
-    throw new UnboundReactLayerError(path, key, "the layer names no module path.");
+    throw new UnboundReactLayerError(path, key, 'the layer names no module path.')
   }
 
   // No `baseDir` means the import route is off entirely: `process.cwd()` is
@@ -201,11 +195,7 @@ export async function bindComponent(
   // through `components` only and never sets `baseDir`; `asterdoc check` passes
   // the declaring artifact's own directory.
   if (options.baseDir === undefined) {
-    throw new UnboundReactLayerError(
-      path,
-      key,
-      "no `baseDir` is set, so the import route is off."
-    );
+    throw new UnboundReactLayerError(path, key, 'no `baseDir` is set, so the import route is off.')
   }
 
   // Importing runs the module, so the path an artifact names is confined to
@@ -215,72 +205,63 @@ export async function bindComponent(
     throw new UnboundReactLayerError(
       path,
       key,
-      "the layer path is absolute. A layer path is relative to the artifact file that declares it, " +
-        "and importing it runs the module, so only a relative path inside `baseDir` is loaded."
-    );
+      'the layer path is absolute. A layer path is relative to the artifact file that declares it, ' +
+        'and importing it runs the module, so only a relative path inside `baseDir` is loaded.',
+    )
   }
 
-  const baseDir = resolve(options.baseDir);
-  const absolute = resolve(baseDir, path);
+  const baseDir = resolve(options.baseDir)
+  const absolute = resolve(baseDir, path)
   if (isOutside(relative(baseDir, absolute))) {
     throw new UnboundReactLayerError(
       path,
       key,
       `the layer path resolves to ${absolute}, outside ${baseDir}. Importing it runs the module, ` +
-        "so a path that leaves the artifact's own directory is refused."
-    );
+        "so a path that leaves the artifact's own directory is refused.",
+    )
   }
 
-  const exportName = options.exportName ?? "default";
+  const exportName = options.exportName ?? 'default'
 
-  let module: Record<string, unknown>;
+  let module: Record<string, unknown>
   try {
     // Lexical containment above catches traversal. Real containment catches an
     // in-root symlink whose target leaves the root. Resolve the root too so a
     // project reached through a symlink is compared in one filesystem space.
-    const [realBaseDir, realModule] = await Promise.all([realpath(baseDir), realpath(absolute)]);
+    const [realBaseDir, realModule] = await Promise.all([realpath(baseDir), realpath(absolute)])
     if (isOutside(relative(realBaseDir, realModule))) {
       throw new UnboundReactLayerError(
         path,
         key,
         `the layer path resolves through the filesystem to ${realModule}, outside ${realBaseDir}. ` +
-          "Importing it runs the module, so a link that leaves the artifact's own directory is refused."
-      );
+          "Importing it runs the module, so a link that leaves the artifact's own directory is refused.",
+      )
     }
-    module = (await import(/* @vite-ignore */ pathToFileURL(realModule).href)) as Record<string, unknown>;
+    module = (await import(/* @vite-ignore */ pathToFileURL(realModule).href)) as Record<string, unknown>
   } catch (error) {
-    if (error instanceof UnboundReactLayerError) throw error;
-    const message = error instanceof Error ? error.message : String(error);
+    if (error instanceof UnboundReactLayerError) throw error
+    const message = error instanceof Error ? error.message : String(error)
     // Node refuses an unknown extension rather than saying what would help.
     // A .tsx module loads only where the runtime already transforms one.
     const typescript = /[Uu]nknown file extension|ERR_UNKNOWN_FILE_EXTENSION/.test(message)
-      ? " Importing a .tsx or .jsx module needs a TypeScript-aware runtime; nothing here compiles one. " +
-        "Run under a loader that transforms it, point the layer at built JavaScript, or bind through `components`."
-      : "";
-    throw new UnboundReactLayerError(
-      path,
-      key,
-      `importing ${absolute} failed: ${message}.${typescript}`,
-      error
-    );
+      ? ' Importing a .tsx or .jsx module needs a TypeScript-aware runtime; nothing here compiles one. ' +
+        'Run under a loader that transforms it, point the layer at built JavaScript, or bind through `components`.'
+      : ''
+    throw new UnboundReactLayerError(path, key, `importing ${absolute} failed: ${message}.${typescript}`, error)
   }
 
-  const exported = module[exportName];
-  if (typeof exported !== "function") {
-    throw new UnboundReactLayerError(
-      path,
-      key,
-      `${absolute} has no \`${exportName}\` export that is a component.`
-    );
+  const exported = module[exportName]
+  if (typeof exported !== 'function') {
+    throw new UnboundReactLayerError(path, key, `${absolute} has no \`${exportName}\` export that is a component.`)
   }
-  return exported as ReactLayerComponent;
+  return exported as ReactLayerComponent
 }
 
 /** The markers keyed by slot id, the way the document context reads them. */
 function signingMarks(markers: readonly SigningMarker[]): SigningMarks {
-  const marks: SigningMarks = {};
-  for (const marker of markers) marks[marker.slot] = marker;
-  return marks;
+  const marks: SigningMarks = {}
+  for (const marker of markers) marks[marker.slot] = marker
+  return marks
 }
 
 /**
@@ -294,18 +275,18 @@ function signingMarks(markers: readonly SigningMarker[]): SigningMarks {
  */
 export class MissingSigningMarkerError extends Error {
   /** Slot ids whose marker did not reach the PDF, in the order the seal asked for them. */
-  readonly slots: readonly string[];
+  readonly slots: readonly string[]
 
   constructor(slots: readonly string[]) {
     super(
-      `The seal's marker pass rendered a PDF without ${slots.length === 1 ? "the marker" : "markers"} for ` +
-        `${slots.join(", ")}. A marker is eight braille codepoints and an engine writes U+0000 for any ` +
-        "codepoint its embedded fonts do not cover, so the likeliest cause is glyph coverage: render with " +
-        "`signingMarkers: true` so the braille face is embedded. Otherwise the `Signature` block for that " +
-        "party is missing from the tree, or its marker is not in the same text run as its rule."
-    );
-    this.name = "MissingSigningMarkerError";
-    this.slots = slots;
+      `The seal's marker pass rendered a PDF without ${slots.length === 1 ? 'the marker' : 'markers'} for ` +
+        `${slots.join(', ')}. A marker is eight braille codepoints and an engine writes U+0000 for any ` +
+        'codepoint its embedded fonts do not cover, so the likeliest cause is glyph coverage: render with ' +
+        '`signingMarkers: true` so the braille face is embedded. Otherwise the `Signature` block for that ' +
+        'party is missing from the tree, or its marker is not in the same text run as its rule.',
+    )
+    this.name = 'MissingSigningMarkerError'
+    this.slots = slots
   }
 }
 
@@ -318,14 +299,11 @@ export class MissingSigningMarkerError extends Error {
  *
  * @throws {MissingSigningMarkerError} when a marker did not reach the PDF.
  */
-async function assertMarkersSurvived(
-  bytes: Uint8Array,
-  markers: readonly SigningMarker[]
-): Promise<void> {
-  const pages = await pageTextRuns(bytes);
-  const text = pages.map((page) => page.runs.map((run) => run.text).join("\n")).join("\n");
-  const missing = markers.filter((marker) => !text.includes(marker.marker)).map((marker) => marker.slot);
-  if (missing.length > 0) throw new MissingSigningMarkerError(missing);
+async function assertMarkersSurvived(bytes: Uint8Array, markers: readonly SigningMarker[]): Promise<void> {
+  const pages = await pageTextRuns(bytes)
+  const text = pages.map((page) => page.runs.map((run) => run.text).join('\n')).join('\n')
+  const missing = markers.filter((marker) => !text.includes(marker.marker)).map((marker) => marker.slot)
+  if (missing.length > 0) throw new MissingSigningMarkerError(missing)
 }
 
 /**
@@ -339,20 +317,18 @@ async function assertMarkersSurvived(
  * @throws {UnsupportedPdfContentError} when the tree uses something the engine
  * cannot express, exactly as `renderPdf` does.
  */
-export function reactRenderer(
-  options: ReactLayerRendererOptions = {}
-): AsterdocRenderer<RendererLayer, Uint8Array> {
+export function reactRenderer(options: ReactLayerRendererOptions = {}): AsterdocRenderer<RendererLayer, Uint8Array> {
   return {
-    id: "react",
+    id: 'react',
     async render(request: RenderRequest<RendererLayer>): Promise<Uint8Array> {
-      const props = compositionProps(request);
-      const Composition = await bindComponent(request.template, options);
-      const markers = request.ctx?.signing?.markers ?? [];
+      const props = compositionProps(request)
+      const Composition = await bindComponent(request.template, options)
+      const markers = request.ctx?.signing?.markers ?? []
       const element = createElement(
         SigningMarkerProvider,
         { marks: signingMarks(markers) },
-        createElement(Composition, props)
-      );
+        createElement(Composition, props),
+      )
       // The marker face is embedded exactly when there is a marker to carry,
       // unless the caller states otherwise. `signingMarkers: false` against a
       // marker pass is the only way to render one without the face, which is
@@ -362,12 +338,12 @@ export function reactRenderer(
         formatter: request.ctx?.formatter ?? options.pdf?.formatter,
         progressive: request.ctx?.progressive ?? options.pdf?.progressive,
         presentation: mergeFormats(options.pdf?.presentation, request.template.format),
-        signingMarkers: options.pdf?.signingMarkers ?? (markers.length > 0),
-      });
-      if (markers.length > 0) await assertMarkersSurvived(bytes, markers);
-      return bytes;
+        signingMarkers: options.pdf?.signingMarkers ?? markers.length > 0,
+      })
+      if (markers.length > 0) await assertMarkersSurvived(bytes, markers)
+      return bytes
     },
-  };
+  }
 }
 
 /**
@@ -377,8 +353,8 @@ export function reactRenderer(
  * other entries.
  */
 export function reactLayerRenderers(
-  options: ReactLayerRendererOptions = {}
+  options: ReactLayerRendererOptions = {},
 ): Record<ReactLayerMimeType, AsterdocRenderer<RendererLayer, Uint8Array>> {
-  const renderer = reactRenderer(options);
-  return { "text/tsx": renderer, "text/jsx": renderer };
+  const renderer = reactRenderer(options)
+  return { 'text/tsx': renderer, 'text/jsx': renderer }
 }

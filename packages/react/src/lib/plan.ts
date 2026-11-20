@@ -39,122 +39,122 @@
 /** One pagination unit, as an interval in the flow measured at page content width. */
 export interface MeasuredKeep {
   /** The keep's `data-keep-id`. */
-  id: string;
+  id: string
   /** Offset of the keep's top edge in the measured flow, in CSS pixels. */
-  top: number;
+  top: number
   /** Offset of the keep's bottom edge in the measured flow, in CSS pixels. */
-  bottom: number;
+  bottom: number
   /** Sections enclosing this keep, outermost first. */
-  sections?: readonly string[];
+  sections?: readonly string[]
   /** The table this keep belongs to, when it is a header, a row, or a footer. */
-  table?: string;
+  table?: string
   /** True when this keep is its table's repeatable header. */
-  tableHeader?: boolean;
+  tableHeader?: boolean
   /**
    * True when this keep must share a page with the keep that follows it, as a
    * section heading does with the first keep of its content.
    */
-  keepWithNext?: boolean;
+  keepWithNext?: boolean
   /**
    * Set by an explicit `PageBreak`: this keep must open a fresh page even
    * though it would otherwise fit on the current one. The keep still carries
    * no height of its own — the flow ordering, not a forced height, is what
    * moves everything after it.
    */
-  breakBefore?: "page";
+  breakBefore?: 'page'
   /** True when this keep is its table's footer, which never opens a page without the last row. */
-  tableFooter?: boolean;
+  tableFooter?: boolean
 }
 
 /** A keep that does not fit the page opened for it. */
 export interface OversizeKeep {
-  id: string;
+  id: string
   /** What the keep consumed on its page, including a header copy above it. */
-  height: number;
+  height: number
 }
 
 /** The plan the preview renders and the PDF render is hinted with. */
 export interface PagePlan {
   /** Browser-measured font faces and their byte identity. */
-  fonts?: import("./application-fonts").ApplicationFontSnapshot;
+  fonts?: import('./application-fonts').ApplicationFontSnapshot
   /** KeepTogether ids on each page, in order, including repeated table headers. */
-  pages: string[][];
+  pages: string[][]
   /**
    * KeepTogether ids on each page that are copies rather than the keep's one place in
    * the flow. Only a repeated table header is ever a copy. The parity suite reads the
    * first keep of a page past these. `renderPdf` takes them beside `breaks`
    * and copies the same header above the keep that opens the page.
    */
-  repeats: string[][];
+  repeats: string[][]
   /** Section ids present on each page, outermost first. */
-  sections: string[][];
+  sections: string[][]
   /**
    * The keep that starts each page from page 2 onward. A copy is never a
    * break: the tree holds one of it, so the break is the first keep that
    * actually flows onto the page.
    */
-  breaks: string[];
+  breaks: string[]
   /** Keeps that overflow the page opened for them, in document order. */
-  oversize: OversizeKeep[];
+  oversize: OversizeKeep[]
   /** The page content height the plan was filled against, in CSS pixels. */
-  budget: number;
+  budget: number
 }
 
 /** One page under construction. */
 interface PageBuild {
-  keeps: string[];
-  repeats: string[];
-  start: string;
+  keeps: string[]
+  repeats: string[]
+  start: string
 }
 
 export class InvalidPagePlanInputError extends Error {
   constructor(message: string) {
-    super(`Cannot plan pages: ${message}`);
-    this.name = "InvalidPagePlanInputError";
+    super(`Cannot plan pages: ${message}`)
+    this.name = 'InvalidPagePlanInputError'
   }
 }
 
 function validateInputs(keeps: readonly MeasuredKeep[], budget: number): void {
   if (!Number.isFinite(budget) || budget <= 0) {
-    throw new InvalidPagePlanInputError(`budget must be a positive finite number; received ${budget}.`);
+    throw new InvalidPagePlanInputError(`budget must be a positive finite number; received ${budget}.`)
   }
-  const ids = new Set<string>();
+  const ids = new Set<string>()
   for (const keep of keeps) {
-    if (keep.id.length === 0) throw new InvalidPagePlanInputError("keep ids cannot be empty.");
-    if (ids.has(keep.id)) throw new InvalidPagePlanInputError(`keep id "${keep.id}" is duplicated.`);
+    if (keep.id.length === 0) throw new InvalidPagePlanInputError('keep ids cannot be empty.')
+    if (ids.has(keep.id)) throw new InvalidPagePlanInputError(`keep id "${keep.id}" is duplicated.`)
     if (!Number.isFinite(keep.top) || !Number.isFinite(keep.bottom) || keep.top < 0 || keep.bottom < keep.top) {
-      throw new InvalidPagePlanInputError(`keep "${keep.id}" has invalid coordinates ${keep.top}..${keep.bottom}.`);
+      throw new InvalidPagePlanInputError(`keep "${keep.id}" has invalid coordinates ${keep.top}..${keep.bottom}.`)
     }
-    ids.add(keep.id);
+    ids.add(keep.id)
   }
 }
 
 /** Groups a page's keeps into the sections that enclose them, without repeats. */
 function sectionsOf(page: readonly string[], byId: Map<string, MeasuredKeep>): string[] {
-  const present: string[] = [];
+  const present: string[] = []
   for (const id of page) {
     for (const section of byId.get(id)?.sections ?? []) {
-      if (!present.includes(section)) present.push(section);
+      if (!present.includes(section)) present.push(section)
     }
   }
-  return present;
+  return present
 }
 
 /** Fills pages greedily with keeps that never split, against a fixed budget. */
 export function planPages(keeps: readonly MeasuredKeep[], budget: number): PagePlan {
-  validateInputs(keeps, budget);
-  const byId = new Map(keeps.map((keep) => [keep.id, keep]));
+  validateInputs(keeps, budget)
+  const byId = new Map(keeps.map((keep) => [keep.id, keep]))
 
-  const headers = new Map<string, MeasuredKeep>();
+  const headers = new Map<string, MeasuredKeep>()
   for (const keep of keeps) {
-    if (keep.tableHeader && keep.table) headers.set(keep.table, keep);
+    if (keep.tableHeader && keep.table) headers.set(keep.table, keep)
   }
 
   /**
    * What a copied header costs a page: its own height plus the gap the flow
    * puts between it and the first row, which the copy reproduces.
    */
-  const charges = new Map<string, number>();
+  const charges = new Map<string, number>()
   for (const [table, header] of headers) {
     // An explicit break named for this table (see `PageBreak`'s `table` prop)
     // is not a row: it must never stand in for the real first row here, or a
@@ -162,18 +162,17 @@ export function planPages(keeps: readonly MeasuredKeep[], budget: number): PageP
     // instead of to the row the copy actually sits above. A footer is not a
     // row either.
     const firstRow = keeps.find(
-      (keep) =>
-        keep.table === table && !keep.tableHeader && !keep.tableFooter && keep.breakBefore === undefined
-    );
-    const gap = firstRow ? Math.max(0, firstRow.top - header.bottom) : 0;
-    charges.set(table, header.bottom - header.top + gap);
+      (keep) => keep.table === table && !keep.tableHeader && !keep.tableFooter && keep.breakBefore === undefined,
+    )
+    const gap = firstRow ? Math.max(0, firstRow.top - header.bottom) : 0
+    charges.set(table, header.bottom - header.top + gap)
   }
 
-  const pages: PageBuild[] = [];
-  const oversize: OversizeKeep[] = [];
-  let current: PageBuild | null = null;
+  const pages: PageBuild[] = []
+  const oversize: OversizeKeep[] = []
+  let current: PageBuild | null = null
   /** Flow offset that the current page's content box begins at. */
-  let origin = 0;
+  let origin = 0
 
   /**
    * Takes the table headers and section headings left alone at the foot of
@@ -181,22 +180,22 @@ export function planPages(keeps: readonly MeasuredKeep[], budget: number): PageP
    * instead. A copy is never carried: it is not the header's place in the flow.
    */
   const carryOrphanHeaders = (): MeasuredKeep[] => {
-    const page = pages[pages.length - 1];
-    const carried: MeasuredKeep[] = [];
-    if (!page) return carried;
+    const page = pages[pages.length - 1]
+    const carried: MeasuredKeep[] = []
+    if (!page) return carried
 
     for (;;) {
-      const last = page.keeps[page.keeps.length - 1];
-      if (last === undefined || page.repeats.includes(last)) break;
-      const header = byId.get(last);
-      if (!header || !(header.tableHeader || header.keepWithNext)) break;
-      page.keeps.pop();
-      carried.unshift(header);
+      const last = page.keeps[page.keeps.length - 1]
+      if (last === undefined || page.repeats.includes(last)) break
+      const header = byId.get(last)
+      if (!header || !(header.tableHeader || header.keepWithNext)) break
+      page.keeps.pop()
+      carried.unshift(header)
     }
 
-    if (carried.length > 0 && page.keeps.length === 0) pages.pop();
-    return carried;
-  };
+    if (carried.length > 0 && page.keeps.length === 0) pages.pop()
+    return carried
+  }
 
   /**
    * Takes the row a table footer follows off the foot of the page just filled,
@@ -205,73 +204,70 @@ export function planPages(keeps: readonly MeasuredKeep[], budget: number): PageP
    * is not the only keep there.
    */
   const carryLastRow = (footer: MeasuredKeep): MeasuredKeep | undefined => {
-    const page = pages[pages.length - 1];
-    const last = page?.keeps[page.keeps.length - 1];
-    if (!page || last === undefined || page.repeats.includes(last)) return undefined;
+    const page = pages[pages.length - 1]
+    const last = page?.keeps[page.keeps.length - 1]
+    if (!page || last === undefined || page.repeats.includes(last)) return undefined
 
-    const row = byId.get(last);
-    if (!row || row.table !== footer.table || row.tableHeader || row.tableFooter) return undefined;
-    if (page.keeps.length - page.repeats.length <= 1) return undefined;
+    const row = byId.get(last)
+    if (!row || row.table !== footer.table || row.tableHeader || row.tableFooter) return undefined
+    if (page.keeps.length - page.repeats.length <= 1) return undefined
 
-    page.keeps.pop();
-    return row;
-  };
+    page.keeps.pop()
+    return row
+  }
 
   /** Opens a page for `keep`, carrying or repeating a table header above it. */
   const openPage = (keep: MeasuredKeep): PageBuild => {
-    const row = keep.tableFooter ? carryLastRow(keep) : undefined;
+    const row = keep.tableFooter ? carryLastRow(keep) : undefined
     if (row) {
       // The row opens the page as any continued row does: behind the header
       // itself when carrying it left the header orphaned, else a copy of it.
-      const page = openPage(row);
-      page.keeps.push(row.id);
-      return page;
+      const page = openPage(row)
+      page.keeps.push(row.id)
+      return page
     }
 
-    const carried = carryOrphanHeaders();
-    const first = carried[0];
+    const carried = carryOrphanHeaders()
+    const first = carried[0]
     if (first) {
       // The headers keep their place in the flow, one page later.
-      const page: PageBuild = { keeps: carried.map((header) => header.id), repeats: [], start: first.id };
-      pages.push(page);
-      origin = first.top;
-      return page;
+      const page: PageBuild = { keeps: carried.map((header) => header.id), repeats: [], start: first.id }
+      pages.push(page)
+      origin = first.top
+      return page
     }
 
-    const copy =
-      keep.tableHeader || !keep.table || pages.length === 0
-        ? undefined
-        : headers.get(keep.table);
+    const copy = keep.tableHeader || !keep.table || pages.length === 0 ? undefined : headers.get(keep.table)
     if (copy && keep.table) {
-      const page: PageBuild = { keeps: [copy.id], repeats: [copy.id], start: keep.id };
-      pages.push(page);
+      const page: PageBuild = { keeps: [copy.id], repeats: [copy.id], start: keep.id }
+      pages.push(page)
       // The copy sits above the row without being in the flow, so it shifts
       // everything below it down by what it costs.
-      origin = keep.top - (charges.get(keep.table) ?? 0);
-      return page;
+      origin = keep.top - (charges.get(keep.table) ?? 0)
+      return page
     }
 
-    const page: PageBuild = { keeps: [], repeats: [], start: keep.id };
-    pages.push(page);
-    origin = keep.top;
-    return page;
-  };
+    const page: PageBuild = { keeps: [], repeats: [], start: keep.id }
+    pages.push(page)
+    origin = keep.top
+    return page
+  }
 
   for (const keep of keeps) {
     // An explicit break forces the same fresh-page path an overflowing keep
     // takes: `openPage` decides what carries or repeats onto it exactly as it
     // would for a natural break, so a break landing on an orphaned table
     // header or inside a table's rows is handled the one way, not two.
-    if (current === null || keep.bottom - origin > budget || keep.breakBefore === "page") {
-      current = openPage(keep);
+    if (current === null || keep.bottom - origin > budget || keep.breakBefore === 'page') {
+      current = openPage(keep)
     }
-    current.keeps.push(keep.id);
+    current.keeps.push(keep.id)
 
-    const used = keep.bottom - origin;
+    const used = keep.bottom - origin
     if (used > budget) {
       // The page was opened for this keep and it still does not fit.
-      oversize.push({ id: keep.id, height: used });
-      current = null;
+      oversize.push({ id: keep.id, height: used })
+      current = null
     }
   }
 
@@ -282,5 +278,5 @@ export function planPages(keeps: readonly MeasuredKeep[], budget: number): PageP
     breaks: pages.slice(1).map((page) => page.start),
     oversize,
     budget,
-  };
+  }
 }

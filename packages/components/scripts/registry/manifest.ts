@@ -20,23 +20,23 @@
  */
 
 /** The npm package every installed component imports its substrate from. */
-export const SUBSTRATE_PACKAGE = "@asterdoc/react";
+export const SUBSTRATE_PACKAGE = '@asterdoc/react'
 
 /** The shadcn registry namespace consumers register in `components.json`. */
-export const REGISTRY_NAMESPACE = "@asterdoc";
+export const REGISTRY_NAMESPACE = '@asterdoc'
 
 /** Where the registry is served from. */
-export const REGISTRY_HOMEPAGE = "https://docs.asterdoc.com";
+export const REGISTRY_HOMEPAGE = 'https://docs.asterdoc.com'
 
 /** The directory an item installs into, under the consumer's project root. */
-export const INSTALL_DIR = "components/asterdoc";
+export const INSTALL_DIR = 'components/asterdoc'
 
 /**
  * The import alias an installed file uses to reach its sibling items. Every
  * shadcn project defines `@/` in its `tsconfig` paths; `components.json` names
  * the components directory with the same prefix.
  */
-export const INSTALL_ALIAS = `@/${INSTALL_DIR}`;
+export const INSTALL_ALIAS = `@/${INSTALL_DIR}`
 
 /**
  * Where a block's artifact and its sample data install.
@@ -47,7 +47,7 @@ export const INSTALL_ALIAS = `@/${INSTALL_DIR}`;
  * seals the same document. Keeping them out of the components folder is what
  * lets a consumer delete or rewrite the markup without touching the artifact.
  */
-export const ARTIFACT_DIR = "artifacts/asterdoc";
+export const ARTIFACT_DIR = 'artifacts/asterdoc'
 
 /**
  * shadcn's file types. A component is `registry:ui`; a helper the consumer owns
@@ -56,15 +56,15 @@ export const ARTIFACT_DIR = "artifacts/asterdoc";
  * names its own type rather than inheriting the item's.
  */
 export type RegistryFileType =
-  | "registry:ui"
-  | "registry:lib"
-  | "registry:block"
-  | "registry:component"
-  | "registry:hook"
-  | "registry:file";
+  | 'registry:ui'
+  | 'registry:lib'
+  | 'registry:block'
+  | 'registry:component'
+  | 'registry:hook'
+  | 'registry:file'
 
 /** The type an item as a whole takes. */
-export type RegistryItemType = "registry:ui" | "registry:lib" | "registry:block";
+export type RegistryItemType = 'registry:ui' | 'registry:lib' | 'registry:block'
 
 /**
  * One file inside an item.
@@ -77,11 +77,11 @@ export type RegistryItemType = "registry:ui" | "registry:lib" | "registry:block"
  */
 export interface RegistryManifestFile {
   /** Source, relative to `src/`. */
-  path: string;
+  path: string
   /** shadcn file type. */
-  type: RegistryFileType;
+  type: RegistryFileType
   /** Where it installs, relative to the consumer's project root. */
-  target: string;
+  target: string
   /**
    * A binary file, relative to `src/`, whose bytes are this file's content.
    *
@@ -96,34 +96,34 @@ export interface RegistryManifestFile {
    */
   bytesFrom?: {
     /** The binary file, relative to `src/`. */
-    path: string;
+    path: string
     /** The name the emitted module exports the bytes under. */
-    binding: string;
+    binding: string
     /** One line saying what the bytes are, which the module's doc repeats. */
-    describe: string;
-  };
+    describe: string
+  }
 }
 
 /** One registry item. */
 export interface RegistryManifestItem {
   /** Item name. `shadcn add @asterdoc/<name>`. */
-  name: string;
+  name: string
   /** shadcn item type. */
-  type: RegistryItemType;
+  type: RegistryItemType
   /** Human title shown by the CLI and the docs listing. */
-  title: string;
+  title: string
   /** One line saying what the item is. */
-  description: string;
+  description: string
   /** Sources that travel with the item. */
-  files: RegistryManifestFile[];
+  files: RegistryManifestFile[]
   /**
    * npm packages the installed files import, beyond `react`. A `@asterdoc/*`
    * entry is emitted with the public runtime version. This private source
    * workspace has no publish version of its own.
    */
-  dependencies: string[];
+  dependencies: string[]
   /** Other items in this registry the installed files import. */
-  registryDependencies: string[];
+  registryDependencies: string[]
 }
 
 /**
@@ -132,15 +132,15 @@ export interface RegistryManifestItem {
  * Every React project already has it, and every component here imports it, so
  * naming it on every item would be noise rather than information.
  */
-export const IMPLICIT_DEPENDENCIES = ["react"] as const;
+export const IMPLICIT_DEPENDENCIES = ['react'] as const
 
 /** One component file, installed into the framework's folder under its own name. */
 function component(name: string): RegistryManifestFile {
   return {
     path: `components/${name}.tsx`,
-    type: "registry:ui",
+    type: 'registry:ui',
     target: `${INSTALL_DIR}/${name}.tsx`,
-  };
+  }
 }
 
 /**
@@ -153,9 +153,9 @@ function component(name: string): RegistryManifestFile {
 function composition(block: string, source: string): RegistryManifestFile {
   return {
     path: `examples/${source}.tsx`,
-    type: "registry:component",
+    type: 'registry:component',
     target: `${INSTALL_DIR}/${block}.tsx`,
-  };
+  }
 }
 
 /**
@@ -173,9 +173,9 @@ function composition(block: string, source: string): RegistryManifestFile {
 function artifactFile(source: string, installedAs: string): RegistryManifestFile {
   return {
     path: `examples/${source}.ts`,
-    type: "registry:file",
+    type: 'registry:file',
     target: `${ARTIFACT_DIR}/${installedAs}.ts`,
-  };
+  }
 }
 
 /**
@@ -188,14 +188,14 @@ function artifactFile(source: string, installedAs: string): RegistryManifestFile
 function bytesFile(
   source: string,
   installedAs: string,
-  bytesFrom: { path: string; binding: string; describe: string }
+  bytesFrom: { path: string; binding: string; describe: string },
 ): RegistryManifestFile {
   return {
     path: `examples/${source}.ts`,
-    type: "registry:file",
+    type: 'registry:file',
     target: `${ARTIFACT_DIR}/${installedAs}.ts`,
     bytesFrom: { ...bytesFrom, path: `examples/${bytesFrom.path}` },
-  };
+  }
 }
 
 /**
@@ -204,315 +204,299 @@ function bytesFile(
  */
 export const REGISTRY_ITEMS: readonly RegistryManifestItem[] = [
   {
-    name: "document-styles",
-    type: "registry:lib",
-    title: "Document Styles",
-    description: "Tailwind entry for document components; typography inherits from the application.",
-    files: [{ path: "styles.css", type: "registry:file", target: "styles/asterdoc.css" }],
+    name: 'document-styles',
+    type: 'registry:lib',
+    title: 'Document Styles',
+    description: 'Tailwind entry for document components; typography inherits from the application.',
+    files: [{ path: 'styles.css', type: 'registry:file', target: 'styles/asterdoc.css' }],
     dependencies: [],
     registryDependencies: [],
   },
   {
-    name: "keep-together",
-    type: "registry:ui",
-    title: "Keep Together",
+    name: 'keep-together',
+    type: 'registry:ui',
+    title: 'Keep Together',
     description:
-      "The pagination unit. Content inside one is never split across a page break, and renders only on the page the plan put it on.",
-    files: [component("keep-together")],
+      'The pagination unit. Content inside one is never split across a page break, and renders only on the page the plan put it on.',
+    files: [component('keep-together')],
     dependencies: [SUBSTRATE_PACKAGE],
     registryDependencies: [],
   },
   {
-    name: "page-break",
-    type: "registry:ui",
-    title: "Page Break",
+    name: 'page-break',
+    type: 'registry:ui',
+    title: 'Page Break',
     description:
       "Starts a new page at its position and occupies no height of its own. The plan opens a page there in both outputs, and a table's header still repeats on the page it opens.",
-    files: [component("page-break")],
+    files: [component('page-break')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "document",
-    type: "registry:ui",
-    title: "Document",
+    name: 'document',
+    type: 'registry:ui',
+    title: 'Document',
     description:
-      "Binds one form artifact and its data to the components beneath it. The only component that knows how the artifact is loaded.",
-    files: [component("document")],
-    dependencies: [SUBSTRATE_PACKAGE, "@asterdoc/types"],
+      'Binds one form artifact and its data to the components beneath it. The only component that knows how the artifact is loaded.',
+    files: [component('document')],
+    dependencies: [SUBSTRATE_PACKAGE, '@asterdoc/types'],
     registryDependencies: [],
   },
   {
-    name: "bundle",
-    type: "registry:ui",
-    title: "Bundle",
-    description:
-      "Groups the documents of one composition, mirroring the artifact hierarchy's outermost level.",
-    files: [component("bundle")],
-    dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: [],
-  },
-  {
-    name: "part",
-    type: "registry:ui",
-    title: "Part",
-    description:
-      "One document of a packet. It is the boundary between them, so each numbers its own pages and says where it sits in the packet.",
-    files: [component("part")],
+    name: 'bundle',
+    type: 'registry:ui',
+    title: 'Bundle',
+    description: "Groups the documents of one composition, mirroring the artifact hierarchy's outermost level.",
+    files: [component('bundle')],
     dependencies: [SUBSTRATE_PACKAGE],
     registryDependencies: [],
   },
   {
-    name: "pdf-pages",
-    type: "registry:ui",
-    title: "PDF Pages",
+    name: 'part',
+    type: 'registry:ui',
+    title: 'Part',
     description:
-      "A PDF part of a packet, painted page by page at its own paper size, or a named attachment card when it cannot be painted.",
-    files: [component("pdf-pages")],
+      'One document of a packet. It is the boundary between them, so each numbers its own pages and says where it sits in the packet.',
+    files: [component('part')],
     dependencies: [SUBSTRATE_PACKAGE],
     registryDependencies: [],
   },
   {
-    name: "paper",
-    type: "registry:ui",
-    title: "Paper",
+    name: 'pdf-pages',
+    type: 'registry:ui',
+    title: 'PDF Pages',
+    description:
+      'A PDF part of a packet, painted page by page at its own paper size, or a named attachment card when it cannot be painted.',
+    files: [component('pdf-pages')],
+    dependencies: [SUBSTRATE_PACKAGE],
+    registryDependencies: [],
+  },
+  {
+    name: 'paper',
+    type: 'registry:ui',
+    title: 'Paper',
     description:
       "One sheet at the document's page geometry, the scaled sheet the preview lays out, and the fit-to-width hook.",
-    files: [component("paper")],
+    files: [component('paper')],
     dependencies: [SUBSTRATE_PACKAGE],
     registryDependencies: [],
   },
   {
-    name: "pages",
-    type: "registry:ui",
-    title: "Pages",
-    description:
-      "Measures the document once and lays it out as paginated sheets. One tree, rendered once per page.",
-    files: [component("pages")],
+    name: 'pages',
+    type: 'registry:ui',
+    title: 'Pages',
+    description: 'Measures the document once and lays it out as paginated sheets. One tree, rendered once per page.',
+    files: [component('pages')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["paper"],
+    registryDependencies: ['paper'],
   },
   {
-    name: "page-number",
-    type: "registry:ui",
-    title: "Page Number",
+    name: 'page-number',
+    type: 'registry:ui',
+    title: 'Page Number',
     description:
       "The page being drawn and how many there are, for a document's page furniture. The preview counts the sheets it laid out and the PDF engine fills the same two numbers.",
-    files: [component("page-number")],
+    files: [component('page-number')],
     dependencies: [SUBSTRATE_PACKAGE],
     registryDependencies: [],
   },
   {
-    name: "section",
-    type: "registry:ui",
-    title: "Section",
+    name: 'section',
+    type: 'registry:ui',
+    title: 'Section',
     description:
-      "A titled container. It collapses on the pages that hold none of its keeps, so a continued page carries no empty heading.",
-    files: [component("section")],
+      'A titled container. It collapses on the pages that hold none of its keeps, so a continued page carries no empty heading.',
+    files: [component('section')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "field",
-    type: "registry:ui",
-    title: "Field",
+    name: 'field',
+    type: 'registry:ui',
+    title: 'Field',
     description:
       "One labelled value at a path into the artifact, printed by the artifact's serializers. It never formats a value itself.",
-    files: [component("field")],
+    files: [component('field')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "image",
-    type: "registry:ui",
-    title: "Image",
+    name: 'image',
+    type: 'registry:ui',
+    title: 'Image',
     description:
-      "A picture at a declared size, from its own bytes or from a source. The encoding is sniffed and one an engine cannot decode fails by name.",
-    files: [component("image")],
+      'A picture at a declared size, from its own bytes or from a source. The encoding is sniffed and one an engine cannot decode fails by name.',
+    files: [component('image')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "text",
-    type: "registry:ui",
-    title: "Text",
+    name: 'text',
+    type: 'registry:ui',
+    title: 'Text',
     description:
       "Static prose in a named role — heading, body, caption, or small — sized and led by the document's typography token.",
-    files: [component("text")],
+    files: [component('text')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "list",
-    type: "registry:ui",
-    title: "List",
+    name: 'list',
+    type: 'registry:ui',
+    title: 'List',
     description:
-      "An ordered or unordered list whose markers are text, so both outputs draw the same ones. Every item is its own pagination unit.",
-    files: [component("list")],
+      'An ordered or unordered list whose markers are text, so both outputs draw the same ones. Every item is its own pagination unit.',
+    files: [component('list')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "table",
-    type: "registry:ui",
-    title: "Table",
+    name: 'table',
+    type: 'registry:ui',
+    title: 'Table',
     description:
-      "A list field as rows. Each row is its own pagination unit and the header repeats on every page the table continues onto.",
-    files: [component("table")],
+      'A list field as rows. Each row is its own pagination unit and the header repeats on every page the table continues onto.',
+    files: [component('table')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "totals",
-    type: "registry:ui",
-    title: "Totals",
+    name: 'totals',
+    type: 'registry:ui',
+    title: 'Totals',
     description:
       "The artifact's computed amounts, evaluated by @asterdoc/core and printed by the serializer each def's type names.",
-    files: [component("totals")],
+    files: [component('totals')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "party",
-    type: "registry:ui",
-    title: "Party",
+    name: 'party',
+    type: 'registry:ui',
+    title: 'Party',
     description:
-      "One party of a declared role — name, organization, address, and contact — as a block or inline, through the shared formatter.",
-    files: [component("party")],
+      'One party of a declared role — name, organization, address, and contact — as a block or inline, through the shared formatter.',
+    files: [component('party')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "signature",
-    type: "registry:ui",
-    title: "Signature",
+    name: 'signature',
+    type: 'registry:ui',
+    title: 'Signature',
     description:
       "A party's signing block. Its rule is the placeholder the core seal measures a flow-placed signature field from.",
-    files: [component("signature")],
+    files: [component('signature')],
     dependencies: [SUBSTRATE_PACKAGE],
-    registryDependencies: ["keep-together"],
+    registryDependencies: ['keep-together'],
   },
   {
-    name: "qr-code",
-    type: "registry:ui",
-    title: "QR Code",
+    name: 'qr-code',
+    type: 'registry:ui',
+    title: 'QR Code',
     description:
-      "An SVG QR code that links a printed or previewed document to a URL, with configurable size and colors.",
-    files: [component("qr-code")],
-    dependencies: ["qrcode.react"],
+      'An SVG QR code that links a printed or previewed document to a URL, with configurable size and colors.',
+    files: [component('qr-code')],
+    dependencies: ['qrcode.react'],
     registryDependencies: [],
   },
   {
-    name: "priced-line-items",
-    type: "registry:lib",
-    title: "Line-item arithmetic",
-    description:
-      "Sample-owned row multiplication and subtotal arithmetic used by the priced document blocks.",
-    files: [artifactFile("line-items", "line-items")],
-    dependencies: ["@asterdoc/types"],
+    name: 'priced-line-items',
+    type: 'registry:lib',
+    title: 'Line-item arithmetic',
+    description: 'Sample-owned row multiplication and subtotal arithmetic used by the priced document blocks.',
+    files: [artifactFile('line-items', 'line-items')],
+    dependencies: ['@asterdoc/types'],
     registryDependencies: [],
   },
   {
-    name: "purchase-order",
-    type: "registry:block",
-    title: "Purchase Order",
+    name: 'purchase-order',
+    type: 'registry:block',
+    title: 'Purchase Order',
     description:
-      "A whole document: the purchase order artifact with its React layer, the composition that binds it, and a sample order that runs to three pages.",
+      'A whole document: the purchase order artifact with its React layer, the composition that binds it, and a sample order that runs to three pages.',
     files: [
-      artifactFile("purchase-order", "purchase-order.artifact"),
-      artifactFile("purchase-order-data", "purchase-order.data"),
-      composition("purchase-order", "purchase-order-document"),
+      artifactFile('purchase-order', 'purchase-order.artifact'),
+      artifactFile('purchase-order-data', 'purchase-order.data'),
+      composition('purchase-order', 'purchase-order-document'),
     ],
     // `@asterdoc/core` parses the artifact and `@asterdoc/types` is what it is.
-    dependencies: [SUBSTRATE_PACKAGE, "@asterdoc/core", "@asterdoc/types"],
+    dependencies: [SUBSTRATE_PACKAGE, '@asterdoc/core', '@asterdoc/types'],
     registryDependencies: [
-      "document",
-      "field",
-      "page-number",
-      "priced-line-items",
-      "section",
-      "signature",
-      "table",
-      "text",
-      "totals",
+      'document',
+      'field',
+      'page-number',
+      'priced-line-items',
+      'section',
+      'signature',
+      'table',
+      'text',
+      'totals',
     ],
   },
   {
-    name: "invoice",
-    type: "registry:block",
-    title: "Invoice",
+    name: 'invoice',
+    type: 'registry:block',
+    title: 'Invoice',
     description:
-      "A whole document nothing signs: the invoice artifact with its React layer, the composition that brands it from its own tokens, and two samples — one that fits a page and one whose table runs past two breaks.",
+      'A whole document nothing signs: the invoice artifact with its React layer, the composition that brands it from its own tokens, and two samples — one that fits a page and one whose table runs past two breaks.',
     files: [
-      artifactFile("invoice", "invoice.artifact"),
-      artifactFile("invoice-data", "invoice.data"),
-      composition("invoice", "invoice-document"),
+      artifactFile('invoice', 'invoice.artifact'),
+      artifactFile('invoice-data', 'invoice.data'),
+      composition('invoice', 'invoice-document'),
     ],
     // `@asterdoc/core` parses the artifact and `@asterdoc/types` is what it is.
-    dependencies: [SUBSTRATE_PACKAGE, "@asterdoc/core", "@asterdoc/types"],
+    dependencies: [SUBSTRATE_PACKAGE, '@asterdoc/core', '@asterdoc/types'],
     // No `signature`: an invoice is a demand for payment rather than an
     // agreement, so the artifact declares no slot and the composition draws no
     // signing block.
     registryDependencies: [
-      "document",
-      "field",
-      "image",
-      "page-number",
-      "party",
-      "priced-line-items",
-      "section",
-      "table",
-      "text",
-      "totals",
+      'document',
+      'field',
+      'image',
+      'page-number',
+      'party',
+      'priced-line-items',
+      'section',
+      'table',
+      'text',
+      'totals',
     ],
   },
   {
-    name: "engagement-letter",
-    type: "registry:block",
-    title: "Engagement Letter",
+    name: 'engagement-letter',
+    type: 'registry:block',
+    title: 'Engagement Letter',
     description:
-      "A prose document: the engagement letter artifact with its React layer and two signature slots, the composition that renders its scope as numbered clauses, and one sample that runs to two pages.",
+      'A prose document: the engagement letter artifact with its React layer and two signature slots, the composition that renders its scope as numbered clauses, and one sample that runs to two pages.',
     files: [
-      artifactFile("engagement-letter", "engagement-letter.artifact"),
-      artifactFile("engagement-letter-data", "engagement-letter.data"),
-      composition("engagement-letter", "engagement-letter-document"),
+      artifactFile('engagement-letter', 'engagement-letter.artifact'),
+      artifactFile('engagement-letter-data', 'engagement-letter.data'),
+      composition('engagement-letter', 'engagement-letter-document'),
     ],
-    dependencies: [SUBSTRATE_PACKAGE, "@asterdoc/core", "@asterdoc/types"],
+    dependencies: [SUBSTRATE_PACKAGE, '@asterdoc/core', '@asterdoc/types'],
     // No `table` and no `totals`: the letter prices nothing and lists nothing in
     // rows. What it does carry is `signature`, twice, and `list`, whose items
     // are the numbered clauses.
-    registryDependencies: [
-      "document",
-      "field",
-      "list",
-      "page-number",
-      "party",
-      "section",
-      "signature",
-      "text",
-    ],
+    registryDependencies: ['document', 'field', 'list', 'page-number', 'party', 'section', 'signature', 'text'],
   },
   {
-    name: "vendor-packet",
-    type: "registry:block",
-    title: "Vendor Packet",
+    name: 'vendor-packet',
+    type: 'registry:block',
+    title: 'Vendor Packet',
     description:
       "A packet of three documents: the purchase order composed live, a filled W-9 painted from its PDF layer, and the vendor's certificate of insurance as an annex, whose bytes it ships.",
     files: [
-      artifactFile("vendor-packet", "vendor-packet.artifact"),
-      bytesFile("vendor-packet-annex", "vendor-packet.annex", {
-        path: "certificate-of-insurance.pdf",
-        binding: "vendorPacketAnnexBytes",
-        describe: "The certificate of insurance the vendor packet carries as its annex.",
+      artifactFile('vendor-packet', 'vendor-packet.artifact'),
+      bytesFile('vendor-packet-annex', 'vendor-packet.annex', {
+        path: 'certificate-of-insurance.pdf',
+        binding: 'vendorPacketAnnexBytes',
+        describe: 'The certificate of insurance the vendor packet carries as its annex.',
       }),
-      artifactFile("vendor-packet-data", "vendor-packet.data"),
-      composition("vendor-packet", "vendor-packet-document"),
+      artifactFile('vendor-packet-data', 'vendor-packet.data'),
+      composition('vendor-packet', 'vendor-packet-document'),
     ],
-    dependencies: [
-      SUBSTRATE_PACKAGE,
-      "@asterdoc/core",
-      "@asterdoc/types",
-    ],
-    registryDependencies: ["bundle", "pages", "part", "pdf-pages", "purchase-order"],
+    dependencies: [SUBSTRATE_PACKAGE, '@asterdoc/core', '@asterdoc/types'],
+    registryDependencies: ['bundle', 'pages', 'part', 'pdf-pages', 'purchase-order'],
   },
-];
+]

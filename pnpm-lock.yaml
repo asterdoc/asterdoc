@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    '@biomejs/biome':
+      specifier: 2.3.5
+      version: 2.3.5
     '@fontsource-variable/inter':
       specifier: 5.2.8
       version: 5.2.8
@@ -122,6 +125,9 @@ importers:
       '@asterdoc/vitest-config':
         specifier: workspace:*
         version: link:packages/vitest-config
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.3.5
       turbo:
         specifier: 'catalog:'
         version: 2.9.12
@@ -372,7 +378,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/vitest-config
       '@biomejs/biome':
-        specifier: 2.3.5
+        specifier: 'catalog:'
         version: 2.3.5
       '@cloudflare/vite-plugin':
         specifier: ^1.22.0

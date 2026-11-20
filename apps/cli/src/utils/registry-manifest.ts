@@ -38,7 +38,9 @@ export class RegistryManifestError extends Error {
  * Check a parsed registry.json against the schema.
  * @returns the manifest, or one `path: message` line for each issue
  */
-export function checkRegistryManifest(data: unknown): { ok: true; manifest: RegistryIndex } | { ok: false; issues: string[] } {
+export function checkRegistryManifest(
+  data: unknown,
+): { ok: true; manifest: RegistryIndex } | { ok: false; issues: string[] } {
   const result = RegistryIndexSchema.safeParse(data)
   if (result.success) return { ok: true, manifest: result.data }
   return {
@@ -65,7 +67,10 @@ export function formatRelease(release: Pick<RegistryRelease, 'version'> & { edit
 
 /** A locked or installed release: `v1.1.0`, or `2024-03 v1.1.0` with an edition. */
 export function formatInstalledRelease(installed: { edition?: string; version: string }): string {
-  return formatRelease({ version: installed.version, edition: installed.edition === undefined ? null : { key: installed.edition } })
+  return formatRelease({
+    version: installed.version,
+    edition: installed.edition === undefined ? null : { key: installed.edition },
+  })
 }
 
 /**

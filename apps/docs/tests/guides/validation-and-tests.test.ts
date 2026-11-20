@@ -15,9 +15,21 @@ const definition = {
     card: { type: 'text' as const, label: 'Card' },
   },
   rules: {
-    routingChecksum: { expr: 'weightedMod(fields.routingNumber, [3, 7, 1], 10) == 0', message: 'Enter a valid routing number', paths: ['fields.routingNumber'] },
-    accountLength: { expr: 'length(fields.accountNumber) >= 4', message: 'Account number is too short', paths: ['fields.accountNumber'] },
-    cardLuhn: { expr: "checkDigit(fields.card, 'luhn')", message: 'Check the card number', severity: 'warning' as const },
+    routingChecksum: {
+      expr: 'weightedMod(fields.routingNumber, [3, 7, 1], 10) == 0',
+      message: 'Enter a valid routing number',
+      paths: ['fields.routingNumber'],
+    },
+    accountLength: {
+      expr: 'length(fields.accountNumber) >= 4',
+      message: 'Account number is too short',
+      paths: ['fields.accountNumber'],
+    },
+    cardLuhn: {
+      expr: "checkDigit(fields.card, 'luhn')",
+      message: 'Check the card number',
+      severity: 'warning' as const,
+    },
   },
   layers: { summary: { kind: 'inline' as const, mimeType: 'text/plain', text: '{{ fields.routingNumber }}' } },
   tests: [
@@ -58,34 +70,50 @@ describe('Rules and test cases guide', () => {
       })
       const codes = Array.from({ length: 12 }, (_, index) => `C${index + 1}`)
       const value = listed.fill({ fields: { codes } }).validate().rules.errors[0]?.explanation?.values[0]?.value
-      expect(value).toBe(`[${codes.slice(0, 10).map((code) => JSON.stringify(code)).join(', ')}, … 2 more]`)
+      expect(value).toBe(
+        `[${codes
+          .slice(0, 10)
+          .map((code) => JSON.stringify(code))
+          .join(', ')}, … 2 more]`,
+      )
     })
 
     test('a warning does not make the draft invalid', () => {
-      const passing = form.fill({ fields: { routingNumber: '011000015', accountNumber: '00001234', card: '4111111111111112' } })
+      const passing = form.fill({
+        fields: { routingNumber: '011000015', accountNumber: '00001234', card: '4111111111111112' },
+      })
       const result = passing.validate()
       expect(result.valid).toBe(true)
       expect(result.rules.warnings.map((rule) => rule.ruleId)).toEqual(['cardLuhn'])
     })
 
     test('a path that names no field fails validation', () => {
-      const result = validate({ ...definition, rules: { routingChecksum: { ...definition.rules.routingChecksum, paths: ['fields.routing'] } } })
+      const result = validate({
+        ...definition,
+        rules: { routingChecksum: { ...definition.rules.routingChecksum, paths: ['fields.routing'] } },
+      })
       expect(result.issues?.length).toBeGreaterThan(0)
     })
 
     test('the ABA check accepts a published test routing number', () => {
-      const valid = form.fill({ fields: { routingNumber: '011000015', accountNumber: '00001234', card: '4111111111111111' } })
+      const valid = form.fill({
+        fields: { routingNumber: '011000015', accountNumber: '00001234', card: '4111111111111111' },
+      })
       expect(valid.validate().valid).toBe(true)
     })
   })
 
   describe('sensitive values', () => {
     test('a sensitive value prints redacted with its kind and length', () => {
-      expect(draft.validate().rules.errors[1]?.explanation).toEqual({ values: [{ path: 'fields.accountNumber', value: '[redacted] (string, length 2)' }] })
+      expect(draft.validate().rules.errors[1]?.explanation).toEqual({
+        values: [{ path: 'fields.accountNumber', value: '[redacted] (string, length 2)' }],
+      })
     })
 
     test('explain raw prints the value as it is', () => {
-      expect(draft.validate({ explain: { raw: true } }).rules.errors[1]?.explanation).toEqual({ values: [{ path: 'fields.accountNumber', value: '"12"' }] })
+      expect(draft.validate({ explain: { raw: true } }).rules.errors[1]?.explanation).toEqual({
+        values: [{ path: 'fields.accountNumber', value: '"12"' }],
+      })
     })
 
     test('an identification field is sensitive unless it opts out', async () => {
@@ -100,13 +128,18 @@ describe('Rules and test cases guide', () => {
           badgeLength: { expr: 'length(fields.badge.number) > 5', message: 'Too short' },
         },
       })
-      const filled = ids.fill({ fields: { passport: { type: 'passport', number: 'X1' }, badge: { type: 'badge', number: 'B1' } } })
+      const filled = ids.fill({
+        fields: { passport: { type: 'passport', number: 'X1' }, badge: { type: 'badge', number: 'B1' } },
+      })
       const values = filled.validate().rules.errors.map((rule) => rule.explanation?.values[0]?.value)
       expect(values).toEqual(['[redacted] (string, length 2)', '"B1"'])
     })
 
     test('rendered output prints the value', async () => {
-      const shown = await a.form.load({ ...definition, layers: { summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.accountNumber }}' } } })
+      const shown = await a.form.load({
+        ...definition,
+        layers: { summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.accountNumber }}' } },
+      })
       expect(await shown.fill({ fields: { accountNumber: '00001234' } }).render({ layer: 'summary' })).toBe('00001234')
     })
   })
@@ -139,8 +172,18 @@ describe('Rules and test cases guide', () => {
         fields: { startDate: { type: 'date', label: 'Start date' } },
         rules: { startsInFuture: { expr: 'fields.startDate > today()', message: 'Start in the future' } },
         tests: [
-          { name: 'a future start passes', input: { fields: { startDate: '2026-12-01' } }, context: { asOf: '2026-11-10T00:00:00Z' }, expect: { valid: true } },
-          { name: 'a past start fails', input: { fields: { startDate: '2026-11-01' } }, context: { asOf: '2026-11-10T00:00:00Z' }, expect: { valid: false, failures: ['startsInFuture'] } },
+          {
+            name: 'a future start passes',
+            input: { fields: { startDate: '2026-12-01' } },
+            context: { asOf: '2026-11-10T00:00:00Z' },
+            expect: { valid: true },
+          },
+          {
+            name: 'a past start fails',
+            input: { fields: { startDate: '2026-11-01' } },
+            context: { asOf: '2026-11-10T00:00:00Z' },
+            expect: { valid: false, failures: ['startsInFuture'] },
+          },
         ],
       })
       expect(dated.runTests().passed).toBe(true)
@@ -160,7 +203,9 @@ describe('Rules and test cases guide', () => {
     })
 
     test('warnings never block a complete render', async () => {
-      const warned = form.fill({ fields: { routingNumber: '011000015', accountNumber: '00001234', card: '4111111111111112' } })
+      const warned = form.fill({
+        fields: { routingNumber: '011000015', accountNumber: '00001234', card: '4111111111111112' },
+      })
       expect(await warned.render({ layer: 'summary', require: 'complete' })).toBe('011000015')
     })
   })

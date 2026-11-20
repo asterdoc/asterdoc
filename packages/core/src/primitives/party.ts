@@ -5,17 +5,17 @@
  * Party type is inferred from shape - no explicit type discriminator needed.
  */
 
-import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { Party, Person, Organization, RuntimeParty } from '@asterdoc/types';
-import { validatePerson, validateOrganization, type Validator } from '@/validation/validators';
+import type { StandardSchemaV1 } from '@standard-schema/spec'
+import type { Party, Person, Organization, RuntimeParty } from '@asterdoc/types'
+import { validatePerson, validateOrganization, type Validator } from '@/validation/validators'
 
 /** The members only an Organization has. A party that gives any of them is read as an Organization. */
-export const ORGANIZATION_MEMBERS = ['legalName', 'domicile', 'entityType', 'entityId', 'taxId'] as const;
+export const ORGANIZATION_MEMBERS = ['legalName', 'domicile', 'entityType', 'entityId', 'taxId'] as const
 
-const ORG_KEYS = new Set<string>(ORGANIZATION_MEMBERS);
+const ORG_KEYS = new Set<string>(ORGANIZATION_MEMBERS)
 
 function hasOrganizationKey(value: object): boolean {
-  return Object.keys(value).some(k => ORG_KEYS.has(k));
+  return Object.keys(value).some((k) => ORG_KEYS.has(k))
 }
 
 /**
@@ -27,7 +27,7 @@ function hasOrganizationKey(value: object): boolean {
  * @returns true if the party is a Person
  */
 export function isPerson(party: Party): party is Person {
-  return !hasOrganizationKey(party);
+  return !hasOrganizationKey(party)
 }
 
 /**
@@ -39,7 +39,7 @@ export function isPerson(party: Party): party is Person {
  * @returns true if the party is an Organization
  */
 export function isOrganization(party: Party): party is Organization {
-  return hasOrganizationKey(party);
+  return hasOrganizationKey(party)
 }
 
 /**
@@ -49,7 +49,7 @@ export function isOrganization(party: Party): party is Organization {
  * @returns 'person' if the party has no org-specific keys, 'organization' otherwise
  */
 export function inferPartyType(party: Party): 'person' | 'organization' {
-  return hasOrganizationKey(party) ? 'organization' : 'person';
+  return hasOrganizationKey(party) ? 'organization' : 'person'
 }
 
 /**
@@ -69,23 +69,23 @@ export function partySignerIds(
   party: RuntimeParty,
   signatories: readonly { signerId: string }[] | undefined,
 ): string[] {
-  if (signatories && signatories.length > 0) return signatories.map((signatory) => signatory.signerId);
-  return isPerson(party) ? [party.id] : [];
+  if (signatories && signatories.length > 0) return signatories.map((signatory) => signatory.signerId)
+  return isPerson(party) ? [party.id] : []
 }
 
 /** The validators {@link checkParty} checks each party type against. */
 export interface PartyValidators {
-  person: Validator<unknown>;
-  organization: Validator<unknown>;
+  person: Validator<unknown>
+  organization: Validator<unknown>
 }
 
 /** The result of {@link checkParty}. */
 export type PartyCheck =
   | { success: true; type: 'person' | 'organization'; data: Party }
-  | { success: false; type?: 'person' | 'organization'; error: string };
+  | { success: false; type?: 'person' | 'organization'; error: string }
 
 function firstMessage(issues: readonly StandardSchemaV1.Issue[]): string {
-  return issues[0]?.message ?? 'validation failed';
+  return issues[0]?.message ?? 'validation failed'
 }
 
 /**
@@ -100,17 +100,17 @@ export function checkParty(
   validators: PartyValidators = { person: validatePerson, organization: validateOrganization },
 ): PartyCheck {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return { success: false, error: 'Invalid party: must be an object' };
+    return { success: false, error: 'Invalid party: must be an object' }
   }
   if (!('name' in input)) {
-    return { success: false, error: 'Invalid party: must have a name property' };
+    return { success: false, error: 'Invalid party: must have a name property' }
   }
-  const type = hasOrganizationKey(input) ? 'organization' : 'person';
-  const result = validators[type](input);
+  const type = hasOrganizationKey(input) ? 'organization' : 'person'
+  const result = validators[type](input)
   if (result.issues) {
-    return { success: false, type, error: `Invalid ${type} data: ${firstMessage(result.issues)}` };
+    return { success: false, type, error: `Invalid ${type} data: ${firstMessage(result.issues)}` }
   }
-  return { success: true, type, data: input as Party };
+  return { success: true, type, data: input as Party }
 }
 
 /**
@@ -122,9 +122,9 @@ export function checkParty(
  * @throws Error if validation fails
  */
 function parse(input: unknown): Party {
-  const result = checkParty(input);
-  if (!result.success) throw new Error(result.error);
-  return result.data;
+  const result = checkParty(input)
+  if (!result.success) throw new Error(result.error)
+  return result.data
 }
 
 /**
@@ -135,9 +135,9 @@ function parse(input: unknown): Party {
  */
 function safeParse(input: unknown): { success: true; data: Party } | { success: false; error: Error } {
   try {
-    return { success: true, data: parse(input) };
+    return { success: true, data: parse(input) }
   } catch (err) {
-    return { success: false, error: err as Error };
+    return { success: false, error: err as Error }
   }
 }
 
@@ -168,4 +168,4 @@ export const partyData = {
   parse,
   safeParse,
   inferType: inferPartyType,
-};
+}

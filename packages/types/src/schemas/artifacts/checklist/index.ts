@@ -2,8 +2,8 @@
  * Checklist artifact type definition
  */
 
-import type { ArtifactBase, Layer } from "../shared";
-import type { ChecklistItem } from "./item";
+import type { ArtifactBase, Layer } from '../shared'
+import type { ChecklistItem } from './item'
 
 /**
  * Checklist artifact containing ordered items to track.
@@ -11,13 +11,13 @@ import type { ChecklistItem } from "./item";
  */
 export interface Checklist extends ArtifactBase {
   /** Literal `"checklist"` discriminator. */
-  kind: "checklist";
+  kind: 'checklist'
   /** Ordered list of checklist items. */
-  items: ChecklistItem[];
+  items: ChecklistItem[]
   /** Named layers for rendering this checklist into different formats. */
-  layers?: Record<string, Layer>;
+  layers?: Record<string, Layer>
   /** Key of the default layer to use when none specified. */
-  defaultLayer?: string;
+  defaultLayer?: string
 }
 
 export type {
@@ -26,4 +26,4 @@ export type {
   EnumStatusSpec,
   StatusSpec,
   ChecklistItem,
-} from "./item";
+} from './item'

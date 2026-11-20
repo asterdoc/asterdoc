@@ -73,10 +73,12 @@ function widget(model: PdfModel, value: PdfValue): AcroWidget | undefined {
  */
 export function isChildField(model: PdfModel, kid: PdfValue): boolean {
   const dict = model.dict(kid)
-  return widget(model, kid) === undefined
-    || dict?.entries.has('T') === true
-    || dict?.entries.has('FT') === true
-    || dict?.entries.has('Kids') === true
+  return (
+    widget(model, kid) === undefined ||
+    dict?.entries.has('T') === true ||
+    dict?.entries.has('FT') === true ||
+    dict?.entries.has('Kids') === true
+  )
 }
 
 /** A PDF's interactive form: its terminal fields and the AcroForm dictionary. */
@@ -117,9 +119,10 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
     const dict = model.dict(value)
     if (!dict) return
     const ownName = textValue(dict.entries.get('T'))
-    const name = ownName ? inherited.name ? `${inherited.name}.${ownName}` : ownName : inherited.name
+    const name = ownName ? (inherited.name ? `${inherited.name}.${ownName}` : ownName) : inherited.name
     const typeName = nameValue(dict.entries.get('FT')) ?? inherited.fieldType
-    const flags = typeof dict.entries.get('Ff') === 'number' ? dict.entries.get('Ff') as number : inherited.flags ?? 0
+    const flags =
+      typeof dict.entries.get('Ff') === 'number' ? (dict.entries.get('Ff') as number) : (inherited.flags ?? 0)
     const ownAppearance = model.resolve(dict.entries.get('DA'))
     const ownAlignment = model.resolve(dict.entries.get('Q'))
     const ownMaxLength = model.resolve(dict.entries.get('MaxLen'))
@@ -133,11 +136,12 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
     }
     const kids = model.resolve(dict.entries.get('Kids'))
     const widgets = Array.isArray(kids)
-      ? kids.filter((child) => !isChildField(model, child)).map((child) => widget(model, child)).filter((item): item is AcroWidget => item !== undefined)
+      ? kids
+          .filter((child) => !isChildField(model, child))
+          .map((child) => widget(model, child))
+          .filter((item): item is AcroWidget => item !== undefined)
       : []
-    const childFields = Array.isArray(kids)
-      ? kids.filter((child) => isChildField(model, child))
-      : []
+    const childFields = Array.isArray(kids) ? kids.filter((child) => isChildField(model, child)) : []
     if (childFields.length > 0) {
       childFields.forEach((child) => visit(child, settings))
       return
@@ -151,7 +155,8 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
       type: classifyField(typeName, flags),
       flags,
       widgets: self ? [self] : widgets,
-      defaultAppearance: settings.defaultAppearance ?? (typeof formAppearance === 'string' ? formAppearance : undefined),
+      defaultAppearance:
+        settings.defaultAppearance ?? (typeof formAppearance === 'string' ? formAppearance : undefined),
       alignment: settings.alignment ?? (typeof formAlignment === 'number' ? formAlignment : 0),
       maxLength: settings.maxLength,
     })
@@ -195,9 +200,10 @@ export interface DrawnValue extends TextDrawing {
 /** How a text field draws the value it is given, from its flags and maximum length. */
 export function textFieldDrawing(field: AcroField): TextDrawing {
   const multiline = (field.flags & MULTILINE) !== 0
-  const comb = (field.flags & COMB) !== 0 && !multiline && field.maxLength !== undefined && field.maxLength > 0
-    ? field.maxLength
-    : undefined
+  const comb =
+    (field.flags & COMB) !== 0 && !multiline && field.maxLength !== undefined && field.maxLength > 0
+      ? field.maxLength
+      : undefined
   return comb === undefined ? { multiline } : { multiline, comb }
 }
 
@@ -206,9 +212,15 @@ export function textFieldDrawing(field: AcroField): TextDrawing {
  * alignment, with the field's multiline and comb settings. Undefined when the
  * widget has no usable rectangle, so nothing is drawn in it.
  */
-export function widgetLayout(model: PdfModel, field: AcroField, widget: AcroWidget, drawing: TextDrawing): (FieldLayout & { appearance: DefaultAppearance }) | undefined {
+export function widgetLayout(
+  model: PdfModel,
+  field: AcroField,
+  widget: AcroWidget,
+  drawing: TextDrawing,
+): (FieldLayout & { appearance: DefaultAppearance }) | undefined {
   const rawRect = model.resolve(widget.dict.entries.get('Rect'))
-  if (!Array.isArray(rawRect) || rawRect.length !== 4 || !rawRect.every((item) => typeof item === 'number')) return undefined
+  if (!Array.isArray(rawRect) || rawRect.length !== 4 || !rawRect.every((item) => typeof item === 'number'))
+    return undefined
   const [x1, y1, x2, y2] = rawRect as number[]
   const widgetAppearance = model.resolve(widget.dict.entries.get('DA'))
   const widgetAlignment = model.resolve(widget.dict.entries.get('Q'))
@@ -216,14 +228,22 @@ export function widgetLayout(model: PdfModel, field: AcroField, widget: AcroWidg
     field: field.name,
     width: Math.max(1, Math.abs(x2! - x1!)),
     height: Math.max(1, Math.abs(y2! - y1!)),
-    appearance: parseDefaultAppearance(typeof widgetAppearance === 'string' ? widgetAppearance : field.defaultAppearance),
+    appearance: parseDefaultAppearance(
+      typeof widgetAppearance === 'string' ? widgetAppearance : field.defaultAppearance,
+    ),
     alignment: typeof widgetAlignment === 'number' ? widgetAlignment : field.alignment,
     comb: drawing.comb,
     multiline: drawing.multiline,
   }
 }
 
-function textAppearance(model: PdfModel, fonts: PdfFontSet, field: AcroField, widget: AcroWidget, value: DrawnValue): void {
+function textAppearance(
+  model: PdfModel,
+  fonts: PdfFontSet,
+  field: AcroField,
+  widget: AcroWidget,
+  value: DrawnValue,
+): void {
   const layout = widgetLayout(model, field, widget, value)
   if (!layout) return
   const { width, height, appearance } = layout
@@ -232,24 +252,33 @@ function textAppearance(model: PdfModel, fonts: PdfFontSet, field: AcroField, wi
   const stream = new TextEncoder().encode(
     `/Tx BMC\nq\n0 0 ${width} ${height} re W n\nBT\n${appearance.color}\n${text}\nET\nQ\nEMC`,
   )
-  const appearanceRef = model.addObject({
-    kind: 'dict',
-    entries: new Map<string, PdfValue>([
-      ['Type', { kind: 'name', value: 'XObject' }],
-      ['Subtype', { kind: 'name', value: 'Form' }],
-      ['FormType', 1],
-      ['BBox', [0, 0, width, height]],
-      ['Resources', {
-        kind: 'dict',
-        entries: new Map<string, PdfValue>([
-          ['Font', {
+  const appearanceRef = model.addObject(
+    {
+      kind: 'dict',
+      entries: new Map<string, PdfValue>([
+        ['Type', { kind: 'name', value: 'XObject' }],
+        ['Subtype', { kind: 'name', value: 'Form' }],
+        ['FormType', 1],
+        ['BBox', [0, 0, width, height]],
+        [
+          'Resources',
+          {
             kind: 'dict',
-            entries: new Map<string, PdfValue>(font.resources(value.text)),
-          }],
-        ]),
-      }],
-    ]),
-  }, stream)
+            entries: new Map<string, PdfValue>([
+              [
+                'Font',
+                {
+                  kind: 'dict',
+                  entries: new Map<string, PdfValue>(font.resources(value.text)),
+                },
+              ],
+            ]),
+          },
+        ],
+      ]),
+    },
+    stream,
+  )
   widget.dict.entries.set('AP', {
     kind: 'dict',
     entries: new Map<string, PdfValue>([['N', appearanceRef]]),
@@ -286,7 +315,11 @@ interface ChoiceSelection {
 }
 
 /** The text a choice field shows for `value`, and how it draws it, given its options and flags. */
-export function choiceDrawing(flags: number, options: ReadonlyArray<{ value: string; display: string }>, value: unknown): { multiSelect: boolean; selected: string[]; drawn: DrawnValue } {
+export function choiceDrawing(
+  flags: number,
+  options: ReadonlyArray<{ value: string; display: string }>,
+  value: unknown,
+): { multiSelect: boolean; selected: string[]; drawn: DrawnValue } {
   const multiSelect = (flags & MULTI_SELECT) !== 0
   const selected = multiSelect && Array.isArray(value) ? value.map(String) : [String(value)]
   const shown = selected.map((item) => options.find((option) => option.value === item)?.display ?? item)
@@ -302,10 +335,13 @@ function choiceSelection(model: PdfModel, field: AcroField, value: unknown): Cho
 function setChoiceValue(model: PdfModel, fonts: PdfFontSet, field: AcroField, value: unknown): void {
   const { multiSelect, selected, options, drawn } = choiceSelection(model, field, value)
   const stored = selected.map(encodeTextString)
-  field.dict.entries.set('V', multiSelect && stored.length !== 1 ? stored : stored[0] ?? '')
+  field.dict.entries.set('V', multiSelect && stored.length !== 1 ? stored : (stored[0] ?? ''))
   const indices = selected.map((item) => options.findIndex((option) => option.value === item))
   if (indices.length > 0 && indices.every((index) => index >= 0)) {
-    field.dict.entries.set('I', [...new Set(indices)].sort((left, right) => left - right))
+    field.dict.entries.set(
+      'I',
+      [...new Set(indices)].sort((left, right) => left - right),
+    )
   } else field.dict.entries.delete('I')
   field.widgets.forEach((widget) => textAppearance(model, fonts, field, widget, drawn))
 }
@@ -343,7 +379,9 @@ export function setAcroFieldValue(model: PdfModel, fonts: PdfFontSet, field: Acr
   } else if (field.type === 'radio') {
     const selected = String(value)
     field.dict.entries.set('V', { kind: 'name', value: selected })
-    field.widgets.forEach((item) => updateWidgetState(model, item, onState(model, item) === selected ? selected : 'Off'))
+    field.widgets.forEach((item) =>
+      updateWidgetState(model, item, onState(model, item) === selected ? selected : 'Off'),
+    )
   } else return
   if (field.ref) model.markUpdated(field.ref)
 }

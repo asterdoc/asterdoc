@@ -10,12 +10,7 @@ vi.mock('../../src/utils/config.js', () => ({
   },
 }))
 
-import {
-  telemetryEndpoint,
-  trackEvent,
-  trackInstall,
-  trackRegistryAdd,
-} from '../../src/utils/telemetry.js'
+import { telemetryEndpoint, trackEvent, trackInstall, trackRegistryAdd } from '../../src/utils/telemetry.js'
 
 const PUBLIC_REGISTRY = 'https://registry.example.com/r/registry.json'
 
@@ -53,7 +48,7 @@ describe('CLI telemetry transport', () => {
 
     it('honors an origin override and drops any path on it', () => {
       expect(telemetryEndpoint({ ASTERDOC_TELEMETRY_URL: 'https://telemetry-dev.asterdoc.com/x?y=1' })).toBe(
-        'https://telemetry-dev.asterdoc.com/v1/events/anonymous'
+        'https://telemetry-dev.asterdoc.com/v1/events/anonymous',
       )
     })
 
@@ -61,9 +56,9 @@ describe('CLI telemetry transport', () => {
       'ignores the invalid override %s',
       (value) => {
         expect(telemetryEndpoint({ ASTERDOC_TELEMETRY_URL: value })).toBe(
-          'https://telemetry.asterdoc.com/v1/events/anonymous'
+          'https://telemetry.asterdoc.com/v1/events/anonymous',
         )
-      }
+      },
     )
   })
 

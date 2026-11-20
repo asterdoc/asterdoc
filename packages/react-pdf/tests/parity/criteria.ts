@@ -7,9 +7,9 @@
  * hold one output to a different standard than the other.
  */
 
-import type { ReadPage } from "../pdf-reader";
-import { normalizeText, type TreeKeep } from "../pdf-reader";
-import type { PreviewPlan } from "./preview";
+import type { ReadPage } from '../pdf-reader'
+import { normalizeText, type TreeKeep } from '../pdf-reader'
+import type { PreviewPlan } from './preview'
 
 /**
  * How much larger than the paper both sides are drawn before being averaged
@@ -21,7 +21,7 @@ import type { PreviewPlan } from "./preview";
  * back where it belongs — below the resolution the comparison is defined at —
  * and leaves the geometry, which is what the criterion is about.
  */
-export const CAPTURE_SCALE = 2;
+export const CAPTURE_SCALE = 2
 
 /**
  * How much of a page may still differ once each band has been aligned.
@@ -30,14 +30,14 @@ export const CAPTURE_SCALE = 2;
  * rasterizers, which on these pages account for three to four and a half
  * percent and are not a property of either document.
  */
-export const RESIDUAL_THRESHOLD_PERCENT = 5;
+export const RESIDUAL_THRESHOLD_PERCENT = 5
 
 /**
  * How far a band may sit from its counterpart before the two pages are not the
  * same page. Eight pixels is under a quarter of a table row, so a page inside
  * it holds the same content on the same lines.
  */
-export const DRIFT_LIMIT_PX = 8;
+export const DRIFT_LIMIT_PX = 8
 
 /**
  * The keep a PDF page starts on, read back from the page's own text.
@@ -52,23 +52,23 @@ export const DRIFT_LIMIT_PX = 8;
 export function pdfFirstKeeps(pages: readonly ReadPage[], keeps: readonly TreeKeep[]): (string | null)[] {
   const candidates = keeps
     .map((keep) => ({ ...keep, text: normalizeText(keep.text) }))
-    .filter((keep) => keep.text.length > 0);
+    .filter((keep) => keep.text.length > 0)
 
   return pages.map((page) => {
-    let text = normalizeText(page.text);
+    let text = normalizeText(page.text)
     // One header copy is possible, one is enough; the guard keeps a pathological
     // match from looping rather than reporting nothing.
     for (let attempt = 0; attempt < 4; attempt++) {
       const matches = candidates
         .filter((keep) => text.startsWith(keep.text))
-        .sort((a, b) => b.text.length - a.text.length);
-      const best = matches[0];
-      if (best === undefined) return null;
-      if (!best.tableHeader) return best.id;
-      text = text.slice(best.text.length);
+        .sort((a, b) => b.text.length - a.text.length)
+      const best = matches[0]
+      if (best === undefined) return null
+      if (!best.tableHeader) return best.id
+      text = text.slice(best.text.length)
     }
-    return null;
-  });
+    return null
+  })
 }
 
 /**
@@ -85,9 +85,7 @@ export function pdfFirstKeeps(pages: readonly ReadPage[], keeps: readonly TreeKe
  * criterion exists to catch.
  */
 export function previewFirstKeeps(plan: PreviewPlan, keeps: readonly TreeKeep[]): (string | null)[] {
-  const texted = new Set(
-    keeps.filter((keep) => normalizeText(keep.text).length > 0).map((keep) => keep.id)
-  );
+  const texted = new Set(keeps.filter((keep) => normalizeText(keep.text).length > 0).map((keep) => keep.id))
 
-  return plan.pageKeeps.map((ownKeeps) => ownKeeps.find((id) => texted.has(id)) ?? null);
+  return plan.pageKeeps.map((ownKeeps) => ownKeeps.find((id) => texted.has(id)) ?? null)
 }

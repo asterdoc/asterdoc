@@ -24,13 +24,15 @@ describe('CLI search command', () => {
   })
 
   it('fails for an unconfigured namespace, naming it and the add command', async () => {
-    const result = await executeCliCommand(
-      ['search', 'test', '--registry', '@nonexistent'],
-      { cwd: os.tmpdir(), env: await unreachableNetworkEnv() }
-    )
+    const result = await executeCliCommand(['search', 'test', '--registry', '@nonexistent'], {
+      cwd: os.tmpdir(),
+      env: await unreachableNetworkEnv(),
+    })
 
     expect(result.exitCode).toBe(1)
-    expect(result.stderr).toContain('No registry is configured for @nonexistent. Run: asterdoc registry add @nonexistent <url>')
+    expect(result.stderr).toContain(
+      'No registry is configured for @nonexistent. Run: asterdoc registry add @nonexistent <url>',
+    )
   })
 
   /** Run `search` in a fresh home whose global config holds these registries. */
@@ -87,10 +89,10 @@ describe('CLI search command', () => {
   })
 
   it('rejects an invalid kind before contacting a registry', async () => {
-    const result = await executeCliCommand(
-      ['search', '--kind', 'invalid'],
-      { cwd: os.tmpdir(), env: await unreachableNetworkEnv() }
-    )
+    const result = await executeCliCommand(['search', '--kind', 'invalid'], {
+      cwd: os.tmpdir(),
+      env: await unreachableNetworkEnv(),
+    })
 
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('Invalid kind: invalid')
@@ -107,16 +109,20 @@ describe('CLI search and registry info cache configuration', () => {
     server = http.createServer((request, response) => {
       if (request.url === '/registry.json') {
         response.writeHead(200, { 'content-type': 'application/json' })
-        response.end(JSON.stringify({
-          name: 'test',
-          items: [{
-            name: itemName,
-            kind: 'form',
-            title: itemName,
-            latestVersion: '1.0.0',
-            versions: { '1.0.0': { path: `${itemName}/1.0.0/${itemName}.json`, sha256: 'a'.repeat(64) } },
-          }],
-        }))
+        response.end(
+          JSON.stringify({
+            name: 'test',
+            items: [
+              {
+                name: itemName,
+                kind: 'form',
+                title: itemName,
+                latestVersion: '1.0.0',
+                versions: { '1.0.0': { path: `${itemName}/1.0.0/${itemName}.json`, sha256: 'a'.repeat(64) } },
+              },
+            ],
+          }),
+        )
         return
       }
       response.writeHead(404)
@@ -136,10 +142,13 @@ describe('CLI search and registry info cache configuration', () => {
     const cwd = path.join(root, 'work')
     await fs.mkdir(path.join(home, '.asterdoc'), { recursive: true })
     await fs.mkdir(cwd, { recursive: true })
-    await fs.writeFile(path.join(home, '.asterdoc', 'config.json'), JSON.stringify({
-      registries: { '@test': registryUrl },
-      cache,
-    }))
+    await fs.writeFile(
+      path.join(home, '.asterdoc', 'config.json'),
+      JSON.stringify({
+        registries: { '@test': registryUrl },
+        cache,
+      }),
+    )
     return { root, home, cwd }
   }
 

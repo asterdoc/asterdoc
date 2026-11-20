@@ -11,14 +11,31 @@ import { extractPdfData, renderPdf } from '../src/pdf'
 import { acroFormPdf } from './pdf-fixtures'
 
 const form = {
-  kind: 'form', name: 'ms', version: '1.0.0', title: 'MS',
-  fields: { hobbies: { type: 'multiselect', label: 'Hobbies', enum: [{ value: 'read', label: 'Reading' }, { value: 'run', label: 'Running' }] } },
+  kind: 'form',
+  name: 'ms',
+  version: '1.0.0',
+  title: 'MS',
+  fields: {
+    hobbies: {
+      type: 'multiselect',
+      label: 'Hobbies',
+      enum: [
+        { value: 'read', label: 'Reading' },
+        { value: 'run', label: 'Running' },
+      ],
+    },
+  },
 } as unknown as Form
 const bindings = { hobbies_box: 'hobbies' }
 
 describe('a multiselect round-trips through one text box', () => {
   it('round-trips a multiselect written into one text box', async () => {
-    const pdf = await renderPdf({ template: acroFormPdf([{ kind: 'text', name: 'hobbies_box' }]), form, data: { hobbies: ['read', 'run'] }, bindings })
+    const pdf = await renderPdf({
+      template: acroFormPdf([{ kind: 'text', name: 'hobbies_box' }]),
+      form,
+      data: { hobbies: ['read', 'run'] },
+      bindings,
+    })
     const result = await extractPdfData({ pdf, form, bindings })
     const entry = result.report.entries.find((item) => item.path === 'hobbies')
     expect(entry?.sources?.[0]?.value).toBe('read, run')
@@ -26,7 +43,11 @@ describe('a multiselect round-trips through one text box', () => {
     expect(result.data.fields).toEqual({ hobbies: ['read', 'run'] })
   })
   it('reports a selection with an unknown option as unparseable', async () => {
-    const result = await extractPdfData({ pdf: acroFormPdf([{ kind: 'text', name: 'hobbies_box', value: 'read, swim' }]), form, bindings })
+    const result = await extractPdfData({
+      pdf: acroFormPdf([{ kind: 'text', name: 'hobbies_box', value: 'read, swim' }]),
+      form,
+      bindings,
+    })
     expect(result.report.entries.find((item) => item.path === 'hobbies')?.status).toBe('unparseable')
   })
 })

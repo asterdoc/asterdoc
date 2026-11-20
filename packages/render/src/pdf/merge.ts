@@ -134,10 +134,7 @@ export async function mergePdfs(sources: readonly BinaryContent[]): Promise<Uint
       // Encryption is the exception: every entry point refuses an encrypted
       // file with the same error.
       if (error instanceof PdfMergeError || error instanceof PdfEncryptedError) throw error
-      throw new PdfMergeError(
-        index,
-        `reading it failed: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      throw new PdfMergeError(index, `reading it failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
 

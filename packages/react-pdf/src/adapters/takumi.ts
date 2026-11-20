@@ -17,23 +17,18 @@
  * checked against the verified vocabulary before the render rather than after.
  */
 
-import { fromJsx } from "@takumi-rs/helpers/jsx";
-import { measure, render } from "takumi-pdf";
+import { fromJsx } from '@takumi-rs/helpers/jsx'
+import { measure, render } from 'takumi-pdf'
 
-import {
-  UnsupportedPdfContentError,
-  type PdfAdapter,
-  type PdfRenderResult,
-  type PreparedPdfInput,
-} from "../adapter";
-import { PDF_RESET_STYLESHEET } from "../reset";
-import { imageFormat, pdfFonts } from "../resources";
-import { preparePdfTree, recordOnce } from "../tree";
-import { measureFurnitureBands, translateFurniture } from "./takumi-furniture";
+import { UnsupportedPdfContentError, type PdfAdapter, type PdfRenderResult, type PreparedPdfInput } from '../adapter'
+import { PDF_RESET_STYLESHEET } from '../reset'
+import { imageFormat, pdfFonts } from '../resources'
+import { preparePdfTree, recordOnce } from '../tree'
+import { measureFurnitureBands, translateFurniture } from './takumi-furniture'
 
 /** The engine the parity numbers are measured on, and the default `renderPdf` reaches for. */
 export const takumiAdapter: PdfAdapter = {
-  name: "takumi",
+  name: 'takumi',
 
   // Left to right only, and measured rather than assumed. The engine reverses a
   // flex container's main axis for `dir="rtl"`, so a row's columns do come out
@@ -42,20 +37,20 @@ export const takumiAdapter: PdfAdapter = {
   // renders byte-identical to `text-left`. So a right-to-left document would be
   // a document with its columns reversed and every line still left-aligned,
   // which is worse than a refusal. See "Right to left" in the README.
-  directions: ["ltr"],
+  directions: ['ltr'],
 
   // All three: the engine repeats a header and a footer band on every page of
   // its own accord, and the stamp rides the header band as a whole-sheet layer.
   // See `takumi-furniture.ts`.
-  furniture: ["header", "footer", "stamp"],
+  furniture: ['header', 'footer', 'stamp'],
 
   async render(input: PreparedPdfInput): Promise<PdfRenderResult> {
-    const { node, stylesheets: treeStylesheets } = await fromJsx(input.element);
+    const { node, stylesheets: treeStylesheets } = await fromJsx(input.element)
 
     const prepared = preparePdfTree(node, {
       plan: input.plan,
       imageSources: input.images.map((image) => image.src),
-    });
+    })
 
     // The bands the engine repeats on every page. They are translated with the
     // tree rather than after it so that one unsupported class fails one render,
@@ -63,37 +58,37 @@ export const takumiAdapter: PdfAdapter = {
     const furniture = await translateFurniture(input.furniture, {
       geometry: input.geometry,
       imageSources: input.images.map((image) => image.src),
-    });
+    })
 
-    const offendingClasses = [...prepared.unsupportedClasses];
-    for (const name of furniture.unsupportedClasses) recordOnce(offendingClasses, name);
-    const badImages = [...prepared.missingImages, ...furniture.missingImages];
+    const offendingClasses = [...prepared.unsupportedClasses]
+    for (const name of furniture.unsupportedClasses) recordOnce(offendingClasses, name)
+    const badImages = [...prepared.missingImages, ...furniture.missingImages]
     for (const image of input.images) {
-      if (imageFormat(image.data) === undefined) recordOnce(badImages, image.src);
+      if (imageFormat(image.data) === undefined) recordOnce(badImages, image.src)
     }
 
     if (offendingClasses.length > 0 || badImages.length > 0) {
-      throw new UnsupportedPdfContentError(offendingClasses, badImages);
+      throw new UnsupportedPdfContentError(offendingClasses, badImages)
     }
 
     // The faces are the prepared input's, loaded rather than resolved again:
     // the Chromium adapter is handed the same list as `@font-face` rules, and
     // two adapters that looked their own files up could embed different ones.
-    const fonts = await pdfFonts(input.fonts);
+    const fonts = await pdfFonts(input.fonts)
 
-    const size = { width: input.geometry.widthPx, height: input.geometry.heightPx };
-    const fontFamilies = [...new Set(input.fonts.map((font) => font.family)), "sans-serif"];
-    const stylesheets = [PDF_RESET_STYLESHEET, ...treeStylesheets, ...furniture.stylesheets];
+    const size = { width: input.geometry.widthPx, height: input.geometry.heightPx }
+    const fontFamilies = [...new Set(input.fonts.map((font) => font.family)), 'sans-serif']
+    const stylesheets = [PDF_RESET_STYLESHEET, ...treeStylesheets, ...furniture.stylesheets]
 
     // Measured with the same faces, images and stylesheets the page is
     // rendered with, because a band measured against anything else is a band
     // measured wrong: a running head carrying a mark whose bytes the measure
     // never saw lays out short and then overprints the first line of the page.
-    const images = input.images.map((image) => ({ src: image.src, data: image.data }));
+    const images = input.images.map((image) => ({ src: image.src, data: image.data }))
     const bands = await measureFurnitureBands(furniture, input.geometry, async (band) => {
-      const measured = await measure(band, { size, fonts, fontFamilies, images, stylesheets });
-      return measured.height;
-    });
+      const measured = await measure(band, { size, fonts, fontFamilies, images, stylesheets })
+      return measured.height
+    })
 
     const bytes = await render(prepared.node, {
       size,
@@ -105,12 +100,12 @@ export const takumiAdapter: PdfAdapter = {
       fontFamilies,
       images,
       stylesheets,
-    });
+    })
 
     return {
       bytes,
       unknownBreaks: prepared.unknownBreaks,
       unknownRepeats: prepared.unknownRepeats,
-    };
+    }
   },
-};
+}

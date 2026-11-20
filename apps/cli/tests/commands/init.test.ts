@@ -38,10 +38,7 @@ describe('CLI init command', () => {
   })
 
   it('should initialize a project with --yes', async () => {
-    const result = await executeCliCommand(
-      ['init', '--yes', '--name', 'Test Project'],
-      { cwd: tmpDir }
-    )
+    const result = await executeCliCommand(['init', '--yes', '--name', 'Test Project'], { cwd: tmpDir })
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('initialized successfully')
@@ -52,10 +49,7 @@ describe('CLI init command', () => {
   })
 
   it('should support dry-run', async () => {
-    const result = await executeCliCommand(
-      ['init', '--yes', '--name', 'Test Project', '--dry-run'],
-      { cwd: tmpDir }
-    )
+    const result = await executeCliCommand(['init', '--yes', '--name', 'Test Project', '--dry-run'], { cwd: tmpDir })
 
     expect(result.exitCode).toBe(0)
     expect(result.stdout).toContain('Dry run')
@@ -67,16 +61,10 @@ describe('CLI init command', () => {
 
   it('should fail if asterdoc.json already exists', async () => {
     // Create a project first
-    await executeCliCommand(
-      ['init', '--yes', '--name', 'First Project'],
-      { cwd: tmpDir }
-    )
+    await executeCliCommand(['init', '--yes', '--name', 'First Project'], { cwd: tmpDir })
 
     // Try to init again
-    const result = await executeCliCommand(
-      ['init', '--yes', '--name', 'Second Project'],
-      { cwd: tmpDir }
-    )
+    const result = await executeCliCommand(['init', '--yes', '--name', 'Second Project'], { cwd: tmpDir })
 
     expect(result.exitCode).toBe(1)
     expect(result.stdout).toContain('already exists')

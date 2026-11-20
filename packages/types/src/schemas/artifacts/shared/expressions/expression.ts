@@ -13,9 +13,9 @@
  */
 export interface BaseExpression {
   /** Display label for the computed value */
-  label?: string;
+  label?: string
   /** Description or documentation of the computed value */
-  description?: string;
+  description?: string
 }
 
 // ============================================================================
@@ -27,9 +27,9 @@ export interface BaseExpression {
  * Evaluates to a boolean value.
  */
 export interface BooleanExpression extends BaseExpression {
-  type: 'boolean';
+  type: 'boolean'
   /** Expression that evaluates to a boolean */
-  value: string;
+  value: string
 }
 
 /**
@@ -37,9 +37,9 @@ export interface BooleanExpression extends BaseExpression {
  * Evaluates to a string value.
  */
 export interface StringExpression extends BaseExpression {
-  type: 'string';
+  type: 'string'
   /** Expression that evaluates to a string */
-  value: string;
+  value: string
 }
 
 /**
@@ -47,9 +47,9 @@ export interface StringExpression extends BaseExpression {
  * Evaluates to a numeric value.
  */
 export interface NumberExpression extends BaseExpression {
-  type: 'number';
+  type: 'number'
   /** Expression that evaluates to a number */
-  value: string;
+  value: string
 }
 
 /**
@@ -57,9 +57,9 @@ export interface NumberExpression extends BaseExpression {
  * Evaluates to an integer value.
  */
 export interface IntegerExpression extends BaseExpression {
-  type: 'integer';
+  type: 'integer'
   /** Expression that evaluates to an integer */
-  value: string;
+  value: string
 }
 
 /**
@@ -67,9 +67,9 @@ export interface IntegerExpression extends BaseExpression {
  * Evaluates to a percentage value (0-100).
  */
 export interface PercentageExpression extends BaseExpression {
-  type: 'percentage';
+  type: 'percentage'
   /** Expression that evaluates to a percentage */
-  value: string;
+  value: string
 }
 
 /**
@@ -77,9 +77,9 @@ export interface PercentageExpression extends BaseExpression {
  * Evaluates to a rating value.
  */
 export interface RatingExpression extends BaseExpression {
-  type: 'rating';
+  type: 'rating'
   /** Expression that evaluates to a rating */
-  value: string;
+  value: string
 }
 
 /**
@@ -87,9 +87,9 @@ export interface RatingExpression extends BaseExpression {
  * Evaluates to an ISO 8601 date string (YYYY-MM-DD).
  */
 export interface DateExpression extends BaseExpression {
-  type: 'date';
+  type: 'date'
   /** Expression that evaluates to a date string */
-  value: string;
+  value: string
 }
 
 /**
@@ -97,9 +97,9 @@ export interface DateExpression extends BaseExpression {
  * Evaluates to a time string (HH:MM:SS).
  */
 export interface TimeExpression extends BaseExpression {
-  type: 'time';
+  type: 'time'
   /** Expression that evaluates to a time string */
-  value: string;
+  value: string
 }
 
 /**
@@ -107,9 +107,9 @@ export interface TimeExpression extends BaseExpression {
  * Evaluates to an ISO 8601 datetime string.
  */
 export interface DatetimeExpression extends BaseExpression {
-  type: 'datetime';
+  type: 'datetime'
   /** Expression that evaluates to a datetime string */
-  value: string;
+  value: string
 }
 
 /**
@@ -117,9 +117,9 @@ export interface DatetimeExpression extends BaseExpression {
  * Evaluates to an ISO 8601 duration string.
  */
 export interface DurationExpression extends BaseExpression {
-  type: 'duration';
+  type: 'duration'
   /** Expression that evaluates to a duration string */
-  value: string;
+  value: string
 }
 
 // ============================================================================
@@ -131,9 +131,9 @@ export interface DurationExpression extends BaseExpression {
  */
 export interface MoneyExpressionValue {
   /** Expression for the monetary amount */
-  amount: string;
+  amount: string
   /** Expression for the currency code (ISO 4217) */
-  currency: string;
+  currency: string
 }
 
 /**
@@ -141,9 +141,9 @@ export interface MoneyExpressionValue {
  * Evaluates to a Money object with amount and currency.
  */
 export interface MoneyExpression extends BaseExpression {
-  type: 'money';
+  type: 'money'
   /** Object with expressions for money components */
-  value: MoneyExpressionValue;
+  value: MoneyExpressionValue
 }
 
 /**
@@ -151,17 +151,17 @@ export interface MoneyExpression extends BaseExpression {
  */
 export interface AddressExpressionValue {
   /** Expression for primary address line */
-  line1: string;
+  line1: string
   /** Expression for secondary address line (optional) */
-  line2?: string;
+  line2?: string
   /** Expression for city/locality */
-  locality: string;
+  locality: string
   /** Expression for state/region */
-  region: string;
+  region: string
   /** Expression for postal/ZIP code */
-  postalCode: string;
+  postalCode: string
   /** Expression for country */
-  country: string;
+  country: string
 }
 
 /**
@@ -169,9 +169,9 @@ export interface AddressExpressionValue {
  * Evaluates to an Address object.
  */
 export interface AddressExpression extends BaseExpression {
-  type: 'address';
+  type: 'address'
   /** Object with expressions for address components */
-  value: AddressExpressionValue;
+  value: AddressExpressionValue
 }
 
 /**
@@ -179,11 +179,11 @@ export interface AddressExpression extends BaseExpression {
  */
 export interface PhoneExpressionValue {
   /** Expression for phone number (E.164 format) */
-  number: string;
+  number: string
   /** Expression for phone type (optional) */
-  type?: string;
+  type?: string
   /** Expression for extension (optional) */
-  extension?: string;
+  extension?: string
 }
 
 /**
@@ -191,9 +191,9 @@ export interface PhoneExpressionValue {
  * Evaluates to a Phone object.
  */
 export interface PhoneExpression extends BaseExpression {
-  type: 'phone';
+  type: 'phone'
   /** Object with expressions for phone components */
-  value: PhoneExpressionValue;
+  value: PhoneExpressionValue
 }
 
 /**
@@ -201,9 +201,9 @@ export interface PhoneExpression extends BaseExpression {
  */
 export interface CoordinateExpressionValue {
   /** Expression for latitude */
-  lat: string;
+  lat: string
   /** Expression for longitude */
-  lon: string;
+  lon: string
 }
 
 /**
@@ -211,9 +211,9 @@ export interface CoordinateExpressionValue {
  * Evaluates to a Coordinate object.
  */
 export interface CoordinateExpression extends BaseExpression {
-  type: 'coordinate';
+  type: 'coordinate'
   /** Object with expressions for coordinate components */
-  value: CoordinateExpressionValue;
+  value: CoordinateExpressionValue
 }
 
 /**
@@ -221,9 +221,9 @@ export interface CoordinateExpression extends BaseExpression {
  */
 export interface BboxExpressionValue {
   /** Expressions for the southwest (minimum) corner */
-  southWest: CoordinateExpressionValue;
+  southWest: CoordinateExpressionValue
   /** Expressions for the northeast (maximum) corner */
-  northEast: CoordinateExpressionValue;
+  northEast: CoordinateExpressionValue
 }
 
 /**
@@ -231,9 +231,9 @@ export interface BboxExpressionValue {
  * Evaluates to a Bbox object.
  */
 export interface BboxExpression extends BaseExpression {
-  type: 'bbox';
+  type: 'bbox'
   /** Object with expressions for the bbox corners */
-  value: BboxExpressionValue;
+  value: BboxExpressionValue
 }
 
 /**
@@ -241,17 +241,17 @@ export interface BboxExpression extends BaseExpression {
  */
 export interface PersonExpressionValue {
   /** Expression for name */
-  name: string;
+  name: string
   /** Expression for title/prefix (optional) */
-  title?: string;
+  title?: string
   /** Expression for first name (optional) */
-  firstName?: string;
+  firstName?: string
   /** Expression for middle name (optional) */
-  middleName?: string;
+  middleName?: string
   /** Expression for last name (optional) */
-  lastName?: string;
+  lastName?: string
   /** Expression for suffix (optional) */
-  suffix?: string;
+  suffix?: string
 }
 
 /**
@@ -259,9 +259,9 @@ export interface PersonExpressionValue {
  * Evaluates to a Person object.
  */
 export interface PersonExpression extends BaseExpression {
-  type: 'person';
+  type: 'person'
   /** Object with expressions for person name components */
-  value: PersonExpressionValue;
+  value: PersonExpressionValue
 }
 
 /**
@@ -269,17 +269,17 @@ export interface PersonExpression extends BaseExpression {
  */
 export interface OrganizationExpressionValue {
   /** Expression for organization name */
-  name: string;
+  name: string
   /** Expression for legal name (optional) */
-  legalName?: string;
+  legalName?: string
   /** Expression for domicile (optional) */
-  domicile?: string;
+  domicile?: string
   /** Expression for entity type (optional) */
-  entityType?: string;
+  entityType?: string
   /** Expression for entity ID (optional) */
-  entityId?: string;
+  entityId?: string
   /** Expression for tax ID (optional) */
-  taxId?: string;
+  taxId?: string
 }
 
 /**
@@ -287,9 +287,9 @@ export interface OrganizationExpressionValue {
  * Evaluates to an Organization object.
  */
 export interface OrganizationExpression extends BaseExpression {
-  type: 'organization';
+  type: 'organization'
   /** Object with expressions for organization components */
-  value: OrganizationExpressionValue;
+  value: OrganizationExpressionValue
 }
 
 /**
@@ -297,15 +297,15 @@ export interface OrganizationExpression extends BaseExpression {
  */
 export interface IdentificationExpressionValue {
   /** Expression for ID type */
-  type: string;
+  type: string
   /** Expression for ID number */
-  number: string;
+  number: string
   /** Expression for issuer (optional) */
-  issuer?: string;
+  issuer?: string
   /** Expression for issue date (optional) */
-  issueDate?: string;
+  issueDate?: string
   /** Expression for expiry date (optional) */
-  expiryDate?: string;
+  expiryDate?: string
 }
 
 /**
@@ -313,9 +313,9 @@ export interface IdentificationExpressionValue {
  * Evaluates to an Identification object.
  */
 export interface IdentificationExpression extends BaseExpression {
-  type: 'identification';
+  type: 'identification'
   /** Object with expressions for identification components */
-  value: IdentificationExpressionValue;
+  value: IdentificationExpressionValue
 }
 
 // ============================================================================
@@ -335,7 +335,7 @@ export type ScalarExpression =
   | DateExpression
   | TimeExpression
   | DatetimeExpression
-  | DurationExpression;
+  | DurationExpression
 
 /**
  * Object expression types (value is an object with property expressions).
@@ -348,13 +348,13 @@ export type ObjectExpression =
   | BboxExpression
   | PersonExpression
   | OrganizationExpression
-  | IdentificationExpression;
+  | IdentificationExpression
 
 /**
  * A typed computed value with optional metadata (label, description).
  * The type property determines the expected result type and value schema.
  */
-export type Expression = ScalarExpression | ObjectExpression;
+export type Expression = ScalarExpression | ObjectExpression
 
 /**
  * Type of a scalar expression.
@@ -369,7 +369,7 @@ export type ScalarExpressionType =
   | 'date'
   | 'time'
   | 'datetime'
-  | 'duration';
+  | 'duration'
 
 /**
  * Type of an object expression.
@@ -382,9 +382,9 @@ export type ObjectExpressionType =
   | 'bbox'
   | 'person'
   | 'organization'
-  | 'identification';
+  | 'identification'
 
 /**
  * All supported expression types.
  */
-export type ExpressionType = ScalarExpressionType | ObjectExpressionType;
+export type ExpressionType = ScalarExpressionType | ObjectExpressionType

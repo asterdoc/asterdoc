@@ -21,23 +21,23 @@
  * takumi has no preflight at all.
  */
 
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { compile } from "tailwindcss";
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { compile } from 'tailwindcss'
 
-import type { PdfFontFile } from "../resources";
-import type { PdfPageGeometry } from "../adapter";
-import { LTR_ISOLATE_STYLESHEET } from "@asterdoc/react";
+import type { PdfFontFile } from '../resources'
+import type { PdfPageGeometry } from '../adapter'
+import { LTR_ISOLATE_STYLESHEET } from '@asterdoc/react'
 
-const require = createRequire(import.meta.url);
+const require = createRequire(import.meta.url)
 
 /** Shared direction isolation appended to the inline Tailwind source. */
-const DOCUMENT_STYLES = LTR_ISOLATE_STYLESHEET;
+const DOCUMENT_STYLES = LTR_ISOLATE_STYLESHEET
 
 /** CSS pixels per inch, which is what makes 816 x 1056 US Letter. */
-const CSS_PIXELS_PER_INCH = 96;
+const CSS_PIXELS_PER_INCH = 96
 
 /**
  * A CSS pixel length as the inches a page box takes.
@@ -47,7 +47,7 @@ const CSS_PIXELS_PER_INCH = 96;
  * there is one conversion rather than two.
  */
 export function cssPixelsToInches(px: number): string {
-  return `${px / CSS_PIXELS_PER_INCH}in`;
+  return `${px / CSS_PIXELS_PER_INCH}in`
 }
 
 /**
@@ -58,23 +58,24 @@ export function cssPixelsToInches(px: number): string {
  * `exports["."]` and to `index.css` through `exports["./index.css"]`, and only
  * the second is a stylesheet.
  */
-async function loadStylesheet(id: string, base: string): Promise<{
-  path: string;
-  base: string;
-  content: string;
+async function loadStylesheet(
+  id: string,
+  base: string,
+): Promise<{
+  path: string
+  base: string
+  content: string
 }> {
-  const path = id.startsWith(".") || id.startsWith("/")
-    ? resolve(base, id)
-    : resolveStylesheetPackage(id);
-  return { path, base: dirname(path), content: await readFile(path, "utf8") };
+  const path = id.startsWith('.') || id.startsWith('/') ? resolve(base, id) : resolveStylesheetPackage(id)
+  return { path, base: dirname(path), content: await readFile(path, 'utf8') }
 }
 
 /** A package's stylesheet entry, preferring its CSS export over its module. */
 function resolveStylesheetPackage(id: string): string {
   try {
-    return require.resolve(`${id}/index.css`);
+    return require.resolve(`${id}/index.css`)
   } catch {
-    return require.resolve(id);
+    return require.resolve(id)
   }
 }
 
@@ -87,35 +88,56 @@ function resolveStylesheetPackage(id: string): string {
  * a class the page needs, and one that did not cannot affect it.
  */
 export function classCandidates(markup: string): string[] {
-  const found = new Set<string>();
+  const found = new Set<string>()
   for (const match of markup.matchAll(/\sclass="([^"]*)"/gu)) {
     for (const name of match[1]!.split(/\s+/u)) {
-      if (name.length > 0) found.add(name);
+      if (name.length > 0) found.add(name)
     }
   }
-  return [...found];
+  return [...found]
 }
 
 /** An `@font-face` for one file, at the path the render reads it from. */
 function fontFace(font: PdfFontFile): string {
-  const signature = font.data === undefined ? "" : String.fromCharCode(...font.data.slice(0, 4));
-  const format = font.format ?? (signature === "wOF2" ? "woff2" : signature === "wOFF" ? "woff" : signature === "OTTO" ? "opentype" : font.data?.[0] === 0 && font.data?.[1] === 1 ? "truetype" : undefined);
-  if (format === undefined) throw new Error(`Cannot determine the font format for "${font.family}" from ${font.path}. Add an explicit format descriptor.`);
-  const mime = format === "woff" ? "font/woff" : format === "truetype" ? "font/ttf" : format === "opentype" ? "font/otf" : "font/woff2";
-  const source = font.data === undefined
-    ? pathToFileURL(font.path).href
-    : `data:${mime};base64,${Buffer.from(font.data).toString("base64")}`;
+  const signature = font.data === undefined ? '' : String.fromCharCode(...font.data.slice(0, 4))
+  const format =
+    font.format ??
+    (signature === 'wOF2'
+      ? 'woff2'
+      : signature === 'wOFF'
+        ? 'woff'
+        : signature === 'OTTO'
+          ? 'opentype'
+          : font.data?.[0] === 0 && font.data?.[1] === 1
+            ? 'truetype'
+            : undefined)
+  if (format === undefined)
+    throw new Error(
+      `Cannot determine the font format for "${font.family}" from ${font.path}. Add an explicit format descriptor.`,
+    )
+  const mime =
+    format === 'woff'
+      ? 'font/woff'
+      : format === 'truetype'
+        ? 'font/ttf'
+        : format === 'opentype'
+          ? 'font/otf'
+          : 'font/woff2'
+  const source =
+    font.data === undefined
+      ? pathToFileURL(font.path).href
+      : `data:${mime};base64,${Buffer.from(font.data).toString('base64')}`
   const lines = [
     `  font-family: "${font.family}";`,
-    `  font-style: ${font.style ?? "normal"};`,
+    `  font-style: ${font.style ?? 'normal'};`,
     // `block` rather than fontsource's `swap`: this page is printed once, and a
     // fallback painted while a face loads would be a silent substitution.
     `  font-display: block;`,
     `  font-weight: ${font.weight};`,
     `  src: url("${source}") format("${format}");`,
-  ];
-  if (font.unicodeRange !== undefined) lines.push(`  unicode-range: ${font.unicodeRange};`);
-  return `@font-face {\n${lines.join("\n")}\n}`;
+  ]
+  if (font.unicodeRange !== undefined) lines.push(`  unicode-range: ${font.unicodeRange};`)
+  return `@font-face {\n${lines.join('\n')}\n}`
 }
 
 /** The page box, in the inches a printer takes and the pixels the preview states. */
@@ -131,18 +153,18 @@ function pageBox(geometry: PdfPageGeometry): string {
     `  padding: 0;`,
     `  background: #ffffff;`,
     `}`,
-  ].join("\n");
+  ].join('\n')
 }
 
 /** The two stylesheets one render prints against. */
 export interface ChromiumStylesheets {
   /** The printed document's: the content's rules and the page box. */
-  document: string;
+  document: string
   /**
    * A print template's: the content's rules without the page box. A template
    * is a document of its own and inherits nothing, so a band is sent these.
    */
-  content: string;
+  content: string
 }
 
 /**
@@ -157,18 +179,18 @@ export async function chromiumStylesheets(
   markup: string,
   fonts: readonly PdfFontFile[],
   geometry: PdfPageGeometry,
-  applicationCss?: string
+  applicationCss?: string,
 ): Promise<ChromiumStylesheets> {
-  const source = `@import "tailwindcss";\n${DOCUMENT_STYLES}`;
-  const compiled = await compile(source, { base: process.cwd(), loadStylesheet });
+  const source = `@import "tailwindcss";\n${DOCUMENT_STYLES}`
+  const compiled = await compile(source, { base: process.cwd(), loadStylesheet })
 
   const content = [
     compiled.build(classCandidates(markup)),
-    fonts.some((font) => font.family === "Asterdoc Signing Marker")
+    fonts.some((font) => font.family === 'Asterdoc Signing Marker')
       ? 'body { font-family: sans-serif, "Asterdoc Signing Marker"; }'
-      : "",
-    applicationCss ?? "",
-    fonts.map(fontFace).join("\n\n"),
-  ].join("\n\n");
-  return { content, document: [content, pageBox(geometry)].join("\n\n") };
+      : '',
+    applicationCss ?? '',
+    fonts.map(fontFace).join('\n\n'),
+  ].join('\n\n')
+  return { content, document: [content, pageBox(geometry)].join('\n\n') }
 }

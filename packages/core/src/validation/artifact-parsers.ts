@@ -6,28 +6,28 @@
  */
 
 import type {
-	Form,
-	FormField,
-	FormAnnex,
-	FormParty,
-	Layer,
-	Bundle,
-	BundleContentItem,
-	Document,
-	Checklist,
-	ChecklistItem,
+  Form,
+  FormField,
+  FormAnnex,
+  FormParty,
+  Layer,
+  Bundle,
+  BundleContentItem,
+  Document,
+  Checklist,
+  ChecklistItem,
 } from '@asterdoc/types'
 import {
-	FormSchema,
-	DocumentSchema,
-	BundleSchema,
-	ChecklistSchema,
-	FormFieldSchema,
-	FormAnnexSchema,
-	FormPartySchema,
-	LayerSchema,
-	BundleContentItemSchema,
-	ChecklistItemSchema,
+  FormSchema,
+  DocumentSchema,
+  BundleSchema,
+  ChecklistSchema,
+  FormFieldSchema,
+  FormAnnexSchema,
+  FormPartySchema,
+  LayerSchema,
+  BundleContentItemSchema,
+  ChecklistItemSchema,
 } from '@asterdoc/schemas'
 import type { ZodType } from 'zod'
 import { originOf, type DefinitionOrigin } from '@/artifacts/shared/definition-origin'
@@ -37,8 +37,8 @@ import { findLoneSurrogates, LONE_SURROGATE_MESSAGE } from '@/integrity/canonica
 
 /** A definition read at the current schema version, and where it came from. */
 export interface ReadDefinition<T> {
-	readonly definition: T
-	readonly origin: DefinitionOrigin<T> | undefined
+  readonly definition: T
+  readonly origin: DefinitionOrigin<T> | undefined
 }
 
 /**
@@ -49,21 +49,24 @@ export interface ReadDefinition<T> {
  * part, is upgraded in memory unless `strictSchema` refuses it.
  */
 function createWholeArtifactReader<T extends object>(
-	schemaName: string,
-	schema: ZodType<T>,
+  schemaName: string,
+  schema: ZodType<T>,
 ): (input: unknown, options?: SchemaReadOptions) => ReadDefinition<T> {
-	return (input, options) => {
-		const { artifact, migratedFrom } = upgradeArtifact(input, { strictSchema: options?.strictSchema })
-		const result = schema.safeParse(artifact)
-		if (!result.success) throw new Error(formatZodError(result.error, schemaName))
-		const [lone] = findLoneSurrogates(result.data)
-		if (lone) throw new Error(`Invalid ${schemaName}${lone.length > 0 ? ` at ${lone.join('.')}` : ''}: ${LONE_SURROGATE_MESSAGE}`)
-		return { definition: result.data, origin: originOf(input, result.data, migratedFrom) }
-	}
+  return (input, options) => {
+    const { artifact, migratedFrom } = upgradeArtifact(input, { strictSchema: options?.strictSchema })
+    const result = schema.safeParse(artifact)
+    if (!result.success) throw new Error(formatZodError(result.error, schemaName))
+    const [lone] = findLoneSurrogates(result.data)
+    if (lone)
+      throw new Error(
+        `Invalid ${schemaName}${lone.length > 0 ? ` at ${lone.join('.')}` : ''}: ${LONE_SURROGATE_MESSAGE}`,
+      )
+    return { definition: result.data, origin: originOf(input, result.data, migratedFrom) }
+  }
 }
 
 function parserOf<T>(read: (input: unknown, options?: SchemaReadOptions) => ReadDefinition<T>) {
-	return (input: unknown, options?: SchemaReadOptions): T => read(input, options).definition
+  return (input: unknown, options?: SchemaReadOptions): T => read(input, options).definition
 }
 
 export const readForm = createWholeArtifactReader<Form>('Form', FormSchema)
@@ -99,12 +102,6 @@ export const parseLayer = createParser<Layer>('Layer', LayerSchema)
 // Collection Item Parsers
 // ─────────────────────────────────────────────────────────────
 
-export const parseBundleContentItem = createParser<BundleContentItem>(
-	'BundleContentItem',
-	BundleContentItemSchema,
-)
+export const parseBundleContentItem = createParser<BundleContentItem>('BundleContentItem', BundleContentItemSchema)
 
-export const parseChecklistItem = createParser<ChecklistItem>(
-	'ChecklistItem',
-	ChecklistItemSchema,
-)
+export const parseChecklistItem = createParser<ChecklistItem>('ChecklistItem', ChecklistItemSchema)
