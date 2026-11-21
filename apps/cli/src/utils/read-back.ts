@@ -1,4 +1,4 @@
-import type { FormExtraction } from '@asterdoc/core'
+import type { FormExtraction, FormField } from '@asterdoc/core'
 
 import type { FilledPayload } from './validate-data.js'
 
@@ -41,6 +41,28 @@ function valueAt(payload: { fields?: unknown; parties?: unknown }, path: string)
   return current
 }
 
+function fieldAt(fields: Record<string, FormField> | undefined, path: string): FormField | undefined {
+  const [root, ...rest] = segmentsOf(path)
+  let field = root === undefined || root === 'parties' ? undefined : fields?.[root]
+  for (const segment of rest) {
+    if (field?.type === 'list' && /^\d+$/.test(segment)) field = field.item
+    else if (field?.type === 'fieldset') field = field.fields[segment]
+    else return undefined
+  }
+  return field
+}
+
+function sameMembers(given: unknown, read: unknown, lossy: boolean): boolean {
+  if (!Array.isArray(given) || !Array.isArray(read) || given.length !== read.length) return same(given, read, lossy)
+  const left = [...read]
+  return given.every((item) => {
+    const index = left.findIndex((other) => same(item, other, lossy))
+    if (index === -1) return false
+    left.splice(index, 1)
+    return true
+  })
+}
+
 function isGiven(value: unknown): boolean {
   if (value === undefined || value === null || value === '' || value === false) return false
   return !(Array.isArray(value) && value.length === 0)
@@ -65,9 +87,14 @@ function same(given: unknown, read: unknown, lossy: boolean): boolean {
  * the data, so it is not compared. A value extraction completes from the
  * artifact is compared when a box holds part of it, such as a phone's
  * national number, and passed over when no box prints it, such as a party id. A `false` the data gives prints as an empty
- * box, so an empty box for it is not a fault.
+ * box, so an empty box for it is not a fault. A multiselect value is compared as a
+ * set of choices, in any order; a list and any other array keep their order.
  */
-export function readBack(extraction: FormExtraction, data: FilledPayload): ReadBack {
+export function readBack(
+  extraction: FormExtraction,
+  data: FilledPayload,
+  fields: Record<string, FormField> | undefined,
+): ReadBack {
   const result: ReadBack = { equal: 0, differ: [], notPrinted: [], unreadable: [], notCompared: [] }
   for (const entry of extraction.report.entries) {
     const given = valueAt(data, entry.path)
@@ -81,7 +108,8 @@ export function readBack(extraction: FormExtraction, data: FilledPayload): ReadB
     } else if (entry.status === 'recovered' || entry.status === 'from_artifact') {
       if (given === undefined || given === null) continue
       const read = valueAt(extraction.data, entry.path)
-      if (same(given, read, entry.lossy === true)) result.equal += 1
+      const compare = fieldAt(fields, entry.path)?.type === 'multiselect' ? sameMembers : same
+      if (compare(given, read, entry.lossy === true)) result.equal += 1
       else result.differ.push({ path: entry.path, given, read })
     } else if (isGiven(given)) {
       if (entry.status === 'empty') result.notPrinted.push(entry.path)

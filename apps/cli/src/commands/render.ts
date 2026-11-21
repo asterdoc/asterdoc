@@ -137,7 +137,11 @@ export function createRenderCommand(): Command {
           })
 
           if (options.check && normalizedData && typeof content !== 'string') {
-            checked = readBack(await formInstance.extract(content, { layer: layerKey }), normalizedData)
+            checked = readBack(
+              await formInstance.extract(content, { layer: layerKey }),
+              normalizedData,
+              formInstance.fields,
+            )
           }
 
           // Log data source if not writing to file (when outputting to stdout)

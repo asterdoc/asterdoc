@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FormExtraction } from '@asterdoc/core'
+import type { FormExtraction, FormField } from '@asterdoc/core'
 import { readBack, readBackLines, readBackPasses } from '../../src/utils/read-back.js'
 
 type Entry = FormExtraction['report']['entries'][number]
@@ -31,6 +31,7 @@ describe('readBack', () => {
         fields: { city: 'Kumasi', children: [{ familyName: 'Amankwah' }] },
         parties: { applicant: { id: 'applicant-0', name: 'Kwesi Amankwah', firstName: 'Kwesi' } },
       },
+      undefined,
     )
     expect(result).toEqual({ equal: 3, differ: [], notPrinted: [], unreadable: [], notCompared: [] })
     expect(readBackPasses(result)).toBe(true)
@@ -65,6 +66,7 @@ describe('readBack', () => {
         fields: { phone: { number: '+13015550142' } },
         parties: { agency: { id: 'agency-0', name: 'County DHS', legalName: 'County Department of Human Services' } },
       },
+      undefined,
     )
     expect(result).toEqual({ equal: 2, differ: [], notPrinted: [], unreadable: [], notCompared: [] })
     expect(readBackPasses(result)).toBe(true)
@@ -76,6 +78,7 @@ describe('readBack', () => {
         { path: 'phone', status: 'from_artifact', lossy: false, sources: [{ field: 'p', value: '3015550199' }] },
       ]),
       { fields: { phone: { number: '+13015550142' } } },
+      undefined,
     )
     expect(result.differ).toEqual([
       { path: 'phone', given: { number: '+13015550142' }, read: { number: '+13015550199' } },
@@ -87,6 +90,7 @@ describe('readBack', () => {
     const result = readBack(
       extraction({ fields: { city: 'Accra' } }, [{ path: 'city', status: 'recovered', lossy: false }]),
       { fields: { city: 'Kumasi' } },
+      undefined,
     )
     expect(result.differ).toEqual([{ path: 'city', given: 'Kumasi', read: 'Accra' }])
     expect(readBackPasses(result)).toBe(false)
@@ -100,12 +104,18 @@ describe('readBack', () => {
   it('takes a difference of case as equal only when the print drops case', () => {
     const data = { fields: { city: 'Kumasi' } }
     expect(
-      readBack(extraction({ fields: { city: 'KUMASI' } }, [{ path: 'city', status: 'recovered', lossy: true }]), data)
-        .equal,
+      readBack(
+        extraction({ fields: { city: 'KUMASI' } }, [{ path: 'city', status: 'recovered', lossy: true }]),
+        data,
+        undefined,
+      ).equal,
     ).toBe(1)
     expect(
-      readBack(extraction({ fields: { city: 'KUMASI' } }, [{ path: 'city', status: 'recovered', lossy: false }]), data)
-        .differ,
+      readBack(
+        extraction({ fields: { city: 'KUMASI' } }, [{ path: 'city', status: 'recovered', lossy: false }]),
+        data,
+        undefined,
+      ).differ,
     ).toHaveLength(1)
   })
 
@@ -117,6 +127,7 @@ describe('readBack', () => {
         { path: 'nickname', status: 'empty' },
       ]),
       { fields: { city: 'Kumasi', hasPet: false } },
+      undefined,
     )
     expect(result.notPrinted).toEqual(['city'])
     expect(readBackPasses(result)).toBe(false)
@@ -129,6 +140,7 @@ describe('readBack', () => {
         { path: 'born', status: 'unparseable', reason: 'The date parts name no calendar date.' },
       ]),
       { fields: { born: '2020-02-30' } },
+      undefined,
     )
     expect(result.unreadable).toEqual([{ path: 'born', reason: 'The date parts name no calendar date.' }])
     expect(readBackPasses(result)).toBe(false)
@@ -142,6 +154,7 @@ describe('readBack', () => {
         { path: 'fax', status: 'not_recoverable', reason, sources: [{ field: 'Fax[0]' }] },
       ]),
       { fields: { phone: { number: '+16145550142' } } },
+      undefined,
     )
     expect(result.notCompared).toEqual([{ path: 'phone', holds: ['6145550142'] }])
     expect(readBackPasses(result)).toBe(true)
@@ -156,7 +169,64 @@ describe('readBack', () => {
     const result = readBack(
       extraction({ fields: { total: 12 } }, [{ path: 'total', status: 'recovered', lossy: false }]),
       { fields: {} },
+      undefined,
     )
     expect(result).toEqual({ equal: 0, differ: [], notPrinted: [], unreadable: [], notCompared: [] })
+  })
+
+  describe('a multiselect and a list', () => {
+    const grounds: FormField = {
+      type: 'multiselect',
+      enum: [{ value: 'health' }, { value: 'crime' }, { value: 'fraud' }],
+    }
+    const fields: Record<string, FormField> = {
+      grounds,
+      relatives: { type: 'list', item: { type: 'fieldset', fields: { grounds, name: { type: 'text' } } } },
+      names: { type: 'list', item: { type: 'text' } },
+    }
+    const readGrounds = (read: string[], given: string[]) =>
+      readBack(
+        extraction({ fields: { grounds: read } }, [{ path: 'grounds', status: 'recovered', lossy: false }]),
+        { fields: { grounds: given } },
+        fields,
+      )
+
+    it('takes a multiselect read back in option order as equal to data that lists its choices in another order', () => {
+      const result = readGrounds(['health', 'fraud'], ['fraud', 'health'])
+      expect(result).toEqual({ equal: 1, differ: [], notPrinted: [], unreadable: [], notCompared: [] })
+      expect(readBackPasses(result)).toBe(true)
+    })
+
+    it('takes a multiselect in a list row read back in another order as equal', () => {
+      const result = readBack(
+        extraction({ fields: { relatives: [{ grounds: ['crime', 'fraud'] }] } }, [
+          { path: 'relatives[0].grounds', status: 'recovered', lossy: false },
+        ]),
+        { fields: { relatives: [{ grounds: ['fraud', 'crime'] }] } },
+        fields,
+      )
+      expect(result.equal).toBe(1)
+      expect(result.differ).toEqual([])
+    })
+
+    it('names a multiselect whose read-back has a choice less, a choice more or another choice than the data', () => {
+      expect(readGrounds(['health'], ['fraud', 'health']).differ).toEqual([
+        { path: 'grounds', given: ['fraud', 'health'], read: ['health'] },
+      ])
+      expect(readGrounds(['health', 'crime', 'fraud'], ['fraud', 'health']).differ).toHaveLength(1)
+      expect(readGrounds(['health', 'crime'], ['fraud', 'health']).differ).toHaveLength(1)
+      expect(readGrounds(['health', 'fraud'], ['health', 'health']).differ).toHaveLength(1)
+      expect(readBackPasses(readGrounds(['health'], ['fraud', 'health']))).toBe(false)
+    })
+
+    it('names a list whose rows read back in another order than the data', () => {
+      const result = readBack(
+        extraction({ fields: { names: ['Ama', 'Kofi'] } }, [{ path: 'names', status: 'recovered', lossy: false }]),
+        { fields: { names: ['Kofi', 'Ama'] } },
+        fields,
+      )
+      expect(result.differ).toEqual([{ path: 'names', given: ['Kofi', 'Ama'], read: ['Ama', 'Kofi'] }])
+      expect(readBackPasses(result)).toBe(false)
+    })
   })
 })

@@ -36,6 +36,7 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ### CLI
 
+- `asterdoc render --check` compares a multiselect value as a set of choices: data that lists the choices out of option order equals the read-back, because the same boxes print. A missing, extra or repeated choice still differs, and a list keeps its row order. Before, the check compared the choices in order and failed such data.
 - `asterdoc render --check` compares a value read-back completes from the artifact when a box holds part of it, such as a phone's national number, and passes over a member no box prints, such as a party `id`.
 - `asterdoc data validate` lists each failed warning rule: in `warnings` (`ruleId`, `message`) with `--json`, and under Warnings in the text output. `success` does not change.
 - `asterdoc data validate` and `asterdoc data fill --data` say that more errors may follow when a step stops the check: value types come first, then masks, then required fields and rules, so an error of one step hides those of the later steps. `data validate --json` adds `moreErrorsMayFollow: true`, also when `--render-check` did not run because the data is not valid.
