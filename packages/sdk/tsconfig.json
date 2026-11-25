@@ -4,7 +4,6 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
       "@asterdoc/core": ["../core/src/index.ts"],
       "@asterdoc/render": ["../render/src/index.ts"],

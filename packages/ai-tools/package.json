@@ -60,7 +60,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "check-types": "tsc --noEmit",
+    "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types"
   },
   "dependencies": {

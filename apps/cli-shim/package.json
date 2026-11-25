@@ -36,7 +36,7 @@
     "access": "public"
   },
   "scripts": {
-    "check-types": "tsc --noEmit",
+    "check-types": "bun --no-env-file check --no-script --threads=1",
     "test": "vitest run"
   },
   "dependencies": {

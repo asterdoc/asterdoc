@@ -45,7 +45,7 @@
   "scripts": {
     "test": "vitest run",
     "lint": "eslint .",
-    "check-types": "tsc --noEmit"
+    "check-types": "bun --no-env-file check --no-script --threads=1"
   },
   "devDependencies": {
     "@asterdoc/eslint-config": "workspace:*",

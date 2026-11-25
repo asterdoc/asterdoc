@@ -3,8 +3,7 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "noEmit": true,
-    "baseUrl": "."
+    "noEmit": true
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist"]

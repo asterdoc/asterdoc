@@ -56,7 +56,7 @@
     "pack:dry": "npm pack --dry-run",
     "prepublishOnly": "pnpm run build",
     "lint": "eslint .",
-    "check-types": "tsc --noEmit",
+    "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "test": "vitest run",
     "test:watch": "vitest",

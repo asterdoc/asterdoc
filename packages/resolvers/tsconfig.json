@@ -4,12 +4,11 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@asterdoc/resolvers/fs": ["src/fs/index.ts"],
-      "@asterdoc/resolvers/http": ["src/http/index.ts"],
-      "@asterdoc/resolvers/memory": ["src/memory/index.ts"]
+      "@/*": ["./src/*"],
+      "@asterdoc/resolvers/fs": ["./src/fs/index.ts"],
+      "@asterdoc/resolvers/http": ["./src/http/index.ts"],
+      "@asterdoc/resolvers/memory": ["./src/memory/index.ts"]
     }
   },
   "include": ["src", "tests"],

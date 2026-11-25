@@ -188,7 +188,11 @@ describe('restoring a runtime applies the rule to its definition', () => {
   type Runtime = { phase: string; migratedFrom?: SchemaVersion; toJSON(): Record<string, any> }
   const earlier = (kind: Kind) => withSchema(kind, EARLIER_URL)
   const runtimes = {
-    form: [async () => (await form.load(earlier('form'))).fill({ fields: {} }), 'form', runtimeFormFromJSON],
+    form: [
+      async (): Promise<Runtime> => (await form.load(earlier('form'))).fill({ fields: {} }),
+      'form',
+      runtimeFormFromJSON,
+    ],
     document: [() => document.from(earlier('document')).prepare(), 'document', runtimeDocumentFromJSON],
     checklist: [() => checklist.from(earlier('checklist')).fill({}), 'checklist', runtimeChecklistFromJSON],
     bundle: [

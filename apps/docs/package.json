@@ -17,7 +17,7 @@
     "cf-typegen": "wrangler types",
     "lint": "biome lint",
     "precheck-types": "pnpm sync",
-    "check-types": "fumadocs-mdx && tsc --noEmit",
+    "check-types": "fumadocs-mdx && bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "pretest": "pnpm sync",
     "test": "vitest run",

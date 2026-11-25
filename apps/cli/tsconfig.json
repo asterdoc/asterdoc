@@ -5,7 +5,6 @@
     "moduleResolution": "Bundler",
     "noEmit": true,
     "jsx": "react-jsx",
-    "baseUrl": ".",
     "paths": {
       "@asterdoc/core": ["../../packages/core/src/index.ts"],
       "@/*": ["../../packages/core/src/*"]

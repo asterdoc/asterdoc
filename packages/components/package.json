@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "registry:build": "tsx scripts/build-registry.ts",
-    "check-types": "tsc --noEmit",
+    "check-types": "bun --no-env-file check --no-script --threads=1",
     "test": "vitest run",
     "test:registry": "vitest run --config vitest.registry.config.ts",
     "regenerate:annex": "tsx scripts/regenerate-annex.ts",

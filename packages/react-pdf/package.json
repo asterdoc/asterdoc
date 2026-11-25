@@ -57,7 +57,7 @@
     "clean": "rm -rf dist",
     "prebuild": "pnpm run clean",
     "lint": "eslint .",
-    "check-types": "tsc --noEmit",
+    "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "test": "vitest run",
     "test:parity": "vitest run --config vitest.parity.config.ts"

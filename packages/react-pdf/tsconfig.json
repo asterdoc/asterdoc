@@ -8,7 +8,6 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
-    "baseUrl": ".",
     // The sample documents the tests render import this package by name, and
     // they must type-check against this source, not a build of it.
     "paths": {
