@@ -6,7 +6,8 @@ import { join } from 'node:path'
  * this function, so a HOME (or USERPROFILE on Windows) override applies everywhere.
  */
 export function userHomeDir(): string {
-  return homedir()
+  const override = process.platform === 'win32' ? process.env.USERPROFILE : process.env.HOME
+  return override || homedir()
 }
 
 /**

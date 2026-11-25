@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
-import { onTestFinished } from 'vitest'
-import { getCurrentTest } from 'vitest/suite'
+import { onTestFinished, TestRunner } from 'vitest'
+import { NODE } from './node'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -70,7 +70,7 @@ export function runCli(args: string[], options: CliRunOptions = {}): Promise<Cli
   const input = options.input ?? options.stdin
 
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [...(options.nodeArgs ?? []), entry, ...args], {
+    const child = spawn(NODE, [...(options.nodeArgs ?? []), entry, ...args], {
       cwd: options.cwd ?? process.cwd(),
       env: { ...process.env, ASTERDOC_TELEMETRY_DISABLED: '1', ...options.env },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -94,7 +94,7 @@ export function runCli(args: string[], options: CliRunOptions = {}): Promise<Cli
     const timeout = options.timeout ?? 60_000
     const timer = setTimeout(() => fail(new Error(`Command timed out after ${timeout}ms${waiting()}`)), timeout)
 
-    if (getCurrentTest()) {
+    if (TestRunner.getCurrentTest()) {
       onTestFinished(async () => {
         if (settled) return
         const error = new Error(`The test ended while the command still ran${waiting()}`)

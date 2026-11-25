@@ -2,18 +2,23 @@
   "name": "@asterdoc/vitest-config",
   "version": "0.1.0",
   "private": true,
-  "description": "Shared Vitest settings for Asterdoc packages: one worker budget for the whole machine",
+  "description": "Shared test settings for Asterdoc packages: one worker budget for the whole machine",
   "type": "module",
   "files": [
     "index.js",
     "index.d.ts",
     "bin.js",
+    "bun-test.js",
+    "global-setup.js",
+    "global-setup.d.ts",
+    "resolve-to-source.js",
+    "resolve-to-source.d.ts",
     "README.md",
     "LICENSE"
   ],
   "keywords": [
     "asterdoc",
-    "vitest",
+    "test",
     "config"
   ],
   "license": "MIT",
@@ -37,13 +42,22 @@
     ".": {
       "types": "./index.d.ts",
       "default": "./index.js"
+    },
+    "./global-setup": {
+      "types": "./global-setup.d.ts",
+      "default": "./global-setup.js"
+    },
+    "./resolve-to-source": {
+      "types": "./resolve-to-source.d.ts",
+      "default": "./resolve-to-source.js"
     }
   },
   "bin": {
-    "turbo-budget": "./bin.js"
+    "turbo-budget": "./bin.js",
+    "bun-test-budget": "./bun-test.js"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "node ./bun-test.js ./tests",
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1"
   },
@@ -51,6 +65,9 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "bun-types": "catalog:"
+  },
+  "dependencies": {
+    "bun": "catalog:"
   }
 }

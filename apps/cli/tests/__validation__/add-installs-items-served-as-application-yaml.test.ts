@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AddressInfo } from 'node:net'
+import { NODE } from '../setup/node'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CLI = path.resolve(__dirname, '../../dist/index.js')
@@ -64,7 +65,7 @@ afterAll(() => new Promise<void>((r) => server.close(() => r())))
 
 function run(args: string[], home: string, cwd: string): Promise<{ out: string; code: number }> {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [CLI, ...args], {
+    const child = spawn(NODE, [CLI, ...args], {
       cwd,
       env: { ...process.env, HOME: home, USERPROFILE: home, DO_NOT_TRACK: '1', CI: '1', NO_COLOR: '1' },
     })

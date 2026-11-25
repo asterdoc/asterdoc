@@ -1,8 +1,10 @@
 import { runCli as executeCliCommand } from '../setup/spawn-cli'
 import { describe, it, expect } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE } from '../setup/node'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -36,10 +38,10 @@ describe('CLI about command', () => {
     expect(result.stdout).toContain(process.platform)
   })
 
-  it('should show the current node version', async () => {
+  it('should show the version of the node that runs it', async () => {
     const result = await executeCliCommand(['about'])
 
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain(process.version)
+    expect(result.stdout).toContain(execFileSync(NODE, ['--version'], { encoding: 'utf8' }).trim())
   })
 })

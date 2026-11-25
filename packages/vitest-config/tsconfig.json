@@ -5,13 +5,15 @@
     "moduleResolution": "Bundler",
     "noEmit": true,
     "types": [
-      "node"
+      "node",
+      "bun-types/vitest"
     ]
   },
   "include": [
     "index.d.ts",
-    "tests",
-    "vitest.config.ts"
+    "global-setup.d.ts",
+    "resolve-to-source.d.ts",
+    "tests"
   ],
   "exclude": [
     "node_modules"

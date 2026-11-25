@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { GlobalSetupContext } from 'vitest/node'
+import type { GlobalSetup } from '@asterdoc/vitest-config/global-setup'
 import { BUILD_INPUTS_FILE, hashInputs, readBuildInputs } from '../../build-inputs'
+import { BUILT_CLI_CHECKED } from './run-env'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const rebuild =
@@ -20,14 +21,8 @@ export function builtCliProblem(root: string): string | undefined {
   return undefined
 }
 
-declare module 'vitest' {
-  export interface ProvidedContext {
-    builtCliChecked: string
-  }
-}
-
-export function setup({ provide }: GlobalSetupContext): void {
+export const setup: GlobalSetup = () => {
   const problem = builtCliProblem(packageRoot)
   if (problem) throw new Error(problem)
-  provide('builtCliChecked', packageRoot)
+  return { env: { [BUILT_CLI_CHECKED]: packageRoot } }
 }

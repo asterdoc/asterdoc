@@ -105,8 +105,8 @@
     "prebuild": "pnpm run clean",
     "pack:dry": "pnpm run build && npm pack --dry-run",
     "prepublishOnly": "pnpm run build",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "bun-test-budget ./tests",
+    "test:watch": "bun-test-budget --watch ./tests",
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types"
@@ -125,7 +125,7 @@
     "ai": "^7.0.94",
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "bun-types": "catalog:"
   }
 }

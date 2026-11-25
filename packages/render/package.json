@@ -77,9 +77,9 @@
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test": "bun-test-budget ./tests",
+    "test:watch": "bun-test-budget --watch ./tests",
+    "test:coverage": "bun-test-budget ./tests --coverage",
     "benchmark": "pnpm --silent run build >/dev/null && node scripts/benchmark.mjs",
     "size-report": "pnpm --silent run build >/dev/null && node scripts/size-report.mjs"
   },
@@ -96,11 +96,10 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
-    "@vitest/coverage-v8": "catalog:",
     "esbuild": "catalog:",
     "pdfjs-dist": "4.10.38",
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "bun-types": "catalog:"
   }
 }

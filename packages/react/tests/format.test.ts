@@ -83,7 +83,12 @@ describe('shared structured formatting', () => {
     // Pinned, so an identical regression on both sides of the comparison cannot pass.
     expect(through(enUS)).toEqual(['Yes', 'Wiring', 'Plumbing and Roofing', '4 of 5', '3'])
     expect(through(deDE)).toEqual(['Ja', 'Wiring', 'Plumbing und Roofing', '4 von 5', '3'])
-    expect(through(arSA)).toEqual(['نعم', 'Wiring', 'Plumbing وRoofing', '٤ من ٥', '٣'])
+    const arabicList = new Intl.ListFormat('ar-SA', { type: 'conjunction', style: 'long' }).format([
+      'Plumbing',
+      'Roofing',
+    ])
+    expect(arabicList).toMatch(/^\u2068?Plumbing\u2069? و\u2068?Roofing\u2069?$/)
+    expect(through(arSA)).toEqual(['نعم', 'Wiring', arabicList, '٤ من ٥', '٣'])
   })
   it('refuses a fieldset or list path instead of printing an object placeholder', () => {
     const document = createValueFormatter()

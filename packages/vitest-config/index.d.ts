@@ -14,3 +14,9 @@ export declare function budgetedTurbo(
   env?: Record<string, string | undefined>,
   cores?: number,
 ): { args: string[]; env: Record<string, string | undefined> }
+
+export declare function bunTestArgs(
+  argv: readonly string[],
+  env?: Record<string, string | undefined>,
+  cores?: number,
+): { globalSetups: string[]; args: string[] }

@@ -88,8 +88,8 @@ describe('shared CLI spawn helper', () => {
     let errors: string[] = []
 
     it.fails('fails the test', () => {
-      onTestFinished((result) => {
-        errors = (result.errors ?? []).map((error) => error.message)
+      onTestFinished(({ task }) => {
+        errors = (task.result.errors ?? []).map((error) => (error instanceof Error ? error.message : String(error)))
       })
       left = runCli(['data', 'fill', 'form.json', '--out', 'left.json'], {
         cwd: root,

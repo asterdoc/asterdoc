@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
+import { NODE } from '../setup/node'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -419,7 +420,7 @@ describe('CLI check command resolves its loader from the project', () => {
     return new Promise((resolve, reject) => {
       // NODE_PATH is dropped: Vitest points it at pnpm's virtual store, which
       // would make `tsx` resolvable from a project that does not have it.
-      const child = spawn(process.execPath, [entry, 'check', 'clean-artifact.json'], {
+      const child = spawn(NODE, [entry, 'check', 'clean-artifact.json'], {
         cwd,
         env: { ...process.env, NODE_PATH: undefined },
       })

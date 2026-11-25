@@ -6,7 +6,6 @@ scripts/
 *.test.ts
 tests/
 coverage/
-vitest.config.ts
 
 # Build config
 tsconfig.json

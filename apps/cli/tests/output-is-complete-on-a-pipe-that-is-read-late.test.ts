@@ -6,6 +6,7 @@ import type { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ASTERDOC_SCHEMA_URL } from '@asterdoc/schemas'
+import { NODE } from './setup/node'
 
 const builtCli = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.js')
 const PIPE_CAPACITY = 65_536
@@ -30,7 +31,7 @@ function readLateAndSlowly(stream: Readable, chunks: Buffer[], startAfterMs: num
 
 function runWithLateReader(args: string[], cwd: string, startAfterMs = 750): Promise<Captured> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [builtCli, ...args], {
+    const child = spawn(NODE, [builtCli, ...args], {
       cwd,
       env: { ...process.env, ASTERDOC_NO_UPDATE_CHECK: '1', ASTERDOC_TELEMETRY_DISABLED: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],

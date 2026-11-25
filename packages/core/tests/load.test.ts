@@ -167,14 +167,12 @@ title: Unknown
       })
 
       test('LoadError has cause property for parse errors', async () => {
-        try {
-          await load('{ invalid')
-          expect.fail('Should have thrown')
-        } catch (error) {
-          expect(error).toBeInstanceOf(LoadError)
-          const loadError = error as LoadError
-          expect(loadError.cause).toBeDefined()
-        }
+        const error = await load('{ invalid').then(
+          () => undefined,
+          (thrown: unknown) => thrown,
+        )
+        expect(error).toBeInstanceOf(LoadError)
+        expect((error as LoadError).cause).toBeDefined()
       })
     })
 

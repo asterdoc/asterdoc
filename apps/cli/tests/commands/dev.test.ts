@@ -28,6 +28,7 @@ import { layerPresentation, unresolvedPathMessage } from '../../src/commands/dev
 import type { DiscoveredComposition } from '../../src/commands/dev/discovery.js'
 import { DEV_PEERS, MissingPeerError, missingDevPeers } from '../../src/commands/dev/peers.js'
 import { projectAliases, servableRoots, serverOrigin, startDevServer } from '../../src/commands/dev/server.js'
+import { NODE } from '../setup/node'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURES = path.resolve(__dirname, '../fixtures/dev')
@@ -467,7 +468,7 @@ describe('the running dev server', () => {
     'ends with exit code 0 when an interrupt signal follows a page request',
     async () => {
       const port = await availablePort()
-      const child = spawn(process.execPath, [BUILT_CLI, 'dev', path.join(FIXTURES, 'paired'), '--port', String(port)], {
+      const child = spawn(NODE, [BUILT_CLI, 'dev', path.join(FIXTURES, 'paired'), '--port', String(port)], {
         env: { ...process.env, ASTERDOC_NO_UPDATE_CHECK: '1', ASTERDOC_TELEMETRY_DISABLED: '1' },
         stdio: ['ignore', 'pipe', 'pipe'],
       })

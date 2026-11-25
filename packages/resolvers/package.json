@@ -1,79 +1,79 @@
 {
-	"name": "@asterdoc/resolvers",
-	"version": "0.14.0",
-	"description": "Read Asterdoc artifact content from the local filesystem, over HTTP, or from memory.",
-	"type": "module",
-	"exports": {
-		"./fs": {
-			"types": "./dist/fs.d.ts",
-			"import": "./dist/fs.js",
-			"default": "./dist/fs.js"
-		},
-		"./http": {
-			"types": "./dist/http.d.ts",
-			"import": "./dist/http.js",
-			"default": "./dist/http.js"
-		},
-		"./memory": {
-			"types": "./dist/memory.d.ts",
-			"import": "./dist/memory.js",
-			"default": "./dist/memory.js"
-		}
-	},
-	"sideEffects": false,
-	"files": [
-		"dist",
-		"README.md",
-		"LICENSE"
-	],
-	"keywords": [
-		"asterdoc",
-		"resolvers",
-		"filesystem",
-		"http",
-		"storage",
-		"memory"
-	],
-	"license": "MIT",
-	"author": {
-		"name": "Asterdoc",
-		"url": "https://asterdoc.com"
-	},
-	"engines": {
-		"node": ">=20"
-	},
-	"repository": {
-		"type": "git",
-		"url": "https://github.com/asterdoc/asterdoc.git",
-		"directory": "packages/resolvers"
-	},
-	"homepage": "https://asterdoc.com",
-	"bugs": {
-		"url": "https://github.com/asterdoc/asterdoc/issues"
-	},
-	"publishConfig": {
-		"access": "public"
-	},
-	"scripts": {
-		"build": "tsup",
-		"dev": "tsup --watch",
-		"clean": "rm -rf dist",
-		"prebuild": "pnpm run clean",
-		"lint": "bun --no-env-file lint --no-script --threads=1",
-		"check-types": "bun --no-env-file check --no-script --threads=1",
-		"check": "pnpm lint && pnpm check-types",
-		"test": "vitest run",
-		"test:watch": "vitest"
-	},
-	"dependencies": {
-		"@asterdoc/types": "workspace:^"
-	},
-	"devDependencies": {
-		"@asterdoc/typescript-config": "workspace:*",
-		"@asterdoc/vitest-config": "workspace:*",
-		"@types/node": "catalog:",
-		"tsup": "catalog:",
-		"typescript": "catalog:",
-		"vitest": "catalog:"
-	}
+  "name": "@asterdoc/resolvers",
+  "version": "0.14.0",
+  "description": "Read Asterdoc artifact content from the local filesystem, over HTTP, or from memory.",
+  "type": "module",
+  "exports": {
+    "./fs": {
+      "types": "./dist/fs.d.ts",
+      "import": "./dist/fs.js",
+      "default": "./dist/fs.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js",
+      "default": "./dist/http.js"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "import": "./dist/memory.js",
+      "default": "./dist/memory.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "asterdoc",
+    "resolvers",
+    "filesystem",
+    "http",
+    "storage",
+    "memory"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Asterdoc",
+    "url": "https://asterdoc.com"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asterdoc/asterdoc.git",
+    "directory": "packages/resolvers"
+  },
+  "homepage": "https://asterdoc.com",
+  "bugs": {
+    "url": "https://github.com/asterdoc/asterdoc/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "clean": "rm -rf dist",
+    "prebuild": "pnpm run clean",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
+    "check-types": "bun --no-env-file check --no-script --threads=1",
+    "check": "pnpm lint && pnpm check-types",
+    "test": "bun-test-budget ./tests",
+    "test:watch": "bun-test-budget --watch ./tests"
+  },
+  "dependencies": {
+    "@asterdoc/types": "workspace:^"
+  },
+  "devDependencies": {
+    "@asterdoc/typescript-config": "workspace:*",
+    "@asterdoc/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "bun-types": "catalog:"
+  }
 }

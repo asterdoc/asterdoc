@@ -1,15 +1,16 @@
 import { runCli as executeCliCommand } from '../setup/spawn-cli'
-import { describe, it, expect, beforeEach, afterEach, inject } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createHash } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { promises as fs } from 'node:fs'
+import { existsSync, promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { unreachableNetworkEnv } from '../setup/unreachable-network.js'
 import { SCHEMA_VERSIONS, schemaVersionUrl, type SchemaVersion } from '@asterdoc/schemas'
+import { testRegistryUrl } from '../setup/run-env'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -593,7 +594,7 @@ describe('asterdoc add (namespace resolution with no registries configured)', ()
 })
 
 describe('asterdoc add (registry integration)', () => {
-  const TEST_REGISTRY_URL = inject('testRegistryUrl')
+  const TEST_REGISTRY_URL = testRegistryUrl()
   let tempDir: string
 
   beforeEach(async () => {
@@ -667,10 +668,9 @@ describe('asterdoc add (registry integration)', () => {
       )
       expect(result.exitCode).toBe(0)
       const namespaceDir = join(tempDir, 'artifacts', '@acme')
-      await expect(fs.access(join(namespaceDir, 'residential-lease.json'))).resolves.toBeUndefined()
-      if (format === 'typed')
-        await expect(fs.access(join(namespaceDir, 'residential-lease.json.d.ts'))).resolves.toBeUndefined()
-      if (format === 'ts') await expect(fs.access(join(namespaceDir, 'residential-lease.ts'))).resolves.toBeUndefined()
+      expect(existsSync(join(namespaceDir, 'residential-lease.json'))).toBe(true)
+      expect(existsSync(join(namespaceDir, 'residential-lease.json.d.ts'))).toBe(format === 'typed')
+      expect(existsSync(join(namespaceDir, 'residential-lease.ts'))).toBe(format === 'ts')
       const lock = JSON.parse(await fs.readFile(join(tempDir, '.asterdoc', 'lock.json'), 'utf8'))
       expect(lock.artifacts['@acme/residential-lease'].path).toBe('artifacts/@acme/residential-lease.json')
       if (format === 'ts') {

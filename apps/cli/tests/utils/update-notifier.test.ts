@@ -13,14 +13,6 @@ vi.mock('../../src/constants.js', () => ({
   },
 }))
 
-// Point the notifier's cache at a per-test temp home instead of the real one
-const mockHome = vi.hoisted(() => ({ value: '' }))
-
-vi.mock('node:os', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:os')>()
-  return { ...actual, homedir: () => mockHome.value || actual.homedir() }
-})
-
 describe('update-notifier', () => {
   let tempDir: string
   let cacheFile: string
@@ -31,8 +23,9 @@ describe('update-notifier', () => {
   beforeEach(async () => {
     tempDir = await fs.mkdtemp(join(tmpdir(), 'asterdoc-update-test-'))
     cacheFile = join(tempDir, '.asterdoc', 'update-check.json')
-    mockHome.value = tempDir
     originalEnv = { ...process.env }
+    process.env.HOME = tempDir
+    process.env.USERPROFILE = tempDir
     originalIsTTY = process.stdout.isTTY
     originalStderrIsTTY = process.stderr.isTTY
 

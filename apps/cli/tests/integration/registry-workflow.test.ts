@@ -6,17 +6,18 @@ import { runCli as spawnCli } from '../setup/spawn-cli'
  * (tests/setup/test-registry-server.ts).
  */
 
-import { describe, it, expect, inject } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import path from 'node:path'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { testRegistryUrl } from '../setup/run-env'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const testRegistryRoot = path.resolve(__dirname, '../../test-registry')
 
-const TEST_REGISTRY_URL = inject('testRegistryUrl')
+const TEST_REGISTRY_URL = testRegistryUrl()
 /**
  * Execute a CLI command in a given directory
  */

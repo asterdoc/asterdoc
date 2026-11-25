@@ -20,8 +20,8 @@
     "check-types": "fumadocs-mdx && bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "pretest": "pnpm sync",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "bun-test-budget ./tests",
+    "test:watch": "bun-test-budget --watch ./tests",
     "health": "./scripts/health.sh"
   },
   "dependencies": {
@@ -66,12 +66,11 @@
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "@vitejs/plugin-react": "^5.0.4",
-    "@vitest/coverage-v8": "catalog:",
     "remark-gfm": "^4.0.1",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "^7.3.7",
-    "vitest": "catalog:",
-    "wrangler": "^4.61.0"
+    "wrangler": "^4.61.0",
+    "bun-types": "catalog:"
   }
 }

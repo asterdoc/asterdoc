@@ -1,6 +1,7 @@
 {
   "extends": "@asterdoc/typescript-config/base.json",
   "compilerOptions": {
+    "types": ["node", "bun-types/vitest"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,

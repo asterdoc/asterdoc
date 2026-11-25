@@ -17,7 +17,7 @@ describe('@asterdoc/resolvers public entrypoints', () => {
       'if (typeof createMemoryResolver !== "function") process.exit(1)',
     ].join(';')
 
-    const result = await run(process.execPath, ['--input-type=module', '--eval', source], {
+    const result = await run('node', ['--input-type=module', '--eval', source], {
       cwd: packageRoot,
     })
     expect(result.stderr).toBe('')

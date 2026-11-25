@@ -48,3 +48,38 @@ export function budgetedTurbo(argv, env = process.env, cores = availableParallel
     env: { ...env, [TEST_SLOTS_ENV]: String(concurrency) },
   }
 }
+
+const GLOBAL_SETUP_FLAG = '--global-setup'
+
+export function bunTestArgs(argv, env = process.env, cores = availableParallelism()) {
+  const globalSetups = []
+  const forwarded = []
+  let serial = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--serial') {
+      serial = true
+    } else if (arg === GLOBAL_SETUP_FLAG) {
+      if (argv[i + 1] === undefined || argv[i + 1].startsWith('-'))
+        throw new Error(`${GLOBAL_SETUP_FLAG} needs a module`)
+      globalSetups.push(argv[++i])
+    } else if (arg.startsWith(`${GLOBAL_SETUP_FLAG}=`)) {
+      const module = arg.slice(GLOBAL_SETUP_FLAG.length + 1)
+      if (module === '') throw new Error(`${GLOBAL_SETUP_FLAG} needs a module`)
+      globalSetups.push(module)
+    } else if (arg === '--parallel' || arg.startsWith('--parallel=')) {
+      throw new Error('sets its own worker count with --parallel; the budget sets it')
+    } else {
+      forwarded.push(arg)
+    }
+  }
+  return {
+    globalSetups,
+    args: [
+      '--no-env-file',
+      'test',
+      ...(serial ? [] : [`--parallel=${workerBudget(env, cores).maxWorkers}`]),
+      ...forwarded,
+    ],
+  }
+}

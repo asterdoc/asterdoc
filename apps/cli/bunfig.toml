@@ -1,0 +1,2 @@
+[test]
+preload = ["./tests/setup/resolve-to-source.ts", "./tests/setup/isolate-home.ts"]

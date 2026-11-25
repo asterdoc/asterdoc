@@ -1,12 +1,12 @@
 {
   "extends": "../typescript-config/base.json",
   "compilerOptions": {
+    "types": ["node", "bun-types/vitest"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@asterdoc/expr": ["../expr/dist/index.d.ts"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src", "tests", "scripts"],

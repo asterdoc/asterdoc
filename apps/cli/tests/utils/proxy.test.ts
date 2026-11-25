@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
 import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { NODE } from '../setup/node'
 
 const proxyModule = fileURLToPath(new URL('../../src/utils/proxy.ts', import.meta.url))
 
@@ -39,7 +40,7 @@ function runChild(env: Record<string, string>): Promise<{ ok: boolean; stdout: s
   }
   return new Promise((resolve) => {
     execFile(
-      process.execPath,
+      NODE,
       ['--input-type=module', '-e', childScript],
       { env: { ...base, PROXY_MODULE: proxyModule, ...env }, timeout: 10_000 },
       (error, stdout) => resolve({ ok: !error, stdout }),

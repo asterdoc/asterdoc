@@ -1,6 +1,7 @@
 {
   "extends": "@asterdoc/typescript-config/react-library.json",
   "compilerOptions": {
+    "types": ["node", "bun-types/vitest"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,
@@ -16,6 +17,6 @@
       "@asterdoc/react-pdf/chromium": ["./src/chromium.ts"]
     }
   },
-  "include": ["src", "tests", "vitest.config.ts", "vitest.parity.config.ts"],
+  "include": ["src", "tests"],
   "exclude": ["node_modules", "dist"]
 }

@@ -26,6 +26,7 @@
   "devDependencies": {
     "@asterdoc/vitest-config": "workspace:*",
     "bun": "catalog:",
+    "bun-types": "catalog:",
     "eslint-plugin-turbo": "catalog:",
     "turbo": "catalog:"
   }

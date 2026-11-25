@@ -521,15 +521,14 @@ describe('FormInstance', () => {
 
     test('FormValidationError contains errors', async () => {
       const instance = await createFormWithFields()
+      let error: unknown
       try {
-        ;(await instance).parseData({ fields: { name: 'John' } }) // missing email
-        expect.fail('Should have thrown')
-      } catch (error) {
-        expect(error).toBeInstanceOf(FormValidationError)
-        const fve = error as FormValidationError
-        expect(fve.errors).toBeDefined()
-        expect(fve.errors.length).toBeGreaterThan(0)
+        instance.parseData({ fields: { name: 'John' } })
+      } catch (thrown) {
+        error = thrown
       }
+      expect(error).toBeInstanceOf(FormValidationError)
+      expect((error as FormValidationError).errors.length).toBeGreaterThan(0)
     })
   })
 

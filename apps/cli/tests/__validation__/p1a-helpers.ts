@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE } from '../setup/node'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 export const CLI = path.resolve(here, '../../dist/index.js')
@@ -24,7 +25,7 @@ export function runCli(
   return new Promise((resolve, reject) => {
     const home = opts.home ?? path.join(opts.cwd, '.home')
     mkdirSync(home, { recursive: true })
-    const child = spawn(process.execPath, [CLI, ...args], {
+    const child = spawn(NODE, [CLI, ...args], {
       cwd: opts.cwd,
       env: {
         ...process.env,

@@ -1,6 +1,7 @@
 {
   "extends": "@asterdoc/typescript-config/react-library.json",
   "compilerOptions": {
+    "types": ["node", "bun-types/vitest"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,
@@ -15,7 +16,6 @@
   "include": [
     "src",
     "tests",
-    "types",
-    "vitest.config.ts"
+    "types"
   ]
 }

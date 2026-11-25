@@ -60,8 +60,8 @@
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "bun-test-budget ./tests",
+    "test:watch": "bun-test-budget --watch ./tests"
   },
   "peerDependencies": {
     "pdfjs-dist": "catalog:",
@@ -88,13 +88,13 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "esbuild": "catalog:",
-    "jsdom": "^25.0.1",
+    "jsdom": "catalog:",
     "pdfjs-dist": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tsup": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "bun-types": "catalog:"
   }
 }

@@ -65,9 +65,9 @@
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test": "bun-test-budget ./tests",
+    "test:watch": "bun-test-budget --watch ./tests",
+    "test:coverage": "bun-test-budget ./tests --coverage"
   },
   "dependencies": {
     "@asterdoc/expr": "workspace:^",
@@ -84,10 +84,9 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
-    "@vitest/coverage-v8": "catalog:",
     "fflate": "^0.8.3",
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "bun-types": "catalog:"
   }
 }

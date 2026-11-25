@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "noEmit": true,
-    "types": ["node", "vitest/globals"]
+    "types": ["node", "bun-types/vitest"]
   },
   "include": ["tests/**/*.ts"]
 }

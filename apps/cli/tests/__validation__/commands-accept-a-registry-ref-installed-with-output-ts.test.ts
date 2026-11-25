@@ -7,17 +7,19 @@ import { spawnSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, inject, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { NODE } from '../setup/node'
+import { testRegistryUrl } from '../setup/run-env'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const cliRoot = path.resolve(here, '../..')
 const T = '/tmp/framework-cli-seam-012'
-const REGISTRY = inject('testRegistryUrl')
+const REGISTRY = testRegistryUrl()
 const REF = '@acme/lease-addendum'
 
 function cli(cwd: string, args: string[]) {
   const home = path.join(T, 'home')
-  const r = spawnSync(process.execPath, [path.join(cliRoot, 'dist/index.js'), ...args], {
+  const r = spawnSync(NODE, [path.join(cliRoot, 'dist/index.js'), ...args], {
     cwd,
     env: { ...process.env, HOME: home, USERPROFILE: home, DO_NOT_TRACK: '1', NO_COLOR: '1', CI: '1' },
     encoding: 'utf8',

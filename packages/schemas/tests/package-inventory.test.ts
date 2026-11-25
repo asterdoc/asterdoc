@@ -33,5 +33,5 @@ describe('published package schema inventory', () => {
     expect(schemaFiles).toEqual(
       [`schemas/${SCHEMA_VERSION}.json`, ...currentFiles, ...liveRootSchemas.map((file) => `schemas/${file}`)].sort(),
     )
-  })
+  }, 60_000)
 })

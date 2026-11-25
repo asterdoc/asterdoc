@@ -59,8 +59,8 @@
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
-    "test": "vitest run",
-    "test:parity": "vitest run --config vitest.parity.config.ts"
+    "test": "bun-test-budget ./tests --path-ignore-patterns='tests/parity/**'",
+    "test:parity": "bun-test-budget --serial ./tests/parity --timeout=600000"
   },
   "dependencies": {
     "@fontsource/noto-sans-symbols-2": "catalog:",
@@ -103,6 +103,6 @@
     "tailwindcss": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "bun-types": "catalog:"
   }
 }

@@ -328,12 +328,11 @@ describe('assertNotSymlink', () => {
     await fs.writeFile(testFile, 'test content')
     await fs.symlink(testFile, testSymlink)
 
-    try {
-      await assertNotSymlink(testSymlink)
-      expect.fail('Expected SymlinkError to be thrown')
-    } catch (error) {
-      expect(error).toBeInstanceOf(SymlinkError)
-      expect((error as SymlinkError).filePath).toBe(testSymlink)
-    }
+    const error = await assertNotSymlink(testSymlink).then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    )
+    expect(error).toBeInstanceOf(SymlinkError)
+    expect((error as SymlinkError).filePath).toBe(testSymlink)
   })
 })

@@ -47,10 +47,10 @@
     "lint": "bun --no-env-file lint --no-script --threads=1 --max-warnings 0",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "test:perf": "ASTERDOC_PERF_TESTS=1 vitest run tests/commands/startup.test.ts",
+    "test": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 ./tests",
+    "test:watch": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 --watch ./tests",
+    "test:coverage": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 ./tests --coverage",
+    "test:perf": "ASTERDOC_PERF_TESTS=1 bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 ./tests/commands/startup.test.ts",
     "test-registry": "tsx test-registry/server.ts"
   },
   "dependencies": {
@@ -84,7 +84,6 @@
     "@types/react-dom": "catalog:",
     "@types/semver": "^7.7.1",
     "@vitejs/plugin-react": "^5.0.4",
-    "@vitest/coverage-v8": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwindcss": "catalog:",
@@ -92,8 +91,8 @@
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "^7.3.7",
-    "vitest": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "bun-types": "catalog:"
   },
   "peerDependencies": {
     "@asterdoc/react": "workspace:^",

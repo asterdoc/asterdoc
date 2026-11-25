@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE } from './setup/node'
 
 // framework-cli-seam-013: `add --output ts` names the exported const from the
 // *artifact's own name* (`toCamelCase(artifactName)`, add.ts:308) — and `add`
@@ -27,7 +28,7 @@ function runCli(
   home: string,
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [builtCli, ...args], {
+    const child = spawn(NODE, [builtCli, ...args], {
       cwd,
       env: { ...process.env, HOME: home, DO_NOT_TRACK: '1' },
       stdio: ['pipe', 'pipe', 'pipe'],

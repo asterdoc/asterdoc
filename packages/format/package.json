@@ -67,8 +67,8 @@
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "bun-test-budget ./tests",
+    "test:watch": "bun-test-budget --watch ./tests",
     "benchmark": "pnpm --silent run build >/dev/null && node scripts/benchmark.mjs"
   },
   "dependencies": {
@@ -83,6 +83,6 @@
     "cldr-subdivisions-full": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "bun-types": "catalog:"
   }
 }

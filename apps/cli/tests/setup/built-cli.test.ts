@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, inject, it } from 'vitest'
-import config from '../../vitest.config'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import manifest from '../../package.json' with { type: 'json' }
 import {
   BUILD_INPUTS_FILE,
   buildInputsFromMetafile,
@@ -12,6 +12,7 @@ import {
   toolchainInputs,
 } from '../../build-inputs'
 import { builtCliProblem } from './built-cli'
+import { builtCliChecked } from './run-env'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -53,9 +54,10 @@ afterEach(() => rm(path.dirname(root), { recursive: true, force: true }))
 
 describe('built CLI check before the run', () => {
   it('is a global setup of this test run', () => {
-    const globalSetup = [config.test?.globalSetup ?? []].flat().map((entry) => path.resolve(packageRoot, entry))
-    expect(globalSetup).toContain(path.join(packageRoot, 'tests/setup/built-cli.ts'))
-    expect(inject('builtCliChecked')).toBe(packageRoot)
+    for (const script of ['test', 'test:watch', 'test:coverage', 'test:perf'] as const) {
+      expect(manifest.scripts[script]).toContain('--global-setup ./tests/setup/built-cli.ts')
+    }
+    expect(builtCliChecked()).toBe(packageRoot)
   })
 
   it('accepts the build of this package', () => {

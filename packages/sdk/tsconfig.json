@@ -1,17 +1,10 @@
 {
   "extends": "../typescript-config/base.json",
   "compilerOptions": {
+    "types": ["node", "bun-types/vitest"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "noEmit": true,
-    "paths": {
-      "@asterdoc/core": ["../core/src/index.ts"],
-      "@asterdoc/render": ["../render/src/index.ts"],
-      "@asterdoc/render/*": ["../render/src/*"],
-      "@asterdoc/client": ["../client/src/index.ts"],
-      "@asterdoc/api-surfaces": ["../contracts/src/index.ts"],
-      "@/*": ["../core/src/*"]
-    }
+    "noEmit": true
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist"]

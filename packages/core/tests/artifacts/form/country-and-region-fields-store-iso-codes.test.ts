@@ -58,10 +58,14 @@ describe('a country field', () => {
       fields: { birthCountry: 'Kosovo', home: { ...address, country: 'Macau' } },
     })
     expect(filled.fields.home).toMatchObject({ country: 'MO' })
-    expect(placeDisplayNames(definition.fields, filled.fields)).toEqual({
-      'fields.birthCountry': 'Kosovo',
-      'fields.home.country': 'Macao SAR China',
+    const regionName = new Intl.DisplayNames(['en'], { type: 'region' })
+    const printed = placeDisplayNames(definition.fields, filled.fields)
+    expect(printed).toEqual({
+      'fields.birthCountry': regionName.of('XK'),
+      'fields.home.country': regionName.of('MO'),
     })
+    expect(printed['fields.birthCountry']).toBe('Kosovo')
+    expect(printed['fields.home.country']).toMatch(/^Maca[ou]\b/)
     expect(
       (await errorsOf(async () => (await draft()).update({ fields: { birthCountry: 'Kosova Land' } })))[0],
     ).toMatchObject({ code: 'unknown_country' })

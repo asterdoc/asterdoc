@@ -6,8 +6,8 @@
   "scripts": {
     "registry:build": "tsx scripts/build-registry.ts",
     "check-types": "bun --no-env-file check --no-script --threads=1",
-    "test": "vitest run",
-    "test:registry": "vitest run --config vitest.registry.config.ts",
+    "test": "bun-test-budget ./tests --path-ignore-patterns='tests/registry/**'",
+    "test:registry": "bun-test-budget --serial ./tests/registry --timeout=300000",
     "regenerate:annex": "tsx scripts/regenerate-annex.ts",
     "regenerate:styles": "tsx scripts/generate-shared-styles.ts"
   },
@@ -26,9 +26,12 @@
     "@asterdoc/sessions": "workspace:^",
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
+    "@takumi-rs/helpers": "catalog:",
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@takumi-rs/helpers": "catalog:",
+    "bun-types": "catalog:",
+    "jsdom": "catalog:",
     "jsqr": "catalog:",
     "pdfjs-dist": "catalog:",
     "puppeteer": "catalog:",
@@ -36,8 +39,7 @@
     "shadcn": "catalog:",
     "tailwindcss": "catalog:",
     "tsx": "catalog:",
-    "typescript": "catalog:",
-    "vitest": "catalog:"
+    "typescript": "catalog:"
   },
   "exports": {
     ".": "./src/index.ts",

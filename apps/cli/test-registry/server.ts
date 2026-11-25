@@ -24,7 +24,7 @@ const __dirname = path.dirname(__filename)
 
 /** The port a manual run listens on when no `--port` is given. */
 export const MANUAL_PORT = 4567
-const HOST = 'localhost'
+const HOST = '127.0.0.1'
 
 // MIME types for different file extensions
 const MIME_TYPES: Record<string, string> = {

@@ -58,8 +58,9 @@ describe('the turbo-budget command', () => {
   const fakeBin = mkdtempSync(join(tmpdir(), 'turbo-budget-'))
   writeFileSync(join(fakeBin, 'turbo'), `#!/bin/sh\necho "slots=$${TEST_SLOTS_ENV} args=$*"\nexit 3\n`)
   chmodSync(join(fakeBin, 'turbo'), 0o755)
+  const node = spawnSync('node', ['--print', 'process.execPath'], { encoding: 'utf8' }).stdout.trim()
   const run = (args: string[]) =>
-    spawnSync(process.execPath, [bin, ...args], {
+    spawnSync(node, [bin, ...args], {
       encoding: 'utf8',
       env: { ...process.env, PATH: fakeBin, [TEST_SLOTS_ENV]: '' },
     })

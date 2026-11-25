@@ -1,7 +1,8 @@
-import { describe, expect, inject, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { makeProject, makeTempDir, runCli } from './p1a-helpers'
+import { testRegistryUrl } from '../setup/run-env'
 
-const REGISTRY = inject('testRegistryUrl')
+const REGISTRY = testRegistryUrl()
 
 describe('add --output rejects unknown formats and never corrupts the lock', () => {
   it('rejects --output xml and leaves `asterdoc list` working', async () => {
