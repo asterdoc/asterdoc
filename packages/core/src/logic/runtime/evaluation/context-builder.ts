@@ -5,7 +5,7 @@
  * in a format suitable for expression evaluation.
  */
 
-import type { Form, FormField, FieldsetField, Party, Expression, DefsSection, WitnessParty } from '@asterdoc/types'
+import type { Form, FormField, FieldsetField, Party, Expression, WitnessParty } from '@asterdoc/types'
 import { inferPartyType } from '@/primitives/party'
 import type { SigningState } from './signing-state'
 import {

@@ -25,7 +25,7 @@ import {
   packageVersion,
   registryFileNames,
 } from '../scripts/build-registry'
-import { generateRegistry, moduleId, RegistryGenerationError } from '../scripts/registry/generate'
+import { generateRegistry, moduleId } from '../scripts/registry/generate'
 import {
   ARTIFACT_DIR,
   INSTALL_ALIAS,

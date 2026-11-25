@@ -55,7 +55,7 @@
     "clean": "rm -rf dist schemas",
     "pack:dry": "npm pack --dry-run",
     "prepublishOnly": "pnpm run build",
-    "lint": "eslint .",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "test": "vitest run",
@@ -72,13 +72,11 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "@types/safe-regex": "^1.1.6",
     "@vitest/coverage-v8": "catalog:",
-    "eslint": "catalog:",
     "tsup": "catalog:",
     "tsx": "^4.20.6",
     "typescript": "catalog:",

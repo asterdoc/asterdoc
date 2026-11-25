@@ -21,3 +21,231 @@ ignorePatterns = [
   "**/*.css",
   "**/*.graphql",
 ]
+
+[lint]
+plugins = ["turbo"]
+ignorePatterns = ["**/dist/**", "**/scripts/**", "**/.wrangler/**", "**/src/generated/**", "**/routeTree.gen.ts", "packages/render/tests/bench/**"]
+
+[lint.rules]
+"@typescript-eslint/ban-ts-comment" = "error"
+"@typescript-eslint/no-array-constructor" = "error"
+"@typescript-eslint/no-duplicate-enum-values" = "error"
+"@typescript-eslint/no-empty-object-type" = "error"
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-extra-non-null-assertion" = "error"
+"@typescript-eslint/no-misused-new" = "error"
+"@typescript-eslint/no-namespace" = "error"
+"@typescript-eslint/no-non-null-asserted-optional-chain" = "error"
+"@typescript-eslint/no-require-imports" = "error"
+"@typescript-eslint/no-this-alias" = "error"
+"@typescript-eslint/no-unnecessary-type-constraint" = "error"
+"@typescript-eslint/no-unsafe-declaration-merging" = "error"
+"@typescript-eslint/no-unsafe-function-type" = "error"
+"@typescript-eslint/no-unused-expressions" = "error"
+"@typescript-eslint/no-wrapper-object-types" = "error"
+"@typescript-eslint/prefer-as-const" = "error"
+"@typescript-eslint/prefer-namespace-keyword" = "error"
+"@typescript-eslint/triple-slash-reference" = "error"
+"for-direction" = "error"
+"no-async-promise-executor" = "error"
+"no-case-declarations" = "error"
+"no-compare-neg-zero" = "error"
+"no-cond-assign" = "error"
+"no-constant-binary-expression" = "error"
+"no-constant-condition" = "error"
+"no-control-regex" = "error"
+"no-debugger" = "error"
+"no-delete-var" = "error"
+"no-dupe-else-if" = "error"
+"no-duplicate-case" = "error"
+"no-empty" = "error"
+"no-empty-character-class" = "error"
+"no-empty-pattern" = "error"
+"no-empty-static-block" = "error"
+"no-ex-assign" = "error"
+"no-extra-boolean-cast" = "error"
+"no-fallthrough" = "error"
+"no-global-assign" = "error"
+"no-invalid-regexp" = "error"
+"no-irregular-whitespace" = "error"
+"no-loss-of-precision" = "error"
+"no-misleading-character-class" = "error"
+"no-nonoctal-decimal-escape" = "error"
+"no-octal" = "error"
+"no-prototype-builtins" = "error"
+"no-regex-spaces" = "error"
+"no-self-assign" = "error"
+"no-shadow-restricted-names" = "error"
+"no-sparse-arrays" = "error"
+"no-unsafe-finally" = "error"
+"no-unsafe-optional-chaining" = "error"
+"no-unused-labels" = "error"
+"no-unused-private-class-members" = "off"
+"no-useless-backreference" = "error"
+"no-useless-catch" = "error"
+"no-useless-escape" = "error"
+"no-var" = "error"
+"prefer-const" = "error"
+"prefer-rest-params" = "error"
+"prefer-spread" = "error"
+"require-yield" = "error"
+"use-isnan" = "error"
+"valid-typeof" = "error"
+"preserve-caught-error" = "error"
+"no-useless-assignment" = "error"
+"no-unassigned-vars" = "error"
+"react-hooks/exhaustive-deps" = "error"
+"react-hooks/rules-of-hooks" = "error"
+"bun:test/no-disabled-tests" = "error"
+"bun:test/no-export" = "error"
+"@typescript-eslint/no-unused-vars" = ["error", { argsIgnorePattern = "^_", varsIgnorePattern = "^_", caughtErrorsIgnorePattern = "^_" }]
+"turbo/no-undeclared-env-vars" = ["error", { allowList = ["^DEV$", "^PROD$", "^MODE$", "^SSR$", "^BASE_URL$"] }]
+
+[[lint.overrides]]
+files = ["**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx"]
+[lint.overrides.rules]
+"constructor-super" = "error"
+"getter-return" = "error"
+"no-class-assign" = "error"
+"no-const-assign" = "error"
+"no-dupe-args" = "error"
+"no-dupe-class-members" = "error"
+"no-dupe-keys" = "error"
+"no-func-assign" = "error"
+"no-import-assign" = "error"
+"no-new-native-nonconstructor" = "error"
+"no-obj-calls" = "error"
+"no-redeclare" = "error"
+"no-setter-return" = "error"
+"no-this-before-super" = "error"
+"no-undef" = "error"
+"no-unreachable" = "error"
+"no-unsafe-negation" = "error"
+"no-with" = "error"
+
+[[lint.overrides]]
+files = ["**/*.test.ts", "**/*.test.tsx", "**/tests/**/*.ts", "**/tests/**/*.tsx"]
+[lint.overrides.rules]
+"@typescript-eslint/no-explicit-any" = "off"
+"@typescript-eslint/no-unused-vars" = "off"
+
+[[lint.overrides]]
+files = ["packages/react/**", "packages/react-pdf/**"]
+[lint.overrides.rules]
+"react-hooks/exhaustive-deps" = "error"
+"react-hooks/rules-of-hooks" = "error"
+"react/display-name" = "error"
+"react/jsx-key" = "error"
+"react/jsx-no-comment-textnodes" = "error"
+"react/jsx-no-duplicate-props" = "error"
+"react/jsx-no-target-blank" = "error"
+"react/jsx-no-undef" = "error"
+"react/jsx-uses-react" = "error"
+"react/jsx-uses-vars" = "error"
+"react/no-children-prop" = "error"
+"react/no-danger-with-children" = "error"
+"react/no-deprecated" = "error"
+"react/no-direct-mutation-state" = "error"
+"react/no-find-dom-node" = "error"
+"react/no-is-mounted" = "error"
+"react/no-render-return-value" = "error"
+"react/no-string-refs" = "error"
+"react/no-unescaped-entities" = "error"
+"react/no-unknown-property" = "error"
+"react/require-render-return" = "error"
+
+[[lint.overrides]]
+files = ["apps/docs/src/**"]
+[lint.overrides.rules]
+"react-hooks/exhaustive-deps" = "error"
+"react-hooks/rules-of-hooks" = "error"
+"react/jsx-key" = "error"
+"react/jsx-no-comment-textnodes" = "error"
+"react/jsx-no-duplicate-props" = "error"
+"react/jsx-no-target-blank" = "error"
+"react/jsx-no-undef" = "error"
+"react/jsx-uses-react" = "error"
+"react/jsx-uses-vars" = "error"
+"react/no-children-prop" = "error"
+"react/no-danger-with-children" = "error"
+"react/no-deprecated" = "error"
+"react/no-direct-mutation-state" = "error"
+"react/no-find-dom-node" = "error"
+"react/no-is-mounted" = "error"
+"react/no-render-return-value" = "error"
+"react/no-string-refs" = "error"
+"react/require-render-return" = "error"
+"jsx-a11y/alt-text" = "error"
+"jsx-a11y/anchor-has-content" = "error"
+"jsx-a11y/anchor-is-valid" = "error"
+"jsx-a11y/aria-activedescendant-has-tabindex" = "error"
+"jsx-a11y/aria-props" = "error"
+"jsx-a11y/aria-proptypes" = "error"
+"jsx-a11y/aria-role" = "error"
+"jsx-a11y/aria-unsupported-elements" = "error"
+"jsx-a11y/autocomplete-valid" = "error"
+"jsx-a11y/click-events-have-key-events" = "error"
+"jsx-a11y/heading-has-content" = "error"
+"jsx-a11y/html-has-lang" = "error"
+"jsx-a11y/iframe-has-title" = "error"
+"jsx-a11y/img-redundant-alt" = "error"
+"jsx-a11y/media-has-caption" = "error"
+"jsx-a11y/mouse-events-have-key-events" = "error"
+"jsx-a11y/no-access-key" = "error"
+"jsx-a11y/no-autofocus" = ["error", { ignoreNonDOM = true }]
+"jsx-a11y/no-distracting-elements" = "error"
+"jsx-a11y/no-noninteractive-element-to-interactive-role" = "error"
+"jsx-a11y/no-noninteractive-tabindex" = "error"
+"jsx-a11y/no-redundant-roles" = "error"
+"jsx-a11y/no-static-element-interactions" = "error"
+"jsx-a11y/role-has-required-aria-props" = "error"
+"jsx-a11y/role-supports-aria-props" = "error"
+"jsx-a11y/scope" = "error"
+"jsx-a11y/tabindex-no-positive" = "error"
+"react/button-has-type" = "error"
+"react/jsx-no-useless-fragment" = ["error", { allowExpressions = true }]
+"react/no-danger" = "error"
+"react/void-dom-elements-no-children" = "error"
+"unicorn/no-document-cookie" = "error"
+"@typescript-eslint/no-non-null-assertion" = "error"
+"unicorn/no-thenable" = "error"
+"unicorn/no-instanceof-array" = "error"
+"unicorn/no-useless-switch-case" = "error"
+"eqeqeq" = ["error", "smart"]
+"no-useless-rename" = "error"
+"no-useless-constructor" = "error"
+"no-unneeded-ternary" = "error"
+"no-self-compare" = "error"
+"no-label-var" = "error"
+"no-dupe-keys" = "error"
+"getter-return" = "error"
+"no-unreachable" = "error"
+"no-const-assign" = "error"
+"no-func-assign" = "error"
+"no-import-assign" = "error"
+"no-setter-return" = "error"
+"no-obj-calls" = "error"
+"no-unsafe-negation" = "error"
+"jsx-a11y/prefer-tag-over-role" = "error"
+"react/no-array-index-key" = "error"
+
+[[lint.overrides]]
+files = ["packages/react-pdf/**"]
+[lint.overrides.rules]
+"react/no-unknown-property" = ["error", { ignore = ["tw"] }]
+
+[[lint.overrides]]
+files = ["apps/cli/**"]
+[lint.overrides.rules]
+"@typescript-eslint/no-explicit-any" = "off"
+"turbo/no-undeclared-env-vars" = "off"
+
+[[lint.overrides]]
+files = ["apps/cli/src/**"]
+[lint.overrides.rules]
+"no-restricted-properties" = ["error", { object = "process", property = "exit", message = "Set process.exitCode and return, or throw CliExit. process.exit() drops output that a pipe has not yet taken." }]
+
+[[lint.overrides]]
+files = ["apps/cli/src/commands/dev/index.ts"]
+[lint.overrides.rules]
+"no-restricted-properties" = "off"

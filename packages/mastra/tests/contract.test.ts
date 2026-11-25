@@ -297,7 +297,6 @@ describe('@asterdoc/mastra', () => {
     }
     let call = 0
     let renderSchema: unknown
-    let rendered: unknown
     const usage = {
       inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
       outputTokens: { total: 1, text: 1, reasoning: 0 },
@@ -342,7 +341,7 @@ describe('@asterdoc/mastra', () => {
     })
 
     const result = await agent.generate('Render it', { maxSteps: 2 })
-    rendered = result.toolResults.find((entry) => entry.payload.toolName === 'render')?.payload.result
+    const rendered = result.toolResults.find((entry) => entry.payload.toolName === 'render')?.payload.result
 
     const dataSchema = (renderSchema as { properties?: { data?: { additionalProperties?: unknown } } }).properties?.data
     expect(dataSchema?.additionalProperties).not.toBe(false)

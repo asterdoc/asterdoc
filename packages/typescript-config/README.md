@@ -42,7 +42,6 @@ View the [Changelog](https://github.com/asterdoc/asterdoc/blob/main/CHANGELOG.md
 ## Related packages
 
 - [`@asterdoc/sdk`](../sdk) - Asterdoc framework SDK
-- [`@asterdoc/eslint-config`](../eslint-config) - Shared ESLint configuration
 
 ## Contributing
 

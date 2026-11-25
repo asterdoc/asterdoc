@@ -1,6 +1,5 @@
 import { describe, test, expect } from 'vitest'
 import { person } from '@/primitives/person'
-import type { Person } from '@asterdoc/types'
 
 describe('Person', () => {
   // ============================================================================

@@ -51,6 +51,7 @@ async function loadBindComponent(root: string): Promise<typeof bindComponent> {
     throw new Error(
       `Could not install or load @asterdoc/react-pdf, needed to bind the composition to its module: ` +
         `${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     )
   }
 }
@@ -63,6 +64,7 @@ async function loadCheckComposition(root: string): Promise<typeof checkCompositi
     throw new Error(
       `Could not install or load @asterdoc/react-pdf, needed to check the composition: ` +
         `${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     )
   }
 }
@@ -83,6 +85,7 @@ async function loadDiscovery(root: string): Promise<typeof Discovery> {
     throw new Error(
       `Could not install or load @asterdoc/react, needed to find the composition's artifact: ` +
         `${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     )
   }
 }
@@ -266,7 +269,9 @@ function validatedLayer(resolved: ResolvedLayer): ResolvedLayer {
   try {
     artifact = upgradeArtifact(resolved.artifact, { required: true }).artifact
   } catch (error) {
-    throw new Error(`"${resolved.artifactPath}": ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`"${resolved.artifactPath}": ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    })
   }
   const validation = validate(artifact)
   if (validation.issues) {
@@ -284,7 +289,7 @@ function parseFormArtifact(raw: string, label: string): Form {
   try {
     artifact = loadValidatedArtifact(raw).artifact
   } catch (error) {
-    throw new Error(`"${label}": ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`"${label}": ${error instanceof Error ? error.message : String(error)}`, { cause: error })
   }
   if (!isForm(artifact)) {
     throw new Error(`"${label}" is not a form artifact. Only forms declare React layers today.`)

@@ -15,6 +15,7 @@ export async function loadSampleData(
     } catch (error) {
       throw new Error(
         `Could not load sample ${source.relative}: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
       )
     }
 
@@ -27,6 +28,7 @@ export async function loadSampleData(
     } catch (error) {
       throw new Error(
         `Could not read sample ${source.relative}: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
       )
     }
     if (!isDocumentData(value)) {

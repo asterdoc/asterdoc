@@ -103,7 +103,7 @@
     "prepublishOnly": "pnpm run build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint .",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types"
   },
@@ -117,11 +117,9 @@
   "devDependencies": {
     "@mastra/core": "catalog:",
     "@asterdoc/core": "workspace:*",
-    "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",

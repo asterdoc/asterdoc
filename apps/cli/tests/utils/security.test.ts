@@ -206,6 +206,26 @@ describe('sanitizeForDisplay', () => {
     expect(sanitizeForDisplay('Hello\tWorld')).toBe('Hello\tWorld')
   })
 
+  it('keeps carriage returns, and drops DEL and the other C0 controls', () => {
+    expect(sanitizeForDisplay('a\rb')).toBe('a\rb')
+    expect(sanitizeForDisplay('a\x7Fb\x0Bc\x0Cd\x1Fe')).toBe('abcde')
+  })
+
+  it('drops a lone escape but keeps the text of a sequence it does not finish', () => {
+    expect(sanitizeForDisplay('\x1Bplain')).toBe('plain')
+    expect(sanitizeForDisplay('\x1B[31')).toBe('[31')
+    expect(sanitizeForDisplay('\x1B[3\x001mx')).toBe('[31mx')
+  })
+
+  it('drops a sequence with no parameters and one at the end of the text', () => {
+    expect(sanitizeForDisplay('a\x1B[Kb')).toBe('ab')
+    expect(sanitizeForDisplay('done\x1B[0m')).toBe('done')
+  })
+
+  it('keeps characters outside the basic plane', () => {
+    expect(sanitizeForDisplay('ok \u{1F600}')).toBe('ok \u{1F600}')
+  })
+
   it('handles empty/null input', () => {
     expect(sanitizeForDisplay('')).toBe('')
   })

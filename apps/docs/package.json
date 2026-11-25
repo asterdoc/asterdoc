@@ -15,7 +15,7 @@
     "preview": "vite preview --port 3001",
     "deploy:prod": "ASTERDOC_DOCS_PLATFORM_API=false WEB_ANALYTICS=on pnpm build && wrangler deploy",
     "cf-typegen": "wrangler types",
-    "lint": "biome lint",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "precheck-types": "pnpm sync",
     "check-types": "fumadocs-mdx && bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
@@ -53,7 +53,6 @@
   },
   "devDependencies": {
     "@asterdoc/vitest-config": "workspace:*",
-    "@biomejs/biome": "catalog:",
     "@cloudflare/vite-plugin": "^1.22.0",
     "@mdx-js/mdx": "^3.1.1",
     "@asterdoc/core": "workspace:*",

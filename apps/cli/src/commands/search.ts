@@ -105,7 +105,10 @@ export function createSearchCommand(): Command {
           )
         } catch (error) {
           if (isUnreachable(error)) {
-            throw new Error(`Cannot reach registry ${namespace} at ${registry.baseUrl}: ${describeUnreachable(error)}`)
+            throw new Error(
+              `Cannot reach registry ${namespace} at ${registry.baseUrl}: ${describeUnreachable(error)}`,
+              { cause: error },
+            )
           }
           throw error
         }

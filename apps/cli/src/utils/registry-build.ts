@@ -66,7 +66,9 @@ export async function readRegistryConfig(storage: LocalFileSystem, configPath: s
   try {
     data = JSON.parse(await storage.readFile(configPath))
   } catch (error) {
-    throw new Error(`Invalid JSON in ${configPath}: ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(`Invalid JSON in ${configPath}: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    })
   }
   const result = RegistryConfigSchema.safeParse(data)
   if (!result.success) {

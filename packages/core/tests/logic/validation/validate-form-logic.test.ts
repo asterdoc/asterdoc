@@ -388,10 +388,7 @@ describe('validateFormDefs', () => {
         },
       }
 
-      const result = validateFormDefs(form)
-      // This may or may not be an issue depending on strictness
-      // The implementation uses truthy coercion at runtime
-      // But type checking might warn about it
+      expect(() => validateFormDefs(form)).not.toThrow()
     })
   })
 

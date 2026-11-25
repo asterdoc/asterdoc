@@ -285,7 +285,7 @@ export const parseArtifact = (content: string): Form | Document | Checklist | Bu
     parsed = parse(content)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    throw new Error(`Invalid artifact: ${message}`)
+    throw new Error(`Invalid artifact: ${message}`, { cause: error })
   }
 
   const result = validate(parsed)

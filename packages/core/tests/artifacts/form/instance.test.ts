@@ -38,20 +38,6 @@ describe('FormInstance', () => {
         .build(),
     )
 
-  const createFormWithLayer = async () =>
-    await form.load(
-      form()
-        .name('form-with-layer')
-        .version('1.0.0')
-        .title('Form with Layer')
-        .fields({
-          name: { type: 'text', label: 'Name', required: true },
-        })
-        .inlineLayer('default', { mimeType: 'text/plain', text: 'Hello, {{fields.name}}!' })
-        .defaultLayer('default')
-        .build(),
-    )
-
   // ============================================================================
   // Property Getters
   // ============================================================================

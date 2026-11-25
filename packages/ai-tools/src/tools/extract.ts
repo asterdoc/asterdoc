@@ -46,7 +46,7 @@ export async function executeExtract(
 ): Promise<ExtractOutput> {
   try {
     const normalized = ExtractInputSchema.parse(input)
-    const { isForm, load, validate } = await import('@asterdoc/core')
+    const { isForm, validate } = await import('@asterdoc/core')
     const { artifact, base_url } = await resolveSource(normalized, config)
     const kind = artifactKind(artifact)
     const validation = validate(artifact)

@@ -54,7 +54,7 @@
     "prebuild": "pnpm run clean",
     "pack:dry": "pnpm run build && npm pack --dry-run",
     "prepublishOnly": "pnpm run build",
-    "lint": "eslint .",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "test": "vitest run"
@@ -66,11 +66,9 @@
     "@asterdoc/sessions": "workspace:*"
   },
   "devDependencies": {
-    "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -3,12 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import path from 'node:path'
 import fs from 'node:fs/promises'
 import os from 'node:os'
-import { fileURLToPath } from 'node:url'
 import { ASTERDOC_SCHEMA_URL } from '@asterdoc/schemas'
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-const fixturesDir = path.resolve(__dirname, '../fixtures')
 
 /**
  * Execute a CLI command and return the result

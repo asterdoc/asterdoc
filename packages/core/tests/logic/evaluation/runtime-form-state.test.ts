@@ -430,7 +430,6 @@ describe('RuntimeForm runtime state', () => {
       const filled = (await formInstance).fill({ fields: { age: 25, hasLicense: true } } as any)
 
       // Access state to cache it
-      const _ = filled.runtimeState
 
       const cloned = filled.clone()
 

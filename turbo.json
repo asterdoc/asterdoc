@@ -13,7 +13,10 @@
 		"ASTERDOC_TELEMETRY_DISABLED",
 		"ASTERDOC_SKIP_CHROMIUM_TESTS",
 		"PUPPETEER_EXECUTABLE_PATH",
-		"TEST_REGISTRY_URL"
+		"TEST_REGISTRY_URL",
+		"WEB_ANALYTICS",
+		"ASTERDOC_DOCS_PLATFORM_API",
+		"AUDIT_DOCS_URL"
 	],
 	"globalPassThroughEnv": ["ASTERDOC_TEST_SLOTS"],
 	"tasks": {
@@ -32,12 +35,15 @@
 			"cache": false,
 			"persistent": true
 		},
-		"lint": {},
+		"lint": {
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/bunfig.toml"]
+		},
 		"check-types": {
 			"dependsOn": ["^build"]
 		},
 		"check": {
-			"dependsOn": ["^build"]
+			"dependsOn": ["^build"],
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/bunfig.toml"]
 		},
 		"test": {
 			"dependsOn": ["^build"]

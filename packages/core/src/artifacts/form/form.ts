@@ -157,12 +157,7 @@ import { unprintedPartProblems } from '@/fill-state/printed-parts'
 import { fillBatch } from '@/fill-state/batch'
 import { fillBoxes, withFillBoxes } from '@/fill-state/boxes'
 import { effectiveFieldValues, emptyKeys, givenFieldValues, withEmpties, withoutEmpties } from './effective-values'
-import {
-  captureRuntimeContext,
-  restoreRuntimeContext,
-  type RuntimeContext,
-  type RuntimeContextOptions,
-} from '../shared/runtime-context'
+import { captureRuntimeContext, restoreRuntimeContext, type RuntimeContext } from '../shared/runtime-context'
 
 // ============================================================================
 // Type Inference for Form Payloads

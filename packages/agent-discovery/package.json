@@ -10,20 +10,18 @@
   },
   "scripts": {
     "generate:skills": "tsx scripts/generate-skills.ts",
-    "lint": "eslint .",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "test": "vitest run"
   },
   "license": "MIT",
   "devDependencies": {
-    "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
-    "eslint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

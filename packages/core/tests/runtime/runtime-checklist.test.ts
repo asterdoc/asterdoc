@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { a, ChecklistValidationError, DraftChecklist, type InferChecklistPayload } from '@/index'
+import { a, ChecklistValidationError, type InferChecklistPayload } from '@/index'
 
 describe('DraftChecklist', () => {
   // ============================================================================
@@ -37,35 +37,6 @@ describe('DraftChecklist', () => {
           },
         },
       ],
-    })
-
-  const createMixedChecklist = () =>
-    a.checklist({
-      name: 'mixed-checklist',
-      version: '1.0.0',
-      title: 'Mixed Checklist',
-      items: [
-        { id: 'reviewed', title: 'Reviewed', status: { kind: 'boolean' } },
-        {
-          id: 'approval',
-          title: 'Approval',
-          status: {
-            kind: 'enum',
-            options: [
-              { value: 'pending', label: 'Pending' },
-              { value: 'approved', label: 'Approved' },
-            ],
-          },
-        },
-      ],
-      layers: {
-        html: {
-          kind: 'inline',
-          mimeType: 'text/html',
-          text: '<div><p>Reviewed: {{items.reviewed}}</p><p>Approval: {{items.approval}}</p></div>',
-        },
-      },
-      defaultLayer: 'html',
     })
 
   // ============================================================================

@@ -4,7 +4,7 @@
  */
 
 import { describe, test, expect } from 'vitest'
-import { a, type InferFormPayload, type MoneyField, type AddressField, type UuidField } from '../src'
+import { a, type InferFormPayload, type MoneyField, type AddressField } from '../src'
 
 describe('@asterdoc/core - README Examples', () => {
   describe('Define forms with parties, fields, and validation rules', () => {

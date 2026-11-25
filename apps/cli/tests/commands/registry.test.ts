@@ -4,11 +4,7 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import fs from 'node:fs/promises'
 import os from 'node:os'
-import { fileURLToPath } from 'node:url'
 import { ASTERDOC_SCHEMA_URL, RegistryIndexSchema, RegistryItemSchema } from '@asterdoc/schemas'
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
 
 describe('CLI Registry Command', () => {
   let tempDir: string

@@ -44,14 +44,12 @@
   },
   "scripts": {
     "test": "vitest run",
-    "lint": "eslint .",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1"
   },
   "devDependencies": {
-    "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

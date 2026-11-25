@@ -51,7 +51,7 @@
     "dev": "tsup --watch",
     "clean": "rm -rf dist",
     "prebuild": "pnpm run clean",
-    "lint": "eslint .",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "test": "vitest run",
@@ -62,12 +62,10 @@
     "@asterdoc/core": "workspace:^"
   },
   "devDependencies": {
-    "@asterdoc/eslint-config": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
-    "eslint": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

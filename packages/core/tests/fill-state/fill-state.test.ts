@@ -1,6 +1,5 @@
 import { describe, test, expect } from 'vitest'
 import { form, party, FormValidationError } from '@/artifacts'
-import type { DraftForm } from '@/artifacts'
 
 // ============================================================================
 // Fixtures

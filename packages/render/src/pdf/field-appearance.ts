@@ -175,7 +175,6 @@ function wrap(text: string, font: FontMetrics, size: number, width: number): str
         continue
       }
       if (line) lines.push(line)
-      line = ''
       let rest = word
       while (measure(rest) > width && [...rest].length > 1) {
         const characters = [...rest]

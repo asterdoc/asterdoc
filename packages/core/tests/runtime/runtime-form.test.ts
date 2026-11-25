@@ -1,6 +1,5 @@
 import { describe, test, expect } from 'vitest'
 import { form } from '@/artifacts'
-import type { DraftForm } from '@/artifacts'
 
 /**
  * Tests for DraftForm class (form lifecycle phase 1).
@@ -29,21 +28,6 @@ describe('DraftForm', () => {
           age: { type: 'number', label: 'Age', min: 0, max: 150 },
           subscribe: { type: 'boolean', label: 'Subscribe' },
         })
-        .build(),
-    )
-
-  const createFormWithLayer = async () =>
-    await form.load(
-      form()
-        .name('form-with-layer')
-        .version('1.0.0')
-        .title('Form with Layer')
-        .fields({
-          name: { type: 'text', label: 'Name', required: true },
-          greeting: { type: 'text', label: 'Greeting' },
-        })
-        .inlineLayer('default', { mimeType: 'text/plain', text: 'Hello, {{fields.name}}! {{fields.greeting}}' })
-        .defaultLayer('default')
         .build(),
     )
 
@@ -653,10 +637,6 @@ describe('DraftForm', () => {
       } as any)
 
       // TypeScript prevents assignment at compile-time
-      const _check = () => {
-        // @ts-expect-error - form is readonly
-        filled.form = null
-      }
 
       // At runtime, form is still the original value
       expect(filled.form.kind).toBe('form')
@@ -671,10 +651,6 @@ describe('DraftForm', () => {
       const originalFields = filled.fields
 
       // TypeScript prevents assignment at compile-time
-      const _check = () => {
-        // @ts-expect-error - fields is readonly
-        filled.fields = {}
-      }
 
       // At runtime, fields should equal the original
       expect(filled.fields).toEqual(originalFields)

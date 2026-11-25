@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import {
   ASTERDOC_SCHEMA_URL,
   SCHEMA_VERSION,
@@ -11,8 +10,6 @@ import {
   schemaVersionUrl,
   type SchemaVersion,
 } from '@asterdoc/schemas'
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const notice = (schema?: string) =>
   `${schema ? `$schema: ${schema}\n` : ''}kind: document\nname: notice\nlayers:\n  text:\n    kind: inline\n    mimeType: text/plain\n    text: Notice\n`

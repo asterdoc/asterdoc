@@ -13,7 +13,6 @@ import {
   toValue,
   truthy,
   valueToString,
-  valueEquals,
   Values,
   T,
   type Value,

@@ -196,7 +196,7 @@ function placeholder(value: unknown, text: string): FormattedFieldValue {
   return result
 }
 
-function missingValue(value: unknown, path: string, fieldType: string, options?: FieldFormattingOptions): unknown {
+function missingValue(value: unknown, options?: FieldFormattingOptions): unknown {
   const text = progressiveText(options, 'missing')
   return text === undefined ? value : placeholder(value, text)
 }
@@ -246,7 +246,7 @@ function presentResult(
   options?: FieldFormattingOptions,
 ): unknown {
   if (result.success) return new FormattedFieldValue(value, result.value)
-  if (result.status === 'missing') return missingValue(value, path, fieldType, options)
+  if (result.status === 'missing') return missingValue(value, options)
   if (result.status === 'incomplete') {
     const text = progressiveText(options, 'incomplete')
     if (text !== undefined) return placeholder(value, text)
@@ -601,7 +601,7 @@ function formatLeaf(
   path: string,
   options?: FieldFormattingOptions,
 ): unknown {
-  if (isMissing(value)) return missingValue(value, path, field.type, options)
+  if (isMissing(value)) return missingValue(value, options)
   return cased(formatter, formatPresentLeaf(formatter, field, value, path, options), value, field.type, options)
 }
 
@@ -817,14 +817,14 @@ export function formatFieldValue(
   options?: FieldFormattingOptions,
 ): unknown {
   if (field.type === 'list') {
-    if (isMissing(value)) return missingValue(value, path, field.type, options)
+    if (isMissing(value)) return missingValue(value, options)
     if (!Array.isArray(value))
       throw formatIssue(path, field.type, 'invalid_value', 'Expected an array for a list field.')
     return value.map((item, index) => formatFieldValue(formatter, field.item, item, childPath(path, index), options))
   }
 
   if (field.type === 'fieldset') {
-    if (isMissing(value)) return missingValue(value, path, field.type, options)
+    if (isMissing(value)) return missingValue(value, options)
     if (!isRecord(value)) throw formatIssue(path, field.type, 'invalid_value', 'Expected an object for a fieldset.')
     const result: RecordValue = { ...value }
     for (const [key, child] of Object.entries(field.fields)) {
@@ -845,7 +845,7 @@ export function formatDefinitionValue(
   path: string,
   options?: FieldFormattingOptions,
 ): unknown {
-  if (isMissing(value)) return missingValue(value, path, type, options)
+  if (isMissing(value)) return missingValue(value, options)
   return cased(formatter, formatPresentDefinition(formatter, type, value, path, options), value, type, options)
 }
 
@@ -1048,7 +1048,7 @@ export function formatParties(
   options?: FieldFormattingOptions,
   role?: string,
 ): unknown {
-  if (isMissing(value)) return missingValue(value, path, 'party', options)
+  if (isMissing(value)) return missingValue(value, options)
   if (Array.isArray(value))
     return value.map((entry, index) => formatParties(formatter, form, entry, childPath(path, index), options, role))
   return formatPartyValue(formatter, role ? form.parties?.[role]?.partyType : undefined, value, path, options)
@@ -1062,7 +1062,7 @@ export function formatPartyValue(
   path: string,
   options?: FieldFormattingOptions,
 ): unknown {
-  if (isMissing(value)) return missingValue(value, path, 'party', options)
+  if (isMissing(value)) return missingValue(value, options)
   const party = recordInput(value, path, 'party')
   const resolvedPartyType =
     partyType === 'person' || partyType === 'organization' ? partyType : inferredPartyType(party)
@@ -1088,7 +1088,7 @@ export function formatAttachmentValue(
   path: string,
   options?: FieldFormattingOptions,
 ): unknown {
-  if (isMissing(value)) return missingValue(value, path, 'attachment', options)
+  if (isMissing(value)) return missingValue(value, options)
   return cased(
     formatter,
     callFormatter(
@@ -1115,7 +1115,7 @@ function formatAnnexes(formatter: Formatter, form: Form, value: unknown, options
     const definition: FormAnnex | undefined = form.annexes?.[key]
     if (!definition && !form.allowAdditionalAnnexes)
       throw formatIssue(path, 'attachment', 'unknown_path', `Unknown annex ${JSON.stringify(key)}.`)
-    if (isMissing(annexValue)) result[key] = missingValue(annexValue, path, 'attachment', options)
+    if (isMissing(annexValue)) result[key] = missingValue(annexValue, options)
     else
       result[key] = cased(
         formatter,
@@ -1133,7 +1133,7 @@ function formatAnnexes(formatter: Formatter, form: Form, value: unknown, options
   }
   for (const key of Object.keys(form.annexes ?? {})) {
     if (!Object.prototype.hasOwnProperty.call(result, key) && options?.progressive) {
-      result[key] = missingValue(undefined, `annexes.${key}`, 'attachment', options)
+      result[key] = missingValue(undefined, options)
     }
   }
   return result
@@ -1154,7 +1154,7 @@ function formatDefs(
     if (Object.prototype.hasOwnProperty.call(values, key)) {
       result[key] = formatDefinitionValue(formatter, definition.type, values[key], `defs.${key}`, options)
     } else if (options?.progressive) {
-      result[key] = missingValue(undefined, `defs.${key}`, definition.type, options)
+      result[key] = missingValue(undefined, options)
     }
   }
   for (const key of Object.keys(values)) {

@@ -165,7 +165,9 @@ export class ConfigManager {
     try {
       data = JSON.parse(content)
     } catch (error) {
-      throw new Error(`Invalid JSON in ${configPath}: ${error instanceof Error ? error.message : String(error)}`)
+      throw new Error(`Invalid JSON in ${configPath}: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error,
+      })
     }
 
     const result = GlobalConfigSchema.safeParse(data)
@@ -226,7 +228,9 @@ export class ConfigManager {
     try {
       data = JSON.parse(content)
     } catch (error) {
-      throw new Error(`Invalid JSON in ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`)
+      throw new Error(`Invalid JSON in ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error,
+      })
     }
 
     const result = ManifestSchema.safeParse(data)

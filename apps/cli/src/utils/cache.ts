@@ -66,7 +66,6 @@ class CacheManager {
   private directory: string
   private defaultTtl: number = DEFAULT_CACHE_TTL
   private storage: LocalFileSystem
-  private initialized = false
 
   constructor() {
     // Initialize storage with home directory as base
@@ -89,7 +88,6 @@ class CacheManager {
 
     // Ensure cache directory exists
     await this.storage.mkdir(this.directory, true)
-    this.initialized = true
   }
 
   /**

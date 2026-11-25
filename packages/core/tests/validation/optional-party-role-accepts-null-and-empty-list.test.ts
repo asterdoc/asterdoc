@@ -31,7 +31,6 @@ describe('An optional party role accepts null and an empty list', () => {
     const r = f.safeFill({ fields: {}, parties: { tenant: [] } } as never)
     expect(r.success).toBe(true)
     const v = (r as { data: { validate(): { valid: boolean; errors: unknown } } }).data.validate()
-    const fs = (r as { data: { getFillState(): { complete?: boolean; openRequired: unknown[] } } }).data.getFillState()
     expect(v.valid).toBe(true)
   })
 })

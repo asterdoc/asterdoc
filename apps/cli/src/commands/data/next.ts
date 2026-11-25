@@ -63,6 +63,7 @@ async function pageSource(form: Form, baseDir: string, requested: string | undef
     if (requested === undefined) return undefined
     throw new Error(
       `Layer "${key}" could not be read from "${layer.path}": ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     )
   }
   return { layer: key, path: layer.path, byPath: await pdfBindingPages({ template, bindings }) }

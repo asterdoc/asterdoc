@@ -240,6 +240,7 @@ export function createInitCommand(): Command {
           } catch (error) {
             throw new Error(
               `Failed to create .asterdoc directory: ${error instanceof Error ? error.message : String(error)}`,
+              { cause: error },
             )
           }
         }

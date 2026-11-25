@@ -186,7 +186,9 @@ export async function projectAliases(root: string): Promise<{ find: string | Reg
       })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-        throw new Error(`Could not read ${name}: ${error instanceof Error ? error.message : String(error)}`)
+        throw new Error(`Could not read ${name}: ${error instanceof Error ? error.message : String(error)}`, {
+          cause: error,
+        })
     }
   }
   return []

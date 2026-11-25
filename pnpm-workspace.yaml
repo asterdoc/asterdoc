@@ -7,7 +7,6 @@ packages:
 
 catalog:
   bun: "1.4.5-canary.20261123.1"
-  "@biomejs/biome": "2.3.5"
   tsup: "^8.4.0"
   "@types/node": "^22.15.3"
   "@types/react": "19.2.7"
@@ -15,7 +14,7 @@ catalog:
   "@vitest/coverage-v8": "^2.1.8"
   vitest: "^2.1.8"
   typescript: "5.9.2"
-  eslint: "^9.34.0"
+  eslint-plugin-turbo: "^2.6.0"
   ajv: "^8.17.1"
   ajv-formats: "^3.0.1"
   yaml: "^2.8.1"
@@ -54,6 +53,12 @@ overrides:
   shell-quote: "^1.11.0"
   "miniflare>undici": "^7.30.1"
   "miniflare>ws": "^8.21.0"
+
+packageExtensions:
+  eslint-plugin-turbo:
+    peerDependenciesMeta:
+      eslint:
+        optional: true
 
 onlyBuiltDependencies:
   - "bun"

@@ -2,14 +2,10 @@ import { runCli as executeCliCommand } from '../setup/spawn-cli'
 import { afterAll, beforeAll, describe, it, expect } from 'vitest'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { existsSync, promises as fs } from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { unreachableNetworkEnv } from '../setup/unreachable-network.js'
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
 
 describe('CLI search command', () => {
   it('should show help', async () => {

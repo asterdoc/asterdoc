@@ -21,7 +21,7 @@ export interface RuntimeCreationOptions {
 const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})$/
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
-function invalidAsOf(value: unknown, reason: string): never {
+function invalidAsOf(reason: string): never {
   throw new TypeError(
     `Invalid context.asOf${reason ? `: ${reason}` : ''}. Expected an ISO 8601 instant with an explicit timezone.`,
   )
@@ -29,7 +29,7 @@ function invalidAsOf(value: unknown, reason: string): never {
 
 function validateTimestamp(value: string, label: string): Date {
   const match = ISO_INSTANT.exec(value)
-  if (!match) invalidAsOf(value, `${label} must include a time and explicit Z or UTC offset`)
+  if (!match) invalidAsOf(`${label} must include a time and explicit Z or UTC offset`)
 
   const year = Number(match[1])
   const month = Number(match[2])
@@ -42,14 +42,14 @@ function validateTimestamp(value: string, label: string): Date {
   const offsetMinute = offset === 'Z' ? 0 : Number(offset.slice(4, 6))
 
   if (month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(year, month, 0)).getUTCDate()) {
-    invalidAsOf(value, `${label} contains an invalid calendar date`)
+    invalidAsOf(`${label} contains an invalid calendar date`)
   }
   if (hour > 23 || minute > 59 || second > 59 || offsetHour > 23 || offsetMinute > 59) {
-    invalidAsOf(value, `${label} contains an invalid time`)
+    invalidAsOf(`${label} contains an invalid time`)
   }
 
   const timestamp = new Date(value)
-  if (Number.isNaN(timestamp.getTime())) invalidAsOf(value, `${label} is not a valid timestamp`)
+  if (Number.isNaN(timestamp.getTime())) invalidAsOf(`${label} is not a valid timestamp`)
   return timestamp
 }
 
@@ -64,16 +64,16 @@ export function normalizeRuntimeAsOf(input: RuntimeAsOfInput): RuntimeContext['a
     return { date: datetime.slice(0, 10), datetime }
   }
 
-  if (!input || typeof input !== 'object') invalidAsOf(input, 'the value')
+  if (!input || typeof input !== 'object') invalidAsOf('the value')
   if (typeof input.datetime !== 'string' || typeof input.date !== 'string') {
-    invalidAsOf(input, 'the value must contain date and datetime strings')
+    invalidAsOf('the value must contain date and datetime strings')
   }
-  if (!ISO_DATE.test(input.date)) invalidAsOf(input, 'date must use YYYY-MM-DD form')
+  if (!ISO_DATE.test(input.date)) invalidAsOf('date must use YYYY-MM-DD form')
 
   const datetime = validateTimestamp(input.datetime, 'datetime').toISOString()
   const date = datetime.slice(0, 10)
   if (input.date !== date) {
-    invalidAsOf(input, 'date must match the UTC calendar date derived from datetime')
+    invalidAsOf('date must match the UTC calendar date derived from datetime')
   }
   return { date, datetime }
 }

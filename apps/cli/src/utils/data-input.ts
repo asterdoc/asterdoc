@@ -65,7 +65,7 @@ export async function parseDataInput(value: string): Promise<DataInputResult> {
       }
     } catch (err) {
       if (err instanceof SyntaxError) {
-        throw new Error(`Invalid inline JSON: ${err.message}`)
+        throw new Error(`Invalid inline JSON: ${err.message}`, { cause: err })
       }
       throw err
     }

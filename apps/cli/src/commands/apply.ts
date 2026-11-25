@@ -68,7 +68,7 @@ async function buildTargets(patches: DiffPatch[], storage: LocalFileSystem): Pro
       throw new Error(`File not found: ${filename}`)
     }
 
-    let oldContent = ''
+    let oldContent: string
     if (exists) {
       oldContent = await storage.readFile(filename)
     } else if (isNewFile) {
@@ -239,7 +239,7 @@ export function createApplyCommand(): Command {
               await storage.deleteFile(target.filename)
             }
           }
-          throw new Error(`${message}. All changes from this patch were rolled back.`)
+          throw new Error(`${message}. All changes from this patch were rolled back.`, { cause: err })
         }
 
         console.log('')

@@ -58,17 +58,37 @@ export function validateUrl(urlString: string): UrlValidationResult {
  * @param text - The text to sanitize
  * @returns Sanitized text safe for terminal display
  */
+const ESCAPE = 0x1b
+
+const isDroppedControl = (code: number): boolean =>
+  code <= 0x08 || code === 0x0b || code === 0x0c || (code >= 0x0e && code <= 0x1f) || code === 0x7f
+
+const isSequenceParameter = (char: string): boolean => (char >= '0' && char <= '9') || char === ';'
+
+const isSequenceFinal = (char: string): boolean => (char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z')
+
+function ansiSequenceEnd(text: string, start: number): number | null {
+  if (text[start + 1] !== '[') return null
+  let end = start + 2
+  while (end < text.length && isSequenceParameter(text[end] ?? '')) end++
+  return end < text.length && isSequenceFinal(text[end] ?? '') ? end : null
+}
+
 export function sanitizeForDisplay(text: string): string {
   if (!text) return text
-
-  // First remove ANSI escape sequences (ESC [ ... letter)
-  // eslint-disable-next-line no-control-regex
-  let sanitized = text.replace(/\x1B\[[\d;]*[A-Za-z]/g, '')
-
-  // Then remove other dangerous control characters (but not newline \n, tab \t, carriage return \r)
-  // eslint-disable-next-line no-control-regex
-  sanitized = sanitized.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
-
+  let sanitized = ''
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index)
+    if (code === ESCAPE) {
+      const end = ansiSequenceEnd(text, index)
+      if (end !== null) {
+        index = end
+        continue
+      }
+    }
+    if (isDroppedControl(code)) continue
+    sanitized += text[index]
+  }
   return sanitized
 }
 

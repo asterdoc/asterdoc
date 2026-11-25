@@ -3,10 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { ASTERDOC_SCHEMA_URL } from '@asterdoc/schemas'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
 let root: string
 let repo: string
 let home: string

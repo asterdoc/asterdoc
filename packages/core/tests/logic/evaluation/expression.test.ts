@@ -1,7 +1,6 @@
 import { describe, test, expect } from 'vitest'
 import { evaluateFormDefs } from '@/logic/runtime/evaluation/form-evaluator'
-import { buildFormContext } from '@/logic/runtime/evaluation/context-builder'
-import type { Form, DefsSection } from '@asterdoc/types'
+import type { Form } from '@asterdoc/types'
 import { getDefsValues } from '../helpers/evaluation-helpers'
 import { Values, buildRegistry, T } from '@asterdoc/expr'
 

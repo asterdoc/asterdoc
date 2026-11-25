@@ -115,7 +115,7 @@ You can submit a PR directly for:
 
 ### Code Formatting
 
-We format with `bun fmt`, which pnpm installs as a dev dependency. Run `pnpm format` to format your changes, `pnpm format:check` to check them, and `pnpm lint` to lint.
+We format with `bun fmt`, which pnpm installs as a dev dependency. Run `pnpm format` to format your changes, `pnpm format:check` to check them, and `pnpm lint` to lint with `bun lint`. Lint rules live in the `[lint]` section of `bunfig.toml`.
 
 ### Commit Message Convention
 
@@ -158,8 +158,7 @@ packages/
 ├── schemas/           # JSON Schema definitions
 ├── sdk/               # Umbrella SDK package
 ├── render/            # Text, PDF, and DOCX rendering
-├── typescript-config/ # Shared TypeScript config (internal)
-└── eslint-config/     # Shared ESLint config (internal)
+└── typescript-config/ # Shared TypeScript config (internal)
 ```
 
 ## Publishing & Release Process (Maintainers)

@@ -24,7 +24,6 @@ export class LockFileManager {
   private lockFile: LockFile | null = null
   private projectRoot: string | null = null
   private storage: LocalFileSystem | null = null
-  private dirty = false
 
   /**
    * Initialize the lock file manager for a project
@@ -52,7 +51,6 @@ export class LockFileManager {
     } catch (error) {
       if (!isMissingFileError(error)) throw error
       this.lockFile = { $schema: LOCK_FILE_SCHEMA_URL, version: LOCK_FILE_VERSION, artifacts: {} }
-      this.dirty = false
       return this.lockFile
     }
 
@@ -60,7 +58,9 @@ export class LockFileManager {
     try {
       data = JSON.parse(content)
     } catch (error) {
-      throw new Error(`Invalid JSON in ${lockPath}: ${error instanceof Error ? error.message : String(error)}`)
+      throw new Error(`Invalid JSON in ${lockPath}: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error,
+      })
     }
 
     const result = LockFileSchema.safeParse(data)
@@ -69,7 +69,6 @@ export class LockFileManager {
     }
     this.lockFile = result.data
 
-    this.dirty = false
     return this.lockFile
   }
 
@@ -93,7 +92,6 @@ export class LockFileManager {
 
     const lockPath = this.getLockPath()
     await this.storage.writeFile(lockPath, JSON.stringify(this.lockFile, null, 2))
-    this.dirty = false
   }
 
   /**
@@ -141,7 +139,6 @@ export class LockFileManager {
       ...info,
       installedAt: new Date().toISOString(),
     }
-    this.dirty = true
   }
 
   /**
@@ -154,7 +151,6 @@ export class LockFileManager {
 
     if (artifactRef in this.lockFile.artifacts) {
       delete this.lockFile.artifacts[artifactRef]
-      this.dirty = true
       return true
     }
     return false
@@ -234,7 +230,6 @@ export class LockFileManager {
     this.lockFile = null
     this.projectRoot = null
     this.storage = null
-    this.dirty = false
   }
 }
 
