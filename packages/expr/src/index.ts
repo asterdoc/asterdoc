@@ -4,15 +4,7 @@
  */
 
 // Shared types
-export type {
-  Position,
-  Span,
-  PrimitiveTypeKind,
-  ExprType,
-  Severity,
-  DiagnosticCode,
-  Diagnostic,
-} from './types'
+export type { Position, Span, PrimitiveTypeKind, ExprType, Severity, DiagnosticCode, Diagnostic } from './types'
 export { T, formatType, typesEqual } from './types'
 
 // AST
@@ -41,27 +33,12 @@ export type {
 } from './ast/nodes'
 
 // Grammar config
-export {
-  KEYWORDS,
-  KEYWORD_SET,
-  BINARY_OPERATORS,
-  FORBIDDEN_OPERATORS,
-} from './grammar/grammar'
+export { KEYWORDS, KEYWORD_SET, BINARY_OPERATORS, FORBIDDEN_OPERATORS } from './grammar/grammar'
 export type { Keyword, Associativity, OperatorInfo } from './grammar/grammar'
 
 // Function registry
-export {
-  DEFAULT_SIGNATURES,
-  buildRegistry,
-} from './registry/registry'
-export type {
-  FnSignature,
-  FnCategory,
-  ParamSpec,
-  ReturnSpec,
-  Registry,
-  RegistryOptions,
-} from './registry/registry'
+export { DEFAULT_SIGNATURES, buildRegistry } from './registry/registry'
+export type { FnSignature, FnCategory, ParamSpec, ReturnSpec, Registry, RegistryOptions } from './registry/registry'
 
 // Parser
 export { parse, parseOrThrow, MAX_EXPRESSION_DEPTH, MAX_EXPRESSION_LENGTH } from './parser/parser'

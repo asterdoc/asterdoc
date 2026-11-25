@@ -370,11 +370,7 @@ export function resolveRelativeUrl(baseUrl: string, relativePath: string, label 
 }
 
 export type RegistryArtifactErrorCode =
-  | 'artifact_not_found'
-  | 'release_not_found'
-  | 'integrity_mismatch'
-  | 'identity_mismatch'
-  | 'invalid_artifact'
+  'artifact_not_found' | 'release_not_found' | 'integrity_mismatch' | 'identity_mismatch' | 'invalid_artifact'
 
 /** Why a registry artifact could not be read. `failure` is set for `release_not_found`. */
 export class RegistryArtifactError extends Error {

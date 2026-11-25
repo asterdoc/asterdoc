@@ -29,11 +29,7 @@ export {
 // Substrate for the same reason: `Document` reads partial mode on every render,
 // partial or not, and an installed `document.tsx` must read the one its caller
 // set rather than a copy that is always false.
-export {
-  PartialValuesProvider,
-  usePartialValues,
-  type PartialValuesProviderProps,
-} from './components/partial-context'
+export { PartialValuesProvider, usePartialValues, type PartialValuesProviderProps } from './components/partial-context'
 // The provider is the seal's, and the seal is Node: it is exported from
 // `@asterdoc/react-pdf`. The hook is not — `useSignature` calls it on every
 // render, sealing or not — so it belongs to the browser entry alongside the
@@ -83,11 +79,7 @@ export {
   type PageFurniture,
   type StampMeasure,
 } from './lib/furniture'
-export {
-  DRAWABLE_IMAGE_FORMATS,
-  DRAWABLE_IMAGE_MEDIA_TYPES,
-  type DrawableImageFormat,
-} from './lib/image'
+export { DRAWABLE_IMAGE_FORMATS, DRAWABLE_IMAGE_MEDIA_TYPES, type DrawableImageFormat } from './lib/image'
 export {
   useFitToWidth,
   useFurnitureFit,
@@ -125,10 +117,7 @@ export {
   usePaperGeometry,
   type DrawnPaper,
 } from './components/paper-geometry'
-export {
-  documentTokensOf,
-  MultipleDocumentRootsError,
-} from './lib/document-tokens'
+export { documentTokensOf, MultipleDocumentRootsError } from './lib/document-tokens'
 export { DATE_RULE } from './headless/signing'
 export { INITIALS_RULE, SIGNATURE_RULE } from '@asterdoc/core/compose'
 
@@ -242,17 +231,8 @@ export {
   type PaintedPdfPage,
   type PaintPdfOptions,
 } from './lib/pdf-painter'
-export {
-  planPages,
-  InvalidPagePlanInputError,
-  type MeasuredKeep,
-  type OversizeKeep,
-  type PagePlan,
-} from './lib/plan'
-export {
-  useDocumentSettings,
-  type DocumentSettingsBinding,
-} from './headless/settings'
+export { planPages, InvalidPagePlanInputError, type MeasuredKeep, type OversizeKeep, type PagePlan } from './lib/plan'
+export { useDocumentSettings, type DocumentSettingsBinding } from './headless/settings'
 export {
   samePagePlan,
   useFontReadiness,
@@ -261,10 +241,7 @@ export {
   type PaginationBinding,
   type PaginationOptions,
 } from './headless/pagination'
-export {
-  useSignature,
-  type SignatureBinding,
-} from './headless/signing'
+export { useSignature, type SignatureBinding } from './headless/signing'
 export {
   resolvePartPlacement,
   usePdfPages,

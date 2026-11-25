@@ -26,10 +26,7 @@ import { captureRuntimeContext, type RuntimeCreationOptions } from '@/artifacts/
  * bytes that are already the content.
  */
 export type AssemblyContentEntry =
-  | DraftForm<Form>
-  | DraftChecklist<Checklist>
-  | DraftDocument<Document>
-  | AssemblyBytesEntry
+  DraftForm<Form> | DraftChecklist<Checklist> | DraftDocument<Document> | AssemblyBytesEntry
 
 /**
  * Entry for a bundle content key when assembling a bundle.

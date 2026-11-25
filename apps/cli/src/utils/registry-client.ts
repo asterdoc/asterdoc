@@ -26,8 +26,7 @@ import { parse } from '@asterdoc/core'
  * ContentRef from a registry item (inline text or file reference)
  */
 export type RegistryContentRef =
-  | { kind: 'inline'; text: string }
-  | { kind: 'file'; path: string; mimeType: string; checksum?: string }
+  { kind: 'inline'; text: string } | { kind: 'file'; path: string; mimeType: string; checksum?: string }
 
 /**
  * Registry item with full details: the artifact file of one release, fetched

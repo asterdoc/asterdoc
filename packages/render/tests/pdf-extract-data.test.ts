@@ -250,9 +250,8 @@ describe('extractPdfData', () => {
 
   it('refuses a money amount whose currency the text does not show', async () => {
     const pdf = acroFormPdf(
-      layout.map(
-        (field): AcroFormFixtureField =>
-          field.kind === 'text' && field.name === 'amount' ? { ...field, value: '1234.50' } : field,
+      layout.map((field): AcroFormFixtureField =>
+        field.kind === 'text' && field.name === 'amount' ? { ...field, value: '1234.50' } : field,
       ),
     )
     const result = await extractPdfData({ pdf, form, bindings })
@@ -332,9 +331,8 @@ describe('extractPdfData', () => {
 
   it('refuses a checkbox map with two options checked for a field that takes one', async () => {
     const pdf = acroFormPdf(
-      layout.map(
-        (field): AcroFormFixtureField =>
-          field.kind === 'checkbox' && field.name.startsWith('status_') ? { ...field, checked: true } : field,
+      layout.map((field): AcroFormFixtureField =>
+        field.kind === 'checkbox' && field.name.startsWith('status_') ? { ...field, checked: true } : field,
       ),
     )
     const result = await extractPdfData({ pdf, form, bindings })

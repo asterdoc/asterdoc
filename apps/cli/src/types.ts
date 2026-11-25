@@ -29,12 +29,7 @@ export type { RegistryCacheConfig, CacheConfig, RegistryEntry } from '@asterdoc/
  * entries: the published schemas' types, so the CLI reads and writes exactly
  * what the schemas describe.
  */
-export type {
-  Manifest as ProjectManifest,
-  LockFile,
-  LockedArtifact,
-  LockedLayer,
-} from '@asterdoc/schemas'
+export type { Manifest as ProjectManifest, LockFile, LockedArtifact, LockedLayer } from '@asterdoc/schemas'
 
 /**
  * Registry manifest (registry.json), its items, and one release of an item

@@ -19,8 +19,7 @@ import { validatePartyForRole, validatePartyId } from './party'
 type JsonSchemaObject = Record<string, unknown>
 
 export type ProgressiveValidationResult<T> =
-  | { success: true; value: T; errors: null }
-  | { success: false; value: null; errors: ValidationError[] }
+  { success: true; value: T; errors: null } | { success: false; value: null; errors: ValidationError[] }
 
 export interface FieldInputValidationInput {
   fieldPath: string | string[]
@@ -133,8 +132,7 @@ function getFormFieldsSchema(form: Form): JsonSchemaObject | null {
 }
 
 type FieldTarget = (
-  | { field: FormField; member?: undefined }
-  | { field: FormField & { type: 'address' }; member: 'country' | 'region' }
+  { field: FormField; member?: undefined } | { field: FormField & { type: 'address' }; member: 'country' | 'region' }
 ) & { sensitive: boolean }
 
 function getFieldAtPath(fields: Record<string, FormField> | undefined, path: string[]): FieldTarget | undefined {

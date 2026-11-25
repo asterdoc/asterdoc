@@ -5,11 +5,7 @@
 
 export { bundle, runtimeBundleFromJSON, runtimeContentFromJSON } from './bundle'
 export { assertBundleInclusionResolved, evaluateBundleInclusion } from './inclusion'
-export type {
-  BundleInclusionDecision,
-  BundleInclusionState,
-  BundleInclusionStatus,
-} from './inclusion'
+export type { BundleInclusionDecision, BundleInclusionState, BundleInclusionStatus } from './inclusion'
 export type {
   BundleInstance,
   RuntimeBundle,

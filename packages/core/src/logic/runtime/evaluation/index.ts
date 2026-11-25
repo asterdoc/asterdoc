@@ -33,17 +33,10 @@ export type {
 } from './types'
 
 // Expression evaluation
-export {
-  evaluateExpression,
-  evaluateGate,
-  type GateOutcome,
-} from './expression-evaluator'
+export { evaluateExpression, evaluateGate, type GateOutcome } from './expression-evaluator'
 
 // Context building
-export {
-  buildFormContext,
-  type FormDataPayload,
-} from './context-builder'
+export { buildFormContext, type FormDataPayload } from './context-builder'
 
 // Signing state
 export { signingStateOf, type SigningState } from './signing-state'
@@ -52,10 +45,7 @@ export { signingStateOf, type SigningState } from './signing-state'
 export { evaluateFormDefs } from './form-evaluator'
 
 // Payment resolution
-export {
-  resolvePartyPayment,
-  type ResolvedPayment,
-} from './payment-resolver'
+export { resolvePartyPayment, type ResolvedPayment } from './payment-resolver'
 
 // Rule evaluation
 export {

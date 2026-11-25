@@ -364,12 +364,7 @@ export type {
   // InferFormPayload is already exported from ./artifacts
 } from './inference'
 
-export {
-  compile,
-  CANONICAL_SHAPES,
-  isCompositeType,
-  describeCompositeShape,
-} from './inference'
+export { compile, CANONICAL_SHAPES, isCompositeType, describeCompositeShape } from './inference'
 
 // ============================================================================
 // SERIALIZATION
@@ -579,12 +574,7 @@ export { parse } from './serialization'
 // SECURITY
 // ============================================================================
 
-export {
-  assertSafePattern,
-  isSafePattern,
-  createSafeRegex,
-  UnsafePatternError,
-} from './utils/safe-pattern'
+export { assertSafePattern, isSafePattern, createSafeRegex, UnsafePatternError } from './utils/safe-pattern'
 
 // ============================================================================
 // CODEGEN

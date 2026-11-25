@@ -15,13 +15,7 @@ import type { ArtifactRuntime, FormSession } from './types'
  *   abandoned           → SessionAbandoned event observed
  */
 export type Phase =
-  | 'collecting-required'
-  | 'revisit-deferred'
-  | 'collecting-optional'
-  | 'unresolved'
-  | 'ready'
-  | 'rendered'
-  | 'abandoned'
+  'collecting-required' | 'revisit-deferred' | 'collecting-optional' | 'unresolved' | 'ready' | 'rendered' | 'abandoned'
 
 export type FieldTarget = {
   fieldPath: string

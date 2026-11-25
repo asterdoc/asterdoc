@@ -183,11 +183,7 @@ export type {
 // Bundle artifact
 export { bundle, runtimeBundleFromJSON, runtimeContentFromJSON } from './bundle'
 export { assertBundleInclusionResolved, evaluateBundleInclusion } from './bundle/inclusion'
-export type {
-  BundleInclusionDecision,
-  BundleInclusionState,
-  BundleInclusionStatus,
-} from './bundle/inclusion'
+export type { BundleInclusionDecision, BundleInclusionState, BundleInclusionStatus } from './bundle/inclusion'
 export type {
   BundleInstance,
   RuntimeBundle,

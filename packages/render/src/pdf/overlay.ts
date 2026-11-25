@@ -127,7 +127,7 @@ function decodePng(bytes: Uint8Array): {
   let colorType = 0
   let interlace = 0
   const idat: Uint8Array[] = []
-  for (let offset = 8; offset + 12 <= bytes.length; ) {
+  for (let offset = 8; offset + 12 <= bytes.length;) {
     const length = readUint32(bytes, offset)
     const type = String.fromCharCode(...bytes.slice(offset + 4, offset + 8))
     const data = bytes.slice(offset + 8, offset + 8 + length)

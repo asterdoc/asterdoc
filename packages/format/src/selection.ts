@@ -17,10 +17,7 @@ import type {
 
 /** Any one kind's selection options, as `validateSelectionOptions` receives them. */
 export type SelectionOptionsByKind =
-  | BooleanFormatOptions
-  | EnumFormatOptions
-  | MultiselectFormatOptions
-  | RatingFormatOptions
+  BooleanFormatOptions | EnumFormatOptions | MultiselectFormatOptions | RatingFormatOptions
 
 /**
  * The `unsupported` outcome a rating with no declared scale returns. A caller

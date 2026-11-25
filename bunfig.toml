@@ -1,0 +1,23 @@
+[fmt]
+singleQuote = true
+semi = false
+printWidth = 120
+ignorePatterns = [
+  "**/routeTree.gen.ts",
+  "**/src/generated/**",
+  "**/fixtures/**",
+  "**/__fixtures__/**",
+  "**/__snapshots__/**",
+  "packages/essentials/src/**",
+  "packages/components/src/**",
+  "**/*.json",
+  "**/*.jsonc",
+  "**/*.md",
+  "**/*.mdx",
+  "**/*.yaml",
+  "**/*.yml",
+  "**/*.toml",
+  "**/*.html",
+  "**/*.css",
+  "**/*.graphql",
+]

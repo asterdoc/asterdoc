@@ -715,7 +715,9 @@ describe('Formal Signing', () => {
     }
 
     test('binds the slot to the party id (signerId = party id)', async () => {
-      const sealed = await (await createFormWithSignature(slots))
+      const sealed = await (
+        await createFormWithSignature(slots)
+      )
         .fill({
           fields: { rentAmount: 1500, moveInDate: '2024-01-01' },
           parties: {
@@ -1371,7 +1373,9 @@ describe('Formal Signing', () => {
     })
 
     test('skips slots marked required: false and date_signed slots', async () => {
-      const formal = await (await buildDraft()).seal(
+      const formal = await (
+        await buildDraft()
+      ).seal(
         sealOptions({
           signatureMap: [
             {

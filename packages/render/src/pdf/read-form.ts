@@ -1272,9 +1272,8 @@ function splitTemplateText(
   const text = sameLineBreaks(raw)
   const found = new Map<string, TemplateValue[]>()
   for (const variant of template.variants) {
-    const pieces = variant.map(
-      (piece): BindingTemplatePiece =>
-        'text' in piece ? { text: sameLineBreaks(own ? own(piece.text) : piece.text) } : piece,
+    const pieces = variant.map((piece): BindingTemplatePiece =>
+      'text' in piece ? { text: sameLineBreaks(own ? own(piece.text) : piece.text) } : piece,
     )
     for (const values of templateSplits(pieces, text, 0, 0, new Set())) {
       found.set(

@@ -115,7 +115,7 @@ You can submit a PR directly for:
 
 ### Code Formatting
 
-We use Biome for linting and formatting. Run `pnpm lint` to check your code.
+We format with `bun fmt`, which pnpm installs as a dev dependency. Run `pnpm format` to format your changes, `pnpm format:check` to check them, and `pnpm lint` to lint.
 
 ### Commit Message Convention
 

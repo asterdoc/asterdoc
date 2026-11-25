@@ -14,8 +14,4 @@
  * on its own schedule.
  */
 
-export {
-  chromiumAdapter,
-  chromiumExecutable,
-  closeChromium,
-} from './adapters/chromium'
+export { chromiumAdapter, chromiumExecutable, closeChromium } from './adapters/chromium'

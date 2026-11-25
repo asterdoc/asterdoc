@@ -20,10 +20,4 @@ export interface Checklist extends ArtifactBase {
   defaultLayer?: string
 }
 
-export type {
-  BooleanStatusSpec,
-  EnumStatusOption,
-  EnumStatusSpec,
-  StatusSpec,
-  ChecklistItem,
-} from './item'
+export type { BooleanStatusSpec, EnumStatusOption, EnumStatusSpec, StatusSpec, ChecklistItem } from './item'

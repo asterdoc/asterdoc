@@ -96,13 +96,7 @@ export type {
 } from './checklist'
 
 // Bundle artifact
-export type {
-  BundleContentItem,
-  InlineBundleItem,
-  PathBundleItem,
-  RegistryBundleItem,
-  Bundle,
-} from './bundle'
+export type { BundleContentItem, InlineBundleItem, PathBundleItem, RegistryBundleItem, Bundle } from './bundle'
 
 // Form artifact and related types
 export type {

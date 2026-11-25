@@ -6,18 +6,8 @@
  */
 
 // Catalog (Zod prop schemas + runtime registry)
-export {
-  CATALOG,
-  CATALOG_COMPONENT_NAMES,
-  optionSchema,
-  validateProps,
-} from './catalog.js'
-export type {
-  CatalogComponentName,
-  CatalogOption,
-  CatalogProps,
-  CatalogPropsFor,
-} from './catalog.js'
+export { CATALOG, CATALOG_COMPONENT_NAMES, optionSchema, validateProps } from './catalog.js'
+export type { CatalogComponentName, CatalogOption, CatalogProps, CatalogPropsFor } from './catalog.js'
 
 // Typed spec tree, validation, and field target helpers
 export {

@@ -77,7 +77,9 @@ describe('a resolver bound at construction', () => {
   })
 
   test('survives a mutator on the way to seal', async () => {
-    const sealed = await (await filled())
+    const sealed = await (
+      await filled()
+    )
       .addSigner('ada', { person: { name: 'Ada' } })
       .addSignatory('signer', 'signer-0', { signerId: 'ada' })
       .setTargetLayer('pdf')
@@ -94,7 +96,9 @@ describe('a resolver bound at construction', () => {
   })
 
   test('reaches the form instance render as well as the runtime one', async () => {
-    const output = await (await a.form.load(definition, { resolver })).render({
+    const output = await (
+      await a.form.load(definition, { resolver })
+    ).render({
       data: { fields: { name: 'Grace' } },
       layer: 'markdown',
     })

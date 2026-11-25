@@ -87,8 +87,7 @@ export function createShowCommand(): Command {
           ] as const
           for (const { key, label } of contentRefFields) {
             const ref = artifactRecord[key] as
-              | { kind: string; text?: string; path?: string; mimeType?: string; checksum?: string }
-              | undefined
+              { kind: string; text?: string; path?: string; mimeType?: string; checksum?: string } | undefined
             if (!ref) continue
             if (ref.kind === 'inline') {
               const preview = ref.text && ref.text.length > 60 ? ref.text.slice(0, 60) + '...' : ref.text

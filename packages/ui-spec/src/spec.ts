@@ -28,9 +28,7 @@ export type ConcreteFieldPath = FieldPath
  * root path.
  */
 export type FieldTarget =
-  | { kind: 'unbound' }
-  | { kind: 'template'; path: TemplateFieldPath }
-  | { kind: 'concrete'; path: ConcreteFieldPath }
+  { kind: 'unbound' } | { kind: 'template'; path: TemplateFieldPath } | { kind: 'concrete'; path: ConcreteFieldPath }
 
 type SpecPropsFor<TName extends CatalogComponentName> = CatalogPropsFor<TName>
 

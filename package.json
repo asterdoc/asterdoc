@@ -14,8 +14,8 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "check-types": "turbo run check-types",
-    "format": "biome format --write",
-    "format:check": "biome format",
+    "format": "bun fmt --no-script && bun fmt --no-script",
+    "format:check": "bun fmt --no-script --check",
     "test": "turbo-budget run test",
     "clean": "turbo run clean",
     "build:public": "turbo run build --filter='./packages/*' --filter='@asterdoc/cli'",
@@ -26,6 +26,7 @@
   "devDependencies": {
     "@asterdoc/vitest-config": "workspace:*",
     "@biomejs/biome": "catalog:",
+    "bun": "catalog:",
     "turbo": "catalog:"
   }
 }

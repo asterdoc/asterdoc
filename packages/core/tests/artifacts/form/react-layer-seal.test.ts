@@ -75,7 +75,9 @@ describe('sealing a React layer', () => {
 
   test('seals with no adapter, because the renderer produces the PDF', async () => {
     const passes: Pass[] = []
-    const sealed = await (await draft()).seal({
+    const sealed = await (
+      await draft()
+    ).seal({
       renderers: { 'text/tsx': reactRenderer(passes) },
     })
 
@@ -123,7 +125,9 @@ describe('sealing a React layer', () => {
     // registry is the renderer the seal uses and the override is not called.
     const passes: Pass[] = []
     const override = { id: 'override', render: vi.fn(() => cleanPdf) }
-    const sealed = await (await draft()).seal({
+    const sealed = await (
+      await draft()
+    ).seal({
       renderers: { 'text/tsx': reactRenderer(passes) },
       renderer: override as unknown as AsterdocRenderer<RendererLayer, Uint8Array>,
     })
@@ -235,7 +239,9 @@ describe('sealing a layer with a registered renderer of its own', () => {
   test('a registered non-React renderer renders the seal when no slot is in flow', async () => {
     const render = vi.fn(() => 'RENDERED BY THE REGISTRY')
     const converted: string[] = []
-    const sealed = await (await markdownDraft()).seal({
+    const sealed = await (
+      await markdownDraft()
+    ).seal({
       renderers: { 'text/markdown': { id: 'markdown-stub', render } as AsterdocRenderer<RendererLayer, string> },
       adapter: {
         convert: async ({ document }) => {
@@ -255,7 +261,9 @@ describe('sealing a layer with a registered renderer of its own', () => {
     const registered = vi.fn(() => 'FROM THE REGISTRY')
     const override = vi.fn(() => 'FROM THE OVERRIDE')
     const converted: string[] = []
-    await (await markdownDraft()).seal({
+    await (
+      await markdownDraft()
+    ).seal({
       renderers: {
         'text/markdown': { id: 'markdown-stub', render: registered } as AsterdocRenderer<RendererLayer, string>,
       },
@@ -275,7 +283,9 @@ describe('sealing a layer with a registered renderer of its own', () => {
 
   test('prepareSeal honours the registry the same way', async () => {
     const render = vi.fn(() => 'RENDERED BY THE REGISTRY')
-    const prepared = await (await markdownDraft()).prepareSeal({
+    const prepared = await (
+      await markdownDraft()
+    ).prepareSeal({
       renderers: { 'text/markdown': { id: 'markdown-stub', render } as AsterdocRenderer<RendererLayer, string> },
       adapter: { convert: async () => ({ pdf: fixture('auto-clean.pdf') }) },
     })

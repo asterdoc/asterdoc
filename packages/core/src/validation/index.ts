@@ -105,13 +105,7 @@ export type {
 } from './progressive'
 
 // Types
-export type {
-  ValidationError,
-  ValidationSuccess,
-  ValidationFailure,
-  ValidationResult,
-  ValidateOptions,
-} from '@/types'
+export type { ValidationError, ValidationSuccess, ValidationFailure, ValidationResult, ValidateOptions } from '@/types'
 
 // Primitive parsers (ready-to-use parse functions)
 export {

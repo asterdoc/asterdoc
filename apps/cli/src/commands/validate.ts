@@ -270,8 +270,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
 
     for (const field of contentRefFields) {
       const ref = artifactRecord[field] as
-        | { kind: string; path?: string; mimeType?: string; checksum?: string }
-        | undefined
+        { kind: string; path?: string; mimeType?: string; checksum?: string } | undefined
       if (!ref || ref.kind !== 'file') continue
 
       const check: ContentRefCheckResult = {

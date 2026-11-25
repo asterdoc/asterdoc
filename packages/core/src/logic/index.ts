@@ -21,12 +21,7 @@
 // Design-Time API (Form Authoring)
 // ============================================================================
 
-export {
-  validateLogic,
-  type LogicValidatableArtifact,
-  type CondExpr,
-  type DefsSection,
-} from './design-time'
+export { validateLogic, type LogicValidatableArtifact, type CondExpr, type DefsSection } from './design-time'
 
 // ============================================================================
 // Runtime API (Form Execution)

@@ -74,8 +74,4 @@ export type {
   ExpressionType,
   DefsSection,
 } from './expressions'
-export type {
-  RuleSeverity,
-  ValidationRule,
-  RulesSection,
-} from './rules'
+export type { RuleSeverity, ValidationRule, RulesSection } from './rules'

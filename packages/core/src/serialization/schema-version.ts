@@ -18,12 +18,7 @@ import { LoadError } from './load-error'
  *   artifact declares to the next one.
  */
 export type SchemaVersionErrorCode =
-  | 'missing-version'
-  | 'outdated-version'
-  | 'newer-version'
-  | 'unknown-version'
-  | 'not-upgradable'
-  | 'no-migration-path'
+  'missing-version' | 'outdated-version' | 'newer-version' | 'unknown-version' | 'not-upgradable' | 'no-migration-path'
 
 /**
  * An artifact's schema version cannot be read or upgraded.

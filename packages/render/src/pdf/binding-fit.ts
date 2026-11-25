@@ -1036,12 +1036,10 @@ export async function checkPdfBindingFit({
       continue
     }
 
-    const bounded = prints.map(
-      (print): BindingPrint<BoundSource> => ({
-        ...print,
-        sources: print.sources.map((source) => (source as Extract<SourceAnalysis, { kind: 'bounded' }>).source),
-      }),
-    )
+    const bounded = prints.map((print): BindingPrint<BoundSource> => ({
+      ...print,
+      sources: print.sources.map((source) => (source as Extract<SourceAnalysis, { kind: 'bounded' }>).source),
+    }))
     const failed = (): PdfBindingFitIssue | undefined => {
       for (const print of bounded) {
         for (const layout of layouts) {

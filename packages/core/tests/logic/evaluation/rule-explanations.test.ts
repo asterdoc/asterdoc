@@ -357,7 +357,9 @@ describe('computed values derived from sensitive values', () => {
       ),
       parties: { sellers: { label: 'Seller', max: 3 } },
     }
-    const results = await (await form.load(definition))
+    const results = await (
+      await form.load(definition)
+    )
       .fill({
         fields: { owners: ownerRows },
         parties: { sellers: [{ id: 'sellers-0', name: 'Acme', taxId: '12-3456789' }] },

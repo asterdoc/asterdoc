@@ -11,17 +11,9 @@
 // Serialization - YAML/JSON conversion
 // ============================================================================
 
-export {
-  toYAML,
-  fromYAML,
-  parse,
-  SerializationError,
-} from './serialization'
+export { toYAML, fromYAML, parse, SerializationError } from './serialization'
 
-export type {
-  SerializationFormat,
-  SerializationOptions,
-} from './serialization'
+export type { SerializationFormat, SerializationOptions } from './serialization'
 
 // ============================================================================
 // Loading - Artifact instantiation from strings/objects

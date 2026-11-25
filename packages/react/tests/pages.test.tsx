@@ -150,8 +150,8 @@ describe('the table header repeats on every continued page', () => {
   it('marks a copied header in the DOM and leaves every other keep unmarked', () => {
     for (const index of plan.pages.keys()) {
       const page = renderPage(plan, index)
-      const marked = [...page.querySelectorAll('[data-keep-repeat]')].map(
-        (element) => element.getAttribute('data-keep-id')!,
+      const marked = [...page.querySelectorAll('[data-keep-repeat]')].map((element) =>
+        element.getAttribute('data-keep-id')!,
       )
       expect(marked).toEqual(plan.repeats[index])
     }
@@ -210,8 +210,8 @@ describe('a section collapses on the pages that hold none of its keeps', () => {
   it('renders a section on exactly the pages the plan lists it on', () => {
     for (const index of plan.pages.keys()) {
       const page = renderPage(plan, index)
-      const rendered = [...page.querySelectorAll('[data-section]')].map(
-        (element) => element.getAttribute('data-section')!,
+      const rendered = [...page.querySelectorAll('[data-section]')].map((element) =>
+        element.getAttribute('data-section')!,
       )
       expect(new Set(rendered)).toEqual(new Set(plan.sections[index]))
     }

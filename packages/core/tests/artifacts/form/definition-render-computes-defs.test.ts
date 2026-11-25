@@ -33,12 +33,16 @@ function recorder() {
 describe('rendering a form definition with a payload', () => {
   test('gives the renderer the computed values that a filled form gives it', async () => {
     const fromDefinition = recorder()
-    await (await form.load(definition)).render({
+    await (
+      await form.load(definition)
+    ).render({
       data: { fields: { lastName: 'Kabongo', rehired: true } },
       renderer: fromDefinition.renderer,
     })
     const fromFilled = recorder()
-    await (await form.load(definition))
+    await (
+      await form.load(definition)
+    )
       .fill({ fields: { lastName: 'Kabongo', rehired: true } })
       .render({ renderer: fromFilled.renderer })
     expect(fromDefinition.seen).toEqual([{ supplementName: 'Kabongo' }])
@@ -53,7 +57,9 @@ describe('rendering a form definition with a payload', () => {
 
   test('keeps the computed values that the caller sends', async () => {
     const { seen, renderer } = recorder()
-    await (await form.load(definition)).render({
+    await (
+      await form.load(definition)
+    ).render({
       data: { fields: { lastName: 'Kabongo', rehired: true }, defs: { supplementName: 'Sent by the caller' } },
       renderer,
     })

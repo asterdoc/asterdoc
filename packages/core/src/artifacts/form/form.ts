@@ -191,11 +191,12 @@ type AddFormDefinition<
  * Extracts the fields record type from a form payload.
  * Works with both raw Form types and FormInstance types.
  */
-export type ExtractFields<F> = ExtractFormSchema<F> extends { fields: infer Fields }
-  ? Fields extends Record<string, FormField>
-    ? FieldsToDataType<Fields>
+export type ExtractFields<F> =
+  ExtractFormSchema<F> extends { fields: infer Fields }
+    ? Fields extends Record<string, FormField>
+      ? FieldsToDataType<Fields>
+      : Record<string, unknown>
     : Record<string, unknown>
-  : Record<string, unknown>
 
 /**
  * Extracts field keys from a form type.
@@ -205,11 +206,12 @@ export type FieldKeys<F> = keyof ExtractFields<F> & string
 /**
  * Extracts party role keys from a form type.
  */
-export type PartyRoleKeys<F> = ExtractFormSchema<F> extends { parties: infer P }
-  ? P extends Record<string, FormParty>
-    ? keyof P & string
+export type PartyRoleKeys<F> =
+  ExtractFormSchema<F> extends { parties: infer P }
+    ? P extends Record<string, FormParty>
+      ? keyof P & string
+      : string
     : string
-  : string
 
 type FormFieldPath<Definition, Prefix extends string> =
   | Prefix
@@ -1428,9 +1430,7 @@ interface RuntimeFormConfigExecuted<F extends Form> extends RuntimeFormConfigBas
 }
 
 type RuntimeFormConfig<F extends Form> =
-  | RuntimeFormConfigDraft<F>
-  | RuntimeFormConfigSignable<F>
-  | RuntimeFormConfigExecuted<F>
+  RuntimeFormConfigDraft<F> | RuntimeFormConfigSignable<F> | RuntimeFormConfigExecuted<F>
 
 /** A sealed document: its flattened bytes and their hash. */
 interface CanonicalPdf {

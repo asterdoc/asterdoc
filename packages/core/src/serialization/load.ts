@@ -17,10 +17,7 @@ import type { ArtifactInstanceOptions } from '@/artifacts/shared/render-layer'
  * Union of all artifact instance types with proper discriminators
  */
 export type AnyArtifactInstance =
-  | FormInstance<Form>
-  | DocumentInstance<Document>
-  | BundleInstance<Bundle>
-  | ChecklistInstance<Checklist>
+  FormInstance<Form> | DocumentInstance<Document> | BundleInstance<Bundle> | ChecklistInstance<Checklist>
 
 /**
  * A resolver was supplied for a bundle.

@@ -38,19 +38,9 @@ export type { RenderPdfOptions } from './pdf/render'
 export { pdfRenderer } from './pdf/renderer'
 export type { PdfRendererOptions } from './pdf/renderer'
 export type { PdfImageOverlay, PdfOverlay, PdfTextOverlay } from './pdf/overlay'
-export {
-  FieldType,
-  containsEncoding,
-  decodeAll,
-  encode,
-  stripEncoding,
-} from './pdf/encoding'
+export { FieldType, containsEncoding, decodeAll, encode, stripEncoding } from './pdf/encoding'
 export type { DecodedEncoding, DecodedEncodingWithPosition, FieldTypeValue } from './pdf/encoding'
-export {
-  extractFieldsFromPdf,
-  pdfContainsEncoding,
-  UnknownMarkerError,
-} from './pdf/extract'
+export { extractFieldsFromPdf, pdfContainsEncoding, UnknownMarkerError } from './pdf/extract'
 export type { ExtractedField, PageTextRuns, UnknownMarker } from './pdf/extract'
 export { pageTextRuns } from './pdf/extract'
 export type { TextRun } from './pdf/scanner'

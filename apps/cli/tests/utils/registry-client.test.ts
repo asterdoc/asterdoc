@@ -302,7 +302,9 @@ describe('RegistryClient network fetches', () => {
     it('refuses a non-https URL before fetching', async () => {
       const fetchMock = stubFetch(() => new Response('{}'))
 
-      const error = await (await newClient())
+      const error = await (
+        await newClient()
+      )
         .fetchIndex({ ...registry, baseUrl: 'ftp://registry.example.com' }, noCache)
         .catch((e: unknown) => e)
       expect(error).toBeInstanceOf(UrlValidationError)
@@ -350,7 +352,9 @@ describe('RegistryClient network fetches', () => {
 
     it('refuses bytes that do not match the sha256 the manifest lists', async () => {
       serve(body.replace('Rev. March 2024', 'Rev. March 2025'))
-      const error = await (await newClient())
+      const error = await (
+        await newClient()
+      )
         .fetchRelease(registry, 'w-9', releaseOf(sha256(body)))
         .catch((e: unknown) => e)
       expect(error).toBeInstanceOf(RegistryReleaseMismatchError)
@@ -376,7 +380,9 @@ describe('RegistryClient network fetches', () => {
     ])('refuses a file with the right checksum and another %s', async (_what, other, expected) => {
       const text = JSON.stringify(other)
       serve(text)
-      const error = await (await newClient())
+      const error = await (
+        await newClient()
+      )
         .fetchRelease(registry, 'w-9', releaseOf(sha256(text)))
         .catch((e: unknown) => e)
       expect(error).toBeInstanceOf(RegistryReleaseMismatchError)

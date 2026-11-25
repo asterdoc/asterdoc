@@ -61,7 +61,9 @@ const changing = () => {
 }
 
 const draft = async (checksums: { layer?: string; font?: string }, resolver = files()) =>
-  await (await a.form.load(pdfForm(checksums), { resolver }))
+  await (
+    await a.form.load(pdfForm(checksums), { resolver })
+  )
     .fill({ fields: { name: 'Жук' }, parties: { signer: { id: 'signer-0', name: 'Ада' } } })
     .addSigner('ada', { person: { name: 'Ада' } })
     .addSignatory('signer', 'signer-0', { signerId: 'ada' })

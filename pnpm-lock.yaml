@@ -48,6 +48,9 @@ catalogs:
     ajv-formats:
       specifier: ^3.0.1
       version: 3.0.1
+    bun:
+      specifier: 1.4.5-canary.20261123.1
+      version: 1.4.5-canary.20261123.1
     cldr-core:
       specifier: 49.0.0
       version: 49.0.0
@@ -128,6 +131,9 @@ importers:
       '@biomejs/biome':
         specifier: 'catalog:'
         version: 2.3.5
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       turbo:
         specifier: 'catalog:'
         version: 2.9.12
@@ -2986,6 +2992,66 @@ packages:
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
     engines: {node: '>=8.0.0'}
 
+  '@oven/bun-darwin-aarch64@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-ySJvLtSuNhNCmlvrph+bjVwaUj/CEGGsC193x4BT8+AnNkNjvnFa1khEd/Hhlwi2A1NTKPv7Q3xwDSl8/OHjNg==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@oven/bun-darwin-x64@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-5DtNfAoXzlK0APLkcSfFT6asw3RyxWXbxXlubEjW5it3TzRXmnJaix3NNL/Y+lFYh13viEo7f2MRfNpx3aXB9g==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@oven/bun-freebsd-aarch64@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-vLyOGi9AbXbsIiet6FxskSUikQ3EWyKMxU6vM7VCAmadAv/o4fp4hhv4HakW/o5pWcPLS+xK1FKXruqwmzLu7A==}
+    cpu: [arm64]
+    os: [freebsd]
+
+  '@oven/bun-freebsd-x64@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-q8azCvF+l13Uy05dC6+4rOBcImegW54Ol8yCdS2NjYDx9No2U9U+CR4/SzQqg+W/BSNT599QIOuc9hnPPWKuZw==}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@oven/bun-linux-aarch64-android@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-d1gzFpqbyn1a+5iP7UQsDhK8r46LmL26ulc5MTkK52L2I90Opag9jJMCgrgSMzxv8ydzc8QMNPrIaNAE7wAoGg==}
+    cpu: [arm64]
+    os: [android]
+
+  '@oven/bun-linux-aarch64-musl@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-g+VTLRCBAzLDK8XWYYrqETakuMrHjhKBmfJR6nYtt9lnhAEbrLJ226EZwk0BLtxk/ZX0a1lqDu36aLwkdw8Ymw==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@oven/bun-linux-aarch64@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-ddv8W1DQdJ3yudmoyzly7iJ5QVmax0em1Vo+kp5pC1w49EYugvQt+DszJujAPYAgs6wN28nZ2NfnyEbNZNY8Rw==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@oven/bun-linux-x64-android@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-oWqfY7A033kpuxgJoYOZqYedD7Y6TTn8/3wsx9l41O42P2odCq5Zu2SWYRdqgNHRp9AYjhXMwQpNzj8NmGWqsg==}
+    cpu: [x64]
+    os: [android]
+
+  '@oven/bun-linux-x64-musl@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-ny5IyyN52C/RayTGLrZwkcd/RsjckhuFuvvkKW2W6VysUTmeFTqArKm+NHbud9SStkX9GgMiA3Yhz5lILtg4/A==}
+    cpu: [x64]
+    os: [linux]
+
+  '@oven/bun-linux-x64@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-3tF+BRHwn3XsbB8vptnHICr0/mA3iav00/sch1OhT609c0p3XYIUNT8JMxE+PdCAQX5iXzXtKyjjp+DJz7dSsg==}
+    cpu: [x64]
+    os: [linux]
+
+  '@oven/bun-windows-aarch64@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-RNTxt1ewYNPj8Z8jwDH+4l8j1rvCSqYJGoUl9JSvKtyF7+H7QIDKB4LERJ8yJNVlo8o9SbHbZpNkb8diM/hhNw==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@oven/bun-windows-x64@1.4.5-canary.20261123.1':
+    resolution: {integrity: sha512-gqv4m2dCJNIPdIBlVSG0vZ3+CfJAyDUBhEC+9qNWQaCw5NWKUTuO1Y8mt4e4/KnD+a18eQ+wuHaO44a6jrcdTQ==}
+    cpu: [x64]
+    os: [win32]
+
   '@oxc-project/types@0.159.0':
     resolution: {integrity: sha512-QWjWhxheluOJ82kDHNyps00UvRpQCtI34B5A/SzpgQycUD/79FuvT4I0aQIfE/bdPwKmX4QPftnywFBH6FxJhQ==}
 
@@ -4220,6 +4286,12 @@ packages:
   bufferutil@4.1.0:
     resolution: {integrity: sha512-ZMANVnAixE6AWWnPzlW2KpUrxhm9woycYvPOo67jWHyFowASTEd9s+QN1EIMsSDtwhIxN4sWE1jotpuDUIgyIw==}
     engines: {node: '>=6.14.2'}
+
+  bun@1.4.5-canary.20261123.1:
+    resolution: {integrity: sha512-X2Og7zysq0vPJ8dgdfcMhsufj2Q6DSEEQq84EHDE7BLdixWxMgOde2SW8BHCWHQTeoEpcJqMX/oEo9W8MzYmEA==}
+    cpu: [arm64, x64]
+    os: [darwin, linux, android, freebsd, win32]
+    hasBin: true
 
   bundle-name@4.1.0:
     resolution: {integrity: sha512-tjwM5exMg6BGRI+kNmTntNsvdZS1X8BFYS6tnJ2hdH0kVxM6/eVZ2xy+FqStSWvYmtfFMDLIxurorHwDKfDz5Q==}
@@ -9377,6 +9449,42 @@ snapshots:
   '@opentelemetry/api@1.9.1':
     optional: true
 
+  '@oven/bun-darwin-aarch64@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-darwin-x64@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-freebsd-aarch64@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-freebsd-x64@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-linux-aarch64-android@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-linux-aarch64-musl@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-linux-aarch64@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-linux-x64-android@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-linux-x64-musl@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-linux-x64@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-windows-aarch64@1.4.5-canary.20261123.1':
+    optional: true
+
+  '@oven/bun-windows-x64@1.4.5-canary.20261123.1':
+    optional: true
+
   '@oxc-project/types@0.159.0':
     optional: true
 
@@ -10687,6 +10795,21 @@ snapshots:
     dependencies:
       node-gyp-build: 4.8.4
     optional: true
+
+  bun@1.4.5-canary.20261123.1:
+    optionalDependencies:
+      '@oven/bun-darwin-aarch64': 1.4.5-canary.20261123.1
+      '@oven/bun-darwin-x64': 1.4.5-canary.20261123.1
+      '@oven/bun-freebsd-aarch64': 1.4.5-canary.20261123.1
+      '@oven/bun-freebsd-x64': 1.4.5-canary.20261123.1
+      '@oven/bun-linux-aarch64': 1.4.5-canary.20261123.1
+      '@oven/bun-linux-aarch64-android': 1.4.5-canary.20261123.1
+      '@oven/bun-linux-aarch64-musl': 1.4.5-canary.20261123.1
+      '@oven/bun-linux-x64': 1.4.5-canary.20261123.1
+      '@oven/bun-linux-x64-android': 1.4.5-canary.20261123.1
+      '@oven/bun-linux-x64-musl': 1.4.5-canary.20261123.1
+      '@oven/bun-windows-aarch64': 1.4.5-canary.20261123.1
+      '@oven/bun-windows-x64': 1.4.5-canary.20261123.1
 
   bundle-name@4.1.0:
     dependencies:

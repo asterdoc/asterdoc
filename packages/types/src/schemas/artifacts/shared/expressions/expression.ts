@@ -360,29 +360,13 @@ export type Expression = ScalarExpression | ObjectExpression
  * Type of a scalar expression.
  */
 export type ScalarExpressionType =
-  | 'boolean'
-  | 'string'
-  | 'number'
-  | 'integer'
-  | 'percentage'
-  | 'rating'
-  | 'date'
-  | 'time'
-  | 'datetime'
-  | 'duration'
+  'boolean' | 'string' | 'number' | 'integer' | 'percentage' | 'rating' | 'date' | 'time' | 'datetime' | 'duration'
 
 /**
  * Type of an object expression.
  */
 export type ObjectExpressionType =
-  | 'money'
-  | 'address'
-  | 'phone'
-  | 'coordinate'
-  | 'bbox'
-  | 'person'
-  | 'organization'
-  | 'identification'
+  'money' | 'address' | 'phone' | 'coordinate' | 'bbox' | 'person' | 'organization' | 'identification'
 
 /**
  * All supported expression types.

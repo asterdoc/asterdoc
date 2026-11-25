@@ -51,7 +51,9 @@ const resolver = createMemoryResolver({ contents: { 'form.pdf': template, 'fonts
 const latin1 = new TextDecoder('latin1')
 
 const filled = async (layerFont?: { path: string }) =>
-  await (await a.form.load(definition(layerFont), { resolver })).fill({
+  await (
+    await a.form.load(definition(layerFont), { resolver })
+  ).fill({
     fields: { name: 'Жук' },
     parties: { signer: { id: 'signer-0', name: 'Ада' } },
   })

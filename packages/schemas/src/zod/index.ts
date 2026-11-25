@@ -31,11 +31,7 @@ export {
 } from './module'
 
 // Form blocks
-export {
-  FormFieldSchema,
-  FormAnnexSchema,
-  FormPartySchema,
-} from './module'
+export { FormFieldSchema, FormAnnexSchema, FormPartySchema } from './module'
 
 // Field types
 export { FieldsetFieldSchema, FORM_FIELD_TYPES } from './artifacts/form/field'
@@ -153,11 +149,7 @@ export {
 } from './artifacts/expressions'
 
 // Rules (form-level validation)
-export {
-  ValidationRuleSchema,
-  RuleSeveritySchema,
-  RulesSectionSchema,
-} from './artifacts/rules'
+export { ValidationRuleSchema, RuleSeveritySchema, RulesSectionSchema } from './artifacts/rules'
 
 // Registry schemas
 export {

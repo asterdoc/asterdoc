@@ -90,8 +90,7 @@ const entryPoints: Record<string, (kind: Kind, input: Record<string, unknown>, o
     const result =
       kind === 'form'
         ? ((await form.safeLoad(input, options)) as unknown as
-            | { success: true; data: Built }
-            | { success: false; error: Error })
+            { success: true; data: Built } | { success: false; error: Error })
         : apis[kind].safeFrom(input, options)
     if (!result.success) throw result.error
     return result.data

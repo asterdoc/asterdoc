@@ -56,7 +56,7 @@ export function readArchive(archive: Uint8Array): ArchiveEntry[] {
   const field = (start: number, length: number, offset: number) =>
     decoder.decode(data.subarray(offset + start, offset + start + length)).replace(/\0.*$/s, '')
 
-  for (let offset = 0; offset + BLOCK <= data.length; ) {
+  for (let offset = 0; offset + BLOCK <= data.length;) {
     if (data.subarray(offset, offset + BLOCK).every((byte) => byte === 0)) break
     const path = field(0, 100, offset)
     const size = Number.parseInt(field(124, 12, offset).trim(), 8)

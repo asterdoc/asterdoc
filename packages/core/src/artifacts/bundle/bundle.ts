@@ -89,10 +89,7 @@ export type { RuntimeBundleJSON }
  * A runtime content instance that can be part of a bundle.
  */
 export type RuntimeInstance =
-  | RuntimeForm<Form>
-  | RuntimeChecklist<Checklist>
-  | RuntimeDocument<Document>
-  | RuntimeBundle<Bundle>
+  RuntimeForm<Form> | RuntimeChecklist<Checklist> | RuntimeDocument<Document> | RuntimeBundle<Bundle>
 
 /**
  * Content map for RuntimeBundle.

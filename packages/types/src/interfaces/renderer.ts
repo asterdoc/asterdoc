@@ -96,9 +96,7 @@ export interface RendererLayerFont {
  * - `document`: the document definition. A document has no payload.
  */
 export type RenderRequest<Input extends RendererLayer = RendererLayer> =
-  | FormRenderRequest<Input>
-  | ChecklistRenderRequest<Input>
-  | DocumentRenderRequest<Input>
+  FormRenderRequest<Input> | ChecklistRenderRequest<Input> | DocumentRenderRequest<Input>
 
 /** The members every render request carries, whatever the artifact kind. */
 export interface RenderRequestBase<Input extends RendererLayer = RendererLayer> {

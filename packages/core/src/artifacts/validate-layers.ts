@@ -64,13 +64,11 @@ function noValueIssues(loaded: LayerLoad): LayerValidationIssue[] {
     ]
   }
   return layers.flatMap((layer) =>
-    draft.data.renderProblems(layer).map(
-      (error): LayerValidationIssue => ({
-        message: `Layer "${layer}", with no values given: ${error.message.replace(/^Layer "[^"]*": /, '')}`,
-        path: issuePath(error.field),
-        severity: 'error',
-      }),
-    ),
+    draft.data.renderProblems(layer).map((error): LayerValidationIssue => ({
+      message: `Layer "${layer}", with no values given: ${error.message.replace(/^Layer "[^"]*": /, '')}`,
+      path: issuePath(error.field),
+      severity: 'error',
+    })),
   )
 }
 

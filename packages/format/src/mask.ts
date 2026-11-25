@@ -9,8 +9,7 @@ export type MaskToken = '#' | '@' | '*'
 
 /** One position of a mask: a token a value character fills, or a literal the mask prints. */
 export type MaskSlot =
-  | { readonly kind: 'token'; readonly token: MaskToken }
-  | { readonly kind: 'literal'; readonly char: string }
+  { readonly kind: 'token'; readonly token: MaskToken } | { readonly kind: 'literal'; readonly char: string }
 
 /** A mask read into its positions. */
 export interface ParsedMask {

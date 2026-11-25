@@ -56,12 +56,7 @@ export const ARTIFACT_DIR = 'artifacts/asterdoc'
  * names its own type rather than inheriting the item's.
  */
 export type RegistryFileType =
-  | 'registry:ui'
-  | 'registry:lib'
-  | 'registry:block'
-  | 'registry:component'
-  | 'registry:hook'
-  | 'registry:file'
+  'registry:ui' | 'registry:lib' | 'registry:block' | 'registry:component' | 'registry:hook' | 'registry:file'
 
 /** The type an item as a whole takes. */
 export type RegistryItemType = 'registry:ui' | 'registry:lib' | 'registry:block'

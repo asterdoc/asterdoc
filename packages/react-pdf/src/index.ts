@@ -53,11 +53,7 @@ export {
   type StampMeasure,
 } from '@asterdoc/react'
 export { withDrawnPaper, withTokenOverride } from './token-override'
-export {
-  SigningMarkerProvider,
-  useSigningMarks,
-  type SigningMarkerProviderProps,
-} from '@asterdoc/react'
+export { SigningMarkerProvider, useSigningMarks, type SigningMarkerProviderProps } from '@asterdoc/react'
 export {
   bindComponent,
   MissingSigningMarkerError,

@@ -3,10 +3,7 @@
  * version up to the current one.
  */
 
-export {
-  migrateArtifact,
-  migrateArtifactSource,
-} from './migrate'
+export { migrateArtifact, migrateArtifactSource } from './migrate'
 
 export type {
   MigrateOptions,

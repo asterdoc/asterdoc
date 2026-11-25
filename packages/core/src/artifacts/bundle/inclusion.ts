@@ -184,9 +184,7 @@ function expressionValue(
   context: EvaluationContext,
   reveals: (expression: string) => boolean,
 ):
-  | { status: 'value'; value: unknown }
-  | { status: 'unresolved'; reason: string }
-  | { status: 'error'; reason: string } {
+  { status: 'value'; value: unknown } | { status: 'unresolved'; reason: string } | { status: 'error'; reason: string } {
   const parsed = parseExpression(expression)
   if (!parsed.success) {
     return { status: 'error', reason: `Invalid include expression "${expression}": ${parsed.error ?? 'syntax error'}` }

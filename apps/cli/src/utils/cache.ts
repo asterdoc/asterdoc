@@ -45,8 +45,7 @@ interface CacheManagerConfig {
  * Cache retrieval result
  */
 export type CacheResult<T> =
-  | { hit: true; data: T; age: number }
-  | { hit: false; reason: 'miss' | 'expired' | 'disabled' | 'error' }
+  { hit: true; data: T; age: number } | { hit: false; reason: 'miss' | 'expired' | 'disabled' | 'error' }
 
 /**
  * Default cache TTL (1 hour)

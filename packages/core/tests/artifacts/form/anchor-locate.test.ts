@@ -79,7 +79,9 @@ describe('Anchor mode seal with pure converters', () => {
   })
 
   test('explicit locate option produces the same result as the default', async () => {
-    const sealed = await (await buildDraft(witnessAnchor)).seal({
+    const sealed = await (
+      await buildDraft(witnessAnchor)
+    ).seal({
       adapter: pureConverter,
       locate: locator(),
     })

@@ -50,7 +50,9 @@ const resolver = createMemoryResolver({
 })
 
 const pdfDraft = async (checksums: { layer?: string; font?: string }) =>
-  await (await a.form.load(pdfForm(checksums), { resolver }))
+  await (
+    await a.form.load(pdfForm(checksums), { resolver })
+  )
     .fill({ fields: { name: 'Жук' }, parties: { signer: { id: 'signer-0', name: 'Ада' } } })
     .addSigner('ada', { person: { name: 'Ада' } })
     .addSignatory('signer', 'signer-0', { signerId: 'ada' })
@@ -67,7 +69,9 @@ const markdownForm = (schema?: string) => ({
 })
 
 const markdownDraft = async (definition: object) =>
-  await (await a.form.load(definition, { resolver }))
+  await (
+    await a.form.load(definition, { resolver })
+  )
     .fill({ fields: { a: 'x' }, parties: { client: { id: 'client-0', name: 'C' } } })
     .addSigner('sg', { person: { name: 'C' } })
     .addSignatory('client', 'client-0', { signerId: 'sg' })
@@ -125,7 +129,9 @@ describe('a form seal records its definition', () => {
         body: { kind: 'file' as const, mimeType: 'text/tsx', path: 'letter.tsx', checksum: checksumOf(contract) },
       },
     }
-    const sealed = await (await markdownDraft(react)).seal({
+    const sealed = await (
+      await markdownDraft(react)
+    ).seal({
       renderers: { 'text/tsx': { id: 'letter', render: async () => contract } },
     })
     expect(sealed.integrity?.uncovered).toEqual([

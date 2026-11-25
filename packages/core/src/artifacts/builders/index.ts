@@ -63,12 +63,7 @@ export {
   type ListFieldBuilder,
 } from './field'
 
-export {
-  party,
-  partyBuilder,
-  type PartyAPI,
-  type PartyBuilder,
-} from './party'
+export { party, partyBuilder, type PartyAPI, type PartyBuilder } from './party'
 
 export {
   layer,
@@ -81,12 +76,7 @@ export {
   type LayerBuilderType,
 } from './layer'
 
-export {
-  annex,
-  annexBuilder,
-  type AnnexAPI,
-  type AnnexBuilder,
-} from './annex'
+export { annex, annexBuilder, type AnnexAPI, type AnnexBuilder } from './annex'
 
 // Note: The complete `a` namespace is exported from artifacts/index.ts,
 // which includes form, document, checklist, and bundle in addition to these builders

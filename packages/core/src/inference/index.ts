@@ -15,11 +15,7 @@ export type {
 export { compile } from './form-payload'
 
 export type { CompositePropertySpec, CompositeShape, CompositeValueType } from './composite-shapes'
-export {
-  CANONICAL_SHAPES,
-  isCompositeType,
-  describeCompositeShape,
-} from './composite-shapes'
+export { CANONICAL_SHAPES, isCompositeType, describeCompositeShape } from './composite-shapes'
 
 // Re-export InferChecklistPayload from checklist
 export type { InferChecklistPayload } from '@/artifacts/checklist'
