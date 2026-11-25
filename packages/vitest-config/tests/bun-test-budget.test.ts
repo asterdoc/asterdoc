@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { bunTestArgs, TEST_SLOTS_ENV } from '../index.js'
-import { parseRunnerArgs, runWithGlobalSetups } from '../global-setup.js'
+import { parseRunnerArgs, resolveSetupModule, runWithGlobalSetups } from '../global-setup.js'
 
 const runner = ['--no-env-file', 'test']
 
@@ -119,6 +119,53 @@ export function setup() { return { teardown: () => appendFileSync(${JSON.stringi
     ).rejects.toThrow('no registry')
     expect(ran).toBe(false)
     expect(readFileSync(log, 'utf8')).toBe('torn down\n')
+  })
+
+  it('loads a setup module by package name, through the package exports, from the run directory', async () => {
+    const project = realpathSync(mkdtempSync(join(tmpdir(), 'asterdoc-setup-package-')))
+    const pkg = join(project, 'node_modules', 'probe-fixtures')
+    mkdirSync(join(pkg, 'src'), { recursive: true })
+    writeFileSync(
+      join(pkg, 'package.json'),
+      '{"name":"probe-fixtures","type":"module","exports":{"./global-setup":"./src/setup.mjs"}}\n',
+    )
+    writeFileSync(
+      join(pkg, 'src', 'setup.mjs'),
+      `export function setup() { return { env: { FROM_PACKAGE: 'yes' } } }\n`,
+    )
+    expect(resolveSetupModule('probe-fixtures/global-setup', project)).toBe(join(pkg, 'src', 'setup.mjs'))
+    expect(resolveSetupModule('./local.mjs', project)).toBe(join(project, 'local.mjs'))
+    let seen: Record<string, string | undefined> = {}
+    await runWithGlobalSetups(
+      { bun: 'bun', modules: ['probe-fixtures/global-setup'], testArgs: [] },
+      {
+        cwd: project,
+        env: {},
+        run: async (_bun, _args, env) => {
+          seen = env
+          return 0
+        },
+      },
+    )
+    expect(seen.FROM_PACKAGE).toBe('yes')
+    rmSync(project, { recursive: true, force: true })
+  })
+
+  it('refuses a package name the run directory cannot resolve, and runs no tests', async () => {
+    let ran = false
+    await expect(
+      runWithGlobalSetups(
+        { bun: 'bun', modules: ['no-such-fixtures/global-setup'], testArgs: [] },
+        {
+          cwd: root,
+          run: async () => {
+            ran = true
+            return 0
+          },
+        },
+      ),
+    ).rejects.toThrow('no-such-fixtures/global-setup')
+    expect(ran).toBe(false)
   })
 
   it('refuses a module that exports no setup function', async () => {

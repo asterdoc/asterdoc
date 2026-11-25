@@ -30,6 +30,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "bun": "catalog:",
     "bun-types": "catalog:",
     "jsdom": "catalog:",
     "jsqr": "catalog:",

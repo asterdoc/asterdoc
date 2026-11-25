@@ -1,7 +1,13 @@
 import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
-import { resolve } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
+
+export function resolveSetupModule(module, cwd) {
+  if (module.startsWith('.') || isAbsolute(module)) return resolve(cwd, module)
+  return createRequire(join(cwd, 'package.json')).resolve(module)
+}
 
 export function parseRunnerArgs(argv) {
   const [bun, ...rest] = argv
@@ -25,7 +31,7 @@ export async function runWithGlobalSetups(
   let childEnv = { ...env }
   try {
     for (const module of modules) {
-      const url = pathToFileURL(resolve(cwd, module)).href
+      const url = pathToFileURL(resolveSetupModule(module, cwd)).href
       const { setup } = await import(url)
       if (typeof setup !== 'function') throw new Error(`${module} exports no setup function`)
       const result = (await setup({ env: childEnv })) ?? {}

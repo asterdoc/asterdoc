@@ -120,6 +120,7 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "bun": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:",

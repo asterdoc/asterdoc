@@ -65,6 +65,7 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "bun": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"

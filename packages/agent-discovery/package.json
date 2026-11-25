@@ -22,6 +22,7 @@
     "@types/node": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
+    "bun": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"

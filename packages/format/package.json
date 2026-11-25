@@ -79,6 +79,7 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "bun": "catalog:",
     "cldr-core": "catalog:",
     "cldr-subdivisions-full": "catalog:",
     "tsup": "catalog:",

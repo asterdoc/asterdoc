@@ -123,6 +123,7 @@
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "ai": "^7.0.94",
+    "bun": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:",

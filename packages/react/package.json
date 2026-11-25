@@ -87,6 +87,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "bun": "catalog:",
     "esbuild": "catalog:",
     "jsdom": "catalog:",
     "pdfjs-dist": "catalog:",

@@ -122,6 +122,7 @@
     "@asterdoc/vitest-config": "workspace:*",
     "@tanstack/ai": "0.53.0",
     "@types/node": "catalog:",
+    "bun": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:",

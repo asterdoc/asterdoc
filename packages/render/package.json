@@ -96,6 +96,7 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "bun": "catalog:",
     "esbuild": "catalog:",
     "pdfjs-dist": "4.10.38",
     "tsup": "catalog:",

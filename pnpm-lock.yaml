@@ -227,6 +227,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^5.0.4
         version: 5.2.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.47.1)(tsx@4.22.0)(yaml@2.9.0))
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -270,6 +273,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -397,6 +403,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^5.0.4
         version: 5.2.0(vite@7.3.7(@types/node@22.19.19)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.47.1)(tsx@4.22.0)(yaml@2.9.1))
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -437,6 +446,9 @@ importers:
       ajv-formats:
         specifier: 'catalog:'
         version: 3.0.1(ajv@8.20.0)
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -465,6 +477,9 @@ importers:
       ai:
         specifier: ^7.0.94
         version: 7.0.94(zod@4.6.7)
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -505,6 +520,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -566,6 +584,9 @@ importers:
       '@types/react-dom':
         specifier: 19.2.3
         version: 19.2.3(@types/react@19.2.7)
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -636,6 +657,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -673,6 +697,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -694,6 +721,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -722,6 +752,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -759,6 +792,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -808,6 +844,9 @@ importers:
       '@types/react-dom':
         specifier: 19.2.3
         version: 19.2.3(@types/react@19.2.7)
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -890,6 +929,9 @@ importers:
       '@types/react-dom':
         specifier: 19.2.3
         version: 19.2.3(@types/react@19.2.7)
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -939,6 +981,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -970,6 +1015,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -1004,6 +1052,9 @@ importers:
       '@types/safe-regex':
         specifier: ^1.1.6
         version: 1.1.6
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -1041,6 +1092,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -1066,6 +1120,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -1094,6 +1151,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -1118,6 +1178,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143
@@ -1151,6 +1214,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.19
+      bun:
+        specifier: 'catalog:'
+        version: 1.4.5-canary.20261123.1
       bun-types:
         specifier: 'catalog:'
         version: 1.4.5-canary.20261123T141143

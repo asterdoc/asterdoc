@@ -84,6 +84,7 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "bun": "catalog:",
     "fflate": "^0.8.3",
     "tsup": "catalog:",
     "typescript": "catalog:",

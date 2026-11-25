@@ -4,6 +4,8 @@ export interface RunnerArgs {
   testArgs: string[]
 }
 
+export declare function resolveSetupModule(module: string, cwd: string): string
+
 export declare function parseRunnerArgs(argv: readonly string[]): RunnerArgs
 
 export declare function runWithGlobalSetups(

@@ -67,6 +67,7 @@ export const setup: GlobalSetup = async ({ env }) => {
 };
 ```
 
+- The module is a path relative to the run directory, or a package name that the run directory resolves through the package's `exports`.
 - `env` is what the test processes receive on top of the current environment; a later setup sees the env of the earlier ones. Tests read the values from `process.env`.
 - Teardowns run in reverse order after the tests, and also when a later setup fails. A failed setup runs no tests.
 
