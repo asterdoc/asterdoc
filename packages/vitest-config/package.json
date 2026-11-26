@@ -9,6 +9,8 @@
     "index.d.ts",
     "bin.js",
     "bun-test.js",
+    "watchdog.js",
+    "watchdog.d.ts",
     "global-setup.js",
     "global-setup.d.ts",
     "resolve-to-source.js",

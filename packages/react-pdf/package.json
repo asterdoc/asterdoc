@@ -60,7 +60,7 @@
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",
     "test": "bun-test-budget ./tests --path-ignore-patterns='tests/parity/**'",
-    "test:parity": "bun-test-budget --serial ./tests/parity --timeout=600000"
+    "test:parity": "bun-test-budget --serial --max-minutes=120 ./tests/parity --timeout=600000"
   },
   "dependencies": {
     "@fontsource/noto-sans-symbols-2": "catalog:",

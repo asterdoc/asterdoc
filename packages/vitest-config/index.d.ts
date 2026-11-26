@@ -19,4 +19,4 @@ export declare function bunTestArgs(
   argv: readonly string[],
   env?: Record<string, string | undefined>,
   cores?: number,
-): { globalSetups: string[]; args: string[] }
+): { globalSetups: string[]; limits: { maxWallMs: number; maxRssBytes: number }; args: string[] }

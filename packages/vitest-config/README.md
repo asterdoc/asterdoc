@@ -49,6 +49,7 @@ A package whose tests run on `bun test` uses `bun-test-budget` as its `test` scr
 
 - It runs `bun test` with as many parallel workers as `workerBudget()` gives a Vitest run, so the two runners share one budget. Each test file runs in a fresh global, as in Vitest. A `--parallel` flag of its own is refused; `--serial` runs the files one after another in one process, for a suite that shares a browser or a packed install.
 - It runs the bun this package depends on (the version the repo pins), never the first `bun` on `PATH`, and loads no `.env` file.
+- It runs `bun test` in its own process group, and kills the whole group when the run lasts longer than `--max-minutes` (default 20) or when any one process in it holds more than `--max-memory-mb` of memory (default 4096). `bun test`'s own `--timeout` cannot stop a test that never yields, such as an infinite loop; this stops it, with every worker it started. The run then exits with 124 (time) or 137 (memory) and says which limit it hit. On Windows only the time limit applies; it stops the whole process tree with `taskkill /T`.
 - Every other argument goes to `bun test`. Preloads go in the package's `bunfig.toml` under `[test]`; `bun test` reads only the `bunfig.toml` of the directory it runs in.
 - Tests import from `"vitest"`, which `bun test` provides. For their types, a package lists `bun-types` and adds `"bun-types/vitest"` to `compilerOptions.types`, and does not install Vitest.
 

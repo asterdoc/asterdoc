@@ -7,7 +7,7 @@
     "registry:build": "tsx scripts/build-registry.ts",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "test": "bun-test-budget ./tests --path-ignore-patterns='tests/registry/**'",
-    "test:registry": "bun-test-budget --serial ./tests/registry --timeout=300000",
+    "test:registry": "bun-test-budget --serial --max-minutes=60 ./tests/registry --timeout=300000",
     "regenerate:annex": "tsx scripts/regenerate-annex.ts",
     "regenerate:styles": "tsx scripts/generate-shared-styles.ts"
   },

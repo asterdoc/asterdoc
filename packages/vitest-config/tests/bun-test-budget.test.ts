@@ -8,11 +8,13 @@ import { bunTestArgs, TEST_SLOTS_ENV } from '../index.js'
 import { parseRunnerArgs, resolveSetupModule, runWithGlobalSetups } from '../global-setup.js'
 
 const runner = ['--no-env-file', 'test']
+const defaultLimits = { maxWallMs: 20 * 60_000, maxRssBytes: 4096 * 1024 * 1024 }
 
 describe('bunTestArgs', () => {
   it('runs bun test with as many workers as a budgeted test run gets', () => {
     expect(bunTestArgs(['./tests'], {}, 15)).toEqual({
       globalSetups: [],
+      limits: defaultLimits,
       args: [...runner, '--parallel=14', './tests'],
     })
     expect(bunTestArgs(['./tests'], { [TEST_SLOTS_ENV]: '4' }, 15).args).toEqual([...runner, '--parallel=3', './tests'])
@@ -21,6 +23,7 @@ describe('bunTestArgs', () => {
   it('takes global setup modules out of the arguments it passes to bun test', () => {
     expect(bunTestArgs(['--global-setup', './a.ts', '--global-setup=./b.ts', '-t', 'name'], {}, 2)).toEqual({
       globalSetups: ['./a.ts', './b.ts'],
+      limits: defaultLimits,
       args: [...runner, '--parallel=1', '-t', 'name'],
     })
   })
@@ -39,6 +42,19 @@ describe('bunTestArgs', () => {
       '--timeout=600000',
     ])
   })
+
+  it('takes the run limits out of the arguments it passes to bun test', () => {
+    const command = bunTestArgs(['--max-minutes=90', '--max-memory-mb=8192', './tests'], {}, 4)
+    expect(command.limits).toEqual({ maxWallMs: 90 * 60_000, maxRssBytes: 8192 * 1024 * 1024 })
+    expect(command.args).toEqual([...runner, '--parallel=3', './tests'])
+  })
+
+  it.each([['--max-minutes'], ['--max-minutes=0'], ['--max-memory-mb=-1'], ['--max-memory-mb=lots']])(
+    'refuses a run limit that is not a positive number (%s)',
+    (flag) => {
+      expect(() => bunTestArgs([flag], {}, 4)).toThrow('needs a positive number')
+    },
+  )
 
   it.each([['--parallel'], ['--parallel=8']])('refuses a worker count the budget does not set (%s)', (flag) => {
     expect(() => bunTestArgs([flag], {}, 4)).toThrow('the budget sets it')

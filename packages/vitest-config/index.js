@@ -1,5 +1,6 @@
 import { availableParallelism } from 'node:os'
 import process from 'node:process'
+import { DEFAULT_MAX_MEMORY_MB, DEFAULT_MAX_MINUTES } from './watchdog.js'
 
 export const TEST_SLOTS_ENV = 'ASTERDOC_TEST_SLOTS'
 const CORES_PER_SLOT = 4
@@ -50,14 +51,25 @@ export function budgetedTurbo(argv, env = process.env, cores = availableParallel
 }
 
 const GLOBAL_SETUP_FLAG = '--global-setup'
+const LIMIT_FLAGS = { '--max-minutes': 'maxMinutes', '--max-memory-mb': 'maxMemoryMb' }
+
+function limitValue(flag, value) {
+  const number = Number(value)
+  if (!Number.isFinite(number) || number <= 0) throw new Error(`${flag} needs a positive number`)
+  return number
+}
 
 export function bunTestArgs(argv, env = process.env, cores = availableParallelism()) {
   const globalSetups = []
   const forwarded = []
+  const limits = { maxMinutes: DEFAULT_MAX_MINUTES, maxMemoryMb: DEFAULT_MAX_MEMORY_MB }
   let serial = false
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (arg === '--serial') {
+    const [name, value] = arg.split('=', 2)
+    if (name in LIMIT_FLAGS) {
+      limits[LIMIT_FLAGS[name]] = limitValue(name, value)
+    } else if (arg === '--serial') {
       serial = true
     } else if (arg === GLOBAL_SETUP_FLAG) {
       if (argv[i + 1] === undefined || argv[i + 1].startsWith('-'))
@@ -75,6 +87,7 @@ export function bunTestArgs(argv, env = process.env, cores = availableParallelis
   }
   return {
     globalSetups,
+    limits: { maxWallMs: limits.maxMinutes * 60_000, maxRssBytes: limits.maxMemoryMb * 1024 * 1024 },
     args: [
       '--no-env-file',
       'test',
