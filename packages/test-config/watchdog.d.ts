@@ -5,6 +5,12 @@ export declare const EXIT_MEMORY_LIMIT: number
 
 export declare function groupMemory(pgid: number, psOutput: string): number[]
 
+export declare function signalGroup(
+  pgid: number,
+  signal: NodeJS.Signals,
+  deps?: { kill?: (pid: number, signal: NodeJS.Signals) => void; readTable?: () => string },
+): void
+
 export interface WatchedRun {
   status: number
   reason: 'wall' | 'memory' | null

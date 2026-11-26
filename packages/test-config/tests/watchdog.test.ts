@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { EXIT_MEMORY_LIMIT, EXIT_WALL_LIMIT, groupMemory, runWatched } from '../watchdog.js'
+import { EXIT_MEMORY_LIMIT, EXIT_WALL_LIMIT, groupMemory, runWatched, signalGroup } from '../watchdog.js'
 
 const root = mkdtempSync(join(tmpdir(), 'asterdoc-watchdog-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -23,6 +23,47 @@ describe('groupMemory', () => {
     const table = ['  101   100  2048', '  102   100   512', '  201   200  9999', 'garbage'].join('\n')
     expect(groupMemory(100, table)).toEqual([2048 * 1024, 512 * 1024])
     expect(groupMemory(300, table)).toEqual([])
+  })
+})
+
+function failing(code: string): Error {
+  return Object.assign(new Error(code), { code })
+}
+
+describe('signalGroup', () => {
+  const table = ['  100   100  2048', '  101   100   512', '  201   200  9999'].join('\n')
+
+  it('signals the whole group at once when the system allows it', () => {
+    const kills: [number, string][] = []
+    signalGroup(100, 'SIGKILL', { kill: (pid, signal) => void kills.push([pid, signal]), readTable: () => table })
+    expect(kills).toEqual([[-100, 'SIGKILL']])
+  })
+
+  it('signals each process of the group, and no other, when the system refuses the group signal', () => {
+    const kills: number[] = []
+    const kill = (pid: number) => {
+      if (pid < 0) throw failing('EPERM')
+      if (pid === 100) throw failing('ESRCH')
+      kills.push(pid)
+    }
+    signalGroup(100, 'SIGKILL', { kill, readTable: () => table })
+    expect(kills).toEqual([101])
+  })
+
+  it('does nothing more for a group that is already gone', () => {
+    let reads = 0
+    const kill = () => {
+      throw failing('ESRCH')
+    }
+    signalGroup(100, 'SIGKILL', { kill, readTable: () => (reads++, table) })
+    expect(reads).toBe(0)
+  })
+
+  it('passes on any other failure', () => {
+    const kill = () => {
+      throw failing('EINVAL')
+    }
+    expect(() => signalGroup(100, 'SIGKILL', { kill, readTable: () => table })).toThrow('EINVAL')
   })
 })
 
