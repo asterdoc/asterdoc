@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { GlobalSetup } from '@asterdoc/vitest-config/global-setup'
+import type { GlobalSetup } from '@asterdoc/test-config/global-setup'
 import { BUILD_INPUTS_FILE, hashInputs, readBuildInputs } from '../../build-inputs'
 import { BUILT_CLI_CHECKED } from './run-env'
 

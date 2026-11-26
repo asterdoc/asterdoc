@@ -92,7 +92,7 @@
     "@asterdoc/format": "workspace:^",
     "@asterdoc/resolvers": "workspace:^",
     "@asterdoc/typescript-config": "workspace:*",
-    "@asterdoc/vitest-config": "workspace:*",
+    "@asterdoc/test-config": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

@@ -68,7 +68,7 @@ export function bunTestArgs(argv, env = process.env, cores = availableParallelis
     const arg = argv[i]
     const [name, value] = arg.split('=', 2)
     if (name in LIMIT_FLAGS) {
-      limits[LIMIT_FLAGS[name]] = limitValue(name, value)
+      limits[LIMIT_FLAGS[name]] = limitValue(name, arg.includes('=') ? value : argv[++i])
     } else if (arg === '--serial') {
       serial = true
     } else if (arg === GLOBAL_SETUP_FLAG) {

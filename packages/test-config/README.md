@@ -1,13 +1,13 @@
-# @asterdoc/vitest-config
+# @asterdoc/test-config
 
-Shared test settings for Asterdoc packages: one worker budget for the whole machine. The framework's tests run on `bun test` through `bun-test-budget`; the rest of the monorepo still runs Vitest with `workerBudget()` until it moves too.
+Shared test settings for Asterdoc packages: one worker budget for the whole machine, and `bun-test-budget`, which runs a package's tests on `bun test` inside that budget and under a time and memory limit.
 
 ## Worker budget
 
-A full check runs several test tasks at the same time. Each Vitest run starts its own worker pool, and by default each pool is the size of the machine. `workerBudget()` divides the cores between the test tasks that run together, so that turbo slots × workers ≈ cores.
+A full check runs several test tasks at the same time. Each run starts its own workers, and by default each run takes the whole machine. `workerBudget()` divides the cores between the test tasks that run together, so that turbo slots × workers ≈ cores. `bun-test-budget` uses it for `bun test`'s `--parallel`. The few suites that still run Vitest spread it in their config:
 
 ```ts
-import { workerBudget } from "@asterdoc/vitest-config";
+import { workerBudget } from "@asterdoc/test-config";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -47,9 +47,9 @@ A package whose tests run on `bun test` uses `bun-test-budget` as its `test` scr
 { "scripts": { "test": "bun-test-budget ./tests" } }
 ```
 
-- It runs `bun test` with as many parallel workers as `workerBudget()` gives a Vitest run, so the two runners share one budget. Each test file runs in a fresh global, as in Vitest. A `--parallel` flag of its own is refused; `--serial` runs the files one after another in one process, for a suite that shares a browser or a packed install.
+- It runs `bun test` with as many parallel workers as `workerBudget()` gives, so every runner shares one budget. Each test file runs in a fresh global, as in Vitest. A `--parallel` flag of its own is refused; `--serial` runs the files one after another in one process, for a suite that shares a browser or a packed install.
 - It runs the bun this package depends on (the version the repo pins), never the first `bun` on `PATH`, and loads no `.env` file.
-- It runs `bun test` in its own process group, and kills the whole group when the run lasts longer than `--max-minutes` (default 20) or when any one process in it holds more than `--max-memory-mb` of memory (default 4096). `bun test`'s own `--timeout` cannot stop a test that never yields, such as an infinite loop; this stops it, with every worker it started. The run then exits with 124 (time) or 137 (memory) and says which limit it hit. On Windows only the time limit applies; it stops the whole process tree with `taskkill /T`.
+- It runs `bun test` in its own process group, and kills the whole group when the run lasts longer than `--max-minutes` (default 20) or when any one process in it holds more than `--max-memory-mb` of memory (default 4096). Both take `--max-minutes=90` and `--max-minutes 90`. `bun test`'s own `--timeout` cannot stop a test that never yields, such as an infinite loop; this stops it, with every worker it started. The run then exits with 124 (time) or 137 (memory) and says which limit it hit. On Windows only the time limit applies; it stops the whole process tree with `taskkill /T`.
 - Every other argument goes to `bun test`. Preloads go in the package's `bunfig.toml` under `[test]`; `bun test` reads only the `bunfig.toml` of the directory it runs in.
 - Tests import from `"vitest"`, which `bun test` provides. For their types, a package lists `bun-types` and adds `"bun-types/vitest"` to `compilerOptions.types`, and does not install Vitest.
 
@@ -60,7 +60,7 @@ The monorepo's `scripts/graph-check.mjs` refuses a `test` script that runs `bun 
 `--global-setup <module>` (repeatable) runs a module once before the test processes start, as Vitest's `globalSetup` did:
 
 ```ts
-import type { GlobalSetup } from "@asterdoc/vitest-config/global-setup";
+import type { GlobalSetup } from "@asterdoc/test-config/global-setup";
 
 export const setup: GlobalSetup = async ({ env }) => {
   const server = await startServer();
@@ -74,9 +74,8 @@ export const setup: GlobalSetup = async ({ env }) => {
 
 ### Resolving a package to its source
 
-`bun test` applies a tsconfig's `paths` only to the files under that tsconfig. When a package's tests import modules from elsewhere that import the package by name, `resolveToSource` from `@asterdoc/vitest-config/resolve-to-source`, called in a test preload, points that name at the source for every module in the run, as Vitest's `resolve.alias` did. Paths must be absolute.
+`bun test` applies a tsconfig's `paths` only to the files under that tsconfig. When a package's tests import modules from elsewhere that import the package by name, `resolveToSource` from `@asterdoc/test-config/resolve-to-source`, called in a test preload, points that name at the source for every module in the run, as Vitest's `resolve.alias` did. Paths must be absolute.
 
 ## Not budgeted
 
-- Vitest projects on `@cloudflare/vitest-pool-workers` (`vitest.workers.config.ts`) run their files in one workerd process managed by miniflare. That pool reads no worker count (only `singleWorker` and `isolatedStorage`), so the budget has nothing to set there.
 - `node --test` suites keep the default concurrency of Node's test runner.

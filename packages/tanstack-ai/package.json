@@ -119,7 +119,7 @@
   },
   "devDependencies": {
     "@asterdoc/typescript-config": "workspace:*",
-    "@asterdoc/vitest-config": "workspace:*",
+    "@asterdoc/test-config": "workspace:*",
     "@tanstack/ai": "0.53.0",
     "@types/node": "catalog:",
     "bun": "catalog:",

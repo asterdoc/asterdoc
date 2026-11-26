@@ -10,7 +10,7 @@
  * `pnpm test-registry`). Setup then checks that it answers and starts none.
  */
 
-import type { GlobalSetup } from '@asterdoc/vitest-config/global-setup'
+import type { GlobalSetup } from '@asterdoc/test-config/global-setup'
 import { startTestRegistry } from '../../test-registry/server'
 import { TEST_REGISTRY_URL } from './run-env'
 

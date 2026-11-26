@@ -24,7 +24,7 @@
     "verify:public": "pnpm check:public && pnpm test:public && pnpm build:public"
   },
   "devDependencies": {
-    "@asterdoc/vitest-config": "workspace:*",
+    "@asterdoc/test-config": "workspace:*",
     "bun": "catalog:",
     "bun-types": "catalog:",
     "eslint-plugin-turbo": "catalog:",

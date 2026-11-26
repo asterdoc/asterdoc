@@ -9,7 +9,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { GlobalSetup } from '@asterdoc/vitest-config/global-setup'
+import type { GlobalSetup } from '@asterdoc/test-config/global-setup'
 import { TEST_HOME_ROOT } from './run-env'
 
 export const setup: GlobalSetup = () => {

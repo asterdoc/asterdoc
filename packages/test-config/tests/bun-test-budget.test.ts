@@ -49,12 +49,22 @@ describe('bunTestArgs', () => {
     expect(command.args).toEqual([...runner, '--parallel=3', './tests'])
   })
 
-  it.each([['--max-minutes'], ['--max-minutes=0'], ['--max-memory-mb=-1'], ['--max-memory-mb=lots']])(
-    'refuses a run limit that is not a positive number (%s)',
-    (flag) => {
-      expect(() => bunTestArgs([flag], {}, 4)).toThrow('needs a positive number')
-    },
-  )
+  it('takes a run limit written with a space, the same as with an equals sign', () => {
+    const command = bunTestArgs(['--max-minutes', '90', '--max-memory-mb', '8192', './tests'], {}, 4)
+    expect(command.limits).toEqual({ maxWallMs: 90 * 60_000, maxRssBytes: 8192 * 1024 * 1024 })
+    expect(command.args).toEqual([...runner, '--parallel=3', './tests'])
+  })
+
+  it.each([
+    [['--max-minutes']],
+    [['--max-minutes=0']],
+    [['--max-memory-mb=-1']],
+    [['--max-memory-mb=lots']],
+    [['--max-minutes', './tests']],
+    [['--max-memory-mb', '0']],
+  ])('refuses a run limit that is not a positive number (%j)', (flags) => {
+    expect(() => bunTestArgs(flags, {}, 4)).toThrow('needs a positive number')
+  })
 
   it.each([['--parallel'], ['--parallel=8']])('refuses a worker count the budget does not set (%s)', (flag) => {
     expect(() => bunTestArgs([flag], {}, 4)).toThrow('the budget sets it')

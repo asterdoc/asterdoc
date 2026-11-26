@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { resolveToSource } from '@asterdoc/vitest-config/resolve-to-source'
+import { resolveToSource } from '@asterdoc/test-config/resolve-to-source'
 
 const src = join(import.meta.dirname, '../../src')
 

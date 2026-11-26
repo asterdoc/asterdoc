@@ -57,7 +57,7 @@
   },
   "devDependencies": {
     "@asterdoc/typescript-config": "workspace:*",
-    "@asterdoc/vitest-config": "workspace:*",
+    "@asterdoc/test-config": "workspace:*",
     "@types/node": "catalog:",
     "bun": "catalog:",
     "tsup": "catalog:",
