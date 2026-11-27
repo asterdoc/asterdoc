@@ -1,10 +1,12 @@
 import handler, { createServerEntry } from '@tanstack/react-start/server-entry'
 import { env } from 'cloudflare:workers'
 
+import { createAgentSearch } from '@/lib/agent-search'
 import { getLLMText } from '@/lib/get-llm-text'
 import { createDocsHandler } from '@/lib/docs-delivery'
 import { createDocsEntry } from '@/lib/docs-entry'
 import { platformApiDocsEnabled } from '@/lib/docs-features'
+import { searchServer } from '@/lib/search-index'
 import { source } from '@/lib/source'
 
 function notFound(request: Request): Response {
@@ -43,6 +45,11 @@ const docs = createDocsHandler({
   serve,
 })
 
+const search = createAgentSearch({
+  search: (query) => searchServer.search(query),
+  limiter: env.SEARCH_LIMITER,
+})
+
 export default createServerEntry({
-  fetch: createDocsEntry({ platformApi: platformApiDocsEnabled, docs }),
+  fetch: createDocsEntry({ platformApi: platformApiDocsEnabled, docs, search }),
 })

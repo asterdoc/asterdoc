@@ -150,7 +150,7 @@ describe('docs entry', () => {
   const docs = async (request: Request) =>
     new URL(request.url).pathname === '/' ? new Response('<html>home') : new Response('Not found.\n', { status: 404 })
   const get = (platformApi: boolean, pathname: string) =>
-    createDocsEntry({ platformApi, docs })(
+    createDocsEntry({ platformApi, docs, search: async () => new Response('search') })(
       new Request(`https://docs.asterdoc.com${pathname}`, { headers: { Accept: 'application/json' } }),
     )
 

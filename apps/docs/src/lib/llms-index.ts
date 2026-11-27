@@ -1,4 +1,5 @@
 import { API_CATALOG_PATH, DOCS_ORIGIN, MCP_URL, SERVER_CARD_PATH, SKILLS_INDEX_PATH } from '@asterdoc/agent-discovery'
+import { AGENT_SEARCH_ENDPOINT } from '@/lib/agent-search'
 import { pageMarkdownUrl } from '@/lib/page-actions'
 
 interface IndexPage {
@@ -16,6 +17,7 @@ export function llmsIndex(pages: readonly IndexPage[], platformApi: boolean): st
     '',
     '## Agent resources',
     '',
+    `- [Docs search](${AGENT_SEARCH_ENDPOINT}): full-text search over these pages; returns Markdown passages with links`,
     `- [Agent Skills index](${DOCS_ORIGIN}${SKILLS_INDEX_PATH}): the public Asterdoc skills, with digests`,
     ...(platformApi
       ? [

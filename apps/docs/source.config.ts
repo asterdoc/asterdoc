@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { filterMdxComponent, stringifyMdxComponent } from './src/lib/markdown-components'
 import { remarkSchemaVersion } from './src/lib/schema-version'
 import { DOCS_FILES_WITHOUT_PLATFORM_API, remarkPlatformOnly } from './src/lib/docs-features'
+import { searchStructureOptions } from './src/lib/search-structure'
 
 const platformApiDocs = process.env.ASTERDOC_DOCS_PLATFORM_API === 'true'
 
@@ -30,6 +31,7 @@ export const docs = defineDocs({
 export default defineConfig({
   mdxOptions: {
     remarkPlugins: [[remarkPlatformOnly, { enabled: platformApiDocs }], remarkSchemaVersion],
+    remarkStructureOptions: searchStructureOptions,
   },
   plugins: [lastModified()],
 })

@@ -2,6 +2,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-r
 import { RootProvider } from 'fumadocs-ui/provider/tanstack'
 
 import appCss from '../styles.css?url'
+import { AGENT_SEARCH_ENDPOINT, AGENT_SEARCH_INSTRUCTIONS } from '@/lib/agent-search'
 import { WEB_ANALYTICS_BEACON } from '@/lib/web-analytics'
 
 const meta = () => ({
@@ -58,6 +59,10 @@ const meta = () => ({
       name: 'twitter:image',
       content: 'https://assets.asterdoc.com/asterdoc-og-docs.png',
     },
+    { name: 'agent:instructions', content: AGENT_SEARCH_INSTRUCTIONS },
+    { name: 'agent:endpoint', content: AGENT_SEARCH_ENDPOINT },
+    { name: 'agent:method', content: 'GET' },
+    { name: 'agent:documentation', content: 'https://docs.asterdoc.com/llms.txt' },
   ],
   links: [
     {
