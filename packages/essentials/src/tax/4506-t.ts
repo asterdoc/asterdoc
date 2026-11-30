@@ -1,14 +1,14 @@
-// Generated from Asterdoc's forms library (Fab release eed006ce-aae2-4ba3-a8d8-f100070a0639). Do not edit by hand.
+// Generated from Asterdoc's forms library (Fab release ff2a78b3-e91a-40e1-9b61-72948a318177). Do not edit by hand.
 // Regenerate with: pnpm essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";
 
 const schema = {
-  "$schema": "https://schema.asterdoc.com/2026-11-10.json",
+  "$schema": "https://schema.asterdoc.com/2026-11-26.json",
   "kind": "form",
   "name": "4506-t",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Request for Transcript of Tax Return",
   "description": "Request transcripts of previously filed tax returns or related information returns from the IRS. Filed by taxpayers (or authorized representatives) to obtain Return Transcripts, Account Transcripts, Records of Account, Verification of Non-filing, or Wage & Income transcripts.",
   "code": "4506-T",
@@ -196,8 +196,12 @@ const schema = {
         "topmostSubform[0].Page1[0].f1_2[0]": "taxpayerTin",
         "topmostSubform[0].Page1[0].f1_3[0]": "parties.spouse.name",
         "topmostSubform[0].Page1[0].f1_4[0]": "spouseTin",
-        "topmostSubform[0].Page1[0].f1_5[0]": "currentAddress.line1,currentAddress.locality,currentAddress.region,currentAddress.postalCode",
-        "topmostSubform[0].Page1[0].f1_6[0]": "previousAddress.line1,previousAddress.locality,previousAddress.region,previousAddress.postalCode",
+        "topmostSubform[0].Page1[0].f1_5[0]": {
+          "template": "{{fields.currentAddress.line1}}{{#if isNotEmpty(fields.currentAddress.locality)}}{{#if isNotEmpty(fields.currentAddress.line1)}}, {{/if}}{{fields.currentAddress.locality}}{{/if}}{{#if isNotEmpty(fields.currentAddress.region)}}{{#if isNotEmpty(fields.currentAddress.line1) or isNotEmpty(fields.currentAddress.locality)}}, {{/if}}{{fields.currentAddress.region}}{{/if}}{{#if isNotEmpty(fields.currentAddress.postalCode)}}{{#if isNotEmpty(fields.currentAddress.line1) or isNotEmpty(fields.currentAddress.locality) or isNotEmpty(fields.currentAddress.region)}}, {{/if}}{{fields.currentAddress.postalCode}}{{/if}}"
+        },
+        "topmostSubform[0].Page1[0].f1_6[0]": {
+          "template": "{{fields.previousAddress.line1}}{{#if isNotEmpty(fields.previousAddress.locality)}}{{#if isNotEmpty(fields.previousAddress.line1)}}, {{/if}}{{fields.previousAddress.locality}}{{/if}}{{#if isNotEmpty(fields.previousAddress.region)}}{{#if isNotEmpty(fields.previousAddress.line1) or isNotEmpty(fields.previousAddress.locality)}}, {{/if}}{{fields.previousAddress.region}}{{/if}}{{#if isNotEmpty(fields.previousAddress.postalCode)}}{{#if isNotEmpty(fields.previousAddress.line1) or isNotEmpty(fields.previousAddress.locality) or isNotEmpty(fields.previousAddress.region)}}, {{/if}}{{fields.previousAddress.postalCode}}{{/if}}"
+        },
         "topmostSubform[0].Page1[0].customer_file_number[0]": "customerFileNumber",
         "topmostSubform[0].Page1[0].f1_8[0]": "taxFormNumber",
         "topmostSubform[0].Page1[0].f1_13[0]": "taxpayerPhone",
@@ -358,8 +362,54 @@ const schema = {
           "taxpayerTinDistinctFromSpouse"
         ]
       }
+    },
+    {
+      "name": "Taxpayer can request a joint transcript with the spouse identity and TIN",
+      "context": {
+        "as": [
+          "taxpayer"
+        ]
+      },
+      "input": {
+        "parties": {
+          "taxpayer": {
+            "id": "taxpayer-0",
+            "name": "Jane A Smith",
+            "firstName": "Jane",
+            "lastName": "Smith",
+            "middleName": "A"
+          },
+          "spouse": {
+            "id": "spouse-0",
+            "name": "John B Smith",
+            "firstName": "John",
+            "lastName": "Smith",
+            "middleName": "B"
+          }
+        },
+        "fields": {
+          "taxpayerTin": "123-45-6789",
+          "spouseTin": "987-65-4321",
+          "currentAddress": {
+            "line1": "100 Main St",
+            "locality": "Springfield",
+            "region": "IL",
+            "postalCode": "62704",
+            "country": "US"
+          },
+          "transcriptType": "return_transcript",
+          "taxFormNumber": "1040",
+          "period1": "2024-12-31",
+          "attestationAck": true
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
     }
-  ]
+  ],
+  "filledBy": "taxpayer"
 } as const;
 
 const __c_4506_t_instructions_md: string = `---

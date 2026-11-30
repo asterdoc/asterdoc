@@ -10,6 +10,8 @@
 
 import { describe, expect, it } from 'vitest'
 import { PdfExtractionError, type FormField, type PdfExtractionEntry } from '@asterdoc/core'
+import { parseBindings } from '@asterdoc/render/pdf'
+import type { Bindings } from '@asterdoc/types'
 import * as essentials from '../src/index.js'
 import { w9 } from '../src/tax/w-9.js'
 import { f1099NEC } from '../src/tax/1099-nec.js'
@@ -19,7 +21,7 @@ type Loaded = Awaited<ReturnType<EssentialsForm['load']>>
 type Spec = {
   fields?: Record<string, FormField>
   parties?: Record<string, { partyType?: string; max?: number }>
-  layers?: Record<string, { mimeType?: string; bindings?: Record<string, string> }>
+  layers?: Record<string, { mimeType?: string; bindings?: Bindings }>
 }
 
 const address = {
@@ -105,7 +107,7 @@ interface Plan {
   joined: Set<string>
 }
 
-function plan(spec: Spec, bindings: Record<string, string>): Plan {
+function plan(spec: Spec, bindings: Bindings): Plan {
   const fields: Record<string, unknown> = {}
   const parties: Record<string, unknown> = {}
   const exact = new Map<string, unknown>()
@@ -113,7 +115,8 @@ function plan(spec: Spec, bindings: Record<string, string>): Plan {
   const splitParts = new Map<string, number>()
   let seed = 0
 
-  const bound = Object.values(bindings).join(',')
+  const parsed = parseBindings(bindings)
+  const bound = parsed.flatMap(({ parts }) => parts.map(({ path }) => path))
   for (const [role, definition] of Object.entries(spec.parties ?? {})) {
     const asOrganization = bound.includes(`parties.${role}.legalName`)
     parties[role] =
@@ -124,10 +127,10 @@ function plan(spec: Spec, bindings: Record<string, string>): Plan {
         : party(definition.partyType, `${role}-0`, asOrganization)
   }
 
-  for (const binding of Object.values(bindings)) {
-    const qualifier = binding.includes(',') ? undefined : binding.split(':')[1]
+  for (const { parts, template } of parsed) {
+    if (template) continue
+    const { path, qualifier } = parts[0]!
     if (qualifier && /^\d+$/.test(qualifier)) {
-      const path = binding.split(':')[0]!
       splitParts.set(path, Math.max(splitParts.get(path) ?? 0, Number(qualifier)))
     }
   }
@@ -152,16 +155,12 @@ function plan(spec: Spec, bindings: Record<string, string>): Plan {
     return value
   }
 
-  for (const binding of Object.values(bindings)) {
-    if (binding.includes(',')) {
-      for (const path of binding.split(',').map((part) => part.trim())) {
-        valueAt(path)
-        joined.add(path)
-      }
-      continue
+  for (const { parts, template } of parsed) {
+    for (const { path } of parts) {
+      const value = valueAt(path)
+      if (template) joined.add(path)
+      else exact.set(path, value)
     }
-    const path = binding.split(':')[0]!
-    exact.set(path, valueAt(path))
   }
 
   for (const path of exact.keys()) joined.delete(path)

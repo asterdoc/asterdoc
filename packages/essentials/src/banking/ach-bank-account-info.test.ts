@@ -8,22 +8,23 @@ const happyPathInputs = {
   "parties": {
     "requestor": {
       "id": "requestor-0",
-      "name": "Test Party",
-      "entityType": "llc"
+      "name": "Example Payer LLC",
+      "entityType": "llc",
+      "legalName": "Example Payer LLC"
     },
     "accountHolder": {
       "id": "accountHolder-0",
-      "name": "Test Party",
-      "legalName": "Test Party"
+      "name": "Example Vendor LLC",
+      "legalName": "Example Vendor LLC"
     }
   },
   "fields": {
     "actionType": "new",
     "accountHolderType": "organization",
     "orgEntityType": "sole_prop",
-    "bankName": "x",
+    "bankName": "Example Bank",
     "routingNumber": "011000015",
-    "accountNumber": "xxxx",
+    "accountNumber": "000123456789",
     "accountType": "checking"
   }
 } as const;
@@ -33,7 +34,7 @@ describe("ach-bank-account-info", () => {
     expect((await achBankAccountInfo.load()).isValid()).toBe(true);
   });
 
-  it("accepts the bundled passing vector (synth.required.orgentitytype.present-accountholdertype-organization)", async () => {
+  it("accepts the bundled passing vector (llm.scenario.complete-unscoped-example)", async () => {
     const result = (await achBankAccountInfo.load()).safeFill(happyPathInputs as any);
     expect(result.success).toBe(true);
   });
@@ -41,7 +42,7 @@ describe("ach-bank-account-info", () => {
   it("passes its own test cases", async () => {
     const report = (await achBankAccountInfo.load()).runTests();
     expect(report.results.filter((r) => !r.passed).map((r) => r.name)).toEqual([]);
-    expect(report.results).toHaveLength(3);
+    expect(report.results).toHaveLength(6);
   });
 
   it("renders the markdown layer on the bound resolver", async () => {

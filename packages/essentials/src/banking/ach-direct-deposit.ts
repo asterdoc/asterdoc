@@ -1,14 +1,14 @@
-// Generated from Asterdoc's forms library (Fab release 6f90bd72-bd4d-47f7-8408-58b73dacc605). Do not edit by hand.
+// Generated from Asterdoc's forms library (Fab release b2ef24ac-f613-4e72-83f3-cd9baf6d08da). Do not edit by hand.
 // Regenerate with: pnpm essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";
 
 const schema = {
-  "$schema": "https://schema.asterdoc.com/2026-11-10.json",
+  "$schema": "https://schema.asterdoc.com/2026-11-26.json",
   "kind": "form",
   "name": "ach-direct-deposit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "ACH Direct Deposit Authorization",
   "description": "Authorization by which an employee authorizes their employer (directly or through a payroll service provider) to deposit net pay—in whole or split across up to four deposit accounts—via ACH credit entries to the named depository institution(s). Governed by NACHA Operating Rules and (for non-exempt employee protections) FLSA and state wage law.",
   "code": "ACH-DD-AUTH",
@@ -29,7 +29,8 @@ const schema = {
       "label": "Employer (Company)",
       "description": "The employer (or its payroll service provider) that will initiate ACH credit entries depositing net pay into the employee's account(s). The employer is identified for traceability; the form does not require the employer's signature.",
       "min": 1,
-      "max": 1
+      "max": 1,
+      "filledBy": "employer"
     },
     "employee": {
       "partyType": "person",
@@ -50,21 +51,24 @@ const schema = {
       "label": "Employer address",
       "description": "Mailing address of the employer (or payroll-provider's location handling this employee's pay). Used for correspondence and record-keeping.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "employer"
     },
     "employerPhone": {
       "type": "phone",
       "label": "Employer phone",
       "description": "Phone number for the employer's payroll contact.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "employer"
     },
     "employerEmail": {
       "type": "email",
       "label": "Employer / payroll contact email",
       "description": "Email address for the employer's payroll contact, used for confirmations and follow-up.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "employer"
     },
     "employerPayrollProvider": {
       "type": "text",
@@ -72,7 +76,8 @@ const schema = {
       "description": "Name of the third-party payroll service handling ACH origination for the employer, if any. Helps the employee verify the actual originator that will appear on bank statements.",
       "maxLength": 70,
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "employer"
     },
     "employeeId": {
       "type": "text",
@@ -801,8 +806,130 @@ const schema = {
           "account4RoutingNumberChecksum"
         ]
       }
+    },
+    {
+      "name": "Account holder can complete their part without counterparty data",
+      "context": {
+        "as": [
+          "employee"
+        ]
+      },
+      "input": {
+        "parties": {
+          "employee": {
+            "id": "employee-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "employeeAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "actionType": "new",
+          "account1BankName": "Example Bank",
+          "account1RoutingNumber": "011000015",
+          "account1AccountNumber": "000123456789",
+          "account1AccountType": "checking",
+          "account1AllotmentType": "net_remainder"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder can complete their part with counterparty data given",
+      "context": {
+        "as": [
+          "employee"
+        ],
+        "given": [
+          "employer"
+        ]
+      },
+      "input": {
+        "parties": {
+          "employer": {
+            "id": "employer-0",
+            "name": "Example Employer LLC",
+            "legalName": "Example Employer LLC"
+          },
+          "employee": {
+            "id": "employee-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "employeeAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "actionType": "new",
+          "account1BankName": "Example Bank",
+          "account1RoutingNumber": "011000015",
+          "account1AccountNumber": "000123456789",
+          "account1AccountType": "checking",
+          "account1AllotmentType": "net_remainder",
+          "employerEmail": "payroll@example.com"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder cannot supply an unscoped counterparty contact field",
+      "context": {
+        "as": [
+          "employee"
+        ]
+      },
+      "input": {
+        "parties": {
+          "employee": {
+            "id": "employee-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "employeeAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "actionType": "new",
+          "account1BankName": "Example Bank",
+          "account1RoutingNumber": "011000015",
+          "account1AccountNumber": "000123456789",
+          "account1AccountType": "checking",
+          "account1AllotmentType": "net_remainder",
+          "employerEmail": "payroll@example.com"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "failures": []
+      }
     }
-  ]
+  ],
+  "filledBy": "employee"
 } as const;
 
 const __c_ach_direct_deposit_instructions_md: string = `---

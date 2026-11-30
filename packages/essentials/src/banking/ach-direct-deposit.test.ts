@@ -49,7 +49,7 @@ describe("ach-direct-deposit", () => {
   it("passes its own test cases", async () => {
     const report = (await achDirectDeposit.load()).runTests();
     expect(report.results.filter((r) => !r.passed).map((r) => r.name)).toEqual([]);
-    expect(report.results).toHaveLength(5);
+    expect(report.results).toHaveLength(8);
   });
 
   it("renders the markdown layer on the bound resolver", async () => {

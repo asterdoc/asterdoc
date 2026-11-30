@@ -1,14 +1,14 @@
-// Generated from Asterdoc's forms library (Fab release 357d8288-0799-41d2-967c-cbfe099712b5). Do not edit by hand.
+// Generated from Asterdoc's forms library (Fab release 0646c58b-e654-4910-948a-4700151dce29). Do not edit by hand.
 // Regenerate with: pnpm essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";
 
 const schema = {
-  "$schema": "https://schema.asterdoc.com/2026-11-10.json",
+  "$schema": "https://schema.asterdoc.com/2026-11-26.json",
   "kind": "form",
   "name": "ach-bank-account-info",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "ACH Bank Account Information",
   "description": "Standalone vendor / payee bank-account-information collection form for ACH credit destination setup. Captures account-holder identity (individual or organization), bank routing/account/type, and (for organizations) W-9-adjacent entity classification. Pairs with a separate authorization document (vendor agreement, W-9, MSA); the form itself is data-collection only and does not carry an authorization clause.",
   "code": "ACH-BANK-INFO",
@@ -29,7 +29,8 @@ const schema = {
       "label": "Requestor (Company)",
       "description": "The company that issued and will retain this form, typically the payer or accounts-payable counterparty collecting ACH destination details from a vendor or payee. The requestor identifies itself for traceability but does not sign the form.",
       "min": 1,
-      "max": 1
+      "max": 1,
+      "filledBy": "requestor"
     },
     "accountHolder": {
       "partyType": "any",
@@ -72,7 +73,8 @@ const schema = {
       "description": "Optional trade or doing-business-as name used by the requestor if different from its legal name. Provided so the account holder can recognize the requesting entity.",
       "maxLength": 80,
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "requestor"
     },
     "requestorContactName": {
       "type": "text",
@@ -80,14 +82,16 @@ const schema = {
       "description": "Name of the accounts-payable representative at the requestor for follow-up questions about this submission. Optional but recommended for back-and-forth on data validation.",
       "maxLength": 50,
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "requestor"
     },
     "requestorContactEmail": {
       "type": "email",
       "label": "Requestor A/P contact email",
       "description": "Email address of the requestor's A/P contact for questions about this submission.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "requestor"
     },
     "requestorVendorNumber": {
       "type": "text",
@@ -95,7 +99,11 @@ const schema = {
       "description": "Internal vendor or payee identifier assigned by the requestor's A/P system; helps the requestor route the submission to the right vendor record.",
       "maxLength": 15,
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": [
+        "requestor",
+        "accountHolder"
+      ]
     },
     "accountHolderType": {
       "type": "enum",
@@ -508,8 +516,8 @@ const schema = {
           "requestor": {
             "id": "requestor-0",
             "name": "Example Payer LLC",
-            "legalName": "Example Payer LLC",
-            "entityType": "llc"
+            "entityType": "llc",
+            "legalName": "Example Payer LLC"
           },
           "accountHolder": {
             "id": "accountHolder-0",
@@ -560,8 +568,110 @@ const schema = {
           "priorRoutingNumberChecksum"
         ]
       }
+    },
+    {
+      "name": "Account holder can complete their part without counterparty data",
+      "context": {
+        "as": [
+          "accountHolder"
+        ]
+      },
+      "input": {
+        "parties": {
+          "accountHolder": {
+            "id": "accountHolder-0",
+            "name": "Example Vendor LLC",
+            "legalName": "Example Vendor LLC"
+          }
+        },
+        "fields": {
+          "actionType": "new",
+          "accountHolderType": "organization",
+          "orgEntityType": "sole_prop",
+          "bankName": "Example Bank",
+          "routingNumber": "011000015",
+          "accountNumber": "000123456789",
+          "accountType": "checking"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder can complete their part with counterparty data given",
+      "context": {
+        "as": [
+          "accountHolder"
+        ],
+        "given": [
+          "requestor"
+        ]
+      },
+      "input": {
+        "parties": {
+          "requestor": {
+            "id": "requestor-0",
+            "name": "Example Payer LLC",
+            "entityType": "llc",
+            "legalName": "Example Payer LLC"
+          },
+          "accountHolder": {
+            "id": "accountHolder-0",
+            "name": "Example Vendor LLC",
+            "legalName": "Example Vendor LLC"
+          }
+        },
+        "fields": {
+          "actionType": "new",
+          "accountHolderType": "organization",
+          "orgEntityType": "sole_prop",
+          "bankName": "Example Bank",
+          "routingNumber": "011000015",
+          "accountNumber": "000123456789",
+          "accountType": "checking",
+          "requestorContactName": "Accounts Payable"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder cannot supply an unscoped counterparty contact field",
+      "context": {
+        "as": [
+          "accountHolder"
+        ]
+      },
+      "input": {
+        "parties": {
+          "accountHolder": {
+            "id": "accountHolder-0",
+            "name": "Example Vendor LLC",
+            "legalName": "Example Vendor LLC"
+          }
+        },
+        "fields": {
+          "actionType": "new",
+          "accountHolderType": "organization",
+          "orgEntityType": "sole_prop",
+          "bankName": "Example Bank",
+          "routingNumber": "011000015",
+          "accountNumber": "000123456789",
+          "accountType": "checking",
+          "requestorContactName": "Accounts Payable"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "failures": []
+      }
     }
-  ]
+  ],
+  "filledBy": "accountHolder"
 } as const;
 
 const __c_ach_bank_account_info_instructions_md: string = `---

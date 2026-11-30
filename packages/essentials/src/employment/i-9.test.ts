@@ -62,7 +62,7 @@ describe("i-9", () => {
   it("passes its own test cases", async () => {
     const report = (await i9.load()).runTests();
     expect(report.results.filter((r) => !r.passed).map((r) => r.name)).toEqual([]);
-    expect(report.results).toHaveLength(1);
+    expect(report.results).toHaveLength(9);
   });
 
   it("renders the markdown layer on the bound resolver", async () => {

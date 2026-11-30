@@ -685,6 +685,9 @@ importers:
         specifier: workspace:^
         version: link:../types
     devDependencies:
+      '@asterdoc/render':
+        specifier: workspace:*
+        version: link:../render
       '@asterdoc/sdk':
         specifier: workspace:*
         version: link:../sdk

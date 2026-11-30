@@ -1,14 +1,14 @@
-// Generated from Asterdoc's forms library (Fab release 1da377cf-c0e5-4dd6-89d9-4347b9a1380a). Do not edit by hand.
+// Generated from Asterdoc's forms library (Fab release a97f3afb-b9aa-48fd-9261-8920d30dabb6). Do not edit by hand.
 // Regenerate with: pnpm essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";
 
 const schema = {
-  "$schema": "https://schema.asterdoc.com/2026-11-10.json",
+  "$schema": "https://schema.asterdoc.com/2026-11-26.json",
   "kind": "form",
   "name": "ach-credit-authorization",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "ACH Credit Authorization",
   "description": "Authorization by which a payee (consumer or organization) authorizes a named originator to initiate ACH credit entries to a deposit account at a named financial institution. Supports one-time and recurring credits, fixed or variable amounts, and optional B2B remittance / addenda fields. Used for vendor / accounts-payable, refunds, dividends, insurance claim payouts, government benefits, and royalty disbursements; governed by NACHA Operating Rules.",
   "code": "ACH-CREDIT-AUTH",
@@ -29,7 +29,8 @@ const schema = {
       "label": "Originator (Company / Agency)",
       "description": "The company or government agency that will initiate ACH credit entries into the payee's account (vendors paying invoices, agencies disbursing benefits, insurers paying claims, etc.). The originator is identified for traceability but does not sign the authorization.",
       "min": 1,
-      "max": 1
+      "max": 1,
+      "filledBy": "originator"
     },
     "payee": {
       "partyType": "any",
@@ -50,21 +51,24 @@ const schema = {
       "label": "Originator address",
       "description": "Principal business address of the originator. Used so the payee can identify the entity initiating credits and route correspondence (revocation notices, disputes).",
       "required": true,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "originatorPhone": {
       "type": "phone",
       "label": "Originator phone",
       "description": "Phone number for the originator's A/P or treasury contact regarding this authorization.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "originatorEmail": {
       "type": "email",
       "label": "Originator email",
       "description": "Email address for the originator's A/P or treasury contact regarding this authorization.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "payeeType": {
       "type": "enum",
@@ -732,8 +736,152 @@ const schema = {
           "payeeRoutingNumberChecksum"
         ]
       }
+    },
+    {
+      "name": "Account holder can complete their part without counterparty data",
+      "context": {
+        "as": [
+          "payee"
+        ]
+      },
+      "input": {
+        "parties": {
+          "payee": {
+            "id": "payee-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "payeeType": "individual",
+          "payeeAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "payeeBankName": "Example Bank",
+          "accountType": "checking",
+          "payeeRoutingNumber": "011000015",
+          "payeeAccountNumber": "000123456789",
+          "paymentMode": "one_time",
+          "amount": {
+            "amount": 250,
+            "currency": "USD"
+          },
+          "paymentDate": "2026-12-01"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder can complete their part with counterparty data given",
+      "context": {
+        "as": [
+          "payee"
+        ],
+        "given": [
+          "originator"
+        ]
+      },
+      "input": {
+        "parties": {
+          "originator": {
+            "id": "originator-0",
+            "name": "Example Payer LLC",
+            "legalName": "Example Payer LLC"
+          },
+          "payee": {
+            "id": "payee-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "originatorAddress": {
+            "line1": "1 Example Way",
+            "locality": "New York",
+            "region": "NY",
+            "postalCode": "10001",
+            "country": "US"
+          },
+          "payeeType": "individual",
+          "payeeAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "payeeBankName": "Example Bank",
+          "accountType": "checking",
+          "payeeRoutingNumber": "011000015",
+          "payeeAccountNumber": "000123456789",
+          "paymentMode": "one_time",
+          "amount": {
+            "amount": 250,
+            "currency": "USD"
+          },
+          "paymentDate": "2026-12-01",
+          "originatorEmail": "billing@example.com"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder cannot supply an unscoped counterparty contact field",
+      "context": {
+        "as": [
+          "payee"
+        ]
+      },
+      "input": {
+        "parties": {
+          "payee": {
+            "id": "payee-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "payeeType": "individual",
+          "payeeAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "payeeBankName": "Example Bank",
+          "accountType": "checking",
+          "payeeRoutingNumber": "011000015",
+          "payeeAccountNumber": "000123456789",
+          "paymentMode": "one_time",
+          "amount": {
+            "amount": 250,
+            "currency": "USD"
+          },
+          "paymentDate": "2026-12-01",
+          "originatorEmail": "billing@example.com"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "failures": []
+      }
     }
-  ]
+  ],
+  "filledBy": "payee"
 } as const;
 
 const __c_ach_credit_authorization_instructions_md: string = `---

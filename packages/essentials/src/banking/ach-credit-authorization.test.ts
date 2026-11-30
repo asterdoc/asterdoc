@@ -8,61 +8,42 @@ const happyPathInputs = {
   "parties": {
     "originator": {
       "id": "originator-0",
-      "name": "Test Party",
-      "entityType": "llc"
+      "name": "Example Payer LLC",
+      "legalName": "Example Payer LLC"
     },
     "payee": {
       "id": "payee-0",
-      "name": "Test Party",
-      "legalName": "Test Party"
+      "name": "Jane Doe",
+      "firstName": "Jane",
+      "lastName": "Doe"
     }
   },
   "fields": {
     "originatorAddress": {
-      "line1": "100 Test St",
-      "locality": "TestCity",
-      "region": "TS",
-      "postalCode": "00000",
+      "line1": "1 Example Way",
+      "locality": "New York",
+      "region": "NY",
+      "postalCode": "10001",
       "country": "US"
     },
-    "payeeType": "organization",
+    "payeeType": "individual",
     "payeeAddress": {
-      "line1": "100 Test St",
-      "locality": "TestCity",
-      "region": "TS",
-      "postalCode": "00000",
+      "line1": "5 Main St",
+      "locality": "Boston",
+      "region": "MA",
+      "postalCode": "02101",
       "country": "US"
     },
-    "payeePhone": {
-      "number": "+15555550100"
-    },
-    "payeeEmail": "test@example.com",
-    "payeeBankName": "x",
+    "payeeBankName": "Example Bank",
     "accountType": "checking",
     "payeeRoutingNumber": "011000015",
-    "payeeAccountNumber": "xxxx",
+    "payeeAccountNumber": "000123456789",
     "paymentMode": "one_time",
     "amount": {
-      "amount": 0.01,
+      "amount": 250,
       "currency": "USD"
     },
-    "paymentDate": "2024-01-01",
-    "amountMode": "fixed",
-    "frequency": "weekly",
-    "startDate": "2024-01-01",
-    "amountSource": "x",
-    "dayOfMonth": 1,
-    "semiMonthlyDay1": 1,
-    "semiMonthlyDay2": 1,
-    "dayOfWeek": "monday",
-    "quarterMonth": "first",
-    "quarterDay": 1,
-    "annualMonth": "january",
-    "annualDay": 1,
-    "frequencyOther": "x",
-    "endCondition": "until_cancelled",
-    "endDate": "2024-01-01",
-    "creditCount": 1
+    "paymentDate": "2026-12-01"
   }
 } as const;
 
@@ -71,7 +52,7 @@ describe("ach-credit-authorization", () => {
     expect((await achCreditAuthorization.load()).isValid()).toBe(true);
   });
 
-  it("accepts the bundled passing vector (synth.required.payeephone.present-payeetype-organization)", async () => {
+  it("accepts the bundled passing vector (llm.scenario.complete-unscoped-example)", async () => {
     const result = (await achCreditAuthorization.load()).safeFill(happyPathInputs as any);
     expect(result.success).toBe(true);
   });
@@ -79,7 +60,7 @@ describe("ach-credit-authorization", () => {
   it("passes its own test cases", async () => {
     const report = (await achCreditAuthorization.load()).runTests();
     expect(report.results.filter((r) => !r.passed).map((r) => r.name)).toEqual([]);
-    expect(report.results).toHaveLength(2);
+    expect(report.results).toHaveLength(5);
   });
 
   it("renders the markdown layer on the bound resolver", async () => {

@@ -1,14 +1,14 @@
-// Generated from Asterdoc's forms library (Fab release ad959d26-5859-4ab8-9d91-8a82c7dde79b). Do not edit by hand.
+// Generated from Asterdoc's forms library (Fab release 7fc73740-34bf-40d1-80ae-479754bd4a60). Do not edit by hand.
 // Regenerate with: pnpm essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";
 
 const schema = {
-  "$schema": "https://schema.asterdoc.com/2026-11-10.json",
+  "$schema": "https://schema.asterdoc.com/2026-11-26.json",
   "kind": "form",
   "name": "ach-change-form",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "ACH Change Form",
   "description": "Standalone form by which an account holder requests a change to an existing ACH arrangement (direct deposit, ACH credit, or ACH debit) already authorized with an originator. Captures change type, identification of the existing arrangement, new account or amount/frequency information, and an effective date. Governed by NACHA Operating Rules and the legal framework of the underlying authorization.",
   "code": "ACH-CHANGE",
@@ -29,7 +29,8 @@ const schema = {
       "label": "Originator (Company)",
       "description": "The company that holds the existing ACH arrangement on file with the account holder (employer for direct deposit, biller for ACH debit, payer for ACH credit). Receives the change request and updates its internal ACH instructions accordingly; does not sign this form.",
       "min": 1,
-      "max": 1
+      "max": 1,
+      "filledBy": "originator"
     },
     "accountHolder": {
       "partyType": "any",
@@ -50,21 +51,24 @@ const schema = {
       "label": "Originator address (for change-notice correspondence)",
       "description": "Mailing address of the originator. Used by the account holder to mail the completed change form when an electronic submission channel isn't available.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "originatorPhone": {
       "type": "phone",
       "label": "Originator phone",
       "description": "Telephone number for the originator's ACH or payroll/A-P contact who handles change requests.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "originatorEmail": {
       "type": "email",
       "label": "Originator email",
       "description": "Email address for the originator's ACH or payroll/A-P contact who handles change requests.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "accountHolderType": {
       "type": "enum",
@@ -425,8 +429,8 @@ const schema = {
           "originator": {
             "id": "originator-0",
             "name": "Example Lender LLC",
-            "legalName": "Example Lender LLC",
-            "entityType": "llc"
+            "entityType": "llc",
+            "legalName": "Example Lender LLC"
           },
           "accountHolder": {
             "id": "accountHolder-0",
@@ -477,8 +481,155 @@ const schema = {
           "newRoutingNumberChecksum"
         ]
       }
+    },
+    {
+      "name": "Account holder can complete their part without counterparty data",
+      "context": {
+        "as": [
+          "accountHolder"
+        ]
+      },
+      "input": {
+        "parties": {
+          "accountHolder": {
+            "id": "accountHolder-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "accountHolderType": "individual",
+          "accountHolderAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "oldAccountLast4": "1111",
+          "changeType": "update_account_info",
+          "newBankName": "Example Bank",
+          "newRoutingNumber": "011000015",
+          "newAccountNumber": "000123456789",
+          "newAccountType": "checking",
+          "effectiveDate": "2026-12-01"
+        },
+        "annexes": {
+          "voidedCheck": {
+            "name": "voided-check.pdf",
+            "mimeType": "application/pdf"
+          }
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder can complete their part with counterparty data given",
+      "context": {
+        "as": [
+          "accountHolder"
+        ],
+        "given": [
+          "originator"
+        ]
+      },
+      "input": {
+        "parties": {
+          "originator": {
+            "id": "originator-0",
+            "name": "Example Lender LLC",
+            "entityType": "llc",
+            "legalName": "Example Lender LLC"
+          },
+          "accountHolder": {
+            "id": "accountHolder-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "accountHolderType": "individual",
+          "accountHolderAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "oldAccountLast4": "1111",
+          "changeType": "update_account_info",
+          "newBankName": "Example Bank",
+          "newRoutingNumber": "011000015",
+          "newAccountNumber": "000123456789",
+          "newAccountType": "checking",
+          "effectiveDate": "2026-12-01",
+          "originatorEmail": "billing@example.com"
+        },
+        "annexes": {
+          "voidedCheck": {
+            "name": "voided-check.pdf",
+            "mimeType": "application/pdf"
+          }
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder cannot supply an unscoped counterparty contact field",
+      "context": {
+        "as": [
+          "accountHolder"
+        ]
+      },
+      "input": {
+        "parties": {
+          "accountHolder": {
+            "id": "accountHolder-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "accountHolderType": "individual",
+          "accountHolderAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "oldAccountLast4": "1111",
+          "changeType": "update_account_info",
+          "newBankName": "Example Bank",
+          "newRoutingNumber": "011000015",
+          "newAccountNumber": "000123456789",
+          "newAccountType": "checking",
+          "effectiveDate": "2026-12-01",
+          "originatorEmail": "billing@example.com"
+        },
+        "annexes": {
+          "voidedCheck": {
+            "name": "voided-check.pdf",
+            "mimeType": "application/pdf"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "failures": []
+      }
     }
-  ]
+  ],
+  "filledBy": "accountHolder"
 } as const;
 
 const __c_ach_change_form_instructions_md: string = `---

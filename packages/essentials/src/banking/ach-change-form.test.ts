@@ -8,41 +8,39 @@ const happyPathInputs = {
   "parties": {
     "originator": {
       "id": "originator-0",
-      "name": "Test Party",
-      "entityType": "llc"
+      "name": "Example Lender LLC",
+      "entityType": "llc",
+      "legalName": "Example Lender LLC"
     },
     "accountHolder": {
       "id": "accountHolder-0",
-      "name": "Test Party",
-      "legalName": "Test Party"
+      "name": "Jane Doe",
+      "firstName": "Jane",
+      "lastName": "Doe"
     }
   },
   "fields": {
-    "accountHolderType": "organization",
+    "accountHolderType": "individual",
     "accountHolderAddress": {
-      "line1": "100 Test St",
-      "locality": "TestCity",
-      "region": "TS",
-      "postalCode": "00000",
+      "line1": "5 Main St",
+      "locality": "Boston",
+      "region": "MA",
+      "postalCode": "02101",
       "country": "US"
     },
-    "accountHolderPhone": {
-      "number": "+15555550100"
-    },
-    "accountHolderEmail": "test@example.com",
     "oldAccountLast4": "1111",
     "changeType": "update_account_info",
-    "changeOtherDescription": "x",
-    "newBankName": "x",
+    "newBankName": "Example Bank",
     "newRoutingNumber": "011000015",
-    "newAccountNumber": "xxxx",
+    "newAccountNumber": "000123456789",
     "newAccountType": "checking",
-    "newAmount": {
-      "amount": 0.01,
-      "currency": "USD"
-    },
-    "newFrequency": "weekly",
-    "effectiveDate": "2024-01-01"
+    "effectiveDate": "2026-12-01"
+  },
+  "annexes": {
+    "voidedCheck": {
+      "name": "voided-check.pdf",
+      "mimeType": "application/pdf"
+    }
   }
 } as const;
 
@@ -51,7 +49,7 @@ describe("ach-change-form", () => {
     expect((await achChangeForm.load()).isValid()).toBe(true);
   });
 
-  it("accepts the bundled passing vector (synth.required.accountholderphone.present-accountholdertype-organization)", async () => {
+  it("accepts the bundled passing vector (llm.scenario.complete-unscoped-example)", async () => {
     const result = (await achChangeForm.load()).safeFill(happyPathInputs as any);
     expect(result.success).toBe(true);
   });
@@ -59,7 +57,7 @@ describe("ach-change-form", () => {
   it("passes its own test cases", async () => {
     const report = (await achChangeForm.load()).runTests();
     expect(report.results.filter((r) => !r.passed).map((r) => r.name)).toEqual([]);
-    expect(report.results).toHaveLength(2);
+    expect(report.results).toHaveLength(5);
   });
 
   it("renders the markdown layer on the bound resolver", async () => {

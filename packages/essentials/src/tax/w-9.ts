@@ -1,14 +1,14 @@
-// Generated from Asterdoc's forms library (Fab release 4415957b-4921-4645-b0f2-79c484d41fbf). Do not edit by hand.
+// Generated from Asterdoc's forms library (Fab release a802a5c0-4c9e-4e17-8df1-7f028643de2c). Do not edit by hand.
 // Regenerate with: pnpm essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";
 
 const schema = {
-  "$schema": "https://schema.asterdoc.com/2026-11-10.json",
+  "$schema": "https://schema.asterdoc.com/2026-11-26.json",
   "kind": "form",
   "name": "w-9",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Request for Taxpayer Identification Number and Certification",
   "description": "A U.S. person gives this form to a requester to certify their legal name, federal tax classification, and Taxpayer Identification Number (SSN or EIN). The completed form is retained by the requester for information-return reporting and is not sent to the IRS.",
   "code": "W-9",
@@ -368,8 +368,12 @@ const schema = {
         "topmostSubform[0].Page1[0].f1_05[0]": "exemptPayeeCode",
         "topmostSubform[0].Page1[0].f1_06[0]": "fatcaExemptionCode",
         "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_07[0]": "mailingAddress.line1",
-        "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_08[0]": "mailingAddress.locality,mailingAddress.region,mailingAddress.postalCode",
-        "topmostSubform[0].Page1[0].f1_09[0]": "requesterName,requesterAddress.line1,requesterAddress.locality,requesterAddress.region,requesterAddress.postalCode",
+        "topmostSubform[0].Page1[0].Address_ReadOrder[0].f1_08[0]": {
+          "template": "{{fields.mailingAddress.locality}}{{#if isNotEmpty(fields.mailingAddress.region)}}{{#if isNotEmpty(fields.mailingAddress.locality)}}, {{/if}}{{fields.mailingAddress.region}}{{/if}}{{#if isNotEmpty(fields.mailingAddress.postalCode)}}{{#if isNotEmpty(fields.mailingAddress.locality) or isNotEmpty(fields.mailingAddress.region)}}, {{/if}}{{fields.mailingAddress.postalCode}}{{/if}}"
+        },
+        "topmostSubform[0].Page1[0].f1_09[0]": {
+          "template": "{{fields.requesterName}}{{#if isNotEmpty(fields.requesterAddress.line1)}}{{#if isNotEmpty(fields.requesterName)}}, {{/if}}{{fields.requesterAddress.line1}}{{/if}}{{#if isNotEmpty(fields.requesterAddress.locality)}}{{#if isNotEmpty(fields.requesterName) or isNotEmpty(fields.requesterAddress.line1)}}, {{/if}}{{fields.requesterAddress.locality}}{{/if}}{{#if isNotEmpty(fields.requesterAddress.region)}}{{#if isNotEmpty(fields.requesterName) or isNotEmpty(fields.requesterAddress.line1) or isNotEmpty(fields.requesterAddress.locality)}}, {{/if}}{{fields.requesterAddress.region}}{{/if}}{{#if isNotEmpty(fields.requesterAddress.postalCode)}}{{#if isNotEmpty(fields.requesterName) or isNotEmpty(fields.requesterAddress.line1) or isNotEmpty(fields.requesterAddress.locality) or isNotEmpty(fields.requesterAddress.region)}}, {{/if}}{{fields.requesterAddress.postalCode}}{{/if}}"
+        },
         "topmostSubform[0].Page1[0].f1_10[0]": "accountNumbers",
         "topmostSubform[0].Page1[0].f1_11[0]": "ssn:1",
         "topmostSubform[0].Page1[0].f1_12[0]": "ssn:2",
@@ -469,8 +473,45 @@ const schema = {
           "nonEntityNeedsOneTin"
         ]
       }
+    },
+    {
+      "name": "Taxpayer can certify a TIN and include optional requester and account references",
+      "context": {
+        "as": [
+          "taxpayer"
+        ]
+      },
+      "input": {
+        "parties": {
+          "taxpayer": {
+            "id": "taxpayer-0",
+            "name": "Jane Q. Public",
+            "firstName": "Jane",
+            "lastName": "Public",
+            "middleName": "Q."
+          }
+        },
+        "fields": {
+          "taxClassification": "individual_or_sole_proprietor",
+          "ssn": "123-45-6789",
+          "mailingAddress": {
+            "line1": "1 Main St",
+            "locality": "Springfield",
+            "region": "IL",
+            "postalCode": "62704",
+            "country": "US"
+          },
+          "requesterName": "Example Requester LLC",
+          "accountNumbers": "EXAMPLE-42"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
     }
-  ]
+  ],
+  "filledBy": "taxpayer"
 } as const;
 
 const __c_w_9_instructions_md: string = `---

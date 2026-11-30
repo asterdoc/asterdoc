@@ -1,14 +1,14 @@
-// Generated from Asterdoc's forms library (Fab release 5eab65ae-1f75-44b8-947f-43098d8b083e). Do not edit by hand.
+// Generated from Asterdoc's forms library (Fab release 61b9c072-9366-4c18-8f02-233fb001488e). Do not edit by hand.
 // Regenerate with: pnpm essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";
 
 const schema = {
-  "$schema": "https://schema.asterdoc.com/2026-11-10.json",
+  "$schema": "https://schema.asterdoc.com/2026-11-26.json",
   "kind": "form",
   "name": "ach-debit-authorization",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "ACH Debit Authorization",
   "description": "Authorization by which a payer (consumer or business) authorizes a named originator to initiate ACH debit entries against a deposit account at a named financial institution. Supports one-time and recurring debits, fixed or variable amounts, and is governed by NACHA Operating Rules and (for consumers) Regulation E.",
   "code": "ACH-DEBIT-AUTH",
@@ -29,7 +29,8 @@ const schema = {
       "label": "Originator (Company)",
       "description": "The company that will initiate ACH debit entries against the payer's account (utility, lender, subscription biller, insurer, etc.). The originator is identified for traceability but does not sign the authorization.",
       "min": 1,
-      "max": 1
+      "max": 1,
+      "filledBy": "originator"
     },
     "payer": {
       "partyType": "any",
@@ -50,21 +51,24 @@ const schema = {
       "label": "Originator address (for revocation notices)",
       "description": "Principal business address of the originator. Used so the payer knows where to mail a revocation notice if they wish to cancel the authorization.",
       "required": true,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "originatorPhone": {
       "type": "phone",
       "label": "Originator phone",
       "description": "Phone number for the originator's billing or A/R contact regarding this authorization.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "originatorEmail": {
       "type": "email",
       "label": "Originator email",
       "description": "Email address for the originator's billing or A/R contact regarding this authorization.",
       "required": false,
-      "visible": true
+      "visible": true,
+      "filledBy": "originator"
     },
     "payerType": {
       "type": "enum",
@@ -723,8 +727,152 @@ const schema = {
           "payerRoutingNumberChecksum"
         ]
       }
+    },
+    {
+      "name": "Account holder can complete their part without counterparty data",
+      "context": {
+        "as": [
+          "payer"
+        ]
+      },
+      "input": {
+        "parties": {
+          "payer": {
+            "id": "payer-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "payerType": "individual",
+          "payerAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "payerBankName": "Example Bank",
+          "accountType": "checking",
+          "payerRoutingNumber": "011000015",
+          "payerAccountNumber": "000123456789",
+          "paymentMode": "one_time",
+          "amount": {
+            "amount": 100,
+            "currency": "USD"
+          },
+          "paymentDate": "2026-12-01"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder can complete their part with counterparty data given",
+      "context": {
+        "as": [
+          "payer"
+        ],
+        "given": [
+          "originator"
+        ]
+      },
+      "input": {
+        "parties": {
+          "originator": {
+            "id": "originator-0",
+            "name": "Example Lender LLC",
+            "legalName": "Example Lender LLC"
+          },
+          "payer": {
+            "id": "payer-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "originatorAddress": {
+            "line1": "1 Example Way",
+            "locality": "New York",
+            "region": "NY",
+            "postalCode": "10001",
+            "country": "US"
+          },
+          "payerType": "individual",
+          "payerAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "payerBankName": "Example Bank",
+          "accountType": "checking",
+          "payerRoutingNumber": "011000015",
+          "payerAccountNumber": "000123456789",
+          "paymentMode": "one_time",
+          "amount": {
+            "amount": 100,
+            "currency": "USD"
+          },
+          "paymentDate": "2026-12-01",
+          "originatorEmail": "billing@example.com"
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Account holder cannot supply an unscoped counterparty contact field",
+      "context": {
+        "as": [
+          "payer"
+        ]
+      },
+      "input": {
+        "parties": {
+          "payer": {
+            "id": "payer-0",
+            "name": "Jane Doe",
+            "firstName": "Jane",
+            "lastName": "Doe"
+          }
+        },
+        "fields": {
+          "payerType": "individual",
+          "payerAddress": {
+            "line1": "5 Main St",
+            "locality": "Boston",
+            "region": "MA",
+            "postalCode": "02101",
+            "country": "US"
+          },
+          "payerBankName": "Example Bank",
+          "accountType": "checking",
+          "payerRoutingNumber": "011000015",
+          "payerAccountNumber": "000123456789",
+          "paymentMode": "one_time",
+          "amount": {
+            "amount": 100,
+            "currency": "USD"
+          },
+          "paymentDate": "2026-12-01",
+          "originatorEmail": "billing@example.com"
+        }
+      },
+      "expect": {
+        "valid": false,
+        "failures": []
+      }
     }
-  ]
+  ],
+  "filledBy": "payer"
 } as const;
 
 const __c_ach_debit_authorization_instructions_md: string = `---

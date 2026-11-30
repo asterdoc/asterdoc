@@ -1,14 +1,14 @@
-// Generated from Asterdoc's forms library (Fab release 40f5854c-76be-4fd2-b59e-3fecfaf51c3e). Do not edit by hand.
+// Generated from Asterdoc's forms library (Fab release ac506acc-82f7-4e98-8d2f-a79f38902cba). Do not edit by hand.
 // Regenerate with: pnpm essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";
 
 const schema = {
-  "$schema": "https://schema.asterdoc.com/2026-11-10.json",
+  "$schema": "https://schema.asterdoc.com/2026-11-26.json",
   "kind": "form",
   "name": "1099-nec",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Nonemployee Compensation",
   "description": "An IRS information return filed by a payer to report nonemployee compensation, excess golden parachute payments, and any federal or state tax withheld for a recipient over a calendar year. Copy A is filed with the IRS, Copy 1 with the state tax department, and Copies B and 2 are furnished to the recipient.",
   "code": "1099-NEC",
@@ -233,12 +233,18 @@ const schema = {
         "topmostSubform[0].CopyA[0].PgHeader[0].CalendarYear[0].f1_1[0]": "calendarYear",
         "topmostSubform[0].CopyA[0].c1_1[0]": "void",
         "topmostSubform[0].CopyA[0].c1_1[1]": "corrected",
-        "topmostSubform[0].CopyA[0].LeftCol[0].f1_2[0]": "parties.payer.name,payerAddress.line1,payerAddress.line2,payerAddress.locality,payerAddress.region,payerAddress.postalCode,payerPhone",
+        "topmostSubform[0].CopyA[0].LeftCol[0].f1_2[0]": {
+          "template": "{{parties.payer.name}}{{#if isNotEmpty(fields.payerAddress.line1)}}{{#if isNotEmpty(parties.payer.name)}}, {{/if}}{{fields.payerAddress.line1}}{{/if}}{{#if isNotEmpty(fields.payerAddress.line2)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1)}}, {{/if}}{{fields.payerAddress.line2}}{{/if}}{{#if isNotEmpty(fields.payerAddress.locality)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2)}}, {{/if}}{{fields.payerAddress.locality}}{{/if}}{{#if isNotEmpty(fields.payerAddress.region)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality)}}, {{/if}}{{fields.payerAddress.region}}{{/if}}{{#if isNotEmpty(fields.payerAddress.postalCode)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality) or isNotEmpty(fields.payerAddress.region)}}, {{/if}}{{fields.payerAddress.postalCode}}{{/if}}{{#if isNotEmpty(fields.payerPhone)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality) or isNotEmpty(fields.payerAddress.region) or isNotEmpty(fields.payerAddress.postalCode)}}, {{/if}}{{fields.payerPhone}}{{/if}}"
+        },
         "topmostSubform[0].CopyA[0].LeftCol[0].f1_3[0]": "payerTin",
         "topmostSubform[0].CopyA[0].LeftCol[0].f1_4[0]": "recipientTin",
         "topmostSubform[0].CopyA[0].LeftCol[0].f1_5[0]": "parties.recipient.name",
-        "topmostSubform[0].CopyA[0].LeftCol[0].f1_6[0]": "recipientAddress.line1,recipientAddress.line2",
-        "topmostSubform[0].CopyA[0].LeftCol[0].f1_7[0]": "recipientAddress.locality,recipientAddress.region,recipientAddress.postalCode",
+        "topmostSubform[0].CopyA[0].LeftCol[0].f1_6[0]": {
+          "template": "{{fields.recipientAddress.line1}}{{#if isNotEmpty(fields.recipientAddress.line2)}}{{#if isNotEmpty(fields.recipientAddress.line1)}}, {{/if}}{{fields.recipientAddress.line2}}{{/if}}"
+        },
+        "topmostSubform[0].CopyA[0].LeftCol[0].f1_7[0]": {
+          "template": "{{fields.recipientAddress.locality}}{{#if isNotEmpty(fields.recipientAddress.region)}}{{#if isNotEmpty(fields.recipientAddress.locality)}}, {{/if}}{{fields.recipientAddress.region}}{{/if}}{{#if isNotEmpty(fields.recipientAddress.postalCode)}}{{#if isNotEmpty(fields.recipientAddress.locality) or isNotEmpty(fields.recipientAddress.region)}}, {{/if}}{{fields.recipientAddress.postalCode}}{{/if}}"
+        },
         "topmostSubform[0].CopyA[0].LeftCol[0].f1_8[0]": "accountNumber",
         "topmostSubform[0].CopyA[0].LeftCol[0].c1_2[0]": "secondTinNotice",
         "topmostSubform[0].CopyA[0].RightCol[0].f1_9[0]": "nonemployeeCompensation",
@@ -269,12 +275,18 @@ const schema = {
         "topmostSubform[0].Copy1[0].PgHeader[0].CalendarYear[0].f2_1[0]": "calendarYear",
         "topmostSubform[0].Copy1[0].PgHeader[0].c2_1[0]": "void",
         "topmostSubform[0].Copy1[0].PgHeader[0].c2_1[1]": "corrected",
-        "topmostSubform[0].Copy1[0].LeftCol[0].f2_2[0]": "parties.payer.name,payerAddress.line1,payerAddress.line2,payerAddress.locality,payerAddress.region,payerAddress.postalCode,payerPhone",
+        "topmostSubform[0].Copy1[0].LeftCol[0].f2_2[0]": {
+          "template": "{{parties.payer.name}}{{#if isNotEmpty(fields.payerAddress.line1)}}{{#if isNotEmpty(parties.payer.name)}}, {{/if}}{{fields.payerAddress.line1}}{{/if}}{{#if isNotEmpty(fields.payerAddress.line2)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1)}}, {{/if}}{{fields.payerAddress.line2}}{{/if}}{{#if isNotEmpty(fields.payerAddress.locality)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2)}}, {{/if}}{{fields.payerAddress.locality}}{{/if}}{{#if isNotEmpty(fields.payerAddress.region)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality)}}, {{/if}}{{fields.payerAddress.region}}{{/if}}{{#if isNotEmpty(fields.payerAddress.postalCode)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality) or isNotEmpty(fields.payerAddress.region)}}, {{/if}}{{fields.payerAddress.postalCode}}{{/if}}{{#if isNotEmpty(fields.payerPhone)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality) or isNotEmpty(fields.payerAddress.region) or isNotEmpty(fields.payerAddress.postalCode)}}, {{/if}}{{fields.payerPhone}}{{/if}}"
+        },
         "topmostSubform[0].Copy1[0].LeftCol[0].f2_3[0]": "payerTin",
         "topmostSubform[0].Copy1[0].LeftCol[0].f2_4[0]": "recipientTin",
         "topmostSubform[0].Copy1[0].LeftCol[0].f2_5[0]": "parties.recipient.name",
-        "topmostSubform[0].Copy1[0].LeftCol[0].f2_6[0]": "recipientAddress.line1,recipientAddress.line2",
-        "topmostSubform[0].Copy1[0].LeftCol[0].f2_7[0]": "recipientAddress.locality,recipientAddress.region,recipientAddress.postalCode",
+        "topmostSubform[0].Copy1[0].LeftCol[0].f2_6[0]": {
+          "template": "{{fields.recipientAddress.line1}}{{#if isNotEmpty(fields.recipientAddress.line2)}}{{#if isNotEmpty(fields.recipientAddress.line1)}}, {{/if}}{{fields.recipientAddress.line2}}{{/if}}"
+        },
+        "topmostSubform[0].Copy1[0].LeftCol[0].f2_7[0]": {
+          "template": "{{fields.recipientAddress.locality}}{{#if isNotEmpty(fields.recipientAddress.region)}}{{#if isNotEmpty(fields.recipientAddress.locality)}}, {{/if}}{{fields.recipientAddress.region}}{{/if}}{{#if isNotEmpty(fields.recipientAddress.postalCode)}}{{#if isNotEmpty(fields.recipientAddress.locality) or isNotEmpty(fields.recipientAddress.region)}}, {{/if}}{{fields.recipientAddress.postalCode}}{{/if}}"
+        },
         "topmostSubform[0].Copy1[0].LeftCol[0].f2_8[0]": "accountNumber",
         "topmostSubform[0].Copy1[0].RightCol[0].f2_9[0]": "nonemployeeCompensation",
         "topmostSubform[0].Copy1[0].RightCol[0].c2_3[0]": "directSales5kOrMore",
@@ -303,12 +315,18 @@ const schema = {
       "bindings": {
         "topmostSubform[0].CopyB[0].PgHeader[0].CalendarYear[0].f2_1[0]": "calendarYear",
         "topmostSubform[0].CopyB[0].c2_1[0]": "corrected",
-        "topmostSubform[0].CopyB[0].LeftCol[0].f2_2[0]": "parties.payer.name,payerAddress.line1,payerAddress.line2,payerAddress.locality,payerAddress.region,payerAddress.postalCode,payerPhone",
+        "topmostSubform[0].CopyB[0].LeftCol[0].f2_2[0]": {
+          "template": "{{parties.payer.name}}{{#if isNotEmpty(fields.payerAddress.line1)}}{{#if isNotEmpty(parties.payer.name)}}, {{/if}}{{fields.payerAddress.line1}}{{/if}}{{#if isNotEmpty(fields.payerAddress.line2)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1)}}, {{/if}}{{fields.payerAddress.line2}}{{/if}}{{#if isNotEmpty(fields.payerAddress.locality)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2)}}, {{/if}}{{fields.payerAddress.locality}}{{/if}}{{#if isNotEmpty(fields.payerAddress.region)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality)}}, {{/if}}{{fields.payerAddress.region}}{{/if}}{{#if isNotEmpty(fields.payerAddress.postalCode)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality) or isNotEmpty(fields.payerAddress.region)}}, {{/if}}{{fields.payerAddress.postalCode}}{{/if}}{{#if isNotEmpty(fields.payerPhone)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality) or isNotEmpty(fields.payerAddress.region) or isNotEmpty(fields.payerAddress.postalCode)}}, {{/if}}{{fields.payerPhone}}{{/if}}"
+        },
         "topmostSubform[0].CopyB[0].LeftCol[0].f2_3[0]": "payerTin",
         "topmostSubform[0].CopyB[0].LeftCol[0].f2_4[0]": "recipientTin",
         "topmostSubform[0].CopyB[0].LeftCol[0].f2_5[0]": "parties.recipient.name",
-        "topmostSubform[0].CopyB[0].LeftCol[0].f2_6[0]": "recipientAddress.line1,recipientAddress.line2",
-        "topmostSubform[0].CopyB[0].LeftCol[0].f2_7[0]": "recipientAddress.locality,recipientAddress.region,recipientAddress.postalCode",
+        "topmostSubform[0].CopyB[0].LeftCol[0].f2_6[0]": {
+          "template": "{{fields.recipientAddress.line1}}{{#if isNotEmpty(fields.recipientAddress.line2)}}{{#if isNotEmpty(fields.recipientAddress.line1)}}, {{/if}}{{fields.recipientAddress.line2}}{{/if}}"
+        },
+        "topmostSubform[0].CopyB[0].LeftCol[0].f2_7[0]": {
+          "template": "{{fields.recipientAddress.locality}}{{#if isNotEmpty(fields.recipientAddress.region)}}{{#if isNotEmpty(fields.recipientAddress.locality)}}, {{/if}}{{fields.recipientAddress.region}}{{/if}}{{#if isNotEmpty(fields.recipientAddress.postalCode)}}{{#if isNotEmpty(fields.recipientAddress.locality) or isNotEmpty(fields.recipientAddress.region)}}, {{/if}}{{fields.recipientAddress.postalCode}}{{/if}}"
+        },
         "topmostSubform[0].CopyB[0].LeftCol[0].f2_8[0]": "accountNumber",
         "topmostSubform[0].CopyB[0].RightCol[0].f2_9[0]": "nonemployeeCompensation",
         "topmostSubform[0].CopyB[0].RightCol[0].c2_3[0]": "directSales5kOrMore",
@@ -346,12 +364,18 @@ const schema = {
         "topmostSubform[0].Copy2[0].PgHeader[0].CalendarYear[0].f2_1[0]": "calendarYear",
         "topmostSubform[0].Copy2[0].c2_1[0]": "void",
         "topmostSubform[0].Copy2[0].c2_1[1]": "corrected",
-        "topmostSubform[0].Copy2[0].LeftCol[0].f2_2[0]": "parties.payer.name,payerAddress.line1,payerAddress.line2,payerAddress.locality,payerAddress.region,payerAddress.postalCode,payerPhone",
+        "topmostSubform[0].Copy2[0].LeftCol[0].f2_2[0]": {
+          "template": "{{parties.payer.name}}{{#if isNotEmpty(fields.payerAddress.line1)}}{{#if isNotEmpty(parties.payer.name)}}, {{/if}}{{fields.payerAddress.line1}}{{/if}}{{#if isNotEmpty(fields.payerAddress.line2)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1)}}, {{/if}}{{fields.payerAddress.line2}}{{/if}}{{#if isNotEmpty(fields.payerAddress.locality)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2)}}, {{/if}}{{fields.payerAddress.locality}}{{/if}}{{#if isNotEmpty(fields.payerAddress.region)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality)}}, {{/if}}{{fields.payerAddress.region}}{{/if}}{{#if isNotEmpty(fields.payerAddress.postalCode)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality) or isNotEmpty(fields.payerAddress.region)}}, {{/if}}{{fields.payerAddress.postalCode}}{{/if}}{{#if isNotEmpty(fields.payerPhone)}}{{#if isNotEmpty(parties.payer.name) or isNotEmpty(fields.payerAddress.line1) or isNotEmpty(fields.payerAddress.line2) or isNotEmpty(fields.payerAddress.locality) or isNotEmpty(fields.payerAddress.region) or isNotEmpty(fields.payerAddress.postalCode)}}, {{/if}}{{fields.payerPhone}}{{/if}}"
+        },
         "topmostSubform[0].Copy2[0].LeftCol[0].f2_3[0]": "payerTin",
         "topmostSubform[0].Copy2[0].LeftCol[0].f2_4[0]": "recipientTin",
         "topmostSubform[0].Copy2[0].LeftCol[0].f2_5[0]": "parties.recipient.name",
-        "topmostSubform[0].Copy2[0].LeftCol[0].f2_6[0]": "recipientAddress.line1,recipientAddress.line2",
-        "topmostSubform[0].Copy2[0].LeftCol[0].f2_7[0]": "recipientAddress.locality,recipientAddress.region,recipientAddress.postalCode",
+        "topmostSubform[0].Copy2[0].LeftCol[0].f2_6[0]": {
+          "template": "{{fields.recipientAddress.line1}}{{#if isNotEmpty(fields.recipientAddress.line2)}}{{#if isNotEmpty(fields.recipientAddress.line1)}}, {{/if}}{{fields.recipientAddress.line2}}{{/if}}"
+        },
+        "topmostSubform[0].Copy2[0].LeftCol[0].f2_7[0]": {
+          "template": "{{fields.recipientAddress.locality}}{{#if isNotEmpty(fields.recipientAddress.region)}}{{#if isNotEmpty(fields.recipientAddress.locality)}}, {{/if}}{{fields.recipientAddress.region}}{{/if}}{{#if isNotEmpty(fields.recipientAddress.postalCode)}}{{#if isNotEmpty(fields.recipientAddress.locality) or isNotEmpty(fields.recipientAddress.region)}}, {{/if}}{{fields.recipientAddress.postalCode}}{{/if}}"
+        },
         "topmostSubform[0].Copy2[0].LeftCol[0].f2_8[0]": "accountNumber",
         "topmostSubform[0].Copy2[0].RightCol[0].f2_9[0]": "nonemployeeCompensation",
         "topmostSubform[0].Copy2[0].RightCol[0].c2_3[0]": "directSales5kOrMore",
@@ -420,8 +444,91 @@ const schema = {
         "valid": true,
         "failures": []
       }
+    },
+    {
+      "name": "Payer can file with the recipient identity and TIN in the payer scope",
+      "context": {
+        "as": [
+          "payer"
+        ]
+      },
+      "input": {
+        "parties": {
+          "payer": {
+            "id": "payer-0",
+            "name": "Acme Consulting LLC",
+            "legalName": "Acme Consulting LLC"
+          },
+          "recipient": {
+            "id": "recipient-0",
+            "name": "Jane R. Smith",
+            "firstName": "Jane",
+            "lastName": "Smith",
+            "middleName": "R."
+          }
+        },
+        "fields": {
+          "void": false,
+          "corrected": false,
+          "calendarYear": "2024",
+          "payerAddress": {
+            "line1": "100 Industrial Way",
+            "line2": "Suite 200",
+            "locality": "Springfield",
+            "region": "IL",
+            "postalCode": "62704",
+            "country": "US"
+          },
+          "payerPhone": {
+            "number": "+12175550142"
+          },
+          "payerTin": "12-3456789",
+          "recipientTin": "987-65-4321",
+          "recipientAddress": {
+            "line1": "42 Elm Street",
+            "locality": "Champaign",
+            "region": "IL",
+            "postalCode": "61820",
+            "country": "US"
+          },
+          "secondTinNotice": false,
+          "nonemployeeCompensation": {
+            "amount": 12500,
+            "currency": "USD"
+          },
+          "directSales5kOrMore": false
+        }
+      },
+      "expect": {
+        "valid": true,
+        "failures": []
+      }
+    },
+    {
+      "name": "Recipient cannot supply the payer reporting record",
+      "context": {
+        "as": [
+          "recipient"
+        ]
+      },
+      "input": {
+        "parties": {
+          "recipient": {
+            "id": "recipient-0",
+            "name": "Jane R. Smith",
+            "firstName": "Jane",
+            "lastName": "Smith",
+            "middleName": "R."
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "failures": []
+      }
     }
-  ]
+  ],
+  "filledBy": "payer"
 } as const;
 
 const __c_1099_nec_instructions_md: string = `---

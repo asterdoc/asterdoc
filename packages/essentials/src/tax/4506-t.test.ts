@@ -51,7 +51,7 @@ describe("4506-t", () => {
   it("passes its own test cases", async () => {
     const report = (await f4506T.load()).runTests();
     expect(report.results.filter((r) => !r.passed).map((r) => r.name)).toEqual([]);
-    expect(report.results).toHaveLength(2);
+    expect(report.results).toHaveLength(3);
   });
 
   it("renders the markdown layer on the bound resolver", async () => {
