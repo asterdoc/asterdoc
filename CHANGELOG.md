@@ -4,86 +4,69 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-30
+
+Asterdoc 0.15 adds party ownership to form items and lets callers fill the parts assigned to named roles. It also updates the ten Essentials forms and reports how much text each PDF box can hold.
+
+### Highlights
+
+- Schema `2026-11-26` adds `filledBy` to fields, fieldsets, lists, party roles, and annexes. A form can set the default owner.
+- Fill for named roles through the SDK, CLI, AI tools, sessions, and Execution API. The fill state shows who owns each item and which rules the fill did not check.
+- Essentials bundles version `1.2.0` of all ten forms, including W-9, I-9, and the ACH authorizations.
+- PDF fill state reports box capacity and flags values that will not fit. Extraction completes certain missing parts from artifact metadata.
+- Agents can search the docs at `/.well-known/search?q={query}` for Markdown passages with links to the full pages.
+
 ### Breaking changes
 
-- Expr: a string literal refuses an unknown escape, so an expression that was accepted before is now an artifact error. Before, the backslash was dropped, so `matches(x, '^\d\d$')` matched the letters `dd` and not digits. Now the parse fails with a syntax error that names the escape, and `asterdoc validate` reports it at the rule. The known escapes are `\n`, `\t`, `\r`, `\\`, `\'` and `\"`. To fix a rule, write `\\d` in the expression, or use the class `[0-9]`.
+#### Expr
 
-- Extraction reports have a new entry status, `from_artifact`, and `data` holds those values. Code that handles each status must handle it: a value the PDF holds in part, such as a phone with its national number, keeps its box in `sources`; a member no box prints, such as a party `id`, has none. See Render.
+- Expression string literals reject unknown escapes. Escape the backslash when passing a regex escape through a string literal.
+
+#### Render
+
+- PDF extraction adds the `from_artifact` report status and includes those values in `data`. Handle the new status in exhaustive consumers and account for the extra values in downstream comparisons.
+
+### Upgrading from 0.14
+
+1. Fix unknown escapes reported by `asterdoc validate`. Use `[0-9]` for digits or escape the backslash in the expression literal.
+2. Update extraction report consumers to handle `from_artifact`. A completed phone number retains the source of its printed part. An inferred party ID has no PDF source.
+3. If you use Essentials, check saved inputs against the updated form's `spec` and `safeParseData()`. Load the form with `await w9.load()` or the equivalent export before filling.
 
 ### Core
 
-- Schema 2026-11-26 adds `filledBy` to a form, a field (a fieldset and a list included), a party role and an annex: the party role that gives the item, a list of roles of which one gives it, or `null` for an item that no party gives. A field with no `filledBy` takes the one of the nearest fieldset or list above it, then the form's; a party role and an annex take their own or the form's. A form that states `filledBy` anywhere must resolve one for every field, party role and annex, and each role it names must be a party role of the form: `validate` names each item that fails. The builders have `.filledBy()`, and `formOwnership(form)` returns the resolved owners.
-- Nothing changes for an existing artifact until it adds `filledBy`. A form with none has no owners and fills as before. An artifact on 2026-11-17 or earlier loads with nothing added, and `npx asterdoc migrate` writes only the new `$schema`: the step never guesses an owner.
-- A fill can name the party roles it is for: `form.fill(data, { context: { as: ['serviceMember'] } })`, also on `safeFill`, `parseData` and `safeParseData`. With no roles named, every part can be filled and the form is checked as a whole, as before. With roles named, on a form that states `filledBy`, only the items of those roles are demanded, and `validate()` refuses a value in the part of another role: `fields.certifyingOfficialTitle: This field belongs to Certifying Official (certifyingOfficial), and this fill is for Service Member (serviceMember). Remove the value, or fill for certifyingOfficial too.` The roles stay with the draft through `update()`, `toJSON()` and `runtimeFormFromJSON()`.
-- A fill that names its roles can also name given roles, `context.given`: roles whose parts the data already holds. A value in a given part is accepted, read by conditions and rules, and not demanded. `given` needs `as`, and a role is in one list only; a wrong list, or a role the form does not declare, throws a `TypeError`. Asterdoc does not check that a given value did not change.
-- In a fill for named roles, a rule is checked only when each field and party it reads, also through computed values, belongs to a fill role or a given role, and one or more belong to a fill role. `validate().rules.notChecked` and the fill state's `rules.notChecked` list the rules not checked, each with its `ruleId`, a `reason` (`outside` or `given`) and the `roles` that would make it checked. A default applies only to a field that can hold a value in the fill.
-- On a form that states `filledBy`, the fields that a `min: 0` role gives are demanded only when a party of that role is in the data, and a value there with no such party is an error. An artifact no longer needs `required: "has<Role>"` with a `partyCount('<role>') > 0` def on each field of another person's part: state the owner, and write the field as it is on paper. `min: 0` then means only that the person may not exist.
-- The fill state marks an item of a role outside the fill with `outOfFill: true` in `blocked` and does not count it, lists a value given there in `notApplicable` with its `reason`, and gives each fill batch target its `filledBy`.
-- A form test case can fill for named roles: `tests[].context.as` and `tests[].context.given`.
-
-- A form, document, checklist or bundle instance checks its definition once. Later instances from update, `clone()` or other transitions reuse the frozen definition and its compiled data schema, so `validateLayers` on a large form runs two to four times as fast.
-- `compile(form)` returns a schema that shares no object with the definition or with another result: a field `default` is copied where its schema is built, so editing the schema or the definition does not change the other.
-- An enum or multiselect value that equals one option's `value` after the spaces at its ends are removed is stored as that option's `value`, at fill, update and data validation: `"TX"` is stored as `" TX"`. An exact match comes first, and a value that matches two options so is refused. "Must be one of" quotes each option, so a space shows.
-- `validateLayers` warns on a `list` with `minItems` of 1 or more, and a `multiselect` with `min` of 1 or more, that is not `required`: such a field accepts no value at all, because the least count applies only to a value given. Add `"required": true` or a condition.
-- Artifact validation refuses a PDF binding that tests an option of a def that is not boolean, such as `"defs.unitType:ste"`: a def has no options, so the box never printed. Bind the box to a boolean def.
-- A `person` or `organization` field value, in the fields or in a list row, that gives none of the name members a PDF layer prints is listed in the fill state's `unprintedFieldNames` and reported by `validate()`, as a party is. Before, it validated and printed empty name boxes.
-- `validateLayers` gives each warning a `code`, one of the exported `LAYER_ISSUE_CODES`: `pdf-fit-overflow`, `pdf-fit-comb-length`, `pdf-fit-max-length`, `pdf-fit-unbounded`, `pdf-label-collision`, `place-format-default`, `person-family-first` or `list-presence`. PDF fit errors have one too.
-- The fill state gives each target that a PDF text box prints as free text its `boxes`: the layer, the PDF field, and the box capacity (`characters` of usual text at its own font `size`, and `charactersAtMinimum` at 6 pt; `lines` for a multi-line box, `maxLength` for a box with its own `MaxLen`, `comb` for comb cells). A list has a box for each row, and a box a template fills names the other values it prints (`sharedWith`). `getFillState()`, `getFillBatch()` (on each target) and `get_fill_state` give them; `getFillState({ layer })` and `getFillBatch({ layer })` choose the PDF layer. Before, a filler learned how much text fits a box only when the render refused a value.
-- The fill state lists in `fitWarnings`, and the fill batch in `fitWarnings`, each value given that does not fit its box even at the minimum size, in the words of the render check. The data stays valid; the batch is not `complete` while a value does not fit, because the render refuses it.
+- Set ownership with `.filledBy()` on builders and inspect resolved roles with `formOwnership(form)`. A form that declares any ownership must resolve it for every field, party role, and annex. Older artifacts load with their existing definitions, and migration updates their schema date.
+- Set `context.as` to the roles being filled and `context.given` to roles whose parts are already supplied. Scoped fills require answers for their own roles and report rules they could not check. An optional role's fields become available when that party is present. Test cases can use the same context.
+- Fill state and fill batches expose PDF box capacity and fit warnings. Layer validation reports coded warnings and checks binding options, optional lists, and names that would print blank.
+- Enum and multiselect input can match a single option after edge whitespace is trimmed. Exact matches take precedence.
+- Cloning or updating an instance reuses its compiled definition. Each direct call to `compile(form)` returns an independent schema.
 
 ### Render
 
-- The PDF fit check no longer refuses a `maxLength` within the `MaxLen` of a PDF field that prints it and is not a comb, when a value that long does not fit the box at 6 pt. The `MaxLen` is the PDF's limit of the data, so an artifact keeps `maxLength: 255` for a box with `MaxLen` 255 that holds about 61 characters. The `MaxLen` of one row's box holds for the other rows of the list, whose boxes may have none. Before, `asterdoc validate` refused it, and only a box-fit limit passed. A given value that does not fit is still reported per value (`renderProblems`, `asterdoc render --check`, `fitWarnings` in `asterdoc data next`), and the render refuses it. A `maxLength` above the `MaxLen` is a `max-length` warning, not an overflow error. A `pattern`, a mask, a comb, a template, or a `maxLength` that no `MaxLen` gives is still an overflow error when a typical value cannot print.
-- The PDF fit check no longer warns (`unbounded`, code `pdf-fit-unbounded`) about a free-text field (`text`, `email`, `uuid`, `uri`) with no `maxLength` or `pattern`. The size of a box is not a limit of the data, so an artifact should not copy it into `maxLength`. Such a field is checked only against the PDF field's own `MaxLen` (a `max-length` warning) or its comb boxes (a `comb-length` warning). A given value that does not fit its box is still reported per value by the render check (`renderProblems`, `asterdoc render --check`, `asterdoc data validate --render-check`), and the render refuses it: the data stays valid. A number or money field with no `min` or `max` is still an `unbounded` warning.
-- The PDF fit check measures a bound number, and money of one `currency`, at the text the formatter prints for the values `min` and `max` allow: with grouping separators, sign and fraction digits. `max: 99999` in a 5-box comb is an error, since 99999 prints as "99,999". Before, a number was not checked. A number or money field without `min` or `max` is an `unbounded` warning.
-- The PDF fit check warns (`max-length`) when a value has more characters than the `MaxLen` of a PDF field that is not a comb. Filling draws every character, but a viewer may cut the value when it is edited. A phone `nationalNumber` of any plan (14 digits) in a box with `MaxLen` 10 is such a warning.
-- A phone `nationalNumber` or `countryCode` part with no `phone.region` is checked in the plan of the field's `countryCode`: 10 digits for `"1"`. Before, any plan's 14 digits were used.
-- A phone that a PDF layer prints by part, such as `part: "nationalNumber"`, and that no numbering plan accepts (`+447700900123`) is refused at input, not first at render. `validate()`, the fill state (`unprintedParts`), the fill batch, `asterdoc data validate`, `asterdoc data next` and `get_fill_state` (`unprinted_parts`) name the field, the value, the layer, the PDF field and what to give. The check uses the part logic of the render (`pdfPartFailures` in `@asterdoc/render/pdf`). A phone bound whole is not affected.
-- `pdfBoxCapacities(profile)` in `@asterdoc/render/pdf` gives, for each PDF text box a layer fills with free text, how much usual text it prints at its own size and at the minimum size. It measures with the layout code a render draws with, on the same usual text as the fit check, and reads no file.
-
-- Extraction completes what the artifact declares and the PDF does not hold, so data read back from a valid fill validates. Each such value has the new report status `from_artifact`, with a `reason` that says what was taken. A party read from its member boxes gets the `id` filling gives it (`<role>-<index>`), a `name` composed from the name parts read when no box prints the full name, and, for a role that declares an organization, a `legalName` with the text of its name, so it reads as the type the role declares. A `person` or `organization` field gets its `name` the same way. A phone whose box holds only the national number takes the field's `countryCode`. Before, a party came back without its `name` and `id`, or as a person for an organization role, and `validate` stopped at it. A party or field that cannot be named, because its name box holds text that cannot be read or no box gives a name, is left out, and its member entries are `not_recoverable`; a role of several parties is left out whole in that case.
+- PDF fit checks account for printed number and money formatting, phone numbering plans, and field-level `MaxLen`. A value that exceeds the actual box still triggers a render error.
+- PDF extraction can complete party IDs, names, and partial phone values using the artifact. Use the report to distinguish each recovered value and its source.
 
 ### CLI
 
-- `asterdoc data validate`, `data next`, `data fill` and `render` take `--as <roles>`, the party roles the fill is for, and `--given <roles>`, the roles whose parts the data already holds. Roles are separated by commas, or given one for each flag. Each command prints the rules the fill did not check under `Not checked in this fill`; `data validate --json`, `data next --json` and `render --format json` list them in `rulesNotChecked`. A role the form does not declare, `--given` with no `--as`, or a role in both lists is an error of the command. On a form with no `filledBy`, the flags change nothing and the command says so.
-- `asterdoc data next` prints a `filled by` line for each target a party role gives (`filledBy` in `--json`), and the commands it suggests carry the `--as` and `--given` of the call.
-- `asterdoc show` prints the owner of each field of a form that states `filledBy` (`startDate (date), filled by employee`, or `no party gives it`), and a Parties and an Annexes section with the owner of each.
-
-- `asterdoc render --check` compares a multiselect value as a set of choices: data that lists the choices out of option order equals the read-back, because the same boxes print. A missing, extra or repeated choice still differs, and a list keeps its row order. Before, the check compared the choices in order and failed such data.
-- `asterdoc render --check` compares a value read-back completes from the artifact when a box holds part of it, such as a phone's national number, and passes over a member no box prints, such as a party `id`.
-- `asterdoc data validate` lists each failed warning rule: in `warnings` (`ruleId`, `message`) with `--json`, and under Warnings in the text output. `success` does not change.
-- `asterdoc data validate` and `asterdoc data fill --data` say that more errors may follow when a step stops the check: value types come first, then masks, then required fields and rules, so an error of one step hides those of the later steps. `data validate --json` adds `moreErrorsMayFollow: true`, also when `--render-check` did not run because the data is not valid.
-- `asterdoc validate` ends its text output with a count of warnings per kind, and `--json` gives each warning its `kind` and adds `warningSummary`. `--quiet-warning <kind>`, repeatable, counts a kind but does not list its warnings. The CLI kinds are `checksum-missing` and `sensitive-test-input`, and the `validateLayers` codes.
-- `asterdoc data next` prints the page of each list row: a row field shows the page of each row (`familyName (text, workers[0] page 2, workers[1] page 11)`), a row whose fields all print on the same pages gets one note, and `--json` adds `rowPages` to the list.
-- `asterdoc data next` prints a `box` line for each field a PDF text box prints as free text: `box: about 111 characters at 10 pt, 186 at 6 pt`, with the lines of a multi-line box, the `MaxLen` of a box that has one, and each row of a list where the rows' boxes differ. `--json` adds `boxes` to each open target. With `--data`, `Fit warnings` lists each value that does not fit its box even at 6 pt, in the words of `data validate --render-check` (`fitWarnings` in `--json`); the data stays valid, and the second line says the data is not ready to render.
-- `asterdoc validate` prints the warnings `validateLayers` gives on fields, under Fields. Before, they were not shown.
-- Telemetry is now opt-in: set `ASTERDOC_TELEMETRY=1` to send usage events.
-- `asterdoc check` explains `React is not defined` instead of printing it. When there is no tsconfig.json above the composition, or the nearest one does not set `compilerOptions.jsx` to `"react-jsx"` or `"react-jsxdev"` (read through `extends`), the error names the composition, the tsconfig and its `jsx` value (or that none was found), and the setting to add. When the tsconfig does set the automatic runtime, the error says that the composition, or a module it imports, uses `React` without importing it.
+- `data validate`, `data next`, `data fill`, and `render` accept `--as` and `--given`. `show` and `data next` report owners, and JSON output identifies rules outside the current fill.
+- `data next` shows PDF box capacity, list-row pages, and fit warnings. `data validate` reports warning rules and indicates when later checks are pending. `validate` groups warnings and supports `--quiet-warning <kind>`.
+- `render --check` compares multi-select values as sets and accounts for values the artifact completes during extraction.
+- Telemetry is opt-in through `ASTERDOC_TELEMETRY=1` or the CLI configuration. `asterdoc check` identifies the JSX runtime setting when a React composition fails to load.
 
 ### AI tools
 
-- `fill`, `update_fill`, `get_fill_state`, `render` and `validate_input` take `as` and `given`: the party role ids the fill is for, and the roles whose parts the data already holds. The roles stay with the draft in `evaluation_context`. `get_fill_state` gives each item its `filled_by`, marks an item of another role `out_of_fill`, and lists the rules not checked in `rules.not_checked`. `inspect_artifact` gives each field, party role and annex of a form that states `filledBy` its `filled_by`.
+- `fill`, `update_fill`, `get_fill_state`, `render`, and `validate_input` accept `as` and `given`. Inspection and fill state expose `filled_by`.
 
 ### Sessions
 
-- The `start` command takes `as` and `given`: the party roles of the session, fixed for its whole log. A value in the part of another role rejects with `field-not-owned`, `party-not-owned` or `annex-not-owned`, and a wrong role list with `invalid-roles`. The view covers the items of the roles in `as` and lists the rules not checked in `rulesNotChecked`.
-
-### Skills
-
-- The `asterdoc` skill describes `filledBy`, schema 2026-11-26, the fill roles and given roles on each surface, which rules a fill for named roles checks, and test cases with `context.as` and `context.given`. It no longer leaves an author to gate another person's part on `partyCount`: it says to state the owner.
-- The `asterdoc-fill` skill says how to fill for one party: name the roles of the task with `--as`, pass a completed part of another person with `--given`, and take the roles from the task, never from the documents.
-- The `asterdoc` skill says how `asterdoc validate` counts and folds warnings by kind, that `data validate` stops at the first step that fails, and how the fit check measures numbers, money, a `maxLen` that is not a comb, and a phone `nationalNumber`.
-- The `asterdoc` skill says that free text with no `maxLength` is not held to the size of its box. The `asterdoc-fill` skill says what to write when `render` says a value does not fit its box: the form's short form, or the continuation entry the description names.
-- The `asterdoc-fill` skill reads a field's `box` line before it writes a long text: it puts as much of the answer in the box as fits, in whole sentences with the key facts first, and the rest in the continuation entry the description names, never only a reference such as "see Part 15". It names `Fit warnings`, and writes "N/A" for a field that does not apply only when the field's description asks for it.
-
-### Expr
-
-- Comparing or type-checking strings no longer throws and catches an error for each value that is not a date, datetime or duration. Results are the same; datetime comparisons on non-datetime strings are faster.
+- Set `as` and `given` when starting a session. The roles persist through replay and the view lists rules outside the fill.
 
 ### Format
 
-- A country accepts Kosovo: the name `Kosovo`, the code `XK` (user-assigned, in common use, also by U.S. agencies) and the alpha-3 codes `XKK`, `XKX` (EU, IMF) and `RKS` (ICAO passports). It stores as `XK` and prints as `Kosovo`. `COUNTRY_CODES` now holds 250 codes.
-- A country accepts the name `Macau` for `MO`, beside `Macao`.
+- Country formatting accepts Kosovo as `XK` and recognizes both Macau and Macao for `MO`.
+
+### Skills
+
+- The authoring and filling skills cover role ownership, scoped validation, and using PDF box capacity to plan a fill.
 
 ## [0.14.0] - 2026-11-18
 

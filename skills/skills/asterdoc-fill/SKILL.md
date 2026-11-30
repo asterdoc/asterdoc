@@ -6,7 +6,7 @@ description: >
   Authoring or changing an artifact is the asterdoc skill.
 metadata:
   author: asterdoc
-  version: "0.13.0"
+  version: "0.15.0"
   tags: asterdoc, cli, forms, fill, pdf
   license: MIT
 allowed-tools: "Bash Read Write Edit"
@@ -18,7 +18,7 @@ allowed-tools: "Bash Read Write Edit"
 
 Run the CLI as `asterdoc`, or as `npx asterdoc` where it is not installed.
 
-A CLI older than the next release sends usage events by default: set `ASTERDOC_TELEMETRY_DISABLED=1` for each command, or once in the shell.
+CLI telemetry is opt-in as of 0.15. For earlier versions, set `ASTERDOC_TELEMETRY_DISABLED=1` to disable telemetry.
 
 ## Fill for one party
 

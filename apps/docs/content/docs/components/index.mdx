@@ -88,15 +88,14 @@ values, not the form.
 import { w9 } from "@asterdoc/essentials";
 import { vendorPacketData } from "@/artifacts/asterdoc/vendor-packet.data";
 
-const parsed = w9.safeParseData(vendorPacketData.taxpayer);
+const form = await w9.load();
+const parsed = form.safeParseData(vendorPacketData.taxpayer);
 if (!parsed.success) throw new Error("Invalid taxpayer data");
-const draft = w9.fill(parsed.data);
+const draft = form.fill(parsed.data);
 const taxpayerPdf = await draft.render({ layer: "pdf" });
 ```
 
-No resolver is passed: `@asterdoc/essentials` binds each artifact's bundled
-resolver when it constructs the form, and every instance derived from it,
-including `draft`, carries it.
+`w9.load()` binds the bundled resolver to the form and its drafts.
 
 The certificate of insurance is not yours to supply: the block installs it as
 `vendor-packet.annex.ts`, a module of bytes, because a block installed into a

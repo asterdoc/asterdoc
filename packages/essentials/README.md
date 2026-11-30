@@ -62,7 +62,8 @@ Fill a W-9 and render its markdown layer:
 ```typescript
 import { w9 } from "@asterdoc/essentials/tax";
 
-const markdown = await w9
+const form = await w9.load();
+const markdown = await form
   .fill({
     parties: {
       taxpayer: {
@@ -90,13 +91,13 @@ const markdown = await w9
 Render the official PDF layer through the built-in renderer:
 
 ```typescript
-const pdf = await w9.fill(data).render({ layer: "pdf" });
+const pdf = await form.fill(data).render({ layer: "pdf" });
 ```
 
-Each artifact's bundled resolver is applied automatically — you don't need to pass one. Validate without filling using `safeParseData`:
+`load()` binds the artifact's bundled resolver to the form. Validate without filling using `safeParseData`:
 
 ```typescript
-const result = w9.safeParseData(rawInput);
+const result = form.safeParseData(rawInput);
 if (result.success) {
   // result.data is fully typed
 }
@@ -105,7 +106,7 @@ if (result.success) {
 Each form carries its own test cases, and `runTests()` runs them. Tax IDs, account numbers, and identity document numbers are `sensitive`, so rule explanations show them redacted.
 
 ```typescript
-w9.runTests().passed; // true
+form.runTests().passed; // true
 ```
 
 ## Changelog

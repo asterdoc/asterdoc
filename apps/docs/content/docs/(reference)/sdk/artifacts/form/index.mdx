@@ -487,10 +487,11 @@ if (!report.passed) console.log(report.results.filter((result) => !result.passed
 import { readFileSync } from 'node:fs'
 import { w9 } from '@asterdoc/essentials'
 
-const { layer, data, report } = await w9.extract(readFileSync('completed-w9.pdf'))
+const form = await w9.load()
+const { layer, data, report } = await form.extract(readFileSync('completed-w9.pdf'))
 
 // Extraction does not validate. The normal fill path does.
-const result = w9.safeFill(data)
+const result = form.safeFill(data)
 if (result.success) {
   const state = result.data.getFillState() // required values the PDF did not hold are open
 }

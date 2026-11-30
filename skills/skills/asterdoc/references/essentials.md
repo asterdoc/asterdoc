@@ -25,13 +25,14 @@ Everything is also exported from `@asterdoc/essentials`.
 
 ## Use one
 
-Each export is a form. Read its field ids and enum codes from `spec` before you build data:
+Read field IDs and enum codes from `spec`. Call `load()` to bind the bundled resolver and get the form instance.
 
 ```typescript
 import { w9 } from "@asterdoc/essentials/tax";
 
 Object.keys(w9.spec.fields); // ["businessName", "taxClassification", ...]
-const draft = w9.fill(data);
+const form = await w9.load();
+const draft = form.fill(data);
 const pdf = await draft.render({ layer: "pdf" });
 ```
 

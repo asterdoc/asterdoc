@@ -17,8 +17,10 @@
  * ```ts
  * import { w9 } from "@asterdoc/essentials";
  *
- * const parsed = w9.safeParseData(vendorPacketTaxpayerData);
- * const draft = w9
+ * const form = await w9.load();
+ * const parsed = form.safeParseData(vendorPacketTaxpayerData);
+ * if (!parsed.success) throw new Error("Invalid taxpayer data");
+ * const draft = form
  *   .fill(parsed.data)
  *   .addSigner("taxpayer-signer", { person: { name: "Dana Whitfield" } })
  *   .addSignatory("taxpayer", "taxpayer-0", { signerId: "taxpayer-signer" });
@@ -26,9 +28,7 @@
  * const pdf = await draft.render({ layer: "pdf" });
  * ```
  *
- * No resolver is passed: `@asterdoc/essentials` binds each artifact's bundled
- * resolver when it constructs the form, and every instance derived from it —
- * including the one every mutator above returns — carries it.
+ * `w9.load()` binds the bundled resolver to the form and its drafts.
  */
 
 import { purchaseOrderData, type PurchaseOrderData } from "./purchase-order-data";

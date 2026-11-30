@@ -357,7 +357,8 @@ npx asterdoc data extract w-9.json filled.pdf --out extracted.json   # also take
 ```typescript
 import { w9 } from "@asterdoc/essentials";
 
-const draft = w9.fill({
+const form = await w9.load();
+const draft = form.fill({
   fields: {
     taxClassification: "individual_or_sole_proprietor",
     mailingAddress: { line1: "123 Main St", locality: "Portland", region: "OR", postalCode: "97201", country: "US" },
@@ -366,11 +367,10 @@ const draft = w9.fill({
   parties: { taxpayer: { id: "taxpayer-0", name: "Jane Q. Public", firstName: "Jane", lastName: "Public" } },
 });
 const pdf = await draft.render({ layer: "pdf" });
-const { data, report } = await w9.extract(pdf, { layer: "pdf" });
-// data: { fields: { taxClassification, mailingAddress: { line1, locality, region, postalCode }, ssn }, parties: { taxpayer: { name } } }
+const { data, report } = await form.extract(pdf, { layer: "pdf" });
 
-const refilled = w9.safeFill(data);
-if (!refilled.success) console.error(refilled.error.message); // "Form data validation failed: Missing required field: fields.mailingAddress.country": no box holds the country, so ask for it
+const refilled = form.safeFill(data);
+if (!refilled.success) console.error(refilled.error.message);
 ```
 
 `data` holds the values recovered exactly and the values completed from the artifact (`from_artifact`), in the fill payload shape. Extraction does not validate: pass `data` to `safeFill()`. A partial structured value stays partial and fails there with the missing parts named. A template box gives all its values only when its text splits one way; `2150 Market Street, Suite 300` read with the optional-unit `Street` template above splits two ways, so `line1` and `line2` are `not_recoverable`. The CLI `data extract` and the `extract` AI tool ([ai-tools.md](./ai-tools.md)) return the same result.

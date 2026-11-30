@@ -3,7 +3,7 @@ title: Essentials
 description: Ready-to-use artifacts for common business forms
 ---
 
-`@asterdoc/essentials` ships finished artifacts for common business forms: IRS tax forms, the USCIS I-9, and ACH authorizations. Each one is a form instance with its spec and layers bundled in, so you fill, render, and seal it without loading files or configuring a resolver.
+`@asterdoc/essentials` ships finished artifacts for common business forms: IRS tax forms, the USCIS I-9, and ACH authorizations. Each export bundles the artifact spec and layers. Call `load()` to get a form with its resolver bound.
 
 ## Installation
 
@@ -58,12 +58,13 @@ import { w9, i9, achDirectDeposit } from '@asterdoc/essentials'
 
 ## Fill and render
 
-Each export is a `FormInstance`, so it has the full [form API](/sdk/artifacts/form). Every artifact has a `markdown` layer and one or more PDF layers built from the official form.
+Load the export to use the [form API](/sdk/artifacts/form). Each form has a `markdown` layer and one or more PDF layers built from the official form.
 
 ```ts
 import { w9 } from '@asterdoc/essentials/tax'
 
-const draft = w9.fill({
+const form = await w9.load()
+const draft = form.fill({
   parties: {
     taxpayer: {
       id: 'taxpayer-0',
@@ -89,7 +90,7 @@ const markdown = await draft.render({ layer: 'markdown' })
 const pdf = await draft.render({ layer: 'pdf' })
 ```
 
-The PDF template is read through a resolver bound when the package built the instance, so `render` and `seal` need none.
+The loaded form and its drafts use the bundled resolver for `render` and `seal`.
 
 ## Seal
 
@@ -110,7 +111,7 @@ signable.canonicalPdfHash  // 'sha256:...'
 Check data without filling a form:
 
 ```ts
-const result = w9.safeParseData(input)
+const result = form.safeParseData(input)
 if (result.success) {
   // result.data is typed to the W-9
 }
@@ -122,7 +123,7 @@ Each export also carries `spec`, the raw artifact definition it was built from:
 
 ```ts
 w9.spec.name     // 'w-9'
-w9.spec.version  // '1.0.0'
+w9.spec.version  // '1.2.0'
 ```
 
 ## Related

@@ -108,7 +108,7 @@ draft = draft
 | `addSignatory(role, partyId, signatory)` | `{ signerId, capacity? }` | `capacity` is the title the signer signs as ("Managing Member"). One signer can sign for several parties. |
 | `removeSigner(signerId)` | | Draft only. |
 
-The resolver reads file layers (the PDF template). Bind it once, where the form is constructed. `seal()` takes no resolver. Forms from `@asterdoc/essentials` carry their own resolver, so `w9.fill(data).addSigner(...).addSignatory(...).seal()` works as is.
+Bind the file resolver when you load the form. For Essentials, use `const form = await w9.load()` to bind the bundled resolver, then call `.seal()` on the draft.
 
 ## 3. Seal
 
