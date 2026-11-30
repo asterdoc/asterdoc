@@ -123,13 +123,13 @@ Returned by `draft.getFillState()`.
   { name: 'phase', type: "'draft' | 'signable' | 'executed'", description: 'Current form phase' },
   { name: 'summary', type: 'FillStateSummary', description: 'Progress summary with counts and completion percentage' },
   { name: 'defsValues', type: 'Record<string, unknown>', description: 'Current evaluated defs values' },
-  { name: 'rules', type: '{ valid: boolean; errors: RuleValidationResult[]; warnings: RuleValidationResult[] }', description: 'Failed rules by severity. `valid` is true when every error rule passed, and false when the rules could not be run' },
+  { name: 'rules', type: '{ valid: boolean; errors: RuleValidationResult[]; warnings: RuleValidationResult[]; notChecked?: RuleNotChecked[] }', description: 'Failed rules by severity. `valid` is true when every error rule passed, and false when the rules could not be run. `notChecked` lists the rules a fill for named party roles did not check, when there are any' },
   { name: 'issues', type: 'EvaluationIssue[]', description: 'Logic expressions that failed to evaluate. Any issue blocks completion' },
   { name: 'openRequired', type: 'FillItemState[]', description: 'Visible, unfilled, required items' },
   { name: 'openOptional', type: 'FillItemState[]', description: 'Visible, unfilled, optional items' },
   { name: 'blocked', type: 'FillItemState[]', description: 'Not visible — waiting on dependencies to be filled' },
   { name: 'done', type: 'FillItemState[]', description: 'Already filled items' },
-  { name: 'notApplicable', type: 'InapplicableFillItem[]', description: 'Values given for items that do not apply: filled, and hidden by a condition that is not met. Each item has the `condition` that hides it' },
+  { name: 'notApplicable', type: 'InapplicableFillItem[]', description: 'Values given for items that do not apply: filled, and hidden by a condition that is not met, or in the part of a party role the fill is not for. Each item has the `condition` that hides it, or `condition: "filledBy"` and a `reason`' },
   { name: 'unprintedNames', type: 'UnprintedPartyName[]', description: 'Parties whose name a PDF layer does not print. Each entry has the `role`, the `index` of the party, the `layer`, and the name `members` that layer prints' },
   { name: 'unprintedFieldNames', type: 'UnprintedFieldName[]', description: 'Person and organization field values whose name a PDF layer does not print. Each entry has the `path` of the value in the fields, the `layer`, and the name `members` that layer prints' },
   { name: 'unprintedParts', type: 'UnprintedValuePart[]', description: 'Values whose part a PDF layer prints, and that part cannot be printed from the value. Each entry has the `path` of the value, the `layer`, the PDF `field`, the `part`, the `code` and the `message` a render gives' },
@@ -147,9 +147,9 @@ Returned by `draft.getFillBatch()` and `fillBatch(form, state)`.
   { name: 'summary', type: 'FillStateSummary', description: 'Progress summary, as in FillState' },
   { name: 'open', type: 'FillBatchTarget[]', description: 'Visible, unfilled targets: required first, in dependency order' },
   { name: 'waiting', type: '{ count: number; on: string[] }', description: 'Hidden targets that can still open, and the open targets they wait on' },
-  { name: 'rules', type: '{ errors: FillBatchRule[]; warnings: FillBatchRule[] }', description: 'Failed rules by severity, each with its `ruleId`, `message` and `paths`' },
+  { name: 'rules', type: '{ errors: FillBatchRule[]; warnings: FillBatchRule[]; notChecked?: RuleNotChecked[] }', description: 'Failed rules by severity, each with its `ruleId`, `message` and `paths`. `notChecked` lists the rules a fill for named party roles did not check, when there are any' },
   { name: 'issues', type: 'FillBatchProblem[]', description: 'Conditions or computed values that could not be evaluated' },
-  { name: 'notApplicable', type: 'FillBatchProblem[]', description: 'Values given for targets that do not apply, each with the condition that hides it' },
+  { name: 'notApplicable', type: 'FillBatchProblem[]', description: 'Values given for targets that do not apply, each with the condition that hides it, or with the party role the value belongs to when the fill is not for that role' },
   { name: 'unprintedNames', type: 'FillBatchProblem[]', description: 'Parties and person or organization field values whose name a PDF layer does not print, each with the members the layer prints' },
   { name: 'unprintedParts', type: 'FillBatchProblem[]', description: 'Values whose part a PDF layer prints and cannot print from the value, each with the layer, the PDF field and what to give' },
   { name: 'fitWarnings', type: 'FillBatchProblem[]', description: 'Values that do not fit their PDF text box even at the minimum size, in the words of the render check. The data stays valid; a render refuses each one' },
@@ -173,6 +173,7 @@ Returned by `draft.getFillBatch()` and `fillBatch(form, state)`.
   { name: 'rows', type: 'FillBatchTarget[]', description: 'The fields of each row of a list whose rows are objects', isOptional: true },
   { name: 'prints', type: 'string[]', description: 'The members of a party that a PDF layer of the form prints, such as `firstName` and `lastName`', isOptional: true },
   { name: 'conditional', type: 'boolean', description: 'The target is open because of a `visible` condition on it or on a field above it', isOptional: true },
+  { name: 'filledBy', type: 'string[]', description: 'The party roles of which one gives the target, on a form that states `filledBy`. Absent for a target that no party gives', isOptional: true },
   { name: 'boxes', type: 'FillBox[]', description: 'The PDF text boxes that print free text of the target, each with how much text it holds', isOptional: true },
 ]} />
 
@@ -224,6 +225,16 @@ One rule's result. `rules.errors` and `rules.warnings` hold only failed rules.
   { name: 'explanation', type: '{ values: { path: string; value: string }[] } | undefined', description: 'Present when the rule failed: each value its expression read, as printed. Sensitive values print as `[redacted]` with their kind and length; a list prints at most ten elements' },
 ]} />
 
+### RuleNotChecked
+
+A rule that a fill for named party roles did not check. See [Rules](/guides/party-roles#rules).
+
+<PropertiesTable properties={[
+  { name: 'ruleId', type: 'string', description: "Key of the rule in the artifact's rules section" },
+  { name: 'reason', type: "'outside' | 'given'", description: '`outside`: the rule reads the part of a role that is neither filled for nor given. `given`: the rule reads only given parts, which the fill cannot correct' },
+  { name: 'roles', type: 'string[]', description: 'For `outside`, the roles to name in `as` or `given` so the rule is checked. For `given`, the given roles the rule reads' },
+]} />
+
 ### EvaluationIssue
 
 <PropertiesTable properties={[
@@ -258,6 +269,7 @@ Extended fill target with runtime state. Used in `openRequired`, `openOptional`,
   { name: 'filled', type: 'boolean', description: 'Whether this item has been filled' },
   { name: 'blockedBy', type: 'string[]', description: 'Transitive unfilled prerequisites gating this item\'s visibility (the full chain, not just the direct dependency)' },
   { name: 'boxes', type: 'FillBox[]', description: 'The PDF text boxes that print free text of this item, each with how much text it holds', isOptional: true },
+  { name: 'outOfFill', type: 'boolean', description: 'The item belongs to a party role that is not a fill role, so no answer of this fill opens it. Such an item is in `blocked` and is not required', isOptional: true },
 ]} />
 
 ### FillTargetKind
@@ -281,7 +293,7 @@ Options for `getFillState`, `getNextFillTarget`, and `getAvailableFillTargets`.
 Options for `fill` and `safeFill` on FormInstance.
 
 <PropertiesTable properties={[
-  { name: 'context', type: 'RuntimeContextOptions', description: 'Fixed context captured by the new draft runtime', isOptional: true },
+  { name: 'context', type: 'RuntimeContextOptions', description: 'Fixed context captured by the new draft runtime: `asOf`, the clock `today()` and `now()` read; `as`, the party roles the draft is filled for; `given`, the party roles whose parts the data holds as given. See [Filling for named party roles](/sdk/artifacts/form#filling-for-named-party-roles)', isOptional: true },
 ]} />
 
 ### SafeFillResult
@@ -308,6 +320,8 @@ FillState evaluates conditional `visible` and `required` expressions on fields, 
 - **boxes** — each item that a PDF text box prints as free text has the box and its capacity: the characters of usual text that print at the box's own size and at the minimum size. A filler reads it before it writes a long answer, and puts as much of the answer in the box as fits there. `getFillBatch()` gives the same boxes on each target; `getFillBatch({ layer })` and the `layer` option choose the PDF layer.
 - **fitWarnings** — a value given that does not fit its box even at the minimum size, or that has more characters than the box's comb cells. The check is the render check (`renderProblems`), with its words. `fill()` and `validate()` accept the value; a render refuses it, so `getFillBatch()` is not `complete` while it is there.
 - **notApplicable** — filled, but hidden by a `visible` condition that is not met, on the item or on a field above it. The value is given for something that does not apply, such as an LLC code on a form for an individual. `fill()` accepts such a value, so an answer can change while a form is filled. `validate()` reports it, so `prepareForSigning()`, `seal()` and `asterdoc render` refuse the form. The outermost item is listed, not the items inside it. A value of `false`, an empty value, and an item whose `visible` is the literal `false` are never listed. A declared `default` is never listed: a default is the value of a field only while the field applies, at every state of the draft. See [Defaults](/sdk/artifacts/form#defaults).
+
+In a fill for named party roles, an item of a role that is not a fill role is in `blocked` with `outOfFill: true` and an empty or unrelated `blockedBy`: it is not waiting on an answer, and the summary does not count it. A value given for such an item, when its role is not a given role either, is in `notApplicable` with `condition: "filledBy"` and the `reason` that `validate()` reports.
 
 Each item also carries a `status` ordinal (`hidden < optional < required`) that folds `visible` and `required` together; `required` implies `visible`, so a "hidden but required" item cannot exist.
 

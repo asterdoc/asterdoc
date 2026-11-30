@@ -8,6 +8,7 @@ import { FormFieldSchema } from './field'
 import { FormAnnexSchema } from './annex'
 import { FormPartySchema } from './party'
 import { FormTestCaseSchema } from './test-case'
+import { FilledBySchema } from './filled-by'
 
 // Re-export all form-related schemas
 export { FormFieldSchema, FieldsetFieldSchema, FORM_FIELD_TYPES } from './field'
@@ -16,6 +17,7 @@ export { ListFieldSchema } from './list'
 export { FormAnnexSchema } from './annex'
 export { FormPartySchema } from './party'
 export { FormTestCaseSchema } from './test-case'
+export { FilledBySchema } from './filled-by'
 
 export const FormSchema = ArtifactSchema.extend({
   kind: z.literal('form'),
@@ -91,6 +93,7 @@ export const FormSchema = ArtifactSchema.extend({
       'Party role definitions keyed by role identifier. Each role specifies constraints on who can fill it (person/organization) and signature requirements.',
     )
     .optional(),
+  filledBy: FilledBySchema.optional(),
   tests: z
     .array(FormTestCaseSchema)
     .describe(

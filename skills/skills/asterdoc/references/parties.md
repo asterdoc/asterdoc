@@ -1,13 +1,13 @@
 ---
 name: parties
-description: Party roles on a form. Role properties, required and optional roles, signature and payment requirements, and the exact party fill value.
+description: Party roles on a form. Role properties, required and optional roles, who gives each item (filledBy), signature and payment requirements, and the exact party fill value.
 metadata:
-  tags: parties, roles, partyType, min, max, payment, witnesses, notary, party data
+  tags: parties, roles, partyType, min, max, filledBy, fill roles, payment, witnesses, notary, party data
 ---
 
 # Parties
 
-**Contents:** [Role properties](#role-properties) · [Required and optional roles](#required-and-optional-roles) · [Signature requirements](#signature-requirements) · [Payment](#payment) · [Patterns](#patterns) · [Party fill values](#party-fill-values) · [SDK](#sdk)
+**Contents:** [Role properties](#role-properties) · [Required and optional roles](#required-and-optional-roles) · [Who gives each item](#who-gives-each-item) · [Signature requirements](#signature-requirements) · [Payment](#payment) · [Patterns](#patterns) · [Party fill values](#party-fill-values) · [SDK](#sdk)
 
 A party role names who takes part in a form: `landlord`, `tenant`, `buyer`. Each role is filled with one or more people or organizations. Only forms have parties. Role keys are camelCase, up to 50 characters ([schemas.md § Identifier patterns](./schemas.md#identifier-patterns)). When the task signs or seals (signers, signatories, slots, captures), load [sealing.md](./sealing.md).
 
@@ -23,6 +23,7 @@ A party role names who takes part in a form: `landlord`, `tenant`, `buyer`. Each
 | `required` | CondExpr | none | `true`, `false`, or a boolean expression |
 | `signature` | object | none | See [Signature requirements](#signature-requirements) |
 | `payment` | object | none | See [Payment](#payment) |
+| `filledBy` | role id, list of role ids, or `null` | the form's `filledBy` | Who gives the parties of this role. See [Who gives each item](#who-gives-each-item) |
 
 ## Required and optional roles
 
@@ -36,6 +37,88 @@ A party role names who takes part in a form: `landlord`, `tenant`, `buyer`. Each
 | One to four parties | `"min": 1, "max": 4` |
 
 A conditional `required` must type-check as boolean ([logic.md § Conditions are boolean](./logic.md#conditions-are-boolean)). When it is false, the role is optional.
+
+Use `min: 0` only for a person who may not exist: a spouse, a preparer, an interpreter, a witness. A role the form always has keeps `min: 1`, also when another person completes its part. Never use `min: 0` to say "this person is not part of this fill": that is what fill roles are for ([Who gives each item](#who-gives-each-item)).
+
+## Who gives each item
+
+Many forms have a part that a person other than the filer completes: an official's certification, a physician's findings, a preparer's statement. `filledBy` states who gives an item. With it, a fill can name the roles it is for, and the tools refuse a value in another role's part.
+
+| Where | Value | Meaning |
+|-------|-------|---------|
+| The form, a field, a fieldset, a list, a party role, an annex | A role id: `"employee"` | That role gives the item |
+| | A list of role ids, each named once: `["employee", "manager"]` | One of those roles gives it |
+| | `null` | No party gives it. It can be filled in every fill, and a `required` one is demanded in every fill |
+
+- **Inheritance.** A field with no `filledBy` takes the one of the nearest fieldset or list above it, then the form's. A party role and an annex take their own, or the form's. A child overrides its parent.
+- **All or none.** A form with no `filledBy` has no owners and works as before. A form that states one anywhere must resolve one for every field, party role and annex. Put the main filer's role on the form, and state `filledBy` only where another role gives the item.
+- **Declared roles.** Each id names a key of `parties`. A role is each person who writes on the form, signs it, or is named in it.
+- **A party record is an item.** The `filledBy` of a role says who gives the parties of that role: most often the role itself.
+- **An annex** belongs to who attaches the document, not to who issued it.
+- **Stop at the role.** One row of a list, or one party of a role with several parties, cannot have its own owner. Keep rows and parties in step with a count rule.
+- **No order.** Who acts first, and who acts when, is the caller's workflow. Do not encode it.
+
+```json schema=form
+{
+  "filledBy": "employee",
+  "parties": {
+    "employee": { "label": "Employee", "partyType": "person" },
+    "manager": { "label": "Manager", "partyType": "person", "filledBy": "manager" },
+    "witness": { "label": "Witness", "partyType": "person", "min": 0, "filledBy": "witness" }
+  },
+  "fields": {
+    "requestNumber": { "type": "text", "label": "Request number", "filledBy": null },
+    "startDate": { "type": "date", "label": "First day of leave", "required": true },
+    "decision": {
+      "type": "fieldset",
+      "label": "Manager's decision",
+      "filledBy": "manager",
+      "fields": {
+        "approved": { "type": "boolean", "label": "Approved", "required": true },
+        "note": { "type": "text", "label": "Note" }
+      }
+    },
+    "witnessDate": { "type": "date", "label": "Date witnessed", "required": true, "filledBy": "witness" }
+  }
+}
+```
+
+`npx asterdoc show <file>` prints the owner of each item. `npx asterdoc validate` refuses:
+
+| Message | Fix |
+|---------|-----|
+| `This field has no filledBy, and no fieldset, list or form above it states one. ...` | State `filledBy` on the form, or on the field (`null` when no party gives it) |
+| `This party role has no filledBy, and the form states none. ...` | State `filledBy` on the form or on the role |
+| `filledBy names "boss", which is not a party role of this form` | Declare the role in `parties`, or correct the id |
+
+### A role that may not exist
+
+On a form that states `filledBy`, the tools derive the presence gate. The fields a `min: 0` role gives are demanded only when a party of that role is in the data, they get no default without one, and a value there with no such party is an error (`This field belongs to Witness (witness), and the data has no such party. Add the party, or remove the value.`).
+
+So write each field as it is on paper. Do not write this pattern:
+
+```json schema=form
+{
+  "defs": { "hasWitness": { "type": "boolean", "value": "partyCount('witness') > 0" } },
+  "parties": { "witness": { "label": "Witness", "min": 0 } },
+  "fields": { "witnessDate": { "type": "date", "label": "Date witnessed", "required": "hasWitness" } }
+}
+```
+
+Write `"required": true` and `"filledBy": "witness"` on the field, and `"filledBy": "witness"` on the role, as in the example above. Keep a `required` or `visible` condition for what the form itself asks, such as "complete this item if you answered Yes". Do not tell a filler in `agentInstructions` when to add a party or whose part to skip: the caller names the fill roles.
+
+### What a fill for named roles checks
+
+A fill names the roles it is for (`as`) and the roles whose parts the data already holds (`given`): [filling.md § Fill for named roles](./filling.md#fill-for-named-roles). With none named, every part can be filled and the form is checked as a whole.
+
+| In a fill for named roles | Behavior |
+|---------------------------|----------|
+| An item of a fill role | Demanded when `required`; can hold a value |
+| An item of a given role | Accepted and read by conditions and rules; not demanded |
+| An item of another role | A value there is refused |
+| An item with `filledBy: null` | Can hold a value in every fill; demanded in every fill when `required` |
+| A default | Applies only to a field that can hold a value in the fill |
+| A rule | Checked when each item it reads belongs to a fill role or a given role, and one or more to a fill role ([logic.md § Rules](./logic.md#rules)) |
 
 ## Signature requirements
 
@@ -251,7 +334,10 @@ const lease = await a.form.load(a
 | `.required(cond = true)` | `required` |
 | `.signature({ required?, witnesses?, notarized? })` | `signature` |
 | `.payment({ required?, amount })` | `payment` |
+| `.filledBy(role \| roles \| null)` | `filledBy` |
 | `.from(role)` | Every property of an existing role |
 | `.build()` | Validates and returns the role |
 
 Declare `payment` in a plain role object or with `.payment({ ... })`.
+
+The form builder, each field builder and `a.annex()` have `.filledBy(role | roles | null)` too. `formOwnership(form)` from `@asterdoc/sdk` returns the resolved owners (`fieldOwners(key)`, `partyOwners(roleId)`, `annexOwners(annexId)`: role ids, or `null`), or `undefined` for a form with no `filledBy`.

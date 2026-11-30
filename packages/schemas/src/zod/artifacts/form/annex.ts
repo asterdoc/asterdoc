@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CondExprSchema } from '../expressions/cond-expr'
+import { FilledBySchema } from './filled-by'
 
 export const FormAnnexSchema = z
   .object({
@@ -8,6 +9,7 @@ export const FormAnnexSchema = z
     required: CondExprSchema.optional(),
     visible: CondExprSchema.optional(),
     order: z.number().min(0).describe('Display order for rendering').optional(),
+    filledBy: FilledBySchema.optional(),
   })
   .strict()
   .meta({

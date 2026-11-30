@@ -23,6 +23,7 @@ Every field type takes `type` plus these optional properties, along with the pro
 | `required` | CondExpr | `true`, `false`, or a boolean expression string. Default: not required. |
 | `visible` | CondExpr | Same. A hidden field is never required. |
 | `sensitive` | boolean | Redact the value in explanations and errors. See [Sensitive values](#sensitive-values). |
+| `filledBy` | role id, list of role ids, or `null` | The party role that gives the field. Omitted, the field takes it from the nearest fieldset or list above it, then from the form. See [parties.md § Who gives each item](./parties.md#who-gives-each-item). |
 
 `default` is not common. Each type that accepts one lists it, and `fieldset` and `list` accept none.
 

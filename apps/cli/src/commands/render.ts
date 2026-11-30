@@ -8,6 +8,7 @@ import {
   type Artifact,
   type Layer,
   type Form,
+  type RuleNotChecked,
 } from '@asterdoc/core'
 import { LocalFileSystem } from '../utils/local-fs.js'
 import { createFsResolver } from '@asterdoc/resolvers/fs'
@@ -22,6 +23,12 @@ import {
   validateDraftPayload,
   validateFormPayload,
   type FilledPayload,
+  FILL_ROLES_OPTION,
+  GIVEN_ROLES_OPTION,
+  fillRolesNote,
+  formFillRoles,
+  printRulesNotChecked,
+  refuseRolesOffForm,
 } from '../utils/validate-data.js'
 import { loadFormFile } from '../utils/load-form.js'
 import { readBack, readBackLines, readBackPasses, type ReadBack } from '../utils/read-back.js'
@@ -36,6 +43,8 @@ interface RenderOptions {
   layer?: string
   draft?: boolean
   check?: boolean
+  as?: string[]
+  given?: string[]
 }
 
 const CHECK_NEEDS = '--check reads a filled PDF back: it needs a form artifact, a PDF layer, --data and --out.'
@@ -50,6 +59,9 @@ export function createRenderCommand(): Command {
     .description('Render an artifact layer')
     .option('--data <pathOrJson>', 'Data payload: file path, "-" for stdin, or inline JSON (for field substitution)')
     .option('--out <file>', 'Write output to file (defaults to stdout)')
+    .option(...FILL_ROLES_OPTION)
+    .option(...GIVEN_ROLES_OPTION)
+    .allowExcessArguments(false)
     .option('--format <style>', 'Summary format: pretty|json', 'pretty')
     .option('--layer <key>', 'Layer key to use (defaults to defaultLayer, else the first declared layer)')
     .option('--dry-run', 'Validate and resolve layer without rendering')
@@ -87,6 +99,9 @@ export function createRenderCommand(): Command {
           throw new Error(CHECK_NEEDS)
         }
 
+        if (!isForm(artifact)) refuseRolesOffForm(options.as, options.given)
+        const roles = isForm(artifact) ? formFillRoles(artifact as Form, options.as, options.given) : undefined
+
         if (options.dryRun) {
           printDryRunSummary({
             artifact,
@@ -104,27 +119,32 @@ export function createRenderCommand(): Command {
         let content: string | Uint8Array
         let draftOpen: string[] = []
         let checked: ReadBack | undefined
+        let notChecked: readonly RuleNotChecked[] = []
 
         if (options.data && isForm(artifact)) {
           // Parse data from file, stdin, or inline JSON
           const parsedData = options.data ? await parseDataInput(options.data) : undefined
           const formInstance = await loadFormFile(artifact as Form, baseDir)
+          const rolesNote = fillRolesNote(artifact as Form, options.as, options.given)
+          if (rolesNote) console.error(kleur.yellow(rolesNote))
           let normalizedData: FilledPayload | undefined
           if (parsedData) {
             const payload = toFormPayload(parsedData.data)
             if (options.draft) {
-              const draft = validateDraftPayload(formInstance, payload)
+              const draft = validateDraftPayload(formInstance, payload, roles)
               if (!draft.success) throw new Error(formatPayloadErrors(draft.errors, draft.ruleErrors).join('\n'))
               normalizedData = draft.values
               draftOpen = draft.open
+              notChecked = draft.notChecked
             } else {
-              const validationResult = validateFormPayload(formInstance, payload)
+              const validationResult = validateFormPayload(formInstance, payload, roles)
               if (!validationResult.success) {
                 const lines = formatPayloadErrors(validationResult.errors, validationResult.ruleErrors)
-                const draftRenders = validateDraftPayload(formInstance, payload).success
+                const draftRenders = validateDraftPayload(formInstance, payload, roles).success
                 throw new Error([...lines, ...(draftRenders ? [DRAFT_HINT] : [])].join('\n'))
               }
               normalizedData = validationResult.values
+              notChecked = validationResult.notChecked
             }
           }
 
@@ -183,6 +203,7 @@ export function createRenderCommand(): Command {
                   layer: layerKey,
                   mimeType: layer.mimeType,
                   ...(options.draft && { draft: { open: draftOpen } }),
+                  ...(notChecked.length > 0 && { rulesNotChecked: notChecked }),
                   ...(checked && { check: { passed: readBackPasses(checked), ...checked } }),
                 },
                 null,
@@ -207,6 +228,7 @@ export function createRenderCommand(): Command {
           )
           for (const line of draftOpen) console.error(`  - ${line}`)
         }
+        if (!(options.out && format === 'json')) printRulesNotChecked(notChecked, (line) => console.error(line))
         if (checked && !readBackPasses(checked)) process.exitCode = 1
       } catch (error) {
         process.exitCode = 1

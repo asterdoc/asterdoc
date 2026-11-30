@@ -1,6 +1,6 @@
 import { project } from '../event-log/projector'
-import { fillStateOf } from './payload'
-import type { Actor, Issue, SessionEvent } from '../event-log/types'
+import { fillStateOf, relatedPaths } from './payload'
+import type { Actor, Issue, ProjectedSession, SessionEvent } from '../event-log/types'
 import type { ArtifactRuntime, Command, CommandErrorCode, CommandResult, ExecuteOptions, FormSession } from './types'
 
 function defaultNow(): string {
@@ -51,6 +51,40 @@ function lockedReason(fieldPath: string): CommandResult {
 
 function lockedPartyReason(roleId: string): CommandResult {
   return reject('party-locked', `party role ${roleId} is locked by prefill and cannot be changed`)
+}
+
+type Write =
+  | { kind: 'field'; values: Record<string, unknown> }
+  | { kind: 'party'; roleId: string; index: number; party: unknown }
+  | { kind: 'annex'; annexId: string; attachment: unknown }
+
+const WRITTEN = { at: '', source: 'user' } as const
+
+function withWrite(projected: ProjectedSession, write: Write): ProjectedSession {
+  if (write.kind === 'party') {
+    const key = `${write.roleId}#${write.index}`
+    return { ...projected, parties: { ...projected.parties, [key]: { ...write, ...WRITTEN } } }
+  }
+  if (write.kind === 'annex') {
+    return { ...projected, annexes: { ...projected.annexes, [write.annexId]: { ...write, ...WRITTEN } } }
+  }
+  const answers = { ...projected.answers }
+  for (const [fieldPath, value] of Object.entries(write.values)) {
+    answers[fieldPath] = { value, revisions: 0, ...WRITTEN }
+  }
+  return { ...projected, answers }
+}
+
+function ownerRefusal(
+  projected: ProjectedSession,
+  runtime: ArtifactRuntime,
+  write: Write,
+): { key: string; reason: string } | undefined {
+  const keys =
+    write.kind === 'field' ? Object.keys(write.values) : [write.kind === 'party' ? write.roleId : write.annexId]
+  return fillStateOf(withWrite(projected, write), runtime).notOwned?.find(
+    (item) => item.kind === write.kind && keys.some((key) => relatedPaths(item.key, key)),
+  )
 }
 
 function unresolvedReason(fieldPath: string): CommandResult {
@@ -104,6 +138,13 @@ export function execute(
       if (session.events.length > 0) {
         return reject('session-already-started', `session already has ${session.events.length} events`)
       }
+      if (cmd.as !== undefined || cmd.given !== undefined) {
+        const refused = runtime.checkRoles({
+          ...(cmd.as !== undefined ? { as: cmd.as } : {}),
+          ...(cmd.given !== undefined ? { given: cmd.given } : {}),
+        })
+        if (refused !== undefined) return reject('invalid-roles', refused)
+      }
       const emitted: SessionEvent[] = [
         {
           v: 1,
@@ -111,6 +152,8 @@ export function execute(
           at: now(),
           by: actor,
           artifact: session.artifactRef.name,
+          ...(cmd.as !== undefined ? { as: [...cmd.as] } : {}),
+          ...(cmd.given !== undefined ? { given: [...cmd.given] } : {}),
         },
       ]
       return { ok: true, session: appendEvents(session, emitted), emitted }
@@ -140,6 +183,8 @@ export function execute(
         values[fieldPath] = validation.value
         sources[fieldPath] = 'prefill'
       }
+      const refusal = ownerRefusal(projected, runtime, { kind: 'field', values })
+      if (refusal) return reject('field-not-owned', `prefill field ${refusal.key}: ${refusal.reason}`)
       const lockedPaths = cmd.lockedPaths ?? []
       for (const fieldPath of lockedPaths) {
         if (!runtime.hasField(fieldPath)) {
@@ -172,6 +217,8 @@ export function execute(
         return reject('field-not-found', `field ${cmd.fieldPath} does not exist on the artifact`)
       }
       if (projected.lockedPaths.has(cmd.fieldPath)) return lockedReason(cmd.fieldPath)
+      const refusal = ownerRefusal(projected, runtime, { kind: 'field', values: { [cmd.fieldPath]: cmd.value } })
+      if (refusal) return reject('field-not-owned', refusal.reason)
       const fillState = fillStateOf(projected, runtime)
       if (fillState.resolved !== true) return unresolvedReason(cmd.fieldPath)
       const visible = fieldIsVisible(fillState, cmd.fieldPath)
@@ -212,6 +259,8 @@ export function execute(
       if (!existing) {
         return reject('field-not-answered', `field ${cmd.fieldPath} has no value to revise — use answer`)
       }
+      const refusal = ownerRefusal(projected, runtime, { kind: 'field', values: { [cmd.fieldPath]: cmd.value } })
+      if (refusal) return reject('field-not-owned', refusal.reason)
       const fillState = fillStateOf(projected, runtime)
       if (fillState.resolved !== true) return unresolvedReason(cmd.fieldPath)
       if (!fieldIsVisible(fillState, cmd.fieldPath)) {
@@ -411,6 +460,13 @@ export function execute(
           `party role ${cmd.roleId} has ${filled} filled; answer index ${filled} next`,
         )
       }
+      const refusal = ownerRefusal(projected, runtime, {
+        kind: 'party',
+        roleId: cmd.roleId,
+        index,
+        party: validation.value,
+      })
+      if (refusal) return reject('party-not-owned', refusal.reason)
       const emitted: SessionEvent[] = [
         {
           v: 1,
@@ -438,6 +494,12 @@ export function execute(
           validation.issues,
         )
       }
+      const refusal = ownerRefusal(projected, runtime, {
+        kind: 'annex',
+        annexId: cmd.annexId,
+        attachment: validation.value,
+      })
+      if (refusal) return reject('annex-not-owned', refusal.reason)
       const emitted: SessionEvent[] = [
         {
           v: 1,

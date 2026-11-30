@@ -169,6 +169,7 @@ describe('stored artifacts from every earlier schema date', () => {
           '2026-11-06': '03/04/2026',
           '2026-11-10': 'Ada Lovelace, 03/04/2026',
           '2026-11-12': 'Ada Lovelace, signed 03/04/2026',
+          '2026-11-17': 'Ada Lovelace, signed 03/04/2026',
         }[version as string],
       )
     })

@@ -74,6 +74,40 @@ A rejection carries no session at all, so the caller simply keeps the one it had
 
 Open a new log with `{ kind: "start" }`. Apply host-supplied values with `{ kind: "prefill", values, lockedPaths }`: each value must name a field and pass its schema, and a locked field then rejects `answer`, `revise`, and `clear`. Values are coerced only when the input has one reading; money never gets an invented currency, dates must be `YYYY-MM-DD`, and a phone number needs a leading `+` unless the runtime is built with `{ defaultCallingCode: "+1" }`. A `country` or `region` answer, and the country and region of a `codes: true` address, are stored as ISO codes; a name that matches no place or more than one is refused with `candidates` to choose from.
 
+### Party roles
+
+A form can state who fills each item with `filledBy`. A session for such a form can name the party roles it is for. Name them in the start command; they are fixed for the session, stored in its `SessionStarted` event, and read again on every replay of the log:
+
+```typescript
+const started = execute(
+  session,
+  runtime,
+  { kind: "start", as: ["civilSurgeon"], given: ["applicant"] },
+  { kind: "system", reason: "host" },
+);
+```
+
+- `as`: the roles the session fills for. With none named, every part can be filled.
+- `given`: roles whose parts the session reads and does not fill. It needs `as`, and a role is in one list only.
+
+A start with an empty list, a role the form does not have, `given` with no `as`, or a role in both lists is refused with `invalid-roles`. The runtime checks the lists against the party roles of the form.
+
+In a session that names its roles:
+
+- A value in the part of a role that is neither in `as` nor in `given` is refused with `field-not-owned`, `party-not-owned`, or `annex-not-owned`. This applies to `prefill`, `answer`, `revise`, `answerParty`, and `answerAnnex`. `reason` names the owner and the roles of the session.
+- The part of a given role is starting data. Supply its fields with `prefill`, and its party and annex with `answerParty` and `answerAnnex`. The session does not ask for it, and an unanswered field of a given role is not open to `answer`.
+- The session does not check that a given value stays the same: `revise` and `clear` work on it. To prevent a change, lock the fields with `lockedPaths` and the party with `lockedPartyRoles`.
+- `next`, `nextParty`, `nextAnnex`, the pending lists, and `progress` cover only the items of the roles in `as`. The session is `ready` when their part is complete.
+- `view.rulesNotChecked` lists each rule the session does not check, with the roles that would make it checked. A rule is checked when each item it reads belongs to a role in `as` or `given`, and one or more belong to a role in `as`.
+
+A role with `min: 0` may have no party. This holds in every session, with or without named roles:
+
+- While the session has no party of the role, its fields are not open: they are `hidden` in `view.fieldIndex`, with the role in `waitsOn`, and `next` does not name them.
+- `view.optionalParties` lists such a role when the session can add its party. The session is `ready` without it.
+- A value for a field of the role is refused with `field-not-owned`, in `prefill`, `answer`, and `revise`. `reason` says that the data has no such party. Answer the party with `answerParty` first; the fields then open.
+
+The order in which roles act is your workflow. Run one session for each step, and pass the earlier parts as given.
+
 Project the log into the current view for rendering:
 
 ```typescript

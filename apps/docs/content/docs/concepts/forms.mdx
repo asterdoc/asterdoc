@@ -58,6 +58,33 @@ const form = await a.form.load(a.form()
   .build())
 ```
 
+### Parts for other parties
+
+Some forms have a part that a person other than the filer completes. `filledBy` states which role gives a field, a party or an annex, and a fill can name the roles it is for:
+
+```ts
+const form = await a.form.load(a.form()
+  .name("leave-request")
+  .filledBy("employee")
+  .parties({
+    employee: a.party().label("Employee"),
+    manager: a.party().label("Manager").filledBy("manager"),
+  })
+  .fields({
+    startDate: a.field.date().label("First day of leave").required(),
+    approved: a.field.boolean().label("Approved").required().filledBy("manager"),
+  })
+  .build())
+
+const draft = form.fill(
+  { parties: { employee: { name: "Dana Reyes" } }, fields: { startDate: "2027-03-01" } },
+  { context: { as: ["employee"] } },
+)
+draft.isValid() // true: the manager's part is not demanded in a fill for the employee
+```
+
+See [Parts for other parties](/guides/party-roles).
+
 ### Signatures
 
 Signature requirements are defined per party. You can specify whether signatures are required, must be witnessed, or need notarization.

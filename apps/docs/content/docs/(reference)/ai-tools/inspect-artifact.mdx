@@ -40,6 +40,8 @@ The sections contain:
 
 Values nested deeper than four levels are replaced with `"[nested value omitted]"`.
 
+On a form that states [`filledBy`](/schemas/artifacts/form#filledby), each field, party role and annex has `filled_by`: the party role ids of which one gives the item, with the owner it inherits when it states none, or `null` for an item that no party gives. See [Parts for other parties](/guides/party-roles).
+
 ## Direct usage
 
 ```typescript

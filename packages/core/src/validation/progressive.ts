@@ -1,3 +1,5 @@
+import { fieldOwnershipRefusals } from '@/fill-state/ownership-refusals'
+import type { FillScope } from './ownership'
 import { isSensitiveField } from '@/logic/shared/sensitive-values'
 import type { Attachment, Checklist, ChecklistItem, Form, FormField, FormParty, RuntimeParty } from '@asterdoc/types'
 import type { ValidationError } from '@/types'
@@ -374,7 +376,11 @@ export function validateChecklistItemValue(
 /**
  * Validate a single form field input at `fields.<path>`.
  */
-export function validateFieldInput(form: Form, input: FieldInputValidationInput): ProgressiveValidationResult<unknown> {
+export function validateFieldInput(
+  form: Form,
+  input: FieldInputValidationInput,
+  scope?: FillScope,
+): ProgressiveValidationResult<unknown> {
   const fieldPathSegments = toFieldPathSegments(input.fieldPath)
   if (fieldPathSegments.length === 0) {
     return failure([createValidationError('fields', 'fieldPath is required.')])
@@ -395,15 +401,21 @@ export function validateFieldInput(form: Form, input: FieldInputValidationInput)
     ])
   }
 
-  const canonical = canonicalTarget(
-    getFieldAtPath(form.fields, fieldPathSegments),
-    input,
-    ['fields', ...fieldPathSegments].join('.'),
-  )
+  const target = getFieldAtPath(form.fields, fieldPathSegments)
+  const canonical = canonicalTarget(target, input, ['fields', ...fieldPathSegments].join('.'))
   if (!canonical.success) return failure(canonical.issues.map(canonicalizationError))
 
   const parsed = zodSchemaFor(form, targetSchema).safeParse(canonical.value)
   if (parsed.success) {
+    if (scope && target) {
+      const key = fieldPathSegments.join('.').replace(/\.(\d+)(?=\.|$)/g, '[$1]')
+      const errors = fieldOwnershipRefusals(scope, target.field, parsed.data, key).map(({ key, verdict }) => ({
+        field: `fields.${key}`,
+        message: verdict.reason,
+        cause: verdict.cause,
+      }))
+      if (errors.length > 0) return failure(errors)
+    }
     return success(parsed.data)
   }
 

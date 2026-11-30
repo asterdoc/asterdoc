@@ -1,3 +1,4 @@
+import type { FieldChild, FormField } from '@asterdoc/core'
 import type { AsterdocToolsConfig } from '../config'
 import { InspectArtifactInputSchema, type InspectArtifactInput, type InspectArtifactOutput } from '../contracts'
 import { artifactKind, isRecord } from '../artifact'
@@ -34,11 +35,49 @@ function entries(value: unknown, max: number): { value: unknown[]; truncated: bo
   return { value: [], truncated: false }
 }
 
-type InputGuidance = (field: unknown) => string | undefined
+interface Describe {
+  guidance: (field: unknown) => string | undefined
+  children: (field: FormField, key: string) => FieldChild[]
+}
+type Owners = readonly string[] | null | undefined
 
-function fieldSummary(definition: unknown, max: number, guidance: InputGuidance, depth = 0): unknown {
+interface Ownership {
+  fieldOwners(key: string): Owners
+  partyOwners(roleId: string): Owners
+  annexOwners(annexId: string): Owners
+}
+
+function filledBy(owners: Owners): { filled_by?: string[] | null } {
+  return owners === undefined ? {} : { filled_by: owners === null ? null : [...owners] }
+}
+
+function ownedEntries(
+  value: unknown,
+  max: number,
+  owners: ((id: string) => Owners) | undefined,
+): { value: unknown[]; truncated: boolean } {
+  const result = entries(value, max)
+  if (owners === undefined) return result
+  return {
+    ...result,
+    value: result.value.map((entry) => {
+      if (!isRecord(entry) || typeof entry.id !== 'string') return entry
+      const rest = Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'filledBy'))
+      return { ...rest, ...filledBy(owners(entry.id)) }
+    }),
+  }
+}
+
+function fieldSummary(
+  definition: unknown,
+  max: number,
+  describe: Describe,
+  ownership: Ownership | undefined,
+  key: string,
+  depth = 0,
+): unknown {
   if (!isRecord(definition)) return definition
-  const summary: Record<string, unknown> = {}
+  const summary: Record<string, unknown> = { ...filledBy(ownership?.fieldOwners(key)) }
   for (const key of [
     'type',
     'label',
@@ -58,14 +97,21 @@ function fieldSummary(definition: unknown, max: number, guidance: InputGuidance,
   ]) {
     if (definition[key] !== undefined) summary[key] = boundedValue(definition[key], max, depth)
   }
-  const input = guidance(definition)
+  const input = describe.guidance(definition)
   if (input !== undefined) summary.input = input
-  if (depth < 4 && isRecord(definition.fields)) {
-    const fieldEntries = Object.entries(definition.fields).slice(0, max)
-    summary.fields = Object.fromEntries(
-      fieldEntries.map(([id, value]) => [id, fieldSummary(value, max, guidance, depth + 1)]),
-    )
-    if (Object.keys(definition.fields).length > max) summary.fields_truncated = true
+  if (depth < 4) {
+    const children = describe.children(definition as unknown as FormField, key)
+    const fields = children.filter((child): child is Extract<FieldChild, { in: 'fields' }> => child.in === 'fields')
+    if (definition.type === 'fieldset') {
+      summary.fields = Object.fromEntries(
+        fields
+          .slice(0, max)
+          .map((child) => [child.id, fieldSummary(child.field, max, describe, ownership, child.key, depth + 1)]),
+      )
+      if (fields.length > max) summary.fields_truncated = true
+    }
+    const item = children.find((child) => child.in === 'item')
+    if (item !== undefined) summary.item = fieldSummary(item.field, max, describe, ownership, item.key, depth + 1)
   }
   return summary
 }
@@ -74,7 +120,8 @@ function inspectSections(
   artifact: Record<string, unknown>,
   requested: SectionName[],
   max: number,
-  guidance: InputGuidance,
+  describe: Describe,
+  ownership: Ownership | undefined,
 ): { sections: Record<string, unknown>; truncated: boolean } {
   let truncated = false
   const sections: Record<string, unknown> = {}
@@ -97,7 +144,7 @@ function inspectSections(
         ? Object.fromEntries(
             Object.entries(artifact.fields)
               .slice(0, max)
-              .map(([id, value]) => [id, fieldSummary(value, max, guidance)]),
+              .map(([id, value]) => [id, fieldSummary(value, max, describe, ownership, id)]),
           )
         : {}
       sections.fields = fields
@@ -105,7 +152,11 @@ function inspectSections(
       continue
     }
     if (section === 'parties' || section === 'annexes') {
-      const result = entries(artifact[section], max)
+      const result = ownedEntries(
+        artifact[section],
+        max,
+        ownership && (section === 'parties' ? ownership.partyOwners : ownership.annexOwners),
+      )
       sections[section] = result.value
       truncated ||= result.truncated
       continue
@@ -134,7 +185,7 @@ export async function executeInspectArtifact(
 ): Promise<InspectArtifactOutput> {
   try {
     const normalized = InspectArtifactInputSchema.parse(input)
-    const { fieldInputGuidance } = await import('@asterdoc/core')
+    const { fieldChildren, fieldInputGuidance, formOwnership, isForm, validate } = await import('@asterdoc/core')
     const { artifact } = await resolveSource(normalized, config)
     const sections = (normalized.sections ?? [
       'metadata',
@@ -144,7 +195,14 @@ export async function executeInspectArtifact(
       'items',
       'layers',
     ]) as SectionName[]
-    const projection = inspectSections(artifact, sections, normalized.max_items ?? 100, fieldInputGuidance)
+    const ownership = isForm(artifact) && validate(artifact).issues === undefined ? formOwnership(artifact) : undefined
+    const projection = inspectSections(
+      artifact,
+      sections,
+      normalized.max_items ?? 100,
+      { guidance: fieldInputGuidance, children: fieldChildren },
+      ownership,
+    )
     return {
       artifact_kind: artifactKind(artifact),
       name: typeof artifact.name === 'string' ? artifact.name : undefined,

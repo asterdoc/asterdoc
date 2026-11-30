@@ -154,7 +154,7 @@ describe('validateFormPayload annex values', () => {
       annexes: { proof: { name: 'proof.pdf', mimeType: 'application/pdf' } },
     })
     const payload = { fields: {}, annexes: { proof: { name: 'proof.pdf', mimeType: 'application/pdf' } } }
-    expect(result).toEqual({ success: true, data: payload, values: payload, warnings: [] })
+    expect(result).toEqual({ success: true, data: payload, values: payload, warnings: [], notChecked: [] })
   })
 
   it('rejects a missing required annex and a null annex, as the SDK does', async () => {

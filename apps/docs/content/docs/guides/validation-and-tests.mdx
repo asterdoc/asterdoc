@@ -143,6 +143,7 @@ tests:
 | `name` | Unique within the form |
 | `input` | `{ fields?, parties?, annexes? }`, applied through `update()` |
 | `context.asOf` | The instant `today()` and `now()` read, an ISO 8601 instant with a timezone. Set it for a rule that uses dates, so the test gives the same answer every day |
+| `context.as`, `context.given` | The party roles the case fills for, and the roles whose parts its input holds as given, on a form that states who gives each item. See [Parts for other parties](/guides/party-roles#test-cases) |
 | `expect.valid` | Whether the draft is valid. An input `update()` refuses makes the draft invalid with no rule failures |
 | `expect.failures` | The ids of every rule that fails, warnings included, in any order. Omitted, failed rules are not compared |
 
@@ -186,6 +187,7 @@ It makes the check `seal()` makes: no value missing or invalid, and every error-
 ## Related
 
 - [Logic](/concepts/logic): the expression language
+- [Parts for other parties](/guides/party-roles): which rules a fill for one party checks
 - [Rules section](/schemas/artifacts/shared/logic#rulessection) and [Test cases](/schemas/artifacts/form#test-cases) in the schema reference
 - [asterdoc validate](/cli/commands/validate)
 - [Sealing](/guides/sealing-and-conversion#integrity): what a seal records about the definition

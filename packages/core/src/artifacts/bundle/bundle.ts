@@ -52,7 +52,12 @@ import { type Buildable, resolveBuildable } from '@/artifacts/shared/buildable'
 import type { RendererRegistry } from '@/rendering'
 import { assembleBundle, type BundleAssemblyOptions, type AssembledBundle } from '@/rendering'
 import { renderBundlePart, type BundlePartOutput } from '@/rendering/bundle-part'
-import { captureRuntimeContext, restoreRuntimeContext, type RuntimeCreationOptions } from '../shared/runtime-context'
+import {
+  assertNoFillRoles,
+  captureRuntimeContext,
+  restoreRuntimeContext,
+  type RuntimeCreationOptions,
+} from '../shared/runtime-context'
 import { refuseRequire, type ArtifactInstanceOptions } from '../shared/render-layer'
 
 // Import artifacts runtime types for content
@@ -959,7 +964,7 @@ export async function runtimeBundleFromJSON<B extends Bundle>(
     origin,
     contents,
     phase: json.phase,
-    context: restoreRuntimeContext(json.context),
+    context: assertNoFillRoles(restoreRuntimeContext(json.context), 'bundle'),
     executedAt: 'executedAt' in json ? json.executedAt : undefined,
   })
 }
@@ -997,7 +1002,7 @@ function createBundleInstance<B extends Bundle>(bundleDef: B, origin?: Definitio
         origin: originFor(origin, snapshot),
         contents: {},
         phase: 'draft',
-        context: captureRuntimeContext(options),
+        context: assertNoFillRoles(captureRuntimeContext(options), 'bundle'),
       }) as DraftBundle<B>
       // Contents pass the same key, kind, and phase checks as updateContents.
       return empty.updateContents(contents)

@@ -1,4 +1,10 @@
-import type { FillBox as CoreFillBox, FillItemState as CoreFillItemState, RuleValidationResult } from '@asterdoc/core'
+import type {
+  FillBox as CoreFillBox,
+  FillItemState as CoreFillItemState,
+  FormOwnership,
+  RuleNotChecked,
+  RuleValidationResult,
+} from '@asterdoc/core'
 import type { AsterdocToolsConfig } from '../config'
 import {
   FillStateInputSchema,
@@ -13,9 +19,15 @@ import {
 import { artifactKind, asChecklistPayload, asFormPayload, contextOptions, contextSnapshot } from '../artifact'
 import { loadToolForm, artifactFileResolver } from '../form-loader'
 import { errorFromUnknown, validationErrors } from '../errors'
+import { ownershipErrors, roleInputError } from '../ownership'
 import { resolveSource } from '../resolve-source'
 
-type CoreRules = { valid: boolean; errors: RuleValidationResult[]; warnings: RuleValidationResult[] }
+type CoreRules = {
+  valid: boolean
+  errors: RuleValidationResult[]
+  warnings: RuleValidationResult[]
+  notChecked?: RuleNotChecked[]
+}
 
 function ruleViolation(result: RuleValidationResult, fallback: string): RuleViolation {
   return {
@@ -31,6 +43,14 @@ function rulesOutput(rules: CoreRules): FillStateOutput['rules'] {
     valid: rules.valid,
     errors: rules.errors.map((result) => ruleViolation(result, 'failed')),
     warnings: rules.warnings.map((result) => ruleViolation(result, 'warning')),
+    ...(rules.notChecked &&
+      rules.notChecked.length > 0 && {
+        not_checked: rules.notChecked.map(({ ruleId, reason, roles }) => ({
+          rule_id: ruleId,
+          reason,
+          roles: [...roles],
+        })),
+      }),
   }
 }
 
@@ -51,10 +71,25 @@ function boxOutput(box: CoreFillBox): FillBox {
   }
 }
 
-function itemsOutput(items: readonly (FillItemState | CoreFillItemState)[]): FillItemState[] {
+function ownersOf(ownership: FormOwnership, item: CoreFillItemState): readonly string[] | null | undefined {
+  if (item.kind === 'party') return ownership.partyOwners(item.key)
+  if (item.kind === 'annex') return ownership.annexOwners(item.key)
+  return ownership.fieldOwners(item.key)
+}
+
+function itemsOutput(
+  items: readonly (FillItemState | CoreFillItemState)[],
+  ownership: FormOwnership | undefined,
+): FillItemState[] {
   return items.map((item) => {
-    const { boxes, ...rest } = structuredClone(item) as CoreFillItemState
-    return boxes ? { ...rest, boxes: boxes.map(boxOutput) } : rest
+    const { boxes, outOfFill, ...rest } = structuredClone(item) as CoreFillItemState
+    const owners = ownership && ownersOf(ownership, item as CoreFillItemState)
+    return {
+      ...rest,
+      ...(boxes && { boxes: boxes.map(boxOutput) }),
+      ...(owners !== undefined && { filled_by: owners === null ? null : [...owners] }),
+      ...(outOfFill === true && { out_of_fill: true }),
+    }
   })
 }
 
@@ -81,6 +116,7 @@ function stateOutput(
   context: unknown,
   errors?: ToolError[],
   redact: (values: Record<string, unknown>) => Record<string, unknown> = (values) => values,
+  ownership?: FormOwnership,
 ): FillStateOutput {
   return {
     artifact_kind: kind,
@@ -93,10 +129,10 @@ function stateOutput(
     },
     ...(state.defsValues ? { defs_values: redact(structuredClone(state.defsValues)) } : {}),
     rules: rulesOutput(rules),
-    open_required: itemsOutput(state.openRequired),
-    open_optional: itemsOutput(state.openOptional),
-    blocked: itemsOutput(state.blocked),
-    done: itemsOutput(state.done),
+    open_required: itemsOutput(state.openRequired, ownership),
+    open_optional: itemsOutput(state.openOptional, ownership),
+    blocked: itemsOutput(state.blocked, ownership),
+    done: itemsOutput(state.done, ownership),
     ...(problems.notApplicable && problems.notApplicable.length > 0 ? { not_applicable: problems.notApplicable } : {}),
     ...(problems.unprintedNames && problems.unprintedNames.length > 0
       ? { unprinted_names: problems.unprintedNames }
@@ -112,6 +148,22 @@ function stateOutput(
   }
 }
 
+function refusedState(kind: 'form' | 'checklist', errors: ToolError[]): FillStateOutput {
+  return {
+    artifact_kind: kind,
+    phase: 'draft',
+    summary: { required_total: 0, required_done: 0, required_remaining: 0, completion_percent: 0 },
+    rules: { valid: false, errors: [], warnings: [] },
+    open_required: [],
+    open_optional: [],
+    blocked: [],
+    done: [],
+    candidates: [],
+    next: null,
+    errors,
+  }
+}
+
 export async function executeGetFillState(
   input: FillStateInput | Record<string, unknown>,
   config?: AsterdocToolsConfig,
@@ -121,6 +173,7 @@ export async function executeGetFillState(
     const {
       fitWarningProblems,
       isChecklist,
+      formOwnership,
       isForm,
       load,
       notApplicableProblems,
@@ -130,28 +183,18 @@ export async function executeGetFillState(
     } = await import('@asterdoc/core')
     const { artifact, base_url } = await resolveSource(normalized, config)
     if (isForm(artifact)) {
+      const stated = roleInputError(normalized, 'form')
+      if (stated) return refusedState('form', [stated])
       const instance = await loadToolForm(artifact, base_url, config)
       const result = instance.safeFill(
         asFormPayload(normalized.data) as never,
-        contextOptions(normalized.evaluation_context),
+        contextOptions(normalized.evaluation_context, normalized),
       )
-      if (!result.success)
-        return {
-          artifact_kind: 'form',
-          phase: 'draft',
-          summary: { required_total: 0, required_done: 0, required_remaining: 0, completion_percent: 0 },
-          rules: { valid: false, errors: [], warnings: [] },
-          open_required: [],
-          open_optional: [],
-          blocked: [],
-          done: [],
-          candidates: [],
-          next: null,
-          errors: validationErrors(result.error),
-        }
+      if (!result.success) return refusedState('form', validationErrors(result.error))
       const draft = result.data
       const state = draft.getFillState({ includeOptional: normalized.include_optional })
       const redact = (values: Record<string, unknown>) => redactDefsValues(draft.form, values)
+      const ownership = formOwnership(draft.form)
       // An unresolved runtime means the logic could not be evaluated, so the
       // rules were not run. Report the evaluation issues as tool errors.
       if (!draft.runtimeState.resolved) {
@@ -160,7 +203,7 @@ export async function executeGetFillState(
           message: issue.message,
           ...(issue.path.length > 0 ? { path: [...issue.path] } : {}),
         }))
-        return stateOutput('form', state, state.rules, {}, draft.context, issues, redact)
+        return stateOutput('form', state, state.rules, {}, draft.context, issues, redact, ownership)
       }
       return stateOutput(
         'form',
@@ -173,30 +216,20 @@ export async function executeGetFillState(
           fitWarnings: fitWarningProblems(state),
         },
         draft.context,
-        undefined,
+        await ownershipErrors({ form: draft.form, getFillState: () => state }),
         redact,
+        ownership,
       )
     }
     if (isChecklist(artifact)) {
+      const stated = roleInputError(normalized, 'checklist')
+      if (stated) return refusedState('checklist', [stated])
       const instance = await load<'checklist'>(artifact, { resolver: artifactFileResolver(artifact, base_url, config) })
       const result = instance.safeFill(
         asChecklistPayload(normalized.data) as never,
-        contextOptions(normalized.evaluation_context),
+        contextOptions(normalized.evaluation_context, normalized),
       )
-      if (!result.success)
-        return {
-          artifact_kind: 'checklist',
-          phase: 'draft',
-          summary: { required_total: 0, required_done: 0, required_remaining: 0, completion_percent: 0 },
-          rules: { valid: false, errors: [], warnings: [] },
-          open_required: [],
-          open_optional: [],
-          blocked: [],
-          done: [],
-          candidates: [],
-          next: null,
-          errors: validationErrors(result.error),
-        }
+      if (!result.success) return refusedState('checklist', validationErrors(result.error))
       const state = result.data.getFillState()
       return stateOutput('checklist', state, state.rules, {}, result.data.context)
     }

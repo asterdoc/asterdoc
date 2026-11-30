@@ -60,6 +60,7 @@ import type { RuntimeChecklistRenderOptions } from '@/types'
 import type { ValidationError } from '@/types'
 import type { DeepMutable, DeepReadonly } from '@/artifacts/shared/definition-types'
 import {
+  assertNoFillRoles,
   captureRuntimeContext,
   restoreRuntimeContext,
   type RuntimeContext,
@@ -861,7 +862,7 @@ export function runtimeChecklistFromJSON<C extends Checklist>(
     origin,
     items: json.items,
     targetLayer: json.targetLayer,
-    context: restoreRuntimeContext(json.context),
+    context: assertNoFillRoles(restoreRuntimeContext(json.context), 'checklist'),
     resolver: options?.resolver,
     completedAt: json.phase === 'completed' ? json.completedAt : undefined,
   })
@@ -903,7 +904,7 @@ function createChecklistInstance<C extends Checklist>(
 
     fill(seed?: ProgressiveChecklistPayload<C>, options?: ChecklistFillOptions): DraftChecklist<C> {
       assertValidArtifactDefinition(checklistDef)
-      const context = captureRuntimeContext(options)
+      const context = assertNoFillRoles(captureRuntimeContext(options), 'checklist')
       const supplied = (seed ?? {}) as Record<string, unknown>
       const items = applyChecklistDefaults(checklistDef, supplied)
       const targetLayer =

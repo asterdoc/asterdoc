@@ -3,6 +3,7 @@ import { describeCompositeShape } from '@/inference/composite-shapes'
 import { fieldAtSegments } from '@/logic/shared/sensitive-values'
 import { ORGANIZATION_MEMBERS } from '@/primitives/party'
 import { fieldInputGuidance } from '@/validation/input-guidance'
+import { formOwnership } from '@/validation/ownership'
 import { fitWarningProblems } from './boxes'
 import { notApplicableProblems } from './engine'
 import { printedPartyMembers, unprintedNameProblems } from './printed-names'
@@ -165,10 +166,22 @@ function annexTarget(form: Form, item: FillItemState): FillBatchTarget {
   }
 }
 
-function targetOf(form: Form, item: FillItemState): FillBatchTarget {
+function describedTarget(form: Form, item: FillItemState): FillBatchTarget {
   if (item.kind === 'party') return partyTarget(form, item)
   if (item.kind === 'annex') return annexTarget(form, item)
   return fieldTarget(form, item)
+}
+
+function targetOf(form: Form, item: FillItemState): FillBatchTarget {
+  const target = describedTarget(form, item)
+  const ownership = formOwnership(form)
+  const owners =
+    item.kind === 'party'
+      ? ownership?.partyOwners(item.key)
+      : item.kind === 'annex'
+        ? ownership?.annexOwners(item.key)
+        : ownership?.fieldOwners(item.key)
+  return owners === undefined || owners === null ? target : { ...target, filledBy: [...owners] }
 }
 
 /**
@@ -190,7 +203,8 @@ function targetOf(form: Form, item: FillItemState): FillBatchTarget {
 export function fillBatch(form: Form, state: FillState): FillBatch {
   const open = [...state.openRequired, ...state.openOptional].map((item) => targetOf(form, item))
   const openKeys = new Set(open.map((target) => target.key))
-  const blockers = [...new Set(state.blocked.flatMap((item) => item.blockedBy))].filter((key) => openKeys.has(key))
+  const waiting = state.blocked.filter((item) => item.outOfFill !== true)
+  const blockers = [...new Set(waiting.flatMap((item) => item.blockedBy))].filter((key) => openKeys.has(key))
   const errors = state.rules.errors.map((result) => ({
     ruleId: result.ruleId,
     message: result.message ?? `Rule ${result.ruleId} failed`,
@@ -217,8 +231,8 @@ export function fillBatch(form: Form, state: FillState): FillBatch {
       fitWarnings.length === 0,
     summary: { ...state.summary },
     open,
-    waiting: { count: state.blocked.length, on: blockers },
-    rules: { errors, warnings },
+    waiting: { count: waiting.length, on: blockers },
+    rules: { errors, warnings, ...(state.rules.notChecked && { notChecked: state.rules.notChecked }) },
     issues,
     notApplicable,
     unprintedNames,

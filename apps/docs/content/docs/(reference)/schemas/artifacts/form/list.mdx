@@ -28,6 +28,8 @@ lineItems:
 | `minItems` | `number` | Minimum accepted item count |
 | `maxItems` | `number` | Maximum accepted item count |
 
+A list takes the [base field properties](/schemas/artifacts/form/field#basefield). Its `filledBy` applies to every row: the fields of `item` take it unless they state their own, and one row cannot have another owner than the next.
+
 Lists are ordered and use zero-based bracket paths such as
 `lineItems[0].description`. Text and DOCX templates can loop dynamically. PDF
 AcroForm layers bind list items to the template's fixed slots and fail when

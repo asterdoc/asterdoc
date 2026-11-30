@@ -10,6 +10,10 @@ export type RuntimeAsOfInput = string | AsOf
 export interface RuntimeContextOptions {
   /** The instant to use for `today()` and `now()`. Defaults to the current instant. */
   asOf?: RuntimeAsOfInput
+  /** The party roles the instance is filled for. Omitted, every part of the form can be filled. */
+  as?: readonly string[]
+  /** The party roles whose parts the instance holds as given data: read, and not demanded. Needs `as`. */
+  given?: readonly string[]
 }
 
 /** Options accepted by runtime artifact creation methods. */
@@ -81,10 +85,43 @@ export function normalizeRuntimeAsOf(input: RuntimeAsOfInput): RuntimeContext['a
 /** Capture one clock instant when no explicit context was supplied. */
 export function captureRuntimeContext(options?: RuntimeCreationOptions): RuntimeContext {
   const input = options?.context?.asOf
-  if (input !== undefined) return { asOf: normalizeRuntimeAsOf(input) }
+  const roles = normalizeFillRoles(options?.context)
+  if (input !== undefined) return { asOf: normalizeRuntimeAsOf(input), ...roles }
 
   const datetime = new Date().toISOString()
-  return { asOf: { date: datetime.slice(0, 10), datetime } }
+  return { asOf: { date: datetime.slice(0, 10), datetime }, ...roles }
+}
+
+function normalizeRoleList(input: unknown, key: 'as' | 'given'): readonly string[] | undefined {
+  if (input === undefined) return undefined
+  if (!Array.isArray(input) || input.length === 0 || input.some((role) => typeof role !== 'string' || role === '')) {
+    throw new TypeError(`Invalid context.${key}. Expected a list of one or more party role ids.`)
+  }
+  return [...new Set(input as string[])]
+}
+
+function normalizeFillRoles(
+  context: { as?: unknown; given?: unknown } | undefined,
+): Pick<RuntimeContext, 'as' | 'given'> {
+  const as = normalizeRoleList(context?.as, 'as')
+  const given = normalizeRoleList(context?.given, 'given')
+  if (given !== undefined && as === undefined) {
+    throw new TypeError(
+      'Invalid context.given. It names the roles whose data a fill for other roles reads, so it needs context.as.',
+    )
+  }
+  const both = (given ?? []).filter((role) => as?.includes(role))
+  if (both.length > 0) {
+    throw new TypeError(
+      `Invalid context.given. ${both.map((role) => `"${role}"`).join(', ')}: named in context.as too. A role is filled for, or given, not both.`,
+    )
+  }
+  return { ...(as && { as }), ...(given && { given }) }
+}
+
+export function assertNoFillRoles(context: RuntimeContext, kind: string): RuntimeContext {
+  if (context.as === undefined && context.given === undefined) return context
+  throw new TypeError(`as and given name the party roles of a form; a ${kind} has none.`)
 }
 
 /** Validate and detach a context restored from serialized runtime state. */
@@ -92,5 +129,5 @@ export function restoreRuntimeContext(context: RuntimeContext): RuntimeContext {
   if (!context || typeof context !== 'object' || !('asOf' in context)) {
     throw new TypeError('Invalid runtime context: context.asOf is required when restoring an instance.')
   }
-  return { asOf: normalizeRuntimeAsOf(context.asOf) }
+  return { asOf: normalizeRuntimeAsOf(context.asOf), ...normalizeFillRoles(context) }
 }

@@ -39,7 +39,7 @@ const coOwners = party()
   .signature({ required: true })
   .build()
 
-// Optional party (min: 0 allows empty)
+// A party that may not exist (min: 0 allows empty)
 const coSigner = party()
   .label('Co-signer')
   .min(0)
@@ -128,6 +128,7 @@ const partyDef: FormParty = {
   { name: 'required', type: 'boolean | string', description: 'Whether this role is required. Can be an expression.', isOptional: true },
   { name: 'signature', type: 'FormSignature', description: 'Signature requirements', isOptional: true },
   { name: 'payment', type: 'FormPayment', description: 'Payment requirement', isOptional: true },
+  { name: 'filledBy', type: 'string | string[] | null', description: 'The party role that gives the parties of this role. Omitted, the role takes the filledBy of the form. See [Parts for other parties](/guides/party-roles)', isOptional: true },
 ]} />
 
 #### FormSignature Properties
@@ -160,6 +161,7 @@ Chain methods to build a party incrementally:
     { name: 'required', params: 'value?: boolean | string', description: 'Mark as required (default: true). Accepts expression.' },
     { name: 'signature', params: 'value: FormSignature', description: 'Set signature requirements' },
     { name: 'payment', params: 'value: FormPayment', description: 'Set the payment requirement' },
+    { name: 'filledBy', params: 'value: string | string[] | null', description: 'Set the party role that gives the parties of this role' },
     { name: 'from', params: 'value: FormParty', description: 'Initialize from existing party' },
     { name: 'build', params: '', description: 'Build and validate', terminal: true },
   ]}

@@ -2,11 +2,11 @@
   "name": "asterdoc",
   "version": "0.13.0",
   "author": "asterdoc",
-  "date": "2026-11-16",
+  "date": "2026-11-27",
   "abstract": "Author, fill, validate, render and seal Asterdoc artifacts (forms, documents, checklists, bundles) on every surface: the TypeScript SDK, the asterdoc CLI, raw JSON/YAML and the AI agent tools (@asterdoc/ai-tools and its adapters). Topic references for fields, parties, annexes, logic, layers, templates, PDF bindings, rendering, formatting, instructions, filling and sealing, and one staged workflow for creating a form or converting a PDF form.",
   "references": [
     "https://docs.asterdoc.com",
     "https://github.com/asterdoc/asterdoc",
-    "https://schema.asterdoc.com/2026-11-17.json"
+    "https://schema.asterdoc.com/2026-11-26.json"
   ]
 }

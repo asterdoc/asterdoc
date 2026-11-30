@@ -27,6 +27,7 @@ function makeRuntime(opts: {
     hasField: (fp) => opts.fields.includes(fp),
     hasParty: () => false,
     hasAnnex: () => false,
+    checkRoles: () => undefined,
     getFillState: (answers) => {
       const open = opts.fields.filter((fp) => isVisible(fp, answers) && !(fp in answers))
       const done = opts.fields
@@ -363,6 +364,7 @@ describe('deriveView — canonical candidate ordering', () => {
       hasField: (fp) => fp === '/a' || fp === '/b',
       hasParty: () => false,
       hasAnnex: () => false,
+      checkRoles: () => undefined,
       getFillState: () => ({
         resolved: true,
         openRequired: [

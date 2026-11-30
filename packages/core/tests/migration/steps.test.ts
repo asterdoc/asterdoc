@@ -302,3 +302,18 @@ describe('the step to 2026-11-17', () => {
     expect(step?.summary).toContain('"Courier"')
   })
 })
+
+describe('the step to 2026-11-26', () => {
+  const step = MIGRATION_STEPS.find((candidate) => candidate.to === '2026-11-26')
+
+  it('comes from 2026-11-17 and changes nothing in the artifact', () => {
+    expect(step?.from).toBe('2026-11-17')
+    const artifact = { kind: 'form', name: 'x', fields: { a: { type: 'text', required: 'hasOfficial' } } }
+    expect(step?.apply(structuredClone(artifact) as never)).toEqual(artifact)
+  })
+
+  it('names filledBy in its summary and says that it adds none', () => {
+    expect(step?.summary).toContain('filledBy')
+    expect(step?.summary).toContain('Nothing is added for you')
+  })
+})

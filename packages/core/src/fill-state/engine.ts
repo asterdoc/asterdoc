@@ -18,11 +18,13 @@ import type { RuntimeContext } from '@/artifacts/shared/runtime-context'
 import { buildFormBaseContext } from '@/logic/runtime/evaluation/context-builder'
 import { evaluateFormRules } from '@/logic/runtime/evaluation/rule-evaluator'
 import { evaluatePartyRequiredness } from '@/validation/party'
+import { formWithRulesInScope, rulesNotChecked } from '@/validation/ownership'
 import { buildFieldDependencyGraph, referencedIds, transitiveBlockers } from './dependency-graph'
 import { fillNodeOf } from '@/logic/shared/list-paths'
 import { fieldAtSegments } from '@/logic/shared/sensitive-values'
 import { unprintedFieldNames, unprintedPartyNames } from './printed-names'
 import { unprintedValueParts } from './printed-parts'
+import { dataFillScope, ownershipRefusals } from './ownership-refusals'
 
 /** A list row enclosing fields: its runtime id and item definition. */
 interface RowScope {
@@ -88,6 +90,14 @@ function carriesValue(value: unknown): boolean {
   return true
 }
 
+function holdsRow(form: Form, item: FillItemState, value: unknown): boolean {
+  if (item.kind !== 'field') return false
+  if (item.key.endsWith(']')) return true
+  return (
+    Array.isArray(value) && value.length > 0 && fieldAtSegments(form.fields ?? {}, keyTokens(item.key))?.type === 'list'
+  )
+}
+
 function keyTokens(key: string): string[] {
   return key.match(/[^.[\]]+/g) ?? []
 }
@@ -131,14 +141,10 @@ function inapplicableItems(
   const found = done.flatMap((item): InapplicableFillItem[] => {
     if (item.visible || item.kind === 'party') return []
     const value = item.kind === 'annex' ? annexValues[item.key] : valueAtKey(fieldValues, item.key)
-    if (!carriesValue(value)) return []
+    if (!carriesValue(value) && !holdsRow(form, item, value)) return []
     const condition = hidingCondition(form, runtimeState, item)
     return condition === undefined ? [] : [{ ...item, condition }]
   })
-  const inside = (item: FillItemState, outer: FillItemState): boolean =>
-    item.kind === 'field' &&
-    outer.kind === 'field' &&
-    (item.key.startsWith(`${outer.key}.`) || item.key.startsWith(`${outer.key}[`))
   return found.filter((item) => !found.some((outer) => inside(item, outer)))
 }
 
@@ -148,10 +154,17 @@ function inapplicableItems(
  */
 export function notApplicableProblems(state: Pick<FillState, 'notApplicable'>): FillBatchProblem[] {
   return state.notApplicable.map((item) => ({
-    path: `${item.kind === 'annex' ? 'annexes' : 'fields'}.${item.key}`,
-    message: `A value is given, but this ${item.kind} does not apply. It applies when: ${item.condition}`,
+    path: `${item.kind === 'annex' ? 'annexes' : item.kind === 'party' ? 'parties' : 'fields'}.${item.key}`,
+    message:
+      item.reason ?? `A value is given, but this ${item.kind} does not apply. It applies when: ${item.condition}`,
+    ...(item.cause !== undefined && { cause: item.cause }),
   }))
 }
+
+const inside = (item: FillItemState, outer: FillItemState): boolean =>
+  item.kind === 'field' &&
+  outer.kind === 'field' &&
+  (item.key.startsWith(`${outer.key}.`) || item.key.startsWith(`${outer.key}[`))
 
 /**
  * Build the set of all unfilled item ids (fields, parties, annexes).
@@ -238,6 +251,33 @@ export function computeFillState(
   witnessValues: readonly WitnessParty[] = [],
   contextValue?: RuntimeContext,
 ): FillState {
+  const context = buildFormBaseContext(form, {
+    fields: fieldValues,
+    parties: partyValues as Record<string, Party | Party[]>,
+    witnesses: witnessValues,
+    context: contextValue,
+  })
+  for (const [key, value] of runtimeState.defsValues) {
+    ;(context as Record<string, unknown>)[key] = value
+  }
+  const scope = dataFillScope(form, partyValues, contextValue, context)
+  const refusals = scope ? ownershipRefusals(form, scope, fieldValues, partyValues, annexValues) : []
+  const refusedItems = (done: readonly FillItemState[]): InapplicableFillItem[] =>
+    refusals.map(({ kind, key, verdict }, index) => {
+      const item = done.find((each) => each.kind === kind && each.key === key) ?? {
+        kind,
+        key,
+        required: false,
+        order: index,
+        visible: true,
+        status: 'optional' as const,
+        filled: true,
+        blockedBy: [],
+        ...(!(verdict.cause === 'absent' && (verdict.waitsOn?.length ?? 0) > 0) && { outOfFill: true }),
+      }
+      return { ...item, condition: 'filledBy', reason: verdict.reason, cause: verdict.cause }
+    })
+  const notChecked = rulesNotChecked(form, contextValue?.as, contextValue?.given)
   if (!runtimeState.resolved) {
     const defsValues: Record<string, unknown> = {}
     for (const [key, value] of runtimeState.defsValues) defsValues[key] = value
@@ -250,13 +290,13 @@ export function computeFillState(
         completionPercent: 0,
       },
       defsValues,
-      rules: { valid: false, errors: [], warnings: [] },
+      rules: { valid: false, errors: [], warnings: [], ...(notChecked.length > 0 && { notChecked }) },
       issues: runtimeState.issues.map(cloneIssue),
       openRequired: [],
       openOptional: [],
       blocked: [],
       done: [],
-      notApplicable: [],
+      notApplicable: refusedItems([]),
       unprintedNames: [],
       unprintedFieldNames: [],
       unprintedParts: [],
@@ -267,15 +307,6 @@ export function computeFillState(
   }
   const requiredFirst = options?.requiredFirst !== false
   const includeOptional = options?.includeOptional === true
-  const context = buildFormBaseContext(form, {
-    fields: fieldValues,
-    parties: partyValues as Record<string, Party | Party[]>,
-    witnesses: witnessValues,
-    context: contextValue,
-  })
-  for (const [key, value] of runtimeState.defsValues) {
-    ;(context as Record<string, unknown>)[key] = value
-  }
 
   const graph = buildFieldDependencyGraph(form)
   const unfilledIds = getUnfilledIds(form, fieldValues, partyValues, annexValues)
@@ -482,6 +513,50 @@ export function computeFillState(
     }
   }
 
+  if (scope) {
+    const verdictOf = (item: FillItemState) =>
+      item.kind === 'party'
+        ? scope.party(item.key)
+        : item.kind === 'field'
+          ? scope.field(item.key)
+          : scope.annex(item.key)
+    const waitsOn = (verdict: ReturnType<typeof verdictOf>): readonly string[] =>
+      !verdict.live && verdict.cause === 'absent' ? (verdict.waitsOn ?? []) : []
+    const hold = (item: FillItemState, verdict: ReturnType<typeof verdictOf>): void => {
+      const roles = waitsOn(verdict)
+      item.required = false
+      item.status = 'optional'
+      if (roles.length === 0) item.outOfFill = true
+      else item.blockedBy = [...new Set([...item.blockedBy, ...roles])]
+    }
+    const release = (items: FillItemState[]): void => {
+      for (let index = items.length - 1; index >= 0; index--) {
+        const item = items[index]!
+        const verdict = verdictOf(item)
+        if (verdict.live) continue
+        items.splice(index, 1)
+        const released: FillItemState = { ...item, blockedBy: [...item.blockedBy] }
+        hold(released, verdict)
+        blocked.push(released)
+      }
+    }
+    const held = [...blocked]
+    release(openRequired)
+    release(openOptional)
+    for (const item of held) {
+      const verdict = verdictOf(item)
+      if (!verdict.live) hold(item, verdict)
+    }
+    blocked.sort((a, b) => a.order - b.order)
+    for (const item of done) {
+      const verdict = verdictOf(item)
+      if (verdict.live) continue
+      item.required = false
+      item.status = 'optional'
+      if (waitsOn(verdict).length === 0) item.outOfFill = true
+    }
+  }
+
   // --- Summary ---
   const allRequired = [...openRequired, ...done.filter((d) => d.required), ...blocked.filter((b) => b.required)]
   const requiredTotal = allRequired.length
@@ -491,7 +566,12 @@ export function computeFillState(
 
   // --- Rules ---
   // A computed value that failed is a logic issue, reported in `issues`, not a rule result.
-  const ruleResult = evaluateFormRules(form, fieldValues, runtimeState.defsValues, context)
+  const ruleResult = evaluateFormRules(
+    formWithRulesInScope(form, contextValue?.as, contextValue?.given),
+    fieldValues,
+    runtimeState.defsValues,
+    context,
+  )
 
   // --- Defs values ---
   const defsValues: Record<string, unknown> = {}
@@ -536,13 +616,14 @@ export function computeFillState(
       valid: ruleResult.valid,
       errors: ruleResult.errors,
       warnings: ruleResult.warnings,
+      ...(notChecked.length > 0 && { notChecked }),
     },
     issues: runtimeState.issues.map(cloneIssue),
     openRequired,
     openOptional,
     blocked,
     done,
-    notApplicable: inapplicableItems(form, runtimeState, done, fieldValues, annexValues),
+    notApplicable: [...inapplicableItems(form, runtimeState, done, fieldValues, annexValues), ...refusedItems(done)],
     unprintedNames: unprintedPartyNames(form, partyValues),
     unprintedFieldNames: unprintedFieldNames(form, fieldValues),
     unprintedParts: unprintedValueParts(form, { fields: fieldValues, parties: partyValues }),

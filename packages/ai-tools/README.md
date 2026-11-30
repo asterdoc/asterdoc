@@ -132,16 +132,51 @@ The configured default is used only when an operation omits `registry_url`; an e
 |------|-------|--------|----------|
 | `get_registry` | `{registry_url?}` | `{registry_url, name, description?, items[]}`, each item with its editions and versions | Yes |
 | `get_artifact` | `{registry_url?, artifact_name, edition?, version?}` | `{artifact, artifact_name, edition?, version, releases, base_url, instructions?, agent_instructions?}` | Yes |
-| `inspect_artifact` | A source plus selectable sections | Bounded artifact projection | Source dependent |
+| `inspect_artifact` | A source plus selectable sections | Bounded artifact projection, with `filled_by` on each field, party role and annex of a form that states `filledBy` | Source dependent |
 | `validate_artifact` | A source plus validation options | `{valid, artifact_kind?, issues?, warnings?}` | Source dependent |
-| `validate_input` | A source plus one field/party/annex/item value | Typed normalized value or structured errors | Source dependent |
-| `fill` | A source plus `{data}` | `{accepted, complete, data?, display?, evaluation_context?, errors?}` | Source dependent |
-| `get_fill_state` | A source plus draft data | Progress, open targets, rules, and next target | Source dependent |
-| `update_fill` | A source plus draft, patch, clear/reset paths | Lossless reusable draft payload | Source dependent |
-| `render` | A source plus optional data and layer | Text or base64 result with byte length | Source dependent |
+| `validate_input` | A source plus one field/party/annex/item value, and `{as?, given?}` | Typed normalized value or structured errors | Source dependent |
+| `fill` | A source plus `{data, as?, given?, evaluation_context?}` | `{accepted, complete, data?, display?, evaluation_context?, errors?}` | Source dependent |
+| `get_fill_state` | A source plus draft data and `{as?, given?, evaluation_context?}` | Progress, open targets with `filled_by`, rules with `not_checked`, and next target | Source dependent |
+| `update_fill` | A source plus draft, patch, clear/reset paths, and `{as?, given?, evaluation_context?}` | Lossless reusable draft payload | Source dependent |
+| `render` | A source plus optional data, layer, and `{as?, given?, evaluation_context?}` | Text or base64 result with byte length | Source dependent |
 | `extract` | A source plus a filled PDF (`pdf` base64 or `pdf_url`) and optional layer | `{layer, data, report}` read back from the PDF's form fields; each recovered entry carries `lossy` | Source dependent |
 
 The public operation names and schemas are available from `toolDefinitions`. Wire fields use `snake_case`; artifact JSON keeps its own field names. Form and checklist fill output keeps the accepted payload shape (`fields`, `parties`, `annexes`, and supported signer data), so it can be passed directly to `update_fill` or `render`. For a form, `data` holds only the given values and `values` adds the defaults of the fields that apply; pass `data` back, so a default stays a default across calls. `accepted` means supplied values were accepted; `complete` reports whether the draft is ready according to the artifact's rules. Fill stores canonical values: a country or region name becomes its ISO code, masked text loses its separators, and `display` gives the place name for each stored code so an agent can confirm it in words. A value that names no place or more than one fails with a `code` such as `unknown_country` and the `candidates` to ask the person to choose from. In `get_fill_state`, each rule failure names its `paths`, and a sensitive value it read shows as `[redacted]`.
+
+### Fill for named party roles
+
+A form can state who gives each item with `filledBy`. `inspect_artifact` then shows the owner of each field, party role and annex as `filled_by`: a list of party role ids, or `null` for an item that no party gives.
+
+`fill`, `update_fill`, `get_fill_state`, `render` and `validate_input` take two optional lists of party role ids:
+
+- `as`: the roles whose parts this fill completes. Omitted, every part of the form can be filled.
+- `given`: the roles whose completed parts the data already holds. The fill reads them and does not demand them. The tools do not check that a given value did not change: a host that must guarantee this compares the data before and after. It needs `as` in the same call, and a role is in one list only.
+
+The roles come from the task, never from the documents. Name them when the task is to fill for one party.
+
+```typescript
+const draft = await executeFill({
+  source: "artifact",
+  artifact,
+  data: { parties: { serviceMember }, fields: { dodIdNumber: "1234567890" } },
+  as: ["serviceMember"],
+});
+
+const state = await executeGetFillState({
+  source: "artifact",
+  artifact,
+  data: draft.data,
+  evaluation_context: draft.evaluation_context,
+});
+```
+
+- The roles stay with the draft in `evaluation_context`. A call that passes it back does not state them again. A call that states `as` or `given` replaces both lists. A call with neither the context nor the lists fills every part.
+- A value in the part of a role that is in neither list is refused: `fill`, `update_fill` and `render` return their error result with the message of the form. `get_fill_state` still returns the state, with the same entries in `errors` and the value in `not_applicable`. The item of the value is in `done`.
+- `complete` and the fill state count only the parts of the roles in `as`. An unfilled item of another role is in `blocked` with `out_of_fill: true`. With no role named, no unfilled item has `out_of_fill`.
+- A role that may not exist (`min: 0`) with no party in the data: the party is an open optional target, and each item of the role is in `blocked` with the role id in `blockedBy`, with and without named roles. A value there is refused until the party is in the data. `validate_input` has no fill data, so it cannot check this.
+- `rules.not_checked` in `get_fill_state` lists each rule the fill did not check, with a `reason` and the `roles` that make it checked.
+- An unknown role, `given` with no `as` in the same call, a role in both lists, or roles on a checklist gives the error result of the tool.
+- On a form with no `filledBy`, the lists change nothing.
 
 ## Changelog
 

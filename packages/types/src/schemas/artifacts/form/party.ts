@@ -5,6 +5,7 @@
 import type { Money } from '../../primitives'
 import type { CondExpr } from '../shared/expressions/cond-expr'
 import type { MoneyExpression } from '../shared/expressions/expression'
+import type { FilledBy } from './field'
 
 export interface FormSignature {
   /** Whether signature is required. Defaults to false. */
@@ -48,6 +49,8 @@ export interface FormPayment {
  * ID convention: `{role}-{index}` (e.g., "tenant-0", "landlord-1")
  */
 export interface FormParty {
+  /** The party role that gives this party. Omitted, the role takes the `filledBy` of the form. */
+  filledBy?: FilledBy
   /** Human-readable role name. */
   label: string
   /** Description of this role. */

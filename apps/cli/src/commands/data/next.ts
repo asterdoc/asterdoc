@@ -2,13 +2,16 @@ import { Command } from 'commander'
 import kleur from 'kleur'
 import {
   FormValidationError,
+  formOwnership,
   isForm,
+  rulesNotChecked,
   type BoxCapacity,
   type FillBatch,
   type FillBatchTarget,
   type FillBox,
   type Form,
   type FormInstance,
+  type RuleNotChecked,
 } from '@asterdoc/core'
 import { resolveLayerBindings } from '@asterdoc/render'
 import { pdfBindingPages } from '@asterdoc/render/pdf'
@@ -18,13 +21,25 @@ import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
 import { loadFormFile } from '../../utils/load-form.js'
 import { parseDataInput, toFormPayload } from '../../utils/data-input.js'
 import { loadValidatedArtifact } from '../../utils/artifact-file.js'
-import { batchProblems, formatRenderProblems, printRuleWarnings } from '../../utils/validate-data.js'
+import {
+  batchProblems,
+  FILL_ROLES_OPTION,
+  GIVEN_ROLES_OPTION,
+  fillRolesNote,
+  formFillRoles,
+  fillRolesFlag,
+  formatRenderProblems,
+  printRuleWarnings,
+  printRulesNotChecked,
+} from '../../utils/validate-data.js'
 
 interface NextOptions {
   data?: string
   json?: boolean
   layer?: string
   full?: boolean
+  as?: string[]
+  given?: string[]
 }
 
 interface PageSource {
@@ -135,10 +150,16 @@ interface Problem {
   message: string
 }
 
-type NextResult = { problems: Problem[]; rules: Problem[]; batch: FillBatch | null }
+type Batch = { problems: Problem[]; rules: Problem[]; batch: FillBatch | null }
+type NextResult = Batch & { notChecked: RuleNotChecked[] }
 
-function nextBatch(instance: FormInstance<Form>, payload: Record<string, unknown>, layer?: string): NextResult {
-  const filled = instance.safeFill(payload as never)
+function nextBatch(
+  instance: FormInstance<Form>,
+  payload: Record<string, unknown>,
+  layer?: string,
+  roles?: ReturnType<typeof formFillRoles>,
+): Batch {
+  const filled = instance.safeFill(payload as never, roles)
   if (!filled.success) {
     const problems =
       filled.error instanceof FormValidationError
@@ -338,6 +359,7 @@ function targetLines(
         : undefined,
     ],
     ['input', target.input],
+    ['filled by', target.filledBy?.join(' or ')],
   ]
   return [
     headLine(target, pages, [target.label ?? '', target.description ?? ''], pageNote),
@@ -371,6 +393,36 @@ function statusLine(result: NextResult, batch: FillBatch): string {
   return `Not ready to render: ${reasons.join(', ')}.`
 }
 
+function waitingLine(batch: FillBatch): string {
+  const keysOf = (party: boolean) =>
+    batch.waiting.on.filter((key) =>
+      batch.open.some((target) => target.key === key && (target.kind === 'party') === party),
+    )
+  const answers = keysOf(false)
+  const parties = keysOf(true)
+  const causes = [
+    ...(answers.length > 0 ? [`can open after answers to: ${answers.join(', ')}`] : []),
+    ...(parties.length > 0
+      ? [
+          `${answers.length > 0 ? 'or ' : ''}${parties.length === 1 ? 'belong to a party that is' : 'belong to parties that are'} not in the data: ${parties.join(', ')}`,
+        ]
+      : []),
+  ]
+  const advice = parties.length === 0 ? '' : ` Add ${parties.length === 1 ? 'the party' : 'a party'} to open its items.`
+  return `Waiting: ${batch.waiting.count} more ${causes.join(', ')}.${advice}`
+}
+
+function ownerOf(form: Form, target: FillBatchTarget): { filledBy?: null } {
+  const ownership = formOwnership(form)
+  const owners =
+    target.kind === 'party'
+      ? ownership?.partyOwners(target.key)
+      : target.kind === 'annex'
+        ? ownership?.annexOwners(target.key)
+        : ownership?.fieldOwners(target.key)
+  return owners === null ? { filledBy: null } : {}
+}
+
 interface PrintInput {
   formName: string
   formTarget: string
@@ -378,9 +430,10 @@ interface PrintInput {
   full: boolean
   result: NextResult
   source: PageSource | undefined
+  roles: string
 }
 
-function printText({ formName, formTarget, dataTarget, full, result, source }: PrintInput): void {
+function printText({ formName, formTarget, dataTarget, full, result, source, roles }: PrintInput): void {
   const dataArg = dataTarget ?? '<data.json>'
   if (result.problems.length > 0) {
     console.log(kleur.red(`Problems in the data (fix these first):`))
@@ -389,7 +442,7 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
   }
   const batch = result.batch
   if (batch === null) {
-    console.log(`Fix the data, then run: asterdoc data next ${formTarget} --data ${dataArg}`)
+    console.log(`Fix the data, then run: asterdoc data next ${formTarget}${roles} --data ${dataArg}`)
     return
   }
   const { requiredDone, requiredTotal } = batch.summary
@@ -448,17 +501,21 @@ function printText({ formName, formTarget, dataTarget, full, result, source }: P
   }
   if (batch.waiting.on.length > 0) {
     console.log('')
-    console.log(`Waiting: ${batch.waiting.count} more can open after answers to: ${batch.waiting.on.join(', ')}.`)
+    console.log(waitingLine(batch))
   }
   console.log('')
-  const renderCommand = `asterdoc render ${formTarget} --data ${dataArg} --out filled.pdf`
+  const renderCommand = `asterdoc render ${formTarget}${roles} --data ${dataArg} --out filled.pdf`
   if (batch.complete) {
+    if (result.notChecked.length > 0) {
+      printRulesNotChecked(result.notChecked, (line) => console.log(line))
+      console.log('')
+    }
     if (batch.rules.warnings.length > 0)
       console.log('Correct each value under Warnings, or keep it and name it in your report.')
     console.log(`Render: ${renderCommand}`)
     return
   }
-  console.log(`Next: add the values to ${dataArg} and run: asterdoc data next ${formTarget} --data ${dataArg}`)
+  console.log(`Next: add the values to ${dataArg} and run: asterdoc data next ${formTarget}${roles} --data ${dataArg}`)
   if (dataTarget !== undefined && result.problems.length === 0 && batch.fitWarnings.length === 0) {
     console.log(
       `With no fact for what is still open, render a draft and name each open item in your report: ${renderCommand} --draft`,
@@ -478,6 +535,9 @@ export function createNextCommand(): Command {
     .description('Show the fields open now, with how to fill each, for a batch fill')
     .option('--data <data>', 'Data filled so far: file path, "-" for stdin, or inline JSON')
     .option('--json', 'Output machine-readable JSON')
+    .option(...FILL_ROLES_OPTION)
+    .option(...GIVEN_ROLES_OPTION)
+    .allowExcessArguments(false)
     .option(
       '--layer <key>',
       "PDF layer whose page numbers, box sizes and fit to show (defaults to the form's only PDF layer, or its default layer)",
@@ -491,9 +551,15 @@ export function createNextCommand(): Command {
         const { artifact } = loadValidatedArtifact(raw)
         if (!isForm(artifact)) throw new Error(`Expected form artifact, but received kind "${artifact.kind}".`)
         const form = artifact as Form
+        const fillFor = formFillRoles(form, options.as, options.given)
+        const rolesNote = fillRolesNote(form, options.as, options.given)
+        if (rolesNote) console.error(kleur.yellow(rolesNote))
         const payload = options.data === undefined ? {} : toFormPayload((await parseDataInput(options.data)).data)
         const source = await pageSource(form, baseDir, options.layer)
-        const result = nextBatch(await loadFormFile(form, baseDir), payload, source?.layer ?? options.layer)
+        const result = {
+          ...nextBatch(await loadFormFile(form, baseDir), payload, source?.layer ?? options.layer, fillFor),
+          notChecked: rulesNotChecked(form, fillFor?.context.as, fillFor?.context.given),
+        }
 
         if (options.json) {
           const output = {
@@ -506,12 +572,13 @@ export function createNextCommand(): Command {
               open: result.batch.open.map((target) => {
                 const pages = targetPages(target, source)
                 const rowPages = listRowPages(target, source)
-                return { ...target, ...(pages && { pages }), ...(rowPages && { rowPages }) }
+                return { ...target, ...ownerOf(form, target), ...(pages && { pages }), ...(rowPages && { rowPages }) }
               }),
               waiting: result.batch.waiting,
               warnings: result.batch.rules.warnings,
               fitWarnings: result.batch.fitWarnings,
             }),
+            ...(result.notChecked.length > 0 && { rulesNotChecked: result.notChecked }),
             ...(source && { pagesFrom: { layer: source.layer, path: source.path } }),
           }
           console.log(JSON.stringify(output, null, 2))
@@ -523,6 +590,7 @@ export function createNextCommand(): Command {
             full: options.full === true,
             result,
             source,
+            roles: fillRolesFlag(options.as, options.given),
           })
         }
       } catch (error) {

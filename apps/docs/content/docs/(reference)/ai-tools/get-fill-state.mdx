@@ -16,7 +16,9 @@ Takes a [source](/ai-tools#sources) plus:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `data` | `object` | No | The draft payload, usually `data` from [`fill`](/ai-tools/fill) or [`update_fill`](/ai-tools/update-fill). Default `{}`. |
-| `evaluation_context` | `object` | No | The draft's `evaluation_context` |
+| `evaluation_context` | `object` | No | The draft's `evaluation_context`. It carries the party roles of the draft |
+| `as` | `string[]` | No | Form only. The party role ids whose parts this fill completes. See [Fill for named party roles](/ai-tools/fill#fill-for-named-party-roles) |
+| `given` | `string[]` | No | Form only, and only with `as`. The party role ids whose completed parts the data already holds |
 | `include_optional` | `boolean` | No | Include optional targets in `candidates`. Default `false`. |
 
 ## Output
@@ -27,12 +29,12 @@ Takes a [source](/ai-tools#sources) plus:
 | `phase` | `string` | Draft phase, such as `draft` |
 | `summary` | `object` | `required_total`, `required_done`, `required_remaining`, `completion_percent` |
 | `defs_values` | `object` | Evaluated `defs` values. A value computed from a sensitive value shows as `[redacted]` with its kind and length, unless it is a boolean |
-| `rules` | `object` | `valid`, plus `errors[]` and `warnings[]` of `RuleViolation` entries from the artifact's rules |
+| `rules` | `object` | `valid`, plus `errors[]` and `warnings[]` of `RuleViolation` entries from the artifact's rules. In a fill for named party roles, `not_checked[]` lists each rule the fill did not check, with its `rule_id`, a `reason` (`outside` or `given`) and the `roles` that make it checked |
 | `open_required` | `FillItemState[]` | Visible, required, unfilled targets |
 | `open_optional` | `FillItemState[]` | Visible, optional, unfilled targets |
 | `blocked` | `FillItemState[]` | Hidden targets that can become visible once their prerequisites are filled |
 | `done` | `FillItemState[]` | Filled targets |
-| `not_applicable` | `{ path, message }[]` | Form only. Values given for targets that do not apply, each with the condition under which the target applies. Remove each value, or correct the answer that hides its target. Absent when there is none |
+| `not_applicable` | `{ path, message }[]` | Form only. Values given for targets that do not apply, each with the condition under which the target applies. Remove each value, or correct the answer that hides its target. A value in the part of a party role the fill is not for is listed here too, with the role it belongs to. Absent when there is none |
 | `unprinted_names` | `{ path, message }[]` | Form only. Parties whose name a PDF layer of the form does not print: the layer prints the name from members such as `firstName`, `lastName` and `legalName`, and the party gives none of them. Give those members next to `name`. Absent when there is none |
 | `unprinted_parts` | `{ path, message }[]` | Form only. Values whose part a PDF layer of the form prints, and that part cannot be printed from the value: a box prints the national number of a phone, and no numbering plan accepts the number. Each message names the layer, the PDF field and what to give. Absent when there is none |
 | `fit_warnings` | `{ path, message }[]` | Form only. Values that do not fit their PDF text box even at the minimum size, in the words of the render check. The data stays valid, and a render refuses each one: put what fits in the box, and the rest in the continuation entry the field's description names. Absent when there is none |
@@ -58,6 +60,8 @@ A `RuleViolation` has `rule_id`, the key of the failed rule in the artifact's `r
 ```
 
 A `FillTarget` has `kind` (`field`, `party`, or `annex` for forms; `item` for checklists), `key`, `required`, and `order`. A `FillItemState` adds `visible`, `status` (`hidden`, `optional`, or `required`), `filled`, and `blockedBy` (the unfilled targets that keep it hidden). These nested entries keep their camelCase keys.
+
+On a form that states [`filledBy`](/schemas/artifacts/form#filledby), each item has `filled_by`: the party role ids of which one gives it, or `null` for an item that no party gives. In a fill for named roles, an item of a role outside `as` is in `blocked` with `out_of_fill: true`: no answer of this fill opens it. See [Fill for named party roles](/ai-tools/fill#fill-for-named-party-roles).
 
 A form item that a PDF text box prints as free text also has `boxes`, each with the `path` it prints, the `layer`, the `pdf_field`, and how much usual text it holds: `characters` at its own font `size`, and `characters_at_minimum` at `minimum_size` (6 pt). A multi-line box adds `lines`, a box with its own MaxLen `max_length`, and a comb box `comb`. A box a template fills with several values has `shared_with`. Before a long answer, put as much of it in the box as fits there.
 

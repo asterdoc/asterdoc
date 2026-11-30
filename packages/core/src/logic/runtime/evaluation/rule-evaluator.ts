@@ -8,6 +8,7 @@
  *   `today()`, configured host functions, and the party predicates
  */
 
+import type { RuleNotChecked } from '@/validation/ownership'
 import type { Form, ValidationRule, RulesSection, RuleSeverity } from '@asterdoc/types'
 import { evaluateGate } from './expression-evaluator'
 import type { EvaluationContext } from './types'
@@ -78,6 +79,12 @@ export interface FormRulesValidationResult {
   errors: RuleValidationResult[]
   /** Failed rules with severity 'warning' */
   warnings: RuleValidationResult[]
+  /**
+   * The rules a fill for named party roles did not check, when there are any.
+   * A rule is not checked when it reads the part of a role that the fill
+   * neither fills for nor takes as given, or only given parts.
+   */
+  notChecked?: RuleNotChecked[]
 }
 
 // ============================================================================

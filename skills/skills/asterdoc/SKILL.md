@@ -23,7 +23,7 @@ Asterdoc is a documents-as-code framework. An **artifact** is a typed JSON/YAML 
 
 ## Global rules
 
-- **Schema version.** Every new artifact sets `$schema` to `https://schema.asterdoc.com/2026-11-17.json`. An older file loads upgraded in memory; rewrite it with `npx asterdoc migrate <file>`.
+- **Schema version.** Every new artifact sets `$schema` to `https://schema.asterdoc.com/2026-11-26.json`. An older file loads upgraded in memory; rewrite it with `npx asterdoc migrate <file>`.
 - **Validate** files after every change with `npx asterdoc validate <files...>`. Run the CLI as `npx asterdoc`; the npm package `asterdoc` is unrelated. A CLI older than this release sends usage events by default; set `ASTERDOC_TELEMETRY_DISABLED=1` to keep it quiet.
 - **Identifiers.** Artifact names match `^[A-Za-z0-9]([A-Za-z0-9]|-[A-Za-z0-9])*$`. Field, party, def and rule ids match `^[a-z][a-zA-Z0-9_]*$`. Details per key: [schemas.md § Identifier patterns](./references/schemas.md#identifier-patterns).
 - **Field types.** Use the most specific type: `money`, `date`, `email`, `phone`, `address` and so on, not `text`. See [fields.md § Type selection table](./references/fields.md#type-selection-table).
@@ -70,7 +70,7 @@ Each concept has one topic reference. Load every reference the task touches.
 |------|------|
 | The four artifact kinds, base keys, bundle `include` | [references/artifacts.md](./references/artifacts.md) |
 | Field types, properties, the fill value for each type, masks, `sensitive`, input refusals, field builders | [references/fields.md](./references/fields.md) |
-| Party roles, required roles, `payment`, party fill data | [references/parties.md](./references/parties.md) |
+| Party roles, required roles, who gives each item (`filledBy`), `payment`, party fill data | [references/parties.md](./references/parties.md) |
 | File attachments | [references/annexes.md](./references/annexes.md) |
 | Conditions, defs, rules, check digits, test cases, functions, dates, totals over rows | [references/logic.md](./references/logic.md) |
 | Declaring layers, MIME types, `signatures` slots, `defaultLayer` | [references/layers.md](./references/layers.md) |
@@ -79,7 +79,7 @@ Each concept has one topic reference. Load every reference the task touches.
 | Rendering in code or CLI, resolvers, PDF utilities | [references/rendering.md](./references/rendering.md) |
 | Locale-aware display of values, the `format` an artifact declares, lookup providers | [references/formatting.md](./references/formatting.md) |
 | `instructions` and `agentInstructions` | [references/instructions.md](./references/instructions.md) |
-| Filling step by step, fill state, checking one answer, countries, regions and masks in conversation, saving and resuming a draft, sessions | [references/filling.md](./references/filling.md) |
+| Filling step by step, filling for one party (`as`, `given`), fill state, checking one answer, countries, regions and masks in conversation, saving and resuming a draft, sessions | [references/filling.md](./references/filling.md) |
 | Signers, sealing, capture, signature map, witnesses, packets | [references/sealing.md](./references/sealing.md) |
 
 ## Workflow

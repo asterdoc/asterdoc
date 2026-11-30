@@ -87,7 +87,7 @@ Write the fields, parties, defs, and rules. Load the topic ref for each part:
 | Part | Ref | Watch for |
 |------|-----|-----------|
 | Fields | [fields.md](./fields.md) | The most specific type. A repeating group is a `list`. Money is `money`, not `number`. Mark account, tax and identity numbers `sensitive`. |
-| Parties | [parties.md](./parties.md) | One role per kind of signer, not per signature line. `witnesses` and `notarized` go under the party's `signature`. `payment` if the party pays. |
+| Parties | [parties.md](./parties.md) | One role per kind of signer, not per signature line. `witnesses` and `notarized` go under the party's `signature`. `payment` if the party pays. When another person completes a part of the form (an official, a physician, a preparer), declare that person's role and state `filledBy` ([parties.md § Who gives each item](./parties.md#who-gives-each-item)); never gate that part on `partyCount`. |
 | Logic | [logic.md](./logic.md) | Field `visible` and `required` expressions use `fields.<id>`. "If yes, complete B" is `visible`. "Sum of lines 1 to 4" is a def. "Must not exceed" is a rule, with `paths` on the fields it is about. Add `tests` for each rule, with synthetic values. |
 | Annexes | [annexes.md](./annexes.md) | Attachments the form asks for. |
 

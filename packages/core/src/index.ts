@@ -325,9 +325,14 @@ export {
   // Artifact validation
   validateArtifact,
   parseArtifact,
+  fieldChildren,
+  formOwnership,
+  rulesNotChecked,
 } from './validation'
+export type { FieldChild, FormOwnership, RuleNotChecked } from './validation'
 
 export type {
+  OwnershipCause,
   ValidationError,
   ValidationSuccess,
   ValidationFailure,

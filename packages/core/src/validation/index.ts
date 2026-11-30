@@ -72,6 +72,9 @@ export { LAYER_ISSUE_CODES } from './artifact'
 
 // Data validation
 export { validateFormData } from './data'
+export { fieldChildren, formOwnership, rulesNotChecked } from './ownership'
+export type { FieldChild, RuleNotChecked } from './ownership'
+export type { FormOwnership } from './ownership'
 
 export { canonicalizeFieldValue, placeDisplayNames } from './canonicalize'
 export { fieldInputGuidance } from './input-guidance'
@@ -105,7 +108,14 @@ export type {
 } from './progressive'
 
 // Types
-export type { ValidationError, ValidationSuccess, ValidationFailure, ValidationResult, ValidateOptions } from '@/types'
+export type {
+  OwnershipCause,
+  ValidationError,
+  ValidationSuccess,
+  ValidationFailure,
+  ValidationResult,
+  ValidateOptions,
+} from '@/types'
 
 // Primitive parsers (ready-to-use parse functions)
 export {

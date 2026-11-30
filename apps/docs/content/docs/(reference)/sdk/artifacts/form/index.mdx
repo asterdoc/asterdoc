@@ -169,6 +169,7 @@ A layer read again at render or seal is checked against its `checksum` again.
   { name: 'annexes', type: 'Record<string, FormAnnex>', description: 'Predefined annex slots keyed by identifier', isOptional: true },
   { name: 'allowAdditionalAnnexes', type: 'boolean', description: 'Allow ad-hoc annexes beyond defined slots', isOptional: true },
   { name: 'parties', type: 'Record<string, FormParty>', description: 'Party role definitions', isOptional: true },
+  { name: 'filledBy', type: 'string | string[] | null', description: 'The party role that gives every field, party role and annex that states no filledBy of its own. See [Parts for other parties](/guides/party-roles)', isOptional: true },
   { name: 'tests', type: 'readonly FormTestCase[]', description: 'Test cases that `runTests()` and `asterdoc validate` run. See [Test cases](/schemas/artifacts/form#test-cases)', isOptional: true },
 ]} />
 
@@ -250,6 +251,7 @@ Chain methods to build a form incrementally:
     { name: 'allowAdditionalAnnexes', params: 'value: boolean', description: 'Allow ad-hoc annexes' },
     { name: 'party', params: 'roleId: string, party: FormParty', description: 'Add a party role' },
     { name: 'parties', params: 'parties: Record<string, FormParty>', description: 'Set all parties at once' },
+    { name: 'filledBy', params: 'value: string | string[] | null', description: 'Set the party role that gives every item that states no filledBy of its own' },
     { name: 'tests', params: 'value: readonly FormTestCase[]', description: 'Set the test cases' },
     { name: 'build', params: '', description: 'Validate and return the form definition; load it with a.form.load()', terminal: true },
   ]}
@@ -396,6 +398,33 @@ if (result.success) {
   const updated = result.data
 }
 ```
+
+### Filling for named party roles
+
+A form can state who gives each item with `filledBy`. A fill for such a form can name the party roles it is for in `context.as`, and the roles whose parts the data already holds in `context.given`:
+
+```ts
+// Every part can be filled, and the form is checked as a whole
+const whole = form.fill(data)
+
+// Only the employee's part is demanded; a value in another role's part is refused
+const forEmployee = form.fill(data, { context: { as: ['employee'] } })
+
+// The manager's part is demanded; the employee's part is read and not demanded
+const forManager = form.fill(data, { context: { as: ['manager'], given: ['employee'] } })
+```
+
+- A value in the part of a role that is in neither list makes `validate()` fail with an error such as `fields.decision: This field belongs to Manager (manager), and this fill is for Employee (employee). Remove the value, or fill for manager too.` The fill state lists it in `notApplicable`. The error and the fill-state item carry a `cause`: `scope` for a role outside the fill, `absent` for an optional role with no party in the data. These errors come with the first errors of a validation, together with value-type errors. A list row, a party record and an additional annex count as values. `runtimeFormFromJSON()` checks the restored roles in the same way.
+- A rule is checked when each item it reads belongs to a role in `as` or `given`, and one or more belong to a role in `as`. `validate().rules.notChecked` lists the rules the fill did not check.
+- A default applies only to a field that can hold a value in the fill.
+- A role the form does not declare throws a `TypeError` that starts with `Unknown fill role` or `Unknown given role`. `given` with no `as`, and a role in both lists, throw a `TypeError` that starts with `Invalid context.given.`
+- The draft keeps the roles: `update()` and the other draft methods use them, `toJSON()` writes them in `context`, and `runtimeFormFromJSON()` restores them.
+- On a form with no `filledBy`, the roles change nothing.
+- `safeFill`, `parseData` and `safeParseData` take the same options.
+
+`formOwnership(form)` returns who gives each item: `fieldOwners(key)`, `partyOwners(roleId)` and `annexOwners(annexId)` each return the role ids, or `null` for an item that no party gives. It returns `undefined` for a form with no `filledBy`.
+
+See [Parts for other parties](/guides/party-roles) for the full behavior.
 
 ### Querying fill state
 

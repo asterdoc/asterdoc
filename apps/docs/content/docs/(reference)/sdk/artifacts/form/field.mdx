@@ -151,6 +151,7 @@ All field builders share these methods:
     { name: 'required', params: 'value?: boolean | string', description: 'Mark as required (default: true). Accepts expression.' },
     { name: 'visible', params: 'value?: boolean | string', description: 'Set visibility (default: true). Accepts expression.' },
     { name: 'sensitive', params: 'value?: boolean', description: 'Mark the value sensitive (default: true): explanations and errors print it as [redacted] with its kind and length. `false` opts an identification or organization field out of its default' },
+    { name: 'filledBy', params: 'value: string | string[] | null', description: 'Set the party role that gives the field, or null for a field that no party gives' },
     { name: 'build', params: '', description: 'Build and validate', terminal: true },
   ]}
   returns={{ intermediate: 'FieldBuilder', terminal: 'FormField' }}
@@ -290,6 +291,7 @@ All fields share these base properties:
   { name: 'required', type: 'boolean | string', description: 'Whether field is required. Can be an expression.', isOptional: true },
   { name: 'visible', type: 'boolean | string', description: 'Whether field is visible. Can be an expression.', isOptional: true },
   { name: 'sensitive', type: 'boolean', description: 'Whether the value is sensitive: rule explanations, validation and render errors, and AI tool errors print it as [redacted] with its kind and length. Identification fields, and an organization field\'s taxId and entityId, are sensitive unless this is false. See [Sensitive values](/guides/validation-and-tests#sensitive-values)', isOptional: true },
+  { name: 'filledBy', type: 'string | string[] | null', description: 'The party role that gives the field, a list of roles of which one gives it, or null for a field that no party gives. Omitted, the field takes the filledBy of the nearest fieldset or list above it, then of the form. See [Parts for other parties](/guides/party-roles)', isOptional: true },
 ]} />
 
 ## Conditional Logic

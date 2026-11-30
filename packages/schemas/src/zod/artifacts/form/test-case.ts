@@ -21,6 +21,18 @@ export const FormTestCaseSchema = z
           .datetime({ offset: true })
           .describe('The instant today() and now() read, an ISO 8601 instant with an explicit timezone')
           .optional(),
+        as: z
+          .array(z.string().min(1).max(50).regex(IDENTIFIER_PATTERN))
+          .min(1)
+          .describe('The party roles the draft is filled for. Omitted, every part of the form can be filled')
+          .optional(),
+        given: z
+          .array(z.string().min(1).max(50).regex(IDENTIFIER_PATTERN))
+          .min(1)
+          .describe(
+            'The party roles whose parts the draft holds as given data: the fill reads them and does not demand them. Needs `as`',
+          )
+          .optional(),
       })
       .strict()
       .describe('The runtime context the draft is filled with')

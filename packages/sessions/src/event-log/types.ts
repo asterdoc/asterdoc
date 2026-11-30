@@ -52,6 +52,10 @@ export type SessionEvent =
       at: string
       by: Actor
       artifact: string
+      /** The party roles the session fills for. Absent: every part can be filled. */
+      as?: string[]
+      /** The party roles whose parts the session reads and does not fill. */
+      given?: string[]
     }
   | {
       v: 1
@@ -214,6 +218,10 @@ export type ProjectedSession = {
   parties: Record<string, AnsweredParty>
   /** Map of annexId -> latest attachment, with provenance. */
   annexes: Record<string, AnsweredAnnex>
+  /** The party roles the session fills for, fixed at start. Absent: every part can be filled. */
+  as?: string[]
+  /** The party roles whose parts the session reads and does not fill, fixed at start. */
+  given?: string[]
 }
 
 export type AnsweredAnnex = {

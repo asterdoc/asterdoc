@@ -32,6 +32,8 @@ The `show` command parses an artifact file and displays its structure in a human
 
 Content references are displayed after the description. Inline references show a truncated preview; file references show the path, MIME type, and checksum status.
 
+For a form that states [`filledBy`](/schemas/artifacts/form#filledby), each field line ends with its owner, and the output lists the owner of each party role and annex. See [Owners](#owners).
+
 The `--deps` flag lists every local file dependency, including file-backed layers and fonts, content references, and bundle path items, with a check mark indicating whether each file exists.
 
 ## Examples
@@ -80,6 +82,31 @@ Layers:
 
 File: my-form.yaml
 ```
+
+### Owners
+
+For a form that states `filledBy`, `show` prints who gives each item:
+
+```
+Fields:
+    requestNumber (text), no party gives it
+  * startDate (date), filled by employee
+  * endDate (date), filled by employee
+    decision (fieldset), filled by manager
+      decision.note (text), filled by employee or manager
+
+Parties:
+  - employee: filled by employee
+  - manager: filled by manager
+
+Annexes:
+  - doctorNote: filled by employee
+```
+
+- `filled by <role>` names the party role that gives the item, with the owner it inherits when it states none. `filled by a or b` is a list: one of those roles gives it.
+- `no party gives it` is an item with `filledBy: null`.
+- A field inside a fieldset or a list has its own line only when its owner differs from the owner of the field above it.
+- The `Parties` and `Annexes` sections print only for a form that states `filledBy`.
 
 For a checklist:
 

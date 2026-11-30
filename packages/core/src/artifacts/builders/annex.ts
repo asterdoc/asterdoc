@@ -4,7 +4,7 @@
  * Uses factory function and object literal instead of class.
  */
 
-import type { CondExpr, FormAnnex } from '@asterdoc/types'
+import type { CondExpr, FormAnnex, FilledBy } from '@asterdoc/types'
 import { parseFormAnnex } from '@/validation/artifact-parsers'
 
 type BuiltAnnex<R extends CondExpr | undefined> = R extends undefined ? FormAnnex : FormAnnex & { required: R }
@@ -36,6 +36,8 @@ export interface AnnexBuilder<R extends CondExpr | undefined = undefined> {
   visible(value?: CondExpr): AnnexBuilder<R>
   /** Set the display order for rendering */
   order(value: number): AnnexBuilder<R>
+  /** Set the party role that gives the document, or `null` when no party gives it */
+  filledBy(value: FilledBy): AnnexBuilder<R>
   /** Build the FormAnnex definition */
   build(): BuiltAnnex<R>
 }
@@ -70,6 +72,10 @@ export function annexBuilder(): AnnexBuilder {
     },
     order(value: number) {
       _def.order = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     build() {

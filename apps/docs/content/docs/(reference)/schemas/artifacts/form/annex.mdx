@@ -40,7 +40,15 @@ Annexes are defined as a `Record<string, FormAnnex>` where the key is the annex 
     description: 'Display order for rendering',
     isOptional: true,
   },
+  {
+    name: 'filledBy',
+    type: 'string | string[] | null',
+    description: 'The party role that attaches the document, a list of roles of which one attaches it, or null for an annex that no party gives. Omitted, the annex takes the filledBy of the form',
+    isOptional: true,
+  },
 ]} />
+
+The owner of an annex is who attaches the document, not who issued it. See [filledBy](/schemas/artifacts/form#filledby).
 
 ## Examples
 

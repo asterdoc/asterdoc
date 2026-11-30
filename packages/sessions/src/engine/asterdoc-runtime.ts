@@ -1,8 +1,14 @@
-import { CANONICAL_SHAPES, load, type ArtifactInstanceOptions, type ValidationError } from '@asterdoc/core'
+import {
+  CANONICAL_SHAPES,
+  formOwnership,
+  load,
+  type ArtifactInstanceOptions,
+  type ValidationError,
+} from '@asterdoc/core'
 import type { Issue } from '../event-log/types'
 import { assertCoercionOptions, coerceFieldValue, type CoercionOptions, type CoercionTarget } from './coerce'
 import { templateFieldPath, unflattenPaths } from './payload'
-import type { ArtifactRuntime, FillStateSnapshot } from './types'
+import type { ArtifactRuntime, FillRoles, FillStateSnapshot } from './types'
 
 /** How a runtime coerces answers, and what it loads the form's PDF layers with. */
 export type AsterdocRuntimeOptions = CoercionOptions & Pick<ArtifactInstanceOptions, 'resolver'>
@@ -86,6 +92,7 @@ export async function createAsterdocRuntime(
     answers: Record<string, unknown>,
     parties: Record<string, unknown>,
     annexes: Record<string, unknown>,
+    roles: FillRoles = {},
   ): FillStateSnapshot {
     // The session engine flattens answers to dot/bracket paths and holds
     // them independent of core's generic artifact type; unflattening them
@@ -94,9 +101,10 @@ export async function createAsterdocRuntime(
     // this goes through `unknown` rather than `any` — the object shape
     // (fields/parties/annexes) is still enforced above, just not core's
     // exact per-field generic.
-    const draft = instance.safeFill({ fields: unflattenPaths(answers), parties, annexes } as unknown as Parameters<
-      typeof instance.safeFill
-    >[0])
+    const draft = instance.safeFill(
+      { fields: unflattenPaths(answers), parties, annexes } as unknown as Parameters<typeof instance.safeFill>[0],
+      { context: contextOf(roles) },
+    )
     if (!draft.success) {
       return {
         resolved: false,
@@ -116,6 +124,24 @@ export async function createAsterdocRuntime(
       items
         .filter((item) => item.kind === 'field')
         .map((item) => ({ fieldPath: item.key, order: item.order, status: item.status }))
+    const owners = formOwnership(draft.data.form)
+    const outOfFill = (key: string): boolean => {
+      const named = owners?.fieldOwners(key)
+      return roles.as !== undefined && Array.isArray(named) && !named.some((role) => roles.as?.includes(role))
+    }
+    const waitsOn = (item: Item): string[] =>
+      item.outOfFill === true
+        ? []
+        : (owners?.fieldOwners(item.key) ?? []).filter(
+            (role) => item.blockedBy.includes(role) && parties[role] === undefined,
+          )
+    const partyItems = (items: Item[]) =>
+      items
+        .filter((item) => item.kind === 'party')
+        .map((item) => {
+          const label = partyLabels.get(item.key)
+          return { roleId: item.key, ...(label !== undefined ? { label } : {}), order: item.order }
+        })
     const annexItems = (items: Item[]) =>
       items
         .filter((item) => item.kind === 'annex')
@@ -128,13 +154,13 @@ export async function createAsterdocRuntime(
       ...(runtimeState.issues.length > 0 ? { diagnostics: runtimeState.issues.map((issue) => issue.message) } : {}),
       openRequired: fields(fillState.openRequired),
       openOptional: fields(fillState.openOptional),
-      done: fields(fillState.done),
-      openRequiredParties: fillState.openRequired
-        .filter((item) => item.kind === 'party')
-        .map((item) => {
-          const label = partyLabels.get(item.key)
-          return { roleId: item.key, ...(label !== undefined ? { label } : {}), order: item.order }
-        }),
+      done: fields(fillState.done).map((field) => (outOfFill(field.fieldPath) ? { ...field, outOfFill: true } : field)),
+      openRequiredParties: partyItems(fillState.openRequired),
+      openOptionalParties: partyItems(fillState.openOptional),
+      waiting: fillState.blocked.flatMap((item) => {
+        const on = item.kind === 'field' ? waitsOn(item) : []
+        return on.length > 0 ? [{ fieldPath: item.key, on }] : []
+      }),
       openRequiredAnnexes: annexItems(fillState.openRequired),
       openOptionalAnnexes: annexItems(fillState.openOptional),
       candidates: fillState.candidates.map((c) => ({
@@ -143,7 +169,50 @@ export async function createAsterdocRuntime(
         required: c.required,
         order: c.order,
       })),
+      notOwned: fillState.notApplicable.flatMap((item) =>
+        item.reason !== undefined ? [{ kind: item.kind, key: item.key, reason: item.reason }] : [],
+      ),
+      ...(fillState.rules.notChecked !== undefined
+        ? {
+            rulesNotChecked: fillState.rules.notChecked.map((rule) => ({
+              ruleId: rule.ruleId,
+              reason: rule.reason,
+              roles: [...rule.roles],
+            })),
+          }
+        : {}),
     }
+  }
+
+  function checkRoles(roles: FillRoles): string | undefined {
+    for (const key of ['as', 'given'] as const) {
+      const named: unknown = roles[key]
+      if (named === undefined) continue
+      if (
+        !Array.isArray(named) ||
+        named.length === 0 ||
+        named.some((role) => typeof role !== 'string' || role === '')
+      ) {
+        return `Invalid ${key}. Expected a list of one or more party role ids.`
+      }
+    }
+    if (roles.given !== undefined && roles.as === undefined) {
+      return 'Invalid given. It names the roles whose parts the session reads, so it needs as.'
+    }
+    const both = (roles.given ?? []).filter((role) => roles.as?.includes(role))
+    if (both.length > 0) {
+      return `Invalid given. ${quoted(both)}: named in as too. A role is filled for, or given, not both.`
+    }
+    const known = partyList.map((party) => party.roleId)
+    for (const [what, named] of [
+      ['fill', roles.as],
+      ['given', roles.given],
+    ] as const) {
+      const unknown = (named ?? []).filter((role) => !known.includes(role))
+      if (unknown.length === 0) continue
+      return `Unknown ${what} role ${quoted(unknown)}: not a party role of this form. The party roles are: ${known.join(', ') || 'none'}.`
+    }
+    return undefined
   }
 
   function validateField(fieldPath: string, value: unknown): ReturnType<ArtifactRuntime['validateField']> {
@@ -184,6 +253,7 @@ export async function createAsterdocRuntime(
     hasParty,
     hasAnnex,
     getFillState,
+    checkRoles,
     validateField,
     validateParty,
     validateAnnex,
@@ -195,6 +265,17 @@ export async function createAsterdocRuntime(
       })),
     listParties: () => partyList.map((p) => ({ ...p })),
     listAnnexes: () => annexList.map((a) => ({ ...a })),
+  }
+}
+
+function quoted(roles: readonly string[]): string {
+  return roles.map((role) => `"${role}"`).join(', ')
+}
+
+function contextOf(roles: FillRoles): { as?: string[]; given?: string[] } {
+  return {
+    ...(roles.as !== undefined ? { as: [...roles.as] } : {}),
+    ...(roles.given !== undefined ? { given: [...roles.given] } : {}),
   }
 }
 

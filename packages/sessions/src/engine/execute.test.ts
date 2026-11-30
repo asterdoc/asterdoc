@@ -49,6 +49,9 @@ function makeRuntime(opts: {
     hasAnnex() {
       return false
     },
+    checkRoles() {
+      return undefined
+    },
     getFillState(answers): FillStateSnapshot {
       const open = opts.fields.filter((fp) => isVisible(fp, answers) && !(fp in answers))
       const done = opts.fields

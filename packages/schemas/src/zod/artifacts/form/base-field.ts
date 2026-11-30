@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CondExprSchema } from '../expressions/cond-expr'
+import { FilledBySchema } from './filled-by'
 
 export const BaseFieldSchema = z
   .object({
@@ -13,5 +14,6 @@ export const BaseFieldSchema = z
         'Whether the value is sensitive, such as an account or tax number: rule explanations, validation and render errors, and AI tool errors print it as [redacted] with its kind and length. A value under a sensitive fieldset or list is sensitive too. Identification fields are sensitive unless this is false, and so are the taxId and entityId of an organization field',
       )
       .optional(),
+    filledBy: FilledBySchema.optional(),
   })
   .strict()

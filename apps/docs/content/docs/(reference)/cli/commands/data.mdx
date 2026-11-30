@@ -25,6 +25,64 @@ asterdoc data <command> [options]
 
 ---
 
+## Fill for named roles
+
+A form can state who gives each field, party and annex with [`filledBy`](/schemas/artifacts/form#filledby). On such a form, `data validate`, `data next`, `data fill` and [`render`](/cli/commands/render) take two options that say which party roles the fill is for:
+
+| Option | Description |
+|--------|-------------|
+| `--as <roles>` | The fill roles: the party roles whose parts this fill completes. A value in the part of another role is refused, and only the parts of these roles are demanded |
+| `--given <roles>` | The given roles: the party roles whose parts the data already holds. The fill reads these parts in conditions and rules, and does not demand or refuse them. Needs `--as` |
+
+Separate several roles with commas and no space (`--as applicant,preparer`), or repeat the option. With no `--as`, every part of the form can be filled, and the form is checked as a whole.
+
+For a leave request where the `employee` asks and the `manager` decides:
+
+```bash
+asterdoc data validate leave-request.yaml employee.json --as employee
+asterdoc data validate leave-request.yaml both.json --as manager --given employee
+```
+
+```text
+✓ Instance data is valid
+  Form: leave-request.yaml
+  Data: employee.json
+Not checked in this fill (1 rule reads a part that this fill does not complete):
+  - rules.decisionAfterRequest: reads the part of manager. Name it with --as or --given to check the rule
+```
+
+A value in the part of a role that is neither a fill role nor a given role is an error of the data:
+
+```text
+Validation failed:
+  - fields.decision: This field belongs to Manager (manager), and this fill is for Employee (employee). Remove the value, or fill for manager too.
+```
+
+A rule is checked only when each item it reads belongs to a fill role or a given role, and one or more belong to a fill role. The block `Not checked in this fill` names each rule the fill did not check: one that reads the part of a role outside the fill, with the role to name, and one that reads only given parts, which this fill cannot correct. With `--json`, the same list is in `rulesNotChecked`, each entry with its `ruleId`, a `reason` of `outside` or `given`, and the `roles`:
+
+```json
+{
+  "rulesNotChecked": [{ "ruleId": "decisionAfterRequest", "reason": "outside", "roles": ["manager"] }]
+}
+```
+
+The key is absent when every rule was checked.
+
+A role list the form cannot take is an error of the command. It exits with code 1 before it reads the data:
+
+| Error | Cause |
+|-------|-------|
+| `Unknown fill role "boss": not a party role of this form. The party roles are: employee, manager.` | `--as` names a role the form does not declare. `Unknown given role` is the same for `--given` |
+| `--given needs --as: it names the roles whose data a fill for other roles reads.` | `--given` with no `--as` |
+| `--given names "manager", and --as names it too. A role is filled for, or given, not both.` | One role in both lists |
+| `--as needs one or more party roles, separated by commas.` | An empty list |
+| `--as "employee,,manager" has an empty role. Put one comma between two party roles, and none before the first or after the last.` | Two commas together, or a comma before the first role or after the last. `--given` has the same error |
+| `too many arguments` | A space in the list, such as `--as employee manager` |
+
+On a form with no `filledBy`, the options change nothing, and the command prints a note that says so. Asterdoc does not check that a given value did not change. See [Parts for other parties](/guides/party-roles) for the full behavior.
+
+---
+
 ## data template
 
 Generate an instance template from a form artifact.
@@ -132,6 +190,8 @@ asterdoc data fill <file> --out <file> [options]
 |--------|-------------|
 | `--out <file>` | Output file path, format detected from extension (required). The file holds the values given, without defaults, so it fills again with each default still a default |
 | `--data <pathOrJson>` | Data payload: file path, `-` for stdin, or inline JSON. Skips the prompts |
+| `--as <roles>` | Party roles this fill is for, separated by commas with no space (`applicant,preparer`), or one role for each `--as`. See [Fill for named roles](#fill-for-named-roles) |
+| `--given <roles>` | Party roles whose parts the data holds as given. Needs `--as` |
 | `--json` | Force JSON output format |
 | `--yaml` | Force YAML output format |
 
@@ -140,6 +200,8 @@ asterdoc data fill <file> --out <file> [options]
 Without `--data`, the `fill` command walks you through each field in the form with interactive prompts. Field types are validated, and complex types (like addresses or money) can be entered as JSON.
 
 With `--data`, it runs without prompts. The payload is a `{ fields, parties, annexes }` object, or bare field values that are read as `fields`. It is validated as the SDK validates `form.fill(data).validate()`, and the filled payload, with field defaults and parties, is written to `--out`. The command exits with code 1 and writes nothing if validation fails.
+
+With `--as`, the data is complete when the parts of those roles are, and the command lists the rules it did not check under `Not checked in this fill`. See [Fill for named roles](#fill-for-named-roles).
 
 ### Examples
 
@@ -198,6 +260,8 @@ asterdoc data validate <form-file> <data> [options]
 | `--json` | Output a machine-readable JSON result: `data` holds the values given, and `values` adds the default of each field that applies |
 | `--silent` | Suppress console output (exit code only) |
 | `--render-check <layer>` | Also check that valid data renders on this layer |
+| `--as <roles>` | Party roles this fill is for, separated by commas with no space (`applicant,preparer`), or one role for each `--as`. See [Fill for named roles](#fill-for-named-roles) |
+| `--given <roles>` | Party roles whose parts the data holds as given. Needs `--as` |
 
 ### Examples
 
@@ -217,6 +281,12 @@ Check that the data also renders on the PDF layer:
 
 ```bash
 asterdoc data validate w-9.json data.json --render-check pdf
+```
+
+Check one party's part. With `--json`, a valid and an invalid result both carry `rulesNotChecked` when the fill did not check a rule:
+
+```bash
+asterdoc data validate leave-request.yaml employee.json --as employee --json
 ```
 
 ---
@@ -243,6 +313,8 @@ asterdoc data next <form-file> [options]
 | `--full` | With `--data`: describe every open target in full |
 | `--layer <key>` | PDF layer whose page numbers, box sizes and fit to show. Defaults to the form's only PDF layer, or its default layer. |
 | `--json` | Output machine-readable JSON |
+| `--as <roles>` | Party roles this fill is for, separated by commas with no space (`applicant,preparer`), or one role for each `--as`. See [Fill for named roles](#fill-for-named-roles) |
+| `--given <roles>` | Party roles whose parts the data holds as given. Needs `--as` |
 
 ### Output
 
@@ -271,9 +343,26 @@ A multi-line box gives its lines first (`box: 3 lines, about 331 characters at 1
 
 A party that can be a person or an organization prints both shapes, and an `input` line that says how the kind is read: an organization gives `legalName` next to `name`, and a party with no organization member is read as a person.
 
-`Problems in the data` lists each value the form refuses. `Fit warnings` lists each value given that does not fit its box even at the minimum size, in the words of [`data validate --render-check`](#data-validate): the data stays valid, and a render refuses the value. `Rules not met yet` lists the rules that fail. `Warnings` lists values the form accepts but that are probably wrong. `Waiting` counts the targets that can open after more answers.
+On a form that states [`filledBy`](/schemas/artifacts/form#filledby), a target described in full has a `filled by` line with the party role that gives it, or the roles of which one gives it. A target that no party gives has no such line. In `--json`, the roles are in the `filledBy` of the target, and a target that no party gives has `filledBy: null`. On a form with no `filledBy`, no target has the key.
 
-`--json` gives the same data as one object: `complete`, `problems`, `rules`, `summary`, `open`, `waiting`, `warnings` and `fitWarnings`. Each entry of `open` is in full, and has `conditional: true` when an answer opened it, and `boxes` when a PDF text box prints it: each with the `path` it prints, the `layer`, the PDF `field` and the `capacity` (`size`, `characters`, `minimumSize`, `charactersAtMinimum`, and `lines`, `maxLength` or `comb` where the box has them).
+```text
+  [required] decision.approved (boolean): Approved
+      filled by: manager
+```
+
+With `--as`, the listing holds only the targets of those roles and the targets that no party gives, the counts cover only them, and a value in the part of another role is under `Problems in the data`. When the data is ready to render, `Not checked in this fill` names each rule the fill did not check; with `--json`, they are in `rulesNotChecked` on every pass. The commands the output suggests carry the same `--as` and `--given`. See [Fill for named roles](#fill-for-named-roles).
+
+`Problems in the data` lists each value the form refuses. `Fit warnings` lists each value given that does not fit its box even at the minimum size, in the words of [`data validate --render-check`](#data-validate): the data stays valid, and a render refuses the value. `Rules not met yet` lists the rules that fail. `Warnings` lists values the form accepts but that are probably wrong. `Waiting` counts the targets that can open after more answers, and names the open targets they wait on.
+
+A party role with `min: 0` is a party that may not exist. While the data has no party of that role, the party is an open optional target, and the fields and annexes that the role gives are not open: they are counted under `Waiting`, which names the role. Add the party to the data to open them. A value in one of them with no such party in the data is under `Problems in the data`.
+
+```text
+Waiting: 2 more belong to a party that is not in the data: preparer. Add the party to open its items.
+```
+
+In a fill for other roles (`--as applicant`), the party and its items are not in the listing and are not counted.
+
+`--json` gives the same data as one object: `complete`, `problems`, `rules`, `summary`, `open`, `waiting` (`count`, and `on`: the keys of the open targets that the others wait on, which can be a field or a party role), `warnings` and `fitWarnings`, and `rulesNotChecked` when a fill for named roles did not check a rule. Each entry of `open` is in full, and has `conditional: true` when an answer opened it, and `boxes` when a PDF text box prints it: each with the `path` it prints, the `layer`, the PDF `field` and the `capacity` (`size`, `characters`, `minimumSize`, `charactersAtMinimum`, and `lines`, `maxLength` or `comb` where the box has them).
 
 ### Examples
 
@@ -282,6 +371,12 @@ List the whole form, then the next pass:
 ```bash
 asterdoc data next g-28.json
 asterdoc data next g-28.json --data data.json
+```
+
+List only one party's part, with another party's part as given data:
+
+```bash
+asterdoc data next leave-request.yaml --as manager --given employee --data data.json
 ```
 
 ---

@@ -183,22 +183,58 @@ const ValidateInputSelectorsSchema = {
     ),
 }
 
-export const ValidateInputValueSchema = withSourceFields(ValidateInputSelectorsSchema)
+export const ValidateInputValueSchema = withSourceFields({
+  ...ValidateInputSelectorsSchema,
+  as: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Form only: the party role ids the fill is for, as given to fill. A value for a field, party or annex of another role is then refused',
+    ),
+  given: z
+    .array(z.string())
+    .optional()
+    .describe('Form only, and only with as: the party role ids whose completed parts the fill reads, as given to fill'),
+})
 export type ValidateInputValue = z.infer<typeof ValidateInputValueSchema>
 
 export const FillDataSchema = JsonObjectSchema.describe(
   "Form payload { fields, parties, annexes } or checklist item values. parties is keyed by role ID: a role with max 1 takes one party object, a role with max above 1 takes an array of party objects. A text field with a mask, such as ###-##-####, takes its value with or without the mask's separators and stores it without them. A field set to null is left empty on purpose: it gets no default.",
 )
 
+const EVALUATION_CONTEXT_DESCRIPTION =
+  'The evaluation_context of the last fill, update_fill or get_fill_state result of this draft. Pass it back unchanged in each later call: it holds the fixed clock of the draft and the party roles the fill is for'
+
+/**
+ * The party roles of a fill. They stay with the draft in `evaluation_context`,
+ * so a later call that passes the context back states neither.
+ */
+const FillRolesShape = {
+  as: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Form only: the party role ids whose parts this fill completes. The roles come from the task, never from the documents: name them when the task is to fill for one party, such as only the applicant. A value in the part of another role is then refused, and only the parts of these roles are demanded. Omit it to fill every part of the form. inspect_artifact shows who gives each item as filled_by. The roles stay with the draft: a later call that passes evaluation_context back does not state them again',
+    ),
+  given: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Form only, and only with as: the party role ids whose completed parts data already holds. The fill reads these parts and does not demand them. The tools do not check that a given value did not change. A role is in as or in given, not in both',
+    ),
+}
+
 export const FillInputSchema = withSourceFields({
   data: FillDataSchema,
-  evaluation_context: JsonObjectSchema.optional().describe('Fixed evaluation context from a previous draft'),
+  ...FillRolesShape,
+  evaluation_context: JsonObjectSchema.optional().describe(EVALUATION_CONTEXT_DESCRIPTION),
 })
 export type FillInput = z.infer<typeof FillInputSchema>
 
 export const FillStateInputSchema = withSourceFields({
   data: FillDataSchema.optional().default({}),
-  evaluation_context: JsonObjectSchema.optional(),
+  ...FillRolesShape,
+  evaluation_context: JsonObjectSchema.optional().describe(EVALUATION_CONTEXT_DESCRIPTION),
   include_optional: z.boolean().optional().default(false),
 })
 export type FillStateInput = z.infer<typeof FillStateInputSchema>
@@ -210,7 +246,8 @@ export const UpdateFillInputSchema = withSourceFields({
   patch: FillDataSchema.optional().describe('Values to merge into the current draft'),
   clear: z.array(z.string().min(1)).optional().default([]).describe('Schema-qualified paths to clear'),
   reset: z.array(z.string().min(1)).optional().default([]).describe('Schema-qualified paths to reset'),
-  evaluation_context: JsonObjectSchema.optional().describe('Fixed evaluation context from a previous draft'),
+  ...FillRolesShape,
+  evaluation_context: JsonObjectSchema.optional().describe(EVALUATION_CONTEXT_DESCRIPTION),
 })
 export type UpdateFillInput = z.infer<typeof UpdateFillInputSchema>
 
@@ -227,7 +264,8 @@ export const RenderInputSchema = withSourceFields({
     .describe(
       'Render a form or checklist with no values, as a blank copy. Without it, missing or empty data is refused',
     ),
-  evaluation_context: JsonObjectSchema.optional(),
+  ...FillRolesShape,
+  evaluation_context: JsonObjectSchema.optional().describe(EVALUATION_CONTEXT_DESCRIPTION),
   layer: z.string().optional().describe('Layer key; defaults to the artifact default layer'),
   presentation: z
     .object({
@@ -392,6 +430,27 @@ export const RuleViolationSchema = z.object({
     ),
 })
 
+export const RuleNotCheckedSchema = z.object({
+  rule_id: z.string().describe('Key of the rule in the artifact rules section'),
+  reason: z
+    .enum(['outside', 'given'])
+    .describe(
+      'outside: the rule reads the part of a role that is neither in as nor in given. given: the rule reads only given parts, which this fill cannot correct',
+    ),
+  roles: z
+    .array(z.string())
+    .describe(
+      'For outside: the party role ids to add to as or given so that the rule is checked. For given: the given roles the rule reads',
+    ),
+})
+
+const FilledBySchema = z
+  .array(z.string())
+  .nullable()
+  .describe(
+    'On a form that states who gives each item: the party role ids of which one gives this item, or null for an item that no party gives',
+  )
+
 export const FillTargetSchema = z.object({
   kind: z.enum(['field', 'party', 'annex', 'item']).describe('field, party, or annex for a form; item for a checklist'),
   key: z.string().describe('Field path, party role ID, annex ID, or checklist item ID'),
@@ -424,12 +483,23 @@ export const FillItemStateSchema = FillTargetSchema.extend({
   visible: z.boolean(),
   status: z.enum(['hidden', 'optional', 'required']),
   filled: z.boolean(),
-  blockedBy: z.array(z.string()).describe('Unfilled targets that keep this target hidden'),
+  blockedBy: z
+    .array(z.string())
+    .describe(
+      'Unfilled targets this target waits on: an answer that keeps it hidden, or its party role when the data has no such party',
+    ),
   boxes: z
     .array(FillBoxSchema)
     .optional()
     .describe(
       'The PDF text boxes that print free text of this target, with how much text each holds. Before a long text, put as much of the answer in the box as fits',
+    ),
+  filled_by: FilledBySchema.optional(),
+  out_of_fill: z
+    .boolean()
+    .optional()
+    .describe(
+      'Only in a fill for named party roles: the target belongs to a role outside as, so no answer of this fill opens it',
     ),
 })
 
@@ -443,12 +513,35 @@ export const FillStateOutputSchema = z.object({
     completion_percent: z.number(),
   }),
   defs_values: z.record(z.string(), z.unknown()).optional(),
-  rules: z.object({ valid: z.boolean(), errors: z.array(RuleViolationSchema), warnings: z.array(RuleViolationSchema) }),
+  rules: z.object({
+    valid: z.boolean(),
+    errors: z.array(RuleViolationSchema),
+    warnings: z.array(RuleViolationSchema),
+    not_checked: z
+      .array(RuleNotCheckedSchema)
+      .optional()
+      .describe(
+        'The rules this fill for named party roles did not check. The data is valid for the roles of the fill; these rules are checked in a fill that names the listed roles too',
+      ),
+  }),
   open_required: z.array(FillItemStateSchema),
   open_optional: z.array(FillItemStateSchema),
   blocked: z.array(FillItemStateSchema),
   done: z.array(FillItemStateSchema),
-  not_applicable: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+  not_applicable: z
+    .array(
+      z.object({
+        path: z.string(),
+        message: z.string(),
+        cause: z
+          .enum(['scope', 'absent'])
+          .optional()
+          .describe(
+            'For a value refused because of who gives the item. scope: the item belongs to a role that this fill is neither for nor given. absent: the item belongs to a role with no party in the data; add the party or remove the value',
+          ),
+      }),
+    )
+    .optional(),
   unprinted_names: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
   unprinted_parts: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
   fit_warnings: z
@@ -460,7 +553,10 @@ export const FillStateOutputSchema = z.object({
   candidates: z.array(FillTargetSchema),
   next: FillTargetSchema.nullable(),
   evaluation_context: z.record(z.string(), z.unknown()).optional(),
-  errors: z.array(ToolErrorSchema).optional(),
+  errors: z
+    .array(ToolErrorSchema)
+    .optional()
+    .describe('What fill refuses for this data, such as a value in the part of a role the fill is not for'),
   error: ToolErrorSchema.optional(),
 })
 
@@ -567,6 +663,7 @@ export type ValidateInputOutput = z.infer<typeof ValidateInputOutputSchema>
 export type FillOutput = z.infer<typeof FillOutputSchema>
 export type FillStateOutput = z.infer<typeof FillStateOutputSchema>
 export type RuleViolation = z.infer<typeof RuleViolationSchema>
+export type RuleNotChecked = z.infer<typeof RuleNotCheckedSchema>
 export type FillTarget = z.infer<typeof FillTargetSchema>
 export type FillItemState = z.infer<typeof FillItemStateSchema>
 export type FillBox = z.infer<typeof FillBoxSchema>

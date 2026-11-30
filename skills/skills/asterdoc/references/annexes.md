@@ -22,6 +22,7 @@ A form's `annexes` object maps each annex id to its definition. Annex ids are ca
 | `required` | CondExpr | `true`, `false`, or a boolean expression. Default: not required. |
 | `visible` | CondExpr | Same. A hidden annex is never required. |
 | `order` | number ≥ 0 | Display order |
+| `filledBy` | role id, list of role ids, or `null` | The party role that attaches the document, not the one that issued it. Omitted, the annex takes the form's. See [parties.md § Who gives each item](./parties.md#who-gives-each-item). |
 
 ```json schema=form
 "fields": {

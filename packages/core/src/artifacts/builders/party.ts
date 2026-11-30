@@ -4,7 +4,7 @@
  * Uses factory function and object literal instead of class.
  */
 
-import type { CondExpr, FormParty, FormPayment, FormSignature } from '@asterdoc/types'
+import type { CondExpr, FilledBy, FormParty, FormPayment, FormSignature } from '@asterdoc/types'
 import { parseFormParty } from '@/validation/artifact-parsers'
 
 type BuiltParty<R extends CondExpr | undefined> = R extends undefined ? FormParty : FormParty & { required: R }
@@ -42,6 +42,8 @@ export interface PartyBuilder<R extends CondExpr | undefined = undefined> {
   signature(value: FormSignature): PartyBuilder<R>
   /** Set the payment requirement for this party role */
   payment(value: FormPayment): PartyBuilder<R>
+  /** Set the party role that gives the parties of this role */
+  filledBy(value: FilledBy): PartyBuilder<R>
   /** Build the FormParty definition */
   build(): BuiltParty<R>
 }
@@ -89,6 +91,10 @@ export function partyBuilder(): PartyBuilder {
     },
     payment(value: FormPayment) {
       _def.payment = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     build() {

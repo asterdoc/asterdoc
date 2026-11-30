@@ -48,10 +48,18 @@ export function testDrafts(form: FormInstance<Form>): (test: FormTestCase) => Sa
   const empty = new Map<string | undefined, SafeFillResult<Form>>()
   return (test) => {
     const asOf = test.context?.asOf
-    let filled = empty.get(asOf)
+    const as = test.context?.as
+    const given = test.context?.given
+    const key = JSON.stringify([asOf, as, given])
+    let filled = empty.get(key)
     if (!filled) {
-      filled = form.safeFill(undefined, asOf === undefined ? undefined : { context: { asOf } })
-      empty.set(asOf, filled)
+      filled = form.safeFill(
+        undefined,
+        asOf === undefined && as === undefined && given === undefined
+          ? undefined
+          : { context: { ...(asOf && { asOf }), ...(as && { as }), ...(given && { given }) } },
+      )
+      empty.set(key, filled)
     }
     return filled.success ? filled.data.safeUpdate(test.input as ProgressiveFormPayload<Form>) : filled
   }

@@ -12,6 +12,7 @@ import {
 } from '../artifact'
 import { loadToolForm, artifactFileResolver } from '../form-loader'
 import { errorFromUnknown, renderProblemErrors, validationErrors } from '../errors'
+import { ownershipErrors, refusalError, roleInputError } from '../ownership'
 import { resolveSource } from '../resolve-source'
 
 function selectedLayer(
@@ -118,10 +119,12 @@ export async function executeRender(
     const resolver = artifactFileResolver(artifact, base_url, config)
 
     if (isForm(artifact)) {
+      const stated = roleInputError(normalized, 'form')
+      if (stated) return { success: false, artifact_kind: 'form', errors: [stated], error: stated }
       const instance = await loadToolForm(artifact, base_url, config)
       const result = instance.safeFill(
         asFormPayload(normalized.data) as never,
-        contextOptions(normalized.evaluation_context),
+        contextOptions(normalized.evaluation_context, normalized),
       )
       if (!normalized.blank && !hasValues(result.success ? formDraftValues(result.data) : normalized.data))
         return missingData('form')
@@ -132,6 +135,9 @@ export async function executeRender(
           errors: validationErrors(result.error),
           error: errorFromUnknown(result.error, 'validation_error'),
         }
+      const refused = await ownershipErrors(result.data)
+      if (refused.length > 0)
+        return { success: false, artifact_kind: 'form', errors: refused, error: refusalError(refused) }
       const content = await result.data.render(renderOptions)
       return outputResult('form', content, layer.mime_type, normalized.presentation)
     }
@@ -143,11 +149,13 @@ export async function executeRender(
     }
 
     if (isChecklist(artifact)) {
+      const stated = roleInputError(normalized, 'checklist')
+      if (stated) return { success: false, artifact_kind: 'checklist', errors: [stated], error: stated }
       if (!normalized.blank && !hasValues(normalized.data)) return missingData('checklist')
       const instance = await load<'checklist'>(artifact, { resolver })
       const result = instance.safeFill(
         asChecklistPayload(normalized.data) as never,
-        contextOptions(normalized.evaluation_context),
+        contextOptions(normalized.evaluation_context, normalized),
       )
       if (!result.success)
         return {

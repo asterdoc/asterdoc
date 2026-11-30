@@ -78,6 +78,7 @@ const annexDef: FormAnnex = {
   { name: 'required', type: 'boolean | string', description: 'Whether annex must be filled. Can be an expression.', isOptional: true },
   { name: 'visible', type: 'boolean | string', description: 'Whether annex is visible. Can be an expression.', isOptional: true },
   { name: 'order', type: 'number', description: 'Display order for rendering', isOptional: true },
+  { name: 'filledBy', type: 'string | string[] | null', description: 'The party role that attaches the document, or null for an annex that no party gives. Omitted, the annex takes the filledBy of the form. See [Parts for other parties](/guides/party-roles)', isOptional: true },
 ]} />
 
 ### Builder Pattern
@@ -92,6 +93,7 @@ Chain methods to build an annex incrementally:
     { name: 'required', params: 'value?: boolean | string', description: 'Mark as required (default: true). Accepts expression.' },
     { name: 'visible', params: 'value?: boolean | string', description: 'Set visibility (default: true). Accepts expression.' },
     { name: 'order', params: 'value: number', description: 'Set display order for rendering' },
+    { name: 'filledBy', params: 'value: string | string[] | null', description: 'Set the party role that attaches the document, or null when no party gives it' },
     { name: 'from', params: 'value: FormAnnex', description: 'Initialize from existing annex' },
     { name: 'build', params: '', description: 'Build and validate', terminal: true },
   ]}

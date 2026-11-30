@@ -20,7 +20,7 @@
  */
 
 import type { ProjectedSession } from '../event-log/types'
-import type { ArtifactRuntime, FillStateSnapshot } from './types'
+import type { ArtifactRuntime, FillRoles, FillStateSnapshot } from './types'
 
 /** An artifact payload: nested fields, parties by role, and annexes by id. */
 export type SessionPayload = {
@@ -64,6 +64,13 @@ export function unflattenPaths(flat: Record<string, unknown>): Record<string, un
 /** A concrete path with its list indices replaced by `[]`: `items[0].name` → `items[].name`. */
 export function templateFieldPath(path: string): string {
   return path.replace(/\[\d+\]/g, '[]')
+}
+
+/** Whether two paths name the same item, or one names an item inside the other. */
+export function relatedPaths(a: string, b: string): boolean {
+  const inside = (inner: string, outer: string): boolean =>
+    inner.startsWith(outer) && (inner[outer.length] === '.' || inner[outer.length] === '[')
+  return a === b || inside(a, b) || inside(b, a)
 }
 
 type PathSegment = string | number
@@ -174,15 +181,28 @@ export function payloadAnnexes(projected: ProjectedSession): Record<string, unkn
   return annexes
 }
 
+/** The party roles a projected session was started with. */
+export function fillRolesOf(projected: Pick<ProjectedSession, 'as' | 'given'>): FillRoles {
+  return {
+    ...(projected.as !== undefined ? { as: projected.as } : {}),
+    ...(projected.given !== undefined ? { given: projected.given } : {}),
+  }
+}
+
 /**
  * Core's fill state for a projected session: the flat answers with parties and
- * annexes in their payload shape.
+ * annexes in their payload shape, for the roles the session was started with.
  */
 export function fillStateOf(
   projected: ProjectedSession,
   runtime: Pick<ArtifactRuntime, 'getFillState' | 'listParties'>,
 ): FillStateSnapshot {
-  return runtime.getFillState(flatAnswers(projected), payloadParties(projected, runtime), payloadAnnexes(projected))
+  return runtime.getFillState(
+    flatAnswers(projected),
+    payloadParties(projected, runtime),
+    payloadAnnexes(projected),
+    fillRolesOf(projected),
+  )
 }
 
 /**

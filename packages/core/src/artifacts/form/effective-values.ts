@@ -1,6 +1,8 @@
 import type { Form, FormField } from '@asterdoc/types'
 import { evaluateFormDefs } from '@/logic/runtime/evaluation/form-evaluator'
-import type { FormDataPayload } from '@/logic/runtime/evaluation/context-builder'
+import { buildFormContext, type FormDataPayload } from '@/logic/runtime/evaluation/context-builder'
+import { fillScope } from '@/validation/ownership'
+import { evaluatePartyRequiredness } from '@/validation/party'
 import type { FieldRuntimeState } from '@/logic/runtime/evaluation/types'
 import { canonicalizeFieldValue } from '@/validation/canonicalize'
 import { deepClone } from '@/utils/clone'
@@ -35,7 +37,37 @@ function fieldStatesOf(form: Form, fields: Record<string, unknown>, scope: Effec
   return 'value' in result ? result.value.fields : undefined
 }
 
-function withDefaults(form: Form, given: Record<string, unknown>, states: FieldStates): DefaultedValues {
+type Holds = (key: string) => boolean
+
+function holdsValues(form: Form, fields: Record<string, unknown>, scope: EffectiveValuesScope): Holds {
+  const demanded = new Map<string, boolean>()
+  let context: ReturnType<typeof buildFormContext> | undefined
+  const fill = fillScope({
+    form,
+    as: scope.context?.as,
+    given: scope.context?.given,
+    present: (roleId) => {
+      const party = (scope.parties as Record<string, unknown> | undefined)?.[roleId]
+      return Array.isArray(party) ? party.length > 0 : party !== null && party !== undefined
+    },
+    demanded: (roleId) => {
+      const known = demanded.get(roleId)
+      if (known !== undefined) return known
+      const party = form.parties?.[roleId]
+      context ??= buildFormContext(form, { ...scope, fields })
+      const result = party !== undefined && evaluatePartyRequiredness(party, context)
+      demanded.set(roleId, result)
+      return result
+    },
+  })
+  if (fill === undefined) return () => true
+  return (key) => {
+    const verdict = fill.field(key)
+    return verdict.live || verdict.cause === 'given'
+  }
+}
+
+function withDefaults(form: Form, given: Record<string, unknown>, states: FieldStates, holds: Holds): DefaultedValues {
   const defaulted: string[] = []
   const applies = (key: string): boolean => states?.get(key)?.visible !== false
 
@@ -56,7 +88,7 @@ function withDefaults(form: Form, given: Record<string, unknown>, states: FieldS
 
   const fillValue = (field: FormField, value: unknown, key: string): unknown => {
     if (value === undefined) {
-      if ((field as { default?: unknown }).default !== undefined) {
+      if ((field as { default?: unknown }).default !== undefined && holds(key)) {
         defaulted.push(key)
         return defaultOf(field)
       }
@@ -100,9 +132,11 @@ export function effectiveFieldValues(
   scope: EffectiveValuesScope,
 ): EffectiveFieldValues {
   const rounds = defaultSiteCount(form.fields ?? {}, given) + 1
-  let current = withDefaults(form, given, fieldStatesOf(form, withoutEmpties(given), scope))
+  const settle = (fields: Record<string, unknown>): DefaultedValues =>
+    withDefaults(form, given, fieldStatesOf(form, fields, scope), holdsValues(form, fields, scope))
+  let current = settle(withoutEmpties(given))
   for (let round = 0; round < rounds; round += 1) {
-    const next = withDefaults(form, given, fieldStatesOf(form, withoutEmpties(current.fields), scope))
+    const next = settle(withoutEmpties(current.fields))
     if (sameKeys(next.defaulted, current.defaulted)) {
       return { fields: withoutEmpties(current.fields), stored: current.fields, defaulted: current.defaulted }
     }

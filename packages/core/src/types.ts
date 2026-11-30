@@ -41,6 +41,13 @@ export interface InstanceTemplate extends Record<string, unknown> {
 }
 
 /**
+ * Why a fill cannot hold a value, when the cause is who gives the item.
+ * `scope`: no owner of the item is a role of the fill or a given role.
+ * `absent`: an owner is, and that role may not exist and has no party in the data.
+ */
+export type OwnershipCause = 'scope' | 'absent'
+
+/**
  * Represents a validation error for a specific field.
  */
 export interface ValidationError {
@@ -61,6 +68,8 @@ export interface ValidationError {
   layer?: string
   /** For a value a PDF layer cannot print, the AcroForm field that refuses it. */
   pdfField?: string
+  /** For a value that its fill cannot hold because of who gives the item, why. */
+  cause?: OwnershipCause
 }
 
 /**

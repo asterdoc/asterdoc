@@ -340,7 +340,7 @@ Form `fill()` and `update()` reject `NaN` and `Infinity` before expressions run.
 import { a } from "@asterdoc/sdk";
 
 const form = await a.form.load({
-  $schema: "https://schema.asterdoc.com/2026-11-17.json",
+  $schema: "https://schema.asterdoc.com/2026-11-26.json",
   name: "age-check",
   kind: "form",
   fields: { birthDate: { type: "date" } },
@@ -446,6 +446,17 @@ A compound def exposes its components: `total.amount`, `mailing.country`.
 
 A rule over an unanswered field fails with its message until the field is filled ([Missing and failed values](#missing-and-failed-values)).
 
+A rule has no `filledBy`. On a form that states who gives each item ([parties.md § Who gives each item](./parties.md#who-gives-each-item)), a fill for named roles reads the fields and parties of each rule from its expression, also through defs:
+
+| The rule reads | In a fill for named roles |
+|----------------|---------------------------|
+| Only items of fill roles, or items with `filledBy: null` | Checked |
+| Items of fill roles and of given roles | Checked |
+| An item of a role that is neither a fill role nor a given role | Not checked |
+| Only items of given roles | Not checked: the fill cannot correct them |
+
+With no roles named, every rule is checked. `validate().rules.notChecked` (and `getFillState().rules.notChecked`) lists the rules a fill did not check: `{ ruleId, reason: "outside" | "given", roles }`. So a rule that reads the items of two roles runs only in a fill that has both. For a check in a fill for one role alone, write a rule that reads only that role's items.
+
 The rule id is the stable code of its failure: match on `ruleId`, not on `message`. A failed rule in `validate().rules.errors` (and `getFillState().rules`) reads:
 
 ```typescript
@@ -492,8 +503,58 @@ The rule id is the stable code of its failure: match on `ruleId`, not on `messag
 | `name` | Unique within the form, 1-200 characters |
 | `input` | `{ fields?, parties?, annexes? }`, as passed to `update()` |
 | `context.asOf` | Optional instant `today()` and `now()` read ([Dates and the clock](#dates-and-the-clock)) |
+| `context.as` | Optional. The party roles the case fills for, on a form that states `filledBy`. Omitted, every part can be filled |
+| `context.given` | Optional, only with `context.as`. The party roles whose parts `input` holds as given. A role is in one list only |
 | `expect.valid` | Whether the draft is valid: the input is accepted, no value is missing or invalid, every error rule passes. A refused input is invalid with no failures |
 | `expect.failures` | Optional. The ids of every failing rule, warnings included, in any order. Omitted, failures are not compared |
+
+On a form with parts for several roles, add a case for each role's fill: one that is complete for the role alone, and one that puts a value in another role's part (`"expect": { "valid": false }`).
+
+```json schema=form
+{
+  "filledBy": "employee",
+  "parties": {
+    "employee": { "label": "Employee" },
+    "manager": { "label": "Manager", "filledBy": "manager" }
+  },
+  "fields": {
+    "requestDate": { "type": "date", "label": "Date of request", "required": true },
+    "decisionDate": { "type": "date", "label": "Date of decision", "required": true, "filledBy": "manager" }
+  },
+  "rules": {
+    "decisionAfterRequest": {
+      "expr": "fields.decisionDate >= fields.requestDate",
+      "message": "The decision is dated before the request"
+    }
+  },
+  "tests": [
+    {
+      "name": "the employee part alone is complete for the employee",
+      "input": { "parties": { "employee": { "name": "Dana Reyes" } }, "fields": { "requestDate": "2027-02-01" } },
+      "context": { "as": ["employee"] },
+      "expect": { "valid": true }
+    },
+    {
+      "name": "the employee cannot date the decision",
+      "input": {
+        "parties": { "employee": { "name": "Dana Reyes" } },
+        "fields": { "requestDate": "2027-02-01", "decisionDate": "2027-02-03" }
+      },
+      "context": { "as": ["employee"] },
+      "expect": { "valid": false }
+    },
+    {
+      "name": "a decision dated before the request fails",
+      "input": {
+        "parties": { "employee": { "name": "Dana Reyes" }, "manager": { "name": "Sam Okafor" } },
+        "fields": { "requestDate": "2027-02-01", "decisionDate": "2027-01-15" }
+      },
+      "context": { "as": ["manager"], "given": ["employee"] },
+      "expect": { "valid": false, "failures": ["decisionAfterRequest"] }
+    }
+  ]
+}
+```
 
 Run them with `form.runTests()`, which returns `{ passed, results: [{ name, passed, valid, failures, errors, expected, sensitiveInputs }] }`, or with `npx asterdoc validate`, where a failing case is an error. Test inputs ship inside the artifact when it is published: use synthetic values only. `sensitiveInputs` lists the sensitive fields a case sets, and `asterdoc validate` warns about each.
 

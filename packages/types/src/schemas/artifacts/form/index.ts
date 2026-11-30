@@ -5,7 +5,7 @@
 import type { DefsSection } from '../shared/expressions'
 import type { RulesSection } from '../shared/rules'
 import type { ArtifactBase, Layer } from '../shared'
-import type { FormField } from './field'
+import type { FilledBy, FormField } from './field'
 import type { FormAnnex } from './annex'
 import type { FormParty } from './party'
 
@@ -16,6 +16,8 @@ import type { FormParty } from './party'
 export interface Form extends ArtifactBase {
   /** Literal `"form"` discriminator. */
   kind: 'form'
+  /** The party role that gives every field, party role and annex that states no `filledBy` of its own. */
+  filledBy?: FilledBy
   /** Named definitions that can be referenced in field/annex conditions. */
   defs?: DefsSection
   /** Form-level validation rules for cross-field constraints. */
@@ -53,6 +55,10 @@ export interface FormTestCase {
   context?: {
     /** The instant `today()` and `now()` read: an ISO 8601 instant with an explicit timezone. */
     asOf?: string
+    /** The party roles the draft is filled for. Omitted, every part of the form can be filled. */
+    as?: readonly string[]
+    /** The party roles whose parts the draft holds as given data: the fill reads them and does not demand them. Needs `as`. */
+    given?: readonly string[]
   }
   /** The outcome expected. */
   expect: {
@@ -66,6 +72,7 @@ export interface FormTestCase {
 // Re-export all form-related types
 export type {
   BaseField,
+  FilledBy,
   EnumOption,
   EnumOptionValue,
   FieldsetField,

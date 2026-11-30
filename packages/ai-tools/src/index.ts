@@ -180,7 +180,8 @@ export const toolDefinitions = {
   },
   inspect_artifact: {
     name: 'inspect_artifact',
-    description: 'Return a bounded, selectable description of an artifact schema, targets, and layers.',
+    description:
+      'Return a bounded, selectable description of an artifact schema, targets, and layers. On a form that states who gives each item, each field, party role and annex carries filled_by: the party role ids of which one gives it.',
     input_schema: InspectArtifactInputSchema,
     output_schema: InspectArtifactOutputSchema,
     execute: executeInspectArtifact,
@@ -195,7 +196,7 @@ export const toolDefinitions = {
   validate_input: {
     name: 'validate_input',
     description:
-      'Validate and normalize one field, party, annex, or checklist item value using the owning artifact API.',
+      'Validate and normalize one field, party, annex, or checklist item value using the owning artifact API. It has no fill data, so it cannot check that the party of a role is in the data.',
     input_schema: ValidateInputValueSchema,
     output_schema: ValidateInputOutputSchema,
     execute: executeValidateInput,
@@ -203,14 +204,15 @@ export const toolDefinitions = {
   fill: {
     name: 'fill',
     description:
-      'Apply a seed payload to a form or checklist, reporting supplied-value acceptance separately from completeness.',
+      'Apply a seed payload to a form or checklist, reporting supplied-value acceptance separately from completeness. To fill a form for one party only, name its roles in as: a value in the part of another role is then refused.',
     input_schema: FillInputSchema,
     output_schema: FillOutputSchema,
     execute: executeFill,
   },
   get_fill_state: {
     name: 'get_fill_state',
-    description: 'Inspect truthful draft progress, missing targets, rules, blocking, and the recommended next target.',
+    description:
+      'Inspect truthful draft progress, missing targets, rules, blocking, and the recommended next target. In a fill for named party roles, only their parts are open, and rules.not_checked lists the rules the fill did not check.',
     input_schema: FillStateInputSchema,
     output_schema: FillStateOutputSchema,
     execute: executeGetFillState,

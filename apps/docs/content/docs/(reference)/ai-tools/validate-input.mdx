@@ -20,6 +20,8 @@ Takes a [source](/ai-tools#sources) plus:
 | `index` | `integer` | No | Party index for roles with more than one party. Default `0`. |
 | `annex_id` | `string` | For `annex` | Annex ID |
 | `item_id` | `string` | For `checklist_item` | Checklist item ID |
+| `as` | `string[]` | No | Form only. The party role ids whose parts this fill completes. See [Fill for named party roles](/ai-tools/fill#fill-for-named-party-roles) |
+| `given` | `string[]` | No | Form only, and only with `as`. The party role ids whose completed parts the data already holds |
 
 `field`, `party`, and `annex` need a form. `checklist_item` needs a checklist.
 

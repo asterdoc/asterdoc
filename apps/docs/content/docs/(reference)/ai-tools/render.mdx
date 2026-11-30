@@ -17,7 +17,9 @@ Takes a [source](/ai-tools#sources) plus:
 |-------|------|----------|-------------|
 | `data` | `object` | No | Form or checklist payload, usually `data` from [`fill`](/ai-tools/fill) or [`update_fill`](/ai-tools/update-fill). Documents need none. A form or checklist needs at least one value unless `blank` is `true`. |
 | `blank` | `boolean` | No | Render a form or checklist with no values, as a blank copy. Default `false`. |
-| `evaluation_context` | `object` | No | The draft's `evaluation_context` |
+| `evaluation_context` | `object` | No | The draft's `evaluation_context`. It carries the party roles of the draft |
+| `as` | `string[]` | No | Form only. The party role ids whose parts this fill completes. See [Fill for named party roles](/ai-tools/fill#fill-for-named-party-roles) |
+| `given` | `string[]` | No | Form only, and only with `as`. The party role ids whose completed parts the data already holds |
 | `layer` | `string` | No | Layer key. Default: the artifact's `defaultLayer`, then its first layer. |
 | `presentation.max_bytes` | `integer` | No | Cut `content` to this many bytes. Base64 is cut at a whole 4-character group so it still decodes. |
 | `presentation.include_content` | `boolean` | No | Set `false` to return only metadata, with no `content`. Default `true`. |

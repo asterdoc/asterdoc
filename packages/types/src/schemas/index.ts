@@ -119,6 +119,7 @@ export type {
   Form,
   FormTestCase,
   BaseField,
+  FilledBy,
   EnumOption,
   EnumOptionValue,
   FieldsetField,

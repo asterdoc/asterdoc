@@ -118,7 +118,7 @@ export const commandEntries: CommandEntry[] = [
   },
   {
     name: 'migrate',
-    description: 'Migrate artifact files to the current schema version (2026-11-17)',
+    description: 'Migrate artifact files to the current schema version (2026-11-26)',
     group: 'Artifacts',
     load: () => import('./commands/migrate.js').then((m) => m.createMigrateCommand()),
   },

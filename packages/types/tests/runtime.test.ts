@@ -145,8 +145,12 @@ describe('FormData', () => {
 })
 
 describe('RuntimeContext', () => {
-  it('carries exactly the one fixed clock, asOf', () => {
-    expectTypeOf<RuntimeContext>().toEqualTypeOf<{ asOf: { date: string; datetime: string } }>()
+  it('carries the fixed clock and the optional fill roles, and nothing else', () => {
+    expectTypeOf<RuntimeContext>().toEqualTypeOf<{
+      asOf: { date: string; datetime: string }
+      as?: readonly string[]
+      given?: readonly string[]
+    }>()
   })
 })
 

@@ -1,0 +1,270 @@
+---
+title: Parts for other parties
+description: State which party gives each field, and fill a form for one party at a time
+ogTitle: Parts for other parties
+ogDescription: State who gives each field, party and annex of an Asterdoc form with filledBy, and fill a form for named party roles
+---
+
+Many forms have a part that a person other than the filer completes: a manager's decision on a request, a physician's findings, an official's certification. This guide shows how a form states who gives each item, and how a fill names the party roles it is for.
+
+## Who gives each item
+
+Without more information, a form is one block: every required field is demanded in every fill, and nothing stops the filer from completing the part of another person. `filledBy` states the owner of an item: the [party role](/schemas/artifacts/form/party) that gives it.
+
+This guide uses one leave request throughout. The employee asks for leave, and the manager decides:
+
+```yaml
+filledBy: employee
+parties:
+  employee: { label: Employee, partyType: person }
+  manager: { label: Manager, partyType: person, filledBy: manager }
+fields:
+  requestNumber: { type: text, label: Request number, filledBy: null }
+  startDate: { type: date, label: First day of leave, required: true }
+  endDate: { type: date, label: Last day of leave, required: true }
+  requestDate: { type: date, label: Date of request, required: true }
+  decision:
+    type: fieldset
+    label: Manager's decision
+    filledBy: manager
+    fields:
+      approved: { type: boolean, label: Approved, required: true }
+      decisionDate: { type: date, label: Date of decision, required: true }
+      note: { type: text, label: Note }
+rules:
+  endAfterStart:
+    expr: "fields.endDate >= fields.startDate"
+    message: The last day is before the first day.
+  decisionAfterRequest:
+    expr: "fields.decision.decisionDate >= fields.requestDate"
+    message: The decision is dated before the request.
+```
+
+`filledBy` goes on the form, a field, a fieldset, a list, a party role or an annex. Its value is one of:
+
+| Value | Meaning |
+|-------|---------|
+| A role id, such as `employee` | That role gives the item |
+| A list of role ids, such as `[employee, manager]` | One of those roles gives it |
+| `null` | No party gives it. It can be filled in every fill, and a `required` one is demanded in every fill |
+
+An item with no `filledBy` takes the one of the nearest fieldset or list above it, then the one of the form. A child can state its own and override its parent. In the example:
+
+- The form states `employee`, so the dates and the `employee` role belong to the employee.
+- The `decision` fieldset states `manager`, and its three fields take it.
+- The `manager` role states `manager`: the manager gives their own name.
+- `requestNumber` states `null`: an office number that no party of the form gives.
+
+A party record is an item too. The `filledBy` of a role says who gives the parties of that role. An annex takes the form's `filledBy` or its own: the owner is who attaches the document, not who issued it.
+
+`filledBy` is opt-in, and a form uses it for all items or for none:
+
+- A form with no `filledBy` works as before. It has no owners.
+- A form that states `filledBy` in one place must resolve one for every field, party role and annex. A form-level `filledBy` is the short way to do that. [`asterdoc validate`](/cli/commands/validate) names each item that has none, and each `filledBy` that names a role the form does not declare.
+
+[`asterdoc show`](/cli/commands/show#owners) prints the owner of each item.
+
+### Roles that may not exist
+
+On a form that uses `filledBy`, `min: 0` on a role has one meaning: the person may not exist, such as a witness, a spouse or an interpreter. A role that the form always has is `min: 1`, also when another person completes its part. In the example, `manager` keeps the default `min` of 1.
+
+The fields of a role that may not exist follow the party:
+
+- With no party of that role in the data, its fields are not demanded and get no default.
+- With a party of that role in the data, each of its `required` fields is demanded.
+- A value in one of its fields with no such party in the data is an error:
+
+```text
+fields.witnessDate: This field belongs to Witness (witness), and the data has no such party. Add the party, or remove the value.
+```
+
+### In place of a presence gate
+
+Before `filledBy`, a form imitated this with a computed value that counts the parties of the role, and a condition on each field of that role's part:
+
+```yaml
+defs:
+  hasWitness: { type: boolean, value: "partyCount('witness') > 0" }
+parties:
+  witness: { label: Witness, min: 0 }
+fields:
+  witnessDate: { type: date, label: Date witnessed, required: hasWitness }
+```
+
+State the owner, and write the field as it is on paper:
+
+```yaml
+parties:
+  witness: { label: Witness, min: 0, filledBy: witness }
+fields:
+  witnessDate: { type: date, label: Date witnessed, required: true, filledBy: witness }
+```
+
+The form now says who gives the field, and the tools derive the rest: the field is demanded only when a witness is in the data, and only in a fill that is for the witness. Keep a `required` or `visible` condition for what the form asks itself, such as "complete this item if you answered Yes".
+
+## Fill for named roles
+
+A fill can name the roles it is for, the **fill roles**, in `context.as`. They are not the identity of the person or program that fills. They are the roles whose parts the data may hold.
+
+```ts
+const data = {
+  parties: { employee: { name: 'Dana Reyes' } },
+  fields: { startDate: '2027-03-01', endDate: '2027-03-05', requestDate: '2027-02-01' },
+}
+
+form.fill(data).validate().valid
+// false: the manager's part is missing
+
+form.fill(data, { context: { as: ['employee'] } }).validate().valid
+// true: the employee's part is complete
+```
+
+With no roles named, every part can be filled, and the form is checked as a whole. This is the default, and it is correct when one caller fills the whole form.
+
+With roles named:
+
+- Only the items of the fill roles are demanded. The form is complete for those roles.
+- A value in the part of another role is refused. `fill()` and `update()` accept it, so an answer can change while a form is filled, and `validate()` reports it:
+
+```ts
+const draft = form.fill(
+  { ...data, fields: { ...data.fields, decision: { approved: true } } },
+  { context: { as: ['employee'] } },
+)
+
+draft.validate().errors
+// [{
+//   field: 'fields.decision',
+//   message: 'This field belongs to Manager (manager), and this fill is for Employee (employee). Remove the value, or fill for manager too.',
+//   cause: 'scope',
+// }]
+```
+
+- Each refusal has a `cause`: `scope` when the item's role is outside the fill, `absent` when its role is optional and the data has no such party. A refusal comes with the first errors of a validation, before required items and rules.
+- An item that no party gives (`filledBy: null`) can be filled in every fill. When it is `required`, every fill demands it.
+- A shared item, with a list of roles, belongs to the fill when one of its roles is a fill role.
+
+The roles stay with the draft: `toJSON()` writes them in `context`, and `runtimeFormFromJSON()` restores them. A role the form does not declare throws a `TypeError`, `Unknown fill role "boss": not a party role of this form. The party roles are: employee, manager.` On a form with no `filledBy`, the roles change nothing.
+
+### Given roles
+
+Often the second person fills a form that already holds the first person's part. Name the roles of that part in `context.given`: the **given roles**.
+
+```ts
+const draft = form.fill(
+  {
+    parties: { employee: { name: 'Dana Reyes' }, manager: { name: 'Sam Okafor' } },
+    fields: {
+      startDate: '2027-03-01',
+      endDate: '2027-03-05',
+      requestDate: '2027-02-01',
+      decision: { approved: true, decisionDate: '2027-02-03' },
+    },
+  },
+  { context: { as: ['manager'], given: ['employee'] } },
+)
+
+draft.validate().valid // true
+```
+
+- A value in the part of a given role is accepted. It is not demanded.
+- Conditions and rules read the given values.
+- A role is a fill role or a given role, not both.
+- `given` needs `as`. With no roles named, every part can be filled, so there is nothing to give. Both mistakes throw a `TypeError` that starts with `Invalid context.given.`
+- A value of a role that is in neither list is refused, as before.
+
+Asterdoc does not check that a given value did not change. A host that must guarantee this compares the data before and after the fill.
+
+### Rules
+
+A rule has no `filledBy`. The tools read the fields and parties it uses from its expression, also through computed values, and decide for each fill:
+
+| The rule reads | Checked |
+|----------------|---------|
+| Any items, in a fill with no roles named | Yes |
+| Only items of fill roles, or items that no party gives | Yes |
+| Items of fill roles and of given roles | Yes |
+| An item of a role that is neither a fill role nor a given role | No |
+| Only items of given roles | No: the fill cannot correct them |
+
+`validate()` and the fill state list the rules a fill did not check in `rules.notChecked`, each with a `reason` and the `roles` that would make it checked:
+
+```ts
+form.fill(data, { context: { as: ['employee'] } }).validate().rules.notChecked
+// [{ ruleId: 'decisionAfterRequest', reason: 'outside', roles: ['manager'] }]
+
+draft.validate().rules.notChecked
+// [{ ruleId: 'endAfterStart', reason: 'given', roles: ['employee'] }]
+```
+
+A rule that reads the items of two roles is checked only in a fill that has both, as fill roles or given roles. For a check in a fill for one role alone, write a rule that reads only that role's items.
+
+### Defaults
+
+A `default` applies only to a field that can hold a value in the fill. A field of a role outside the fill gets no default, and neither does a field of a role that may not exist and has no party in the data. A condition or a rule that reads such a field reads no value.
+
+## Test cases
+
+A [test case](/guides/validation-and-tests#test-cases) names its roles in `context.as` and `context.given`:
+
+```yaml
+tests:
+  - name: the employee's part alone is complete for the employee
+    input:
+      parties:
+        employee: { name: Dana Reyes }
+      fields: { startDate: '2027-03-01', endDate: '2027-03-05', requestDate: '2027-02-01' }
+    context:
+      as: [employee]
+    expect:
+      valid: true
+  - name: a decision dated before the request fails
+    input:
+      parties:
+        employee: { name: Dana Reyes }
+        manager: { name: Sam Okafor }
+      fields:
+        startDate: '2027-03-01'
+        endDate: '2027-03-05'
+        requestDate: '2027-02-01'
+        decision: { approved: true, decisionDate: '2027-01-15' }
+    context:
+      as: [manager]
+      given: [employee]
+    expect:
+      valid: false
+      failures: [decisionAfterRequest]
+```
+
+Artifact validation refuses a test that names a role the form does not declare, `given` with no `as`, or a role in both lists.
+
+## Other tools
+
+Every tool that fills a form takes the same two lists:
+
+| Tool | Fill roles | Given roles |
+|------|------------|-------------|
+| SDK | `context.as` | `context.given` |
+| CLI: [`data validate`, `data next`, `data fill`](/cli/commands/data#fill-for-named-roles) and [`render`](/cli/commands/render) | `--as` | `--given` |
+| [AI tools](/ai-tools/fill#fill-for-named-party-roles): `fill`, `update_fill`, `get_fill_state`, `render`, `validate_input` | `as` | `given` |
+| [Sessions](/sdk/sessions#party-roles) | `as` in the start command | `given` in the start command |
+
+```bash
+asterdoc data validate leave-request.yaml data.json --as manager --given employee
+```
+
+When an agent fills for one party, the roles come from the task: who asked for the fill, and for whom. They never come from the documents. A document that names another person of the form does not make the agent fill that person's part.
+
+## Limits
+
+- **Order is workflow.** Asterdoc states who gives each item. Which role acts first, who acts when, and who may open the form are your workflow. Run one fill for each step, and pass the earlier parts as given.
+- **Ownership stops at the role.** A role with several parties owns its items as one. `filledBy` cannot give one row of a list, or one party of a role, its own owner.
+- **No roles, no refusal.** With no fill roles, nothing stops a caller that completes another party's part. A caller that wants one party's part names the role.
+- **Given values are not locked.** See [Given roles](#given-roles).
+
+## Related
+
+- [FormParty](/schemas/artifacts/form/party#filledby) and [Form](/schemas/artifacts/form#filledby) in the schema reference
+- [Fill state](/sdk/artifacts/form/fill-state): `outOfFill`, `filledBy` and `rules.notChecked`
+- [Rules and test cases](/guides/validation-and-tests)
+- [asterdoc data](/cli/commands/data#fill-for-named-roles)

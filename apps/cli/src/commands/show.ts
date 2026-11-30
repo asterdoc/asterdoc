@@ -1,11 +1,45 @@
 import { Command } from 'commander'
 import kleur from 'kleur'
 import { resolve } from 'node:path'
+import { formOwnership, type Form, type FormField, type FormOwnership } from '@asterdoc/core'
 import { formatArtifactCoordinate, parseArtifactCoordinate } from '@asterdoc/schemas'
 import { LocalFileSystem } from '../utils/local-fs.js'
 import { resolveArtifactTarget } from '../utils/io.js'
 
 import { findRepoRoot, parseAndValidateArtifact, detectFileDependencies, fileExists } from '../utils/project.js'
+
+type Owners = ReturnType<FormOwnership['fieldOwners']>
+
+function ownerText(owners: Owners): string {
+  if (owners === undefined) return ''
+  return owners === null ? 'no party gives it' : `filled by ${owners.join(' or ')}`
+}
+
+function ownerSuffix(owners: Owners): string {
+  return owners === undefined ? '' : `, ${ownerText(owners)}`
+}
+
+function sameOwners(a: Owners, b: Owners): boolean {
+  if (a === undefined || a === null || b === undefined || b === null) return a === b
+  return a.length === b.length && a.every((role, index) => role === b[index])
+}
+
+function childFields(field: FormField, key: string): Array<[string, FormField]> {
+  if (field.type === 'fieldset') return Object.entries(field.fields ?? {}).map(([id, child]) => [`${key}.${id}`, child])
+  if (field.type === 'list') return [[`${key}[]`, field.item]]
+  return []
+}
+
+function overrideLines(ownership: FormOwnership, field: FormField, key: string): string[] {
+  const owners = ownership.fieldOwners(key)
+  return childFields(field, key).flatMap(([childKey, child]) => {
+    const childOwners = ownership.fieldOwners(childKey)
+    return [
+      ...(sameOwners(owners, childOwners) ? [] : [`      ${childKey} (${child.type})${ownerSuffix(childOwners)}`]),
+      ...overrideLines(ownership, child, childKey),
+    ]
+  })
+}
 
 /**
  * Create the 'show' command
@@ -121,14 +155,31 @@ export function createShowCommand(): Command {
           }
 
           // Show fields for forms
+          const ownership = artifact.kind === 'form' ? formOwnership(artifact as Form) : undefined
           if (artifact.kind === 'form' && artifact.fields) {
             console.log(kleur.bold('Fields:'))
             for (const [fieldName, field] of Object.entries(artifact.fields)) {
               const required = (field as { required?: boolean }).required ? kleur.red('*') : ' '
               const fieldType = (field as { type: string }).type
-              console.log(`  ${required} ${fieldName} (${fieldType})`)
+              console.log(`  ${required} ${fieldName} (${fieldType})${ownerSuffix(ownership?.fieldOwners(fieldName))}`)
+              if (ownership)
+                for (const line of overrideLines(ownership, field as FormField, fieldName)) console.log(line)
             }
             console.log()
+          }
+
+          if (artifact.kind === 'form' && ownership) {
+            const form = artifact as Form
+            const sections = [
+              ['Parties:', Object.keys(form.parties ?? {}), ownership.partyOwners],
+              ['Annexes:', Object.keys(form.annexes ?? {}), ownership.annexOwners],
+            ] as const
+            for (const [title, ids, ownersOf] of sections) {
+              if (ids.length === 0) continue
+              console.log(kleur.bold(title))
+              for (const id of ids) console.log(`  - ${id}: ${ownerText(ownersOf(id))}`)
+              console.log()
+            }
           }
 
           // Show layers if present

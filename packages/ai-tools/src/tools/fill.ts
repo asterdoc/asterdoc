@@ -11,6 +11,7 @@ import {
 } from '../artifact'
 import { loadToolForm, artifactFileResolver } from '../form-loader'
 import { errorFromUnknown, validationErrors } from '../errors'
+import { ownershipErrors, refusedFill, roleInputError } from '../ownership'
 import { resolveSource } from '../resolve-source'
 
 export async function executeFill(
@@ -23,10 +24,12 @@ export async function executeFill(
     const { artifact, base_url } = await resolveSource(normalized, config)
     const kind = artifactKind(artifact)
     if (isForm(artifact)) {
+      const stated = roleInputError(normalized, 'form')
+      if (stated) return { accepted: false, complete: false, artifact_kind: 'form', errors: [stated], error: stated }
       const instance = await loadToolForm(artifact, base_url, config)
       const result = instance.safeFill(
         asFormPayload(normalized.data) as never,
-        contextOptions(normalized.evaluation_context),
+        contextOptions(normalized.evaluation_context, normalized),
       )
       if (!result.success) {
         return {
@@ -38,6 +41,8 @@ export async function executeFill(
         }
       }
       const draft = result.data
+      const refused = await ownershipErrors(draft)
+      if (refused.length > 0) return refusedFill(refused)
       const display = placeDisplayNames(instance.fields, draft.fields)
       return {
         accepted: true,
@@ -51,10 +56,13 @@ export async function executeFill(
     }
 
     if (isChecklist(artifact)) {
+      const stated = roleInputError(normalized, 'checklist')
+      if (stated)
+        return { accepted: false, complete: false, artifact_kind: 'checklist', errors: [stated], error: stated }
       const instance = await load<'checklist'>(artifact, { resolver: artifactFileResolver(artifact, base_url, config) })
       const result = instance.safeFill(
         asChecklistPayload(normalized.data) as never,
-        contextOptions(normalized.evaluation_context),
+        contextOptions(normalized.evaluation_context, normalized),
       )
       if (!result.success) {
         return {

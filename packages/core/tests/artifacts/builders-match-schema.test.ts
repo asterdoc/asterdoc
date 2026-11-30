@@ -410,6 +410,7 @@ describe('form builder from()', () => {
     allowAdditionalAnnexes: true,
     annexes: { receipt: { title: 'Receipt' } },
     parties: { payer: { label: 'Payer' } },
+    filledBy: 'payer',
     tests: [
       { name: 'a positive amount passes', input: { fields: { amount: 5 } }, expect: { valid: true, failures: [] } },
     ],

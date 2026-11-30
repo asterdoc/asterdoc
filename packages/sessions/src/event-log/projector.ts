@@ -38,7 +38,8 @@ export function project(events: ReadonlyArray<SessionEvent>): ProjectedSession {
 function applyEvent(p: ProjectedSession, ev: SessionEvent): void {
   switch (ev.t) {
     case 'SessionStarted':
-      // No projection-visible state change beyond eventCount.
+      if (ev.as !== undefined) p.as = [...ev.as]
+      if (ev.given !== undefined) p.given = [...ev.given]
       return
 
     case 'PrefillApplied': {

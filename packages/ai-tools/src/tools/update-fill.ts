@@ -11,6 +11,7 @@ import {
 } from '../artifact'
 import { loadToolForm, artifactFileResolver } from '../form-loader'
 import { errorFromUnknown, validationErrors } from '../errors'
+import { ownershipErrors, refusedFill, roleInputError } from '../ownership'
 import { resolveSource } from '../resolve-source'
 
 type FormDraftLike = {
@@ -36,10 +37,12 @@ export async function executeUpdateFill(
     const { isChecklist, isForm, load, placeDisplayNames } = await import('@asterdoc/core')
     const { artifact, base_url } = await resolveSource(normalized, config)
     if (isForm(artifact)) {
+      const stated = roleInputError(normalized, 'form')
+      if (stated) return { accepted: false, complete: false, artifact_kind: 'form', errors: [stated], error: stated }
       const instance = await loadToolForm(artifact, base_url, config)
       const initial = instance.safeFill(
         asFormPayload(normalized.data) as never,
-        contextOptions(normalized.evaluation_context),
+        contextOptions(normalized.evaluation_context, normalized),
       )
       if (!initial.success)
         return {
@@ -64,6 +67,8 @@ export async function executeUpdateFill(
       }
       for (const path of normalized.clear ?? []) draft = draft.clear(path as never)
       for (const path of normalized.reset ?? []) draft = draft.reset(path as never)
+      const refused = await ownershipErrors(draft as never)
+      if (refused.length > 0) return refusedFill(refused)
       const display = placeDisplayNames(instance.fields, draft.fields)
       return {
         accepted: true,
@@ -77,10 +82,13 @@ export async function executeUpdateFill(
     }
 
     if (isChecklist(artifact)) {
+      const stated = roleInputError(normalized, 'checklist')
+      if (stated)
+        return { accepted: false, complete: false, artifact_kind: 'checklist', errors: [stated], error: stated }
       const instance = await load<'checklist'>(artifact, { resolver: artifactFileResolver(artifact, base_url, config) })
       const initial = instance.safeFill(
         asChecklistPayload(normalized.data) as never,
-        contextOptions(normalized.evaluation_context),
+        contextOptions(normalized.evaluation_context, normalized),
       )
       if (!initial.success)
         return {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CondExprSchema } from '../expressions/cond-expr'
+import { FilledBySchema } from './filled-by'
 import { MoneyExpressionSchema } from '../expressions/expression'
 import { MoneySchema } from '../../primitives'
 
@@ -53,6 +54,7 @@ export const FormPartySchema = z
     required: CondExprSchema.optional(),
     signature: FormSignatureSchema.optional(),
     payment: FormPaymentSchema.optional(),
+    filledBy: FilledBySchema.optional(),
   })
   .strict()
   .superRefine((party, ctx) => {

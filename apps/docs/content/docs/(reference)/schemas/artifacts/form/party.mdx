@@ -63,6 +63,12 @@ A party's `taxId` and `entityId` are sensitive: rule explanations, validation an
     description: 'Payment requirement for this role',
     isOptional: true,
   },
+  {
+    name: 'filledBy',
+    type: 'string | string[] | null',
+    description: 'The party role that gives the parties of this role, a list of roles of which one gives them, or null when no party gives them. Omitted, the role takes the filledBy of the form',
+    isOptional: true,
+  },
 ]} />
 
 The `signature` property is a [FormSignature](/schemas/artifacts/form/signature).
@@ -84,6 +90,28 @@ Payment requirement for a party role.
     description: 'Amount owed: a fixed Money value, or a MoneyExpression resolved from filled data at request time',
   },
 ]} />
+
+## filledBy
+
+A party record is an item of the form, like a field: `filledBy` says which role gives the parties of this role. Most roles give their own record, so the value is the role's own id. A role whose record another person writes names that person's role.
+
+```yaml
+filledBy: employee
+parties:
+  employee:
+    label: Employee
+  manager:
+    label: Manager
+    filledBy: manager
+  witness:
+    label: Witness
+    min: 0
+    filledBy: witness
+```
+
+A role is also what a `filledBy` names: each id in a `filledBy` of the form must be a key of `parties`.
+
+On a form that states `filledBy`, `min: 0` means one thing: the person may not exist. The fields that such a role gives are demanded only when a party of the role is in the data, and a value in one of them with no such party is an error. A role the form always has keeps `min: 1`, also when another person completes its part. See [filledBy](/schemas/artifacts/form#filledby) on the form and [Parts for other parties](/guides/party-roles).
 
 ## Examples
 

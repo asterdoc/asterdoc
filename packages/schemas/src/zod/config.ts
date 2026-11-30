@@ -9,13 +9,20 @@
  */
 
 /** Every published schema version, oldest first. The last entry is current. */
-export const SCHEMA_VERSIONS = ['2026-10-28', '2026-11-06', '2026-11-10', '2026-11-12', '2026-11-17'] as const
+export const SCHEMA_VERSIONS = [
+  '2026-10-28',
+  '2026-11-06',
+  '2026-11-10',
+  '2026-11-12',
+  '2026-11-17',
+  '2026-11-26',
+] as const
 
 /** A published, dated schema version. */
 export type SchemaVersion = (typeof SCHEMA_VERSIONS)[number]
 
 /** The current schema version: the latest dated version. */
-export const SCHEMA_VERSION = '2026-11-17' as const satisfies SchemaVersion
+export const SCHEMA_VERSION = '2026-11-26' as const satisfies SchemaVersion
 
 export const SCHEMA_BASE = 'https://schema.asterdoc.com'
 

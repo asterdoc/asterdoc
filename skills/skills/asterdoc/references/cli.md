@@ -7,7 +7,7 @@ metadata:
 
 # Asterdoc CLI
 
-**Contents:** [Install](#install) · [Preconditions](#preconditions) · [Command index](#command-index) · [Author](#author) · [Data and render](#data-and-render) · [Registries](#registries) · [Settings](#settings) · [Errors and fixes](#errors-and-fixes)
+**Contents:** [Install](#install) · [Preconditions](#preconditions) · [Command index](#command-index) · [Author](#author) · [Data and render](#data-and-render) · [Fill for named roles](#fill-for-named-roles) · [Registries](#registries) · [Settings](#settings) · [Errors and fixes](#errors-and-fixes)
 
 ## Install
 
@@ -209,6 +209,27 @@ asterdoc data validate lease-agreement.yaml '{"fields":{"rent":{"amount":1800,"c
 <!-- dep:L4 -->
 `data validate` runs the SDK validators: fields, parties, annexes, expression-based `required`, and unknown top-level keys. Parties go under `parties.<role>` ([parties.md § Party fill values](./parties.md#party-fill-values)). A failed warning rule does not fail the data: `--json` lists it in `warnings` (`ruleId`, `message`), and the text output prints it under Warnings. The check stops at the first step that fails: value types, then masks, then required fields and rules. When a step stops it, the output says more errors may follow (`moreErrorsMayFollow: true` with `--json`): fix these and run it again.
 
+### Fill for named roles
+
+On a form that states who gives each item ([parties.md § Who gives each item](./parties.md#who-gives-each-item)), `data validate`, `data next`, `data fill` and `render` take the party roles the data is for:
+
+```bash
+asterdoc data validate leave-request.json employee.json --as employee
+asterdoc data validate leave-request.json both.json --as manager --given employee --json
+asterdoc render leave-request.json --as employee --data employee.json --out request.pdf
+```
+
+| Flag | Meaning |
+|------|---------|
+| `--as <roles>` | The roles whose parts this fill completes. A value in another role's part is refused, and only these parts are demanded. Commas with no space (`--as applicant,preparer`), or one role for each `--as`. |
+| `--given <roles>` | The roles whose parts the data already holds: read by conditions and rules, not demanded, not refused. Needs `--as`. |
+| neither | Every part can be filled, and the form is checked as a whole. |
+
+- A refused value reads `fields.decision: This field belongs to Manager (manager), and this fill is for Employee (employee). Remove the value, or fill for manager too.`
+- `Not checked in this fill` lists each rule the fill did not check, and the role that would make it checked. With `--json` (`--format json` on `render`), the list is `rulesNotChecked`: `[{ "ruleId", "reason": "outside" | "given", "roles" }]`. It is not a fault of the data.
+- `asterdoc show <file>` prints the owner of each item: `startDate (date), filled by employee`, `requestNumber (text), no party gives it`, and a `Parties` and an `Annexes` section.
+- On a form with no `filledBy`, the flags change nothing and the command prints a note.
+
 ### data fill
 
 ```bash
@@ -373,6 +394,10 @@ Telemetry is off by default; `ASTERDOC_TELEMETRY=1` or `"telemetry": { "enabled"
 | `✗ Schema validation failed:` with a path | Look up the message in [schemas.md](./schemas.md#error-messages) |
 | `error: unknown option '--verbose'` | Use `--json` for structured output |
 | `error: required option '--out <file>' not specified` | Add `--out` (`data fill`) |
+| `Unknown fill role "boss": not a party role of this form. The party roles are: ...` (or `Unknown given role`) | Name a role the message lists |
+| `--given needs --as: ...` | Add `--as` with the roles the fill is for |
+| `--given names "manager", and --as names it too. ...` | Name each role in one list only |
+| `error: too many arguments for 'validate'. ...` after `--as a b` | Separate roles with a comma and no space: `--as a,b` |
 | `Error (not_matching): Layer "<key>" has no bindings ...` | Add `bindings` to the PDF layer ([pdf.md](./pdf.md)) |
 | `Error (unknown_bindings_source): Layer "<key>" takes its bindings from "<name>" ...` | Point `bindingsFrom` at an existing PDF layer |
 | `Layer "composition" has MIME type text/tsx and no renderer is registered for it` | Render React layers with the SDK renderer in the `asterdoc-react` skill |

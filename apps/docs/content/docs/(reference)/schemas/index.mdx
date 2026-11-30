@@ -69,6 +69,7 @@ try {
 | `2026-11-10` | Adds the optional value-formatting settings on layers, bindings and fields. Only `$schema` changes. |
 | `2026-11-12` | Adds the template binding, `{ "template": "..." }`, which prints several values in one PDF field, and removes the comma join (`"city, state"`). The step from `2026-11-10` turns each joined binding into the template that prints the same text: its values joined with `, `, empty values skipped. A binding object keeps its `format`. `asterdoc migrate` rewrites a file the same way. |
 | `2026-11-17` | Adds `countryCode` to phone fields: the country calling code every number must have, such as `"1"`. A PDF binding to the `areaCode` or `subscriberNumber` part needs `"countryCode": "1"`, and a `phone.region` format that refuses other plans needs the region's code. The step from `2026-11-12` adds nothing: an artifact that binds these on a phone field without `countryCode` fails `validate`, and `asterdoc migrate` names the field and the code to add. |
+| `2026-11-26` | Adds `filledBy` to a form, a field, a party role and an annex: the party role that gives the item, a list of roles of which one gives it, or `null` for an item that no party gives. Adds `context.as` and `context.given` to a form's test cases. The step from `2026-11-17` changes nothing in the artifact and never guesses an owner: a form with no `filledBy` works as before. See [Parts for other parties](/guides/party-roles). |
 
 ## Hosted server
 

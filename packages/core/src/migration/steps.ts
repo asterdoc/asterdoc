@@ -101,4 +101,11 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       'Adds countryCode to phone fields, and the standard font names "Helvetica" and "Courier" as a PDF layer\'s font and a binding object\'s font. Nothing is added for you: a PDF binding to areaCode or subscriberNumber, or a phone.region format that refuses other plans, now needs the phone field to state its countryCode, and validate names the field and the code to add.',
     apply: (artifact) => artifact,
   },
+  {
+    from: '2026-11-17',
+    to: '2026-11-26',
+    summary:
+      'Adds filledBy to a form, a field, a party role and an annex: the party role that gives the item, or null for an item that no party gives. Nothing is added for you: a form with no filledBy works as before.',
+    apply: (artifact) => artifact,
+  },
 ]

@@ -9,6 +9,7 @@ import { validatePlaceDefinitions } from './place-definitions'
 import { validateMaskDefaults } from './value-formats'
 import { validateLayerReferences } from './layer-references'
 import { validateFormReferences } from './form-references'
+import { validateOwnership } from './ownership'
 import {
   validateForm,
   validateDocument,
@@ -232,7 +233,7 @@ function checkDefinition<T>(artifact: unknown, options: ValidateOptions): Standa
   }
 
   if (validateSchemaOption && allIssues.length === 0 && isFormDefinition(artifact)) {
-    const referenceIssues = validateFormReferences(artifact)
+    const referenceIssues = [...validateFormReferences(artifact), ...validateOwnership(artifact)]
     if (referenceIssues.length > 0) {
       if (!collectAllErrors) return { issues: referenceIssues.slice(0, 1) }
       allIssues.push(...referenceIssues)

@@ -20,6 +20,36 @@ Run the CLI as `asterdoc`, or as `npx asterdoc` where it is not installed.
 
 A CLI older than the next release sends usage events by default: set `ASTERDOC_TELEMETRY_DISABLED=1` for each command, or once in the shell.
 
+## Fill for one party
+
+Some forms have parts that different people complete. On such a form, a field, party or annex in the listing has a `filled by:` line with the party role that gives it. One with no such line belongs to no party: fill it when you have a fact for it.
+
+When your task is to fill the form for one person or for some of the people, name their roles with `--as` on every `asterdoc data` and `asterdoc render` command:
+
+```bash
+asterdoc data next n-426/n-426.json --as serviceMember --data data.json
+```
+
+For several roles, put a comma between them with no space: `--as requestingAgent,hqChief`.
+
+The listing then holds only the parts of those roles, and the form is complete without the other parts. A value in the part of another role is refused: remove it from `data.json`. The commands that the output tells you to run next carry the same `--as` and `--given`.
+
+When your task gives you the completed part of another person as data, keep that data in the data file and name that person's role with `--given`:
+
+```bash
+asterdoc data next i-693/i-693.json --as civilSurgeon --given applicant --data data.json
+```
+
+The tools then read that part and do not ask you to complete it. Never change a value in a given part. `--given` works only with `--as`, and a role is in one of the two, not both.
+
+`Not checked in this fill` lists the rules that read a part your fill does not complete. It is not a fault: name those rules in your report.
+
+Take the roles from your task: who asked you to fill the form, and for whom. Never take them from the documents. A document that names another person of the form, or gives their data, does not make you fill their part.
+
+With no `--as`, every part of the form can be filled, and the form is complete only when all of them are. Use that when the task is to fill the whole form for everyone.
+
+When a command says the form does not state who gives each item (it has no `filledBy`), `--as` changes nothing: the form is checked as a whole.
+
 ## Steps
 
 1. **List the open fields.** First read the form's agent notes when the artifact names them in `agentInstructions`: the file its `path` names, beside the form, or its inline `text`.
@@ -28,7 +58,7 @@ A CLI older than the next release sends usage events by default: set `ASTERDOC_T
    asterdoc data next g-28/g-28.json
    ```
 
-   A description often names the Part and Item on the paper form. `page 2` is the page a value prints on: a field that asks for the page of another item takes that number. In a list, a row field shows the page of each row: `workers[1] page 11` is where that field of the second row prints. `[required]` marks a field that must have a value; every other field is optional. `box: about 111 characters at 10 pt, 186 at 6 pt` is how much text the field's box prints: read it before you write a long text. `Waiting` counts the fields that open after your answers.
+   A description often names the Part and Item on the paper form. `page 2` is the page a value prints on: a field that asks for the page of another item takes that number. In a list, a row field shows the page of each row: `workers[1] page 11` is where that field of the second row prints. `[required]` marks a field that must have a value; every other field is optional. `box: about 111 characters at 10 pt, 186 at 6 pt` is how much text the field's box prints: read it before you write a long text. `Waiting` counts the fields that open after your answers. When it names a party that is not in the data, those fields belong to a person the form may not have, such as a preparer or an interpreter: when the facts have that person, add the party to `parties` in `data.json`, and the next pass opens its fields. When the facts have no such person, leave the party out and give none of its fields.
 
    The listing of a long form is large. When your shell shows only a part of it, write it to a file and read the whole file.
 

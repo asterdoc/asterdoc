@@ -158,6 +158,7 @@ const { summary, next } = draft.getFillState(); // what is still open
 ```
 
 - Filling, `update()`, fill state, validators, persist and resume, sessions, and PDF extraction: [filling.md](./filling.md).
+- A fill for named party roles, `fill(data, { context: { as, given } })`: [filling.md § Fill for named roles](./filling.md#fill-for-named-roles).
 - Signers, signatories, `seal()`, captures and `finalize()`: [sealing.md](./sealing.md).
 - Render options, renderers and resolvers: [rendering.md](./rendering.md).
 - `form.runTests()` runs the form's `tests` ([logic.md § Test cases](./logic.md#test-cases)). `draft.contentHash()` is the `sha256:` hash of the definition as stored ([sealing.md](./sealing.md)).

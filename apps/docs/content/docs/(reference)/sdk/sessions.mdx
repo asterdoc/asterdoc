@@ -84,6 +84,34 @@ A field locked by prefill rejects `answer`, `revise`, and `clear` with `field-lo
 
 `options` takes `expectedEventCount`, which rejects with `stale-state` when another writer appended first, and `now`, a clock for deterministic tests.
 
+### Party roles
+
+A form can state who gives each item with [`filledBy`](/schemas/artifacts/form#filledby). A session for such a form can name the party roles it is for in the start command. They are fixed for the session, stored in its `SessionStarted` event, and read again on every replay of the log:
+
+```ts
+const started = execute(
+  session,
+  runtime,
+  { kind: 'start', as: ['manager'], given: ['employee'] },
+  { kind: 'system', reason: 'host' },
+)
+```
+
+- `as`: the roles the session fills for. With none named, every part can be filled.
+- `given`: roles whose parts the session reads and does not fill. It needs `as`, and a role is in one list only.
+
+A start with a role the form does not have, `given` with no `as`, or a role in both lists rejects with `invalid-roles`.
+
+In a session that names its roles:
+
+- A value in the part of a role that is neither in `as` nor in `given` rejects with `field-not-owned`, `party-not-owned`, or `annex-not-owned`. This applies to `prefill`, `answer`, `revise`, `answerParty`, and `answerAnnex`. The reason names the owner and the roles of the session. The same codes reject a value of a role that may not exist while the session has no party of it; answer the party first.
+- The part of a given role is starting data. Supply its fields with `prefill`, and its party and annex with `answerParty` and `answerAnnex`. The session does not ask for it.
+- The session does not check that a given value stays the same: `revise` and `clear` work on it. To prevent a change, lock the fields with `lockedPaths` and the party with `lockedPartyRoles`.
+- `next`, `nextParty`, `nextAnnex`, the pending lists, and `progress` cover only the items of the roles in `as`. The session is `ready` when their part is complete.
+- `view.rulesNotChecked` lists each rule the session does not check, with the roles that would make it checked.
+
+The order in which roles act is your workflow. Run one session for each step, and pass the earlier parts as given. See [Parts for other parties](/guides/party-roles).
+
 ### 4. Derive the view
 
 State lives only in the event log. To read it, call `deriveView`, which replays the events into a `SessionView`.

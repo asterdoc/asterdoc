@@ -18,7 +18,9 @@ Takes a [source](/ai-tools#sources) plus:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `data` | `object` | Yes | For a form: `{ fields, parties?, annexes? }`. For a checklist: item values keyed by item ID. |
-| `evaluation_context` | `object` | No | The `evaluation_context` from a previous draft, so date logic keeps the same "as of" date |
+| `evaluation_context` | `object` | No | The `evaluation_context` from a previous draft, so date logic keeps the same "as of" date and the draft keeps its party roles |
+| `as` | `string[]` | No | Form only. The party role ids whose parts this fill completes. See [Fill for named party roles](/ai-tools/fill#fill-for-named-party-roles) |
+| `given` | `string[]` | No | Form only, and only with `as`. The party role ids whose completed parts the data already holds |
 
 Party IDs follow the pattern `<role>-<index>`, such as `tenant-0`.
 
@@ -35,6 +37,26 @@ Party IDs follow the pattern `<role>-<index>`, such as `tenant-0`.
 | `evaluation_context` | `object` | The fixed context of the draft, such as `asOf`. Pass it to the next call. |
 | `errors` | [`ToolError[]`](/ai-tools#errors) | One entry per rejected value |
 | `error` | [`ToolError`](/ai-tools#errors) | Summary error when the fill failed |
+
+## Fill for named party roles
+
+A form can state who gives each item with [`filledBy`](/schemas/artifacts/form#filledby). [`inspect_artifact`](/ai-tools/inspect-artifact) shows the owner of each field, party role and annex as `filled_by`.
+
+`fill`, [`update_fill`](/ai-tools/update-fill), [`get_fill_state`](/ai-tools/get-fill-state), [`render`](/ai-tools/render) and [`validate_input`](/ai-tools/validate-input) take two optional lists of party role ids:
+
+- `as`: the roles whose parts this fill completes. Omitted, every part of the form can be filled.
+- `given`: the roles whose completed parts the data already holds. The fill reads them and does not demand them. It needs `as`, and a role is in one list only.
+
+The roles come from the task, never from the documents. Name them when the task is to fill for one party.
+
+- The roles stay with the draft in `evaluation_context`. A call that passes it back does not state them again. A call that states `as` or `given` replaces both lists. A call with neither the context nor the lists fills every part.
+- A value in the part of a role that is in neither list is refused: `fill`, `update_fill` and `render` return their error result with the message of the form, and `get_fill_state` lists the value in `not_applicable`.
+- `complete` and the fill state count only the parts of the roles in `as`. An item of another role is in `blocked` with `out_of_fill: true`.
+- `rules.not_checked` in `get_fill_state` lists each rule the fill did not check, with a `reason` and the `roles` that make it checked.
+- An unknown role, `given` with no `as`, or a role in both lists gives the error result of the tool.
+- On a form with no `filledBy`, the lists change nothing.
+
+See [Parts for other parties](/guides/party-roles) for what a fill for named roles checks.
 
 ## Direct usage
 

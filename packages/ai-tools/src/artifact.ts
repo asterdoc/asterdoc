@@ -66,13 +66,28 @@ export function contextSnapshot(value: unknown): Record<string, unknown> | undef
   return structuredClone(value)
 }
 
-export function contextOptions(
-  value: unknown,
-): { context?: import('@asterdoc/core').RuntimeContextOptions } | undefined {
-  const context = contextSnapshot(value)
-  return context
-    ? { context: { asOf: context.asOf as import('@asterdoc/core').RuntimeContextOptions['asOf'] } }
-    : undefined
+type ContextOptions = import('@asterdoc/core').RuntimeContextOptions
+
+/** The party roles a tool input names for a fill. */
+export interface FillRolesInput {
+  as?: string[]
+  given?: string[]
+}
+
+/**
+ * The context of a fill: the clock of the evaluation context, and the party
+ * roles. Roles stated in the input replace the roles of the evaluation
+ * context as a pair; with none stated, the roles of the context stay.
+ */
+export function contextOptions(value: unknown, roles: FillRolesInput = {}): { context?: ContextOptions } | undefined {
+  const snapshot = contextSnapshot(value)
+  const source = roles.as !== undefined || roles.given !== undefined ? roles : (snapshot ?? {})
+  const context = {
+    ...(snapshot && { asOf: snapshot.asOf }),
+    ...(source.as !== undefined && { as: source.as }),
+    ...(source.given !== undefined && { given: source.given }),
+  } as ContextOptions
+  return Object.keys(context).length > 0 ? { context } : undefined
 }
 
 export function encodeOutput(bytes: Uint8Array | string): {

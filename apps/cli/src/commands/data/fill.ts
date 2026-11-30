@@ -1,7 +1,7 @@
 import { Command } from 'commander'
 import kleur from 'kleur'
 import prompts from 'prompts'
-import { toYAML, isForm, createSafeRegex, type Form, type FormField } from '@asterdoc/core'
+import { toYAML, isForm, createSafeRegex, type Form, type FormField, type RuleNotChecked } from '@asterdoc/core'
 import { LocalFileSystem } from '../../utils/local-fs.js'
 
 import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
@@ -12,6 +12,11 @@ import {
   printPayloadErrors,
   validateFormPayload,
   type FilledPayload,
+  FILL_ROLES_OPTION,
+  GIVEN_ROLES_OPTION,
+  fillRolesNote,
+  formFillRoles,
+  printRulesNotChecked,
 } from '../../utils/validate-data.js'
 import { loadValidatedArtifact, outputFormatOf } from '../../utils/artifact-file.js'
 
@@ -20,6 +25,8 @@ interface FillOptions {
   data?: string
   json?: boolean
   yaml?: boolean
+  as?: string[]
+  given?: string[]
 }
 
 /**
@@ -215,6 +222,9 @@ export function createFillCommand(): Command {
     .description('Fill form data interactively or from a data payload')
     .requiredOption('--out <file>', 'Output file path (format detected from extension)')
     .option('--data <pathOrJson>', 'Data payload: file path, "-" for stdin, or inline JSON (non-interactive)')
+    .option(...FILL_ROLES_OPTION)
+    .option(...GIVEN_ROLES_OPTION)
+    .allowExcessArguments(false)
     .option('--json', 'Force JSON output format')
     .option('--yaml', 'Force YAML output format')
     .action(async (fileTarget: string, options: FillOptions) => {
@@ -244,6 +254,9 @@ export function createFillCommand(): Command {
         }
 
         const form = artifact as Form
+        const roles = formFillRoles(form, options.as, options.given)
+        const rolesNote = fillRolesNote(form, options.as, options.given)
+        if (rolesNote) console.error(kleur.yellow(rolesNote))
         const loaded = await loadFormFile(form, baseDir)
 
         // Interactive mode prompts for fields only; a form without fields has nothing to prompt for.
@@ -253,11 +266,12 @@ export function createFillCommand(): Command {
         }
 
         let data: FilledPayload
+        let notChecked: readonly RuleNotChecked[]
 
         // Non-interactive mode: use --data
         if (options.data) {
           const { data: rawData, source: dataSource } = await parseDataInput(options.data)
-          const validationResult = validateFormPayload(loaded, toFormPayload(rawData))
+          const validationResult = validateFormPayload(loaded, toFormPayload(rawData), roles)
 
           if (!validationResult.success) {
             console.error(kleur.red('Data validation failed:'))
@@ -268,6 +282,7 @@ export function createFillCommand(): Command {
           }
 
           data = validationResult.data
+          notChecked = validationResult.notChecked
 
           // Log source info for non-interactive mode
           const sourceDesc = dataSource === 'stdin' ? 'stdin' : dataSource === 'inline' ? 'inline JSON' : options.data
@@ -290,7 +305,7 @@ export function createFillCommand(): Command {
           }
 
           // Interactive mode collects field values only; annexes are attached separately.
-          const validationResult = validateFormPayload(loaded, { fields: filledFields })
+          const validationResult = validateFormPayload(loaded, { fields: filledFields }, roles)
           if (!validationResult.success) {
             console.error(kleur.red('Data validation failed:'))
             printPayloadErrors(validationResult.errors, validationResult.ruleErrors)
@@ -299,6 +314,7 @@ export function createFillCommand(): Command {
             return
           }
           data = validationResult.data
+          notChecked = validationResult.notChecked
         }
 
         // Determine output format
@@ -317,6 +333,7 @@ export function createFillCommand(): Command {
         console.log(kleur.green(`✓ Form data saved`))
         console.log(`  Output: ${options.out}`)
         console.log(`  Format: ${format.toUpperCase()}`)
+        printRulesNotChecked(notChecked, (line) => console.log(line))
         console.log()
       } catch (error) {
         // Handle user cancellation (Ctrl+C)

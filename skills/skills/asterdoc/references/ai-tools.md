@@ -30,11 +30,11 @@ Every adapter wraps `@asterdoc/ai-tools`, so the tool names, inputs and outputs 
 | `get_artifact` | Fetch one artifact and its instructions | `registry_url?`, `artifact_name`, `edition?`, `version?`, `include_instructions?`, `include_agent_instructions?` | `executeGetArtifact` |
 | `inspect_artifact` | Bounded description of an artifact | `sections?` (`metadata`, `fields`, `parties`, `annexes`, `items`, `layers`), `max_items?` (default 100, max 500) | `executeInspectArtifact` |
 | `validate_artifact` | Validate an artifact definition | `options?: { schema?, logic? }` | `executeValidateArtifact` |
-| `validate_input` | Validate and normalize one value | `target` (`field`, `party`, `annex`, `checklist_item`), `field_path` / `role_id` + `index` / `annex_id` / `item_id`, `value` | `executeValidateInput` |
-| `fill` | Start a form or checklist draft | `data`, `evaluation_context?` | `executeFill` |
-| `get_fill_state` | Progress, open targets, rules, next target | `data`, `evaluation_context?`, `include_optional?` | `executeGetFillState` |
-| `update_fill` | Merge, clear or reset values in a draft | `data`, `patch?`, `clear?`, `reset?`, `evaluation_context?` | `executeUpdateFill` |
-| `render` | Render a form, document or checklist | `data?`, `blank?`, `layer?`, `evaluation_context?`, `presentation?: { max_bytes?, include_content? }` | `executeRender` |
+| `validate_input` | Validate and normalize one value | `target` (`field`, `party`, `annex`, `checklist_item`), `field_path` / `role_id` + `index` / `annex_id` / `item_id`, `value`, `as?`, `given?` | `executeValidateInput` |
+| `fill` | Start a form or checklist draft | `data`, `evaluation_context?`, `as?`, `given?` | `executeFill` |
+| `get_fill_state` | Progress, open targets, rules, next target | `data`, `evaluation_context?`, `include_optional?`, `as?`, `given?` | `executeGetFillState` |
+| `update_fill` | Merge, clear or reset values in a draft | `data`, `patch?`, `clear?`, `reset?`, `evaluation_context?`, `as?`, `given?` | `executeUpdateFill` |
+| `render` | Render a form, document or checklist | `data?`, `blank?`, `layer?`, `evaluation_context?`, `as?`, `given?`, `presentation?: { max_bytes?, include_content? }` | `executeRender` |
 | `extract` | Read a filled PDF form back into data | `pdf` (base64) or `pdf_url`, `layer?` | `executeExtract` |
 
 `get_registry` and `get_artifact` take `registry_url`. Every other tool takes a source.
@@ -117,6 +117,22 @@ const second = await executeUpdateFill({
 const doc = await executeRender({ ...source, data: second.data, layer: 'markdown', evaluation_context: second.evaluation_context })
 // { success: true, encoding: 'utf-8', mime_type: 'text/markdown', content: '# Pet Addendum…' }
 ```
+
+### Fill for named party roles
+
+On a form that states who gives each item ([parties.md § Who gives each item](./parties.md#who-gives-each-item)), `inspect_artifact` shows the owner of each field, party role and annex as `filled_by`: role ids, or `null`. `fill`, `update_fill`, `get_fill_state`, `render` and `validate_input` take two optional lists of party role ids:
+
+| Input | Meaning |
+|-------|---------|
+| `as` | The roles whose parts this fill completes. Omitted, every part can be filled. |
+| `given` | The roles whose completed parts `data` already holds: read, and not demanded. Needs `as`; a role is in one list only. |
+
+- The roles come from the task, never from the documents. Name them when the task is to fill for one party.
+- The roles stay with the draft in `evaluation_context`: a call that passes it back does not state them again. A call that states `as` or `given` replaces both lists. A call with neither the context nor the lists fills every part.
+- A value in the part of a role in neither list is refused: `fill`, `update_fill` and `render` return their error result with the form's message, and `get_fill_state` lists the value in `not_applicable`.
+- `complete` and the fill state count only the parts of the roles in `as`. An item of another role is in `blocked` with `out_of_fill: true`.
+- `rules.not_checked` in `get_fill_state` lists each rule the fill did not check: `{ rule_id, reason, roles }`.
+- An unknown role, `given` with no `as`, or a role in both lists gives the tool's error result. On a form with no `filledBy`, the lists change nothing.
 
 `update_fill` also takes `clear: ['fields.weight']` and `reset: ['fields.weight']` (schema-qualified paths). Use `validate_input` to check one answer before it goes into the draft.
 

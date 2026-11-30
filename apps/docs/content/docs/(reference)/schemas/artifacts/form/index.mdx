@@ -162,12 +162,54 @@ It can be used to create a simple consent form with a few fields to complex form
     isOptional: true,
   },
   {
+    name: 'filledBy',
+    type: 'string | string[] | null',
+    description: 'The party role that gives every field, party role and annex that states no filledBy of its own. See filledBy below',
+    isOptional: true,
+  },
+  {
     name: 'tests',
     type: 'FormTestCase[]',
     description: 'Test cases that asterdoc validate and FormInstance.runTests() run. See Test cases below',
     isOptional: true,
   },
 ]} />
+
+## filledBy
+
+`filledBy` states who gives an item: which party role completes it. It is optional. A form with none has no owners and works as before.
+
+| Value | Meaning |
+| ----- | ------- |
+| A role id, such as `"employee"` | That role gives the item |
+| A list of one or more role ids, each named once | One of those roles gives it |
+| `null` | No party gives it. It can be filled in every fill, and a `required` one is demanded in every fill |
+
+It goes on the form, on a [field](/schemas/artifacts/form/field#basefield) (a fieldset and a list included), on a [party role](/schemas/artifacts/form/party#filledby) and on an [annex](/schemas/artifacts/form/annex).
+
+- **Inheritance.** A field with no `filledBy` takes the one of the nearest fieldset or list above it, then the one of the form. A party role and an annex take their own, or the form's. A child that states one overrides its parent.
+- **All or none.** A form that states `filledBy` in one place must resolve one for every field, party role and annex. Validation names each item that has none.
+- **Declared roles.** Each role id must be a key of `parties`.
+
+```yaml
+filledBy: employee
+parties:
+  employee: { label: Employee }
+  manager: { label: Manager, filledBy: manager }
+fields:
+  requestNumber: { type: text, label: Request number, filledBy: null }
+  startDate: { type: date, label: First day of leave, required: true }
+  decision:
+    type: fieldset
+    filledBy: manager
+    fields:
+      approved: { type: boolean, label: Approved, required: true }
+      note: { type: text, label: Note }
+```
+
+Here `startDate` and the `employee` role take `employee` from the form, `decision.approved` and `decision.note` take `manager` from the fieldset, and `requestNumber` belongs to no party.
+
+A fill can name the party roles it is for. Then a value in the part of another role is refused, and only the parts of the named roles are demanded. With no roles named, every part can be filled. On a role with `min: 0`, the fields that role gives are demanded only when a party of the role is in the data. See [Parts for other parties](/guides/party-roles).
 
 ## Test cases
 
@@ -176,7 +218,9 @@ Each test case applies its `input` to an empty draft through `update()`, so mask
 <PropertiesTable properties={[
   { name: 'name', type: 'string', description: 'Name of the test case, unique within the form' },
   { name: 'input', type: '{ fields?, parties?, annexes? }', description: 'The values applied to an empty draft through update()' },
-  { name: 'context', type: '{ asOf?: string }', description: 'asOf is the instant today() and now() read, an ISO 8601 instant with an explicit timezone. Without it, they read the current instant', isOptional: true },
+  { name: 'context.asOf', type: 'string', description: 'The instant today() and now() read, an ISO 8601 instant with an explicit timezone. Without it, they read the current instant', isOptional: true },
+  { name: 'context.as', type: 'string[]', description: 'The party roles the draft is filled for. Omitted, every part of the form can be filled. See filledBy above', isOptional: true },
+  { name: 'context.given', type: 'string[]', description: 'The party roles whose parts the input holds as given: the fill reads them and does not demand them. Needs context.as, and a role is in one list only', isOptional: true },
   { name: 'expect.valid', type: 'boolean', description: 'Whether the draft is valid: the input is accepted, no value is missing or invalid, and every error-severity rule passes. An input update() refuses makes the draft invalid with no rule failures' },
   { name: 'expect.failures', type: 'string[]', description: 'The ids of every rule that fails, warnings included, in any order. Each must name a rule. Omitted, failed rules are not compared', isOptional: true },
 ]} />
@@ -196,6 +240,27 @@ tests:
       valid: false
       failures: [accountLength]
 ```
+
+A test of a form that states `filledBy` can fill for named roles:
+
+```yaml
+tests:
+  - name: the manager decides on a request the employee gave
+    input:
+      parties:
+        employee: { name: Dana Reyes }
+        manager: { name: Sam Okafor }
+      fields:
+        startDate: '2027-03-01'
+        decision: { approved: true }
+    context:
+      as: [manager]
+      given: [employee]
+    expect:
+      valid: true
+```
+
+Validation refuses a test that names a role the form does not declare, `context.given` with no `context.as`, or a role in both lists.
 
 ## Form Components
 

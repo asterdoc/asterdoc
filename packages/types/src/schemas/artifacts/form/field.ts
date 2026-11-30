@@ -23,7 +23,12 @@ import type { CondExpr } from '../shared/expressions/cond-expr'
  * Base field properties shared across all field types.
  * Provides common properties like label, required, visible, and description.
  */
+/** The party role that gives an item, the roles of which one gives it, or `null` for an item that no party gives. */
+export type FilledBy = string | string[] | null
+
 export interface BaseField {
+  /** The party role that gives this field. Omitted, the field takes the `filledBy` of the fieldset or list above it, then of the form. */
+  filledBy?: FilledBy
   /** Human-readable label for the field. */
   label?: string
   /** Whether this field is required. Can be a boolean or expression. */

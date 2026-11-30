@@ -7,7 +7,7 @@ metadata:
 
 # Filling
 
-**Contents:** [The draft](#the-draft) · [Fill](#fill) · [Update](#update) · [Fill state](#fill-state) · [Check input first](#check-input-first) · [Conversational input](#conversational-input) · [Readiness](#readiness) · [Persist and resume](#persist-and-resume) · [Sessions](#sessions) · [Extract from a filled PDF](#extract-from-a-filled-pdf)
+**Contents:** [The draft](#the-draft) · [Fill](#fill) · [Fill for named roles](#fill-for-named-roles) · [Update](#update) · [Fill state](#fill-state) · [Check input first](#check-input-first) · [Conversational input](#conversational-input) · [Readiness](#readiness) · [Persist and resume](#persist-and-resume) · [Sessions](#sessions) · [Extract from a filled PDF](#extract-from-a-filled-pdf)
 
 A **draft** is a filled but unsealed form. `fill()` creates it; `update()`, `clear()`, `reset()`, and `setAnnex()` change it. Each call returns a new draft: reassign it. To build a value, look up its shape per field type in [fields.md](./fields.md) and per party in [parties.md § Party fill values](./parties.md#party-fill-values). To sign a finished draft, load [sealing.md](./sealing.md).
 
@@ -64,6 +64,39 @@ let draft = lease.fill(
 - `context.asOf` fixes the clock for `today()` and `now()` ([logic.md § Dates and the clock](./logic.md#dates-and-the-clock)). Set it for reproducible date logic and tests.
 - `fill()` also checks the form's logic. A bad reference throws `Invalid form definition: Unknown variable: ...`.
 
+## Fill for named roles
+
+A form can state who gives each item with `filledBy` ([parties.md § Who gives each item](./parties.md#who-gives-each-item)). A fill for such a form can name the party roles it is for. The roles are not the identity of the caller: they are the roles whose parts the data may hold. Take them from the task (who asked for the fill, and for whom), never from the documents.
+
+```typescript
+// leave: a form where "employee" gives the request and "manager" gives fields.decision
+const request = { parties: { employee: { name: "Dana Reyes" } }, fields: { startDate: "2027-03-01" } };
+
+let whole = leave.fill(request);                                      // every part can be filled; checked as a whole
+let forEmployee = leave.fill(request, { context: { as: ["employee"] } }); // only the employee's part is demanded
+let forManager = leave.fill(
+  { ...request, parties: { ...request.parties, manager: { name: "Sam Okafor" } }, fields: { ...request.fields, decision: { approved: true } } },
+  { context: { as: ["manager"], given: ["employee"] } },                  // the employee's part is read, not demanded
+);
+```
+
+| Option | Meaning |
+|--------|---------|
+| none | Every part can be filled. No value is refused for its owner, and the form is checked as a whole. |
+| `context.as` | The fill roles. Only their items are demanded. A value in the part of another role is refused. |
+| `context.given` | The given roles: parts the data already holds. Their values are accepted and read by conditions and rules, and not demanded. Needs `as`; a role is in one list only. |
+
+- `fill()` and `update()` accept a value in another role's part; `validate()` reports it, and the fill state lists it in `notApplicable`: `fields.decision: This field belongs to Manager (manager), and this fill is for Employee (employee). Remove the value, or fill for manager too.`
+- A rule is checked only when each item it reads belongs to a fill role or a given role, and one or more belong to a fill role. `validate().rules.notChecked` lists the others ([logic.md § Rules](./logic.md#rules)).
+- A default applies only to a field that can hold a value in the fill.
+- In the fill state, an item of a role outside `as` is in `blocked` with `outOfFill: true`, and the summary does not count it. Each target of `getFillBatch().open` has `filledBy`.
+- An unknown role throws `TypeError: Unknown fill role "boss": not a party role of this form. ...` (or `Unknown given role`). `given` with no `as`, and a role in both lists, throw a `TypeError` that starts with `Invalid context.given.`
+- The roles stay with the draft through `update()`, `toJSON()` and `runtimeFormFromJSON()`.
+- On a form with no `filledBy`, the roles change nothing.
+- Asterdoc does not check that a given value did not change. Compare the data before and after when that must be guaranteed.
+
+The same lists on the other surfaces: `--as` and `--given` in the CLI ([cli.md § Fill for named roles](./cli.md#fill-for-named-roles)), `as` and `given` in the AI tools ([ai-tools.md § The fill loop](./ai-tools.md#the-fill-loop)), and `as` and `given` on the session `start` command ([Sessions](#sessions)).
+
 ## Update
 
 ```typescript
@@ -102,6 +135,7 @@ state.issues;         // expressions that failed to evaluate: { message, path, e
 | Member | Detail |
 |--------|--------|
 | `candidates`, `next` | Fill targets, parties first, then fields, then annexes. Required only, unless you pass `{ includeOptional: true }`. |
+| `rules.notChecked` | The rules a fill for named roles did not check ([Fill for named roles](#fill-for-named-roles)). Absent when every rule was checked. |
 | `openOptional`, `done` | Visible unfilled optional items; filled items |
 | Item `status` | `hidden`, `optional` or `required`. `required` implies visible. |
 | `issues` | Any issue blocks completion. When a `visible` or `required` condition fails, the rules are not run and `rules.valid` is `false`. |
@@ -246,7 +280,7 @@ A sealed form serializes `signatureMap` and `canonicalPdfHash`, not `canonicalPd
 import { a, createAsterdocRuntime, execute, deriveView, sessionPayload, type FormSession } from "@asterdoc/sdk";
 
 const definition = {
-  $schema: "https://schema.asterdoc.com/2026-11-17.json",
+  $schema: "https://schema.asterdoc.com/2026-11-26.json",
   kind: "form",
   name: "intake",
   fields: {
@@ -283,12 +317,12 @@ Only one of `next`, `nextParty`, and `nextAnnex` is set at a time. Continue unti
 
 | Part | Detail |
 |------|--------|
-| Commands | `start`, `prefill` (`values` by field path, `lockedPaths?`; each value checked against its field schema; visibility is not checked), `answer` and `revise` (`fieldPath`, `value`, `source`), `clear`, `defer`/`undefer`, `skip`/`unskip`, `answerParty` (`roleId`, `index?`, `value`; indices in order from 0 for a role with `max` above 1), `answerAnnex` (`annexId`, `value`), `clearAnnex`, `present`, `validate`, `render`, `abandon` |
+| Commands | `start` (`as?`, `given?`: the party roles of the session, fixed at start), `prefill` (`values` by field path, `lockedPaths?`; each value checked against its field schema; visibility is not checked), `answer` and `revise` (`fieldPath`, `value`, `source`), `clear`, `defer`/`undefer`, `skip`/`unskip`, `answerParty` (`roleId`, `index?`, `value`; indices in order from 0 for a role with `max` above 1), `answerAnnex` (`annexId`, `value`), `clearAnnex`, `present`, `validate`, `render`, `abandon` |
 | Coercion | Only inputs with one reading: `"36"` to 36, yes/no to a boolean, structured list and composite values (JSON strings are not parsed), `"25"` or `"25 EUR"` to money (the field's `currency` when none is given; never an invented one). Dates are not parsed: use `YYYY-MM-DD`. A phone number needs a leading `+`, unless `await createAsterdocRuntime(definition, { defaultCallingCode: "+1" })` supplies one. |
 | Actor | `{ kind: "user" }`, `{ kind: "agent", model }`, `{ kind: "system", reason }` |
-| Error codes | `field-not-found`, `field-not-visible`, `field-locked`, `invalid-value`, `stale-state`, `party-not-found`, `party-index-out-of-order`, `annex-not-found`, `session-not-active`, `session-already-started`, and others on `CommandErrorCode` |
+| Error codes | `field-not-found`, `field-not-visible`, `field-locked`, `invalid-value`, `stale-state`, `party-not-found`, `party-index-out-of-order`, `annex-not-found`, `session-not-active`, `session-already-started`, `invalid-roles` (a bad role list at `start`), `field-not-owned`, `party-not-owned`, `annex-not-owned` (a value in the part of a role the session is not for), and others on `CommandErrorCode` |
 | Options | `execute(..., { expectedEventCount, now })`: `expectedEventCount` rejects with `stale-state` when another writer appended first |
-| View | Also `pendingParties`, `pendingAnnexes`, `fieldIndex` (status and `locked` per field), `partyIndex` (status, `max`, `filled`) and `annexIndex`. The phase is `ready` only when no required field, party, or annex is open. |
+| View | Also `pendingParties`, `pendingAnnexes`, `fieldIndex` (status and `locked` per field), `partyIndex` (status, `max`, `filled`) and `annexIndex`. The phase is `ready` only when no required field, party, or annex is open. In a session for named roles, the view covers only the items of the roles in `as`, and `rulesNotChecked` lists the rules it does not check. |
 | Storage | Persist `session.events` append-only, in order, with no duplicates. `deriveView` replays the log as given. |
 
 To give an AI agent fill tools instead of running the engine yourself, load [ai-tools.md](./ai-tools.md).

@@ -70,7 +70,15 @@ All field types share these base properties:
     description: 'Whether the value is sensitive, such as an account or tax number. Rule explanations, validation and render errors, and AI tool errors print it as [redacted] with its kind and length. A value under a sensitive fieldset or list is sensitive too. Identification fields are sensitive unless this is false, and so are the taxId and entityId of an organization field',
     isOptional: true,
   },
+  {
+    name: 'filledBy',
+    type: 'string | string[] | null',
+    description: 'The party role that gives this field, a list of roles of which one gives it, or null for a field that no party gives. Omitted, the field takes the filledBy of the nearest fieldset or list above it, then of the form',
+    isOptional: true,
+  },
 ]} />
+
+A `filledBy` on a fieldset or a list applies to each field under it that states none. See [filledBy](/schemas/artifacts/form#filledby).
 
 ## Field Types
 

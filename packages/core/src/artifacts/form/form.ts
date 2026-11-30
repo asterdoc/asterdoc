@@ -14,6 +14,7 @@ import type {
   ListField,
   FormAnnex,
   FormParty,
+  FilledBy,
   Layer,
   LayerFormat,
   Metadata,
@@ -97,6 +98,7 @@ import {
   type NormalizedPartyInput,
 } from '@/validation'
 import { evaluatePartyRequiredness } from '@/validation/party'
+import { formWithRulesInScope, rulesNotChecked } from '@/validation/ownership'
 import { runFormTests, type FormTestReport } from './form-tests'
 import { formSensitivity } from '@/logic/shared/sensitive-values'
 import { TemplateError } from '@asterdoc/render/text'
@@ -145,7 +147,14 @@ import {
   signingMarkersFor,
   type SealRenderer,
 } from './seal-renderer'
-import type { FillOptions, FillTargetOptions, FillTarget, FillState, FillBatch } from '@/fill-state/types'
+import type {
+  FillOptions,
+  FillTargetOptions,
+  FillTarget,
+  FillState,
+  FillBatch,
+  FillBatchProblem,
+} from '@/fill-state/types'
 import {
   computeFillState,
   getAvailableFillTargets,
@@ -156,6 +165,9 @@ import { unprintedNameProblems } from '@/fill-state/printed-names'
 import { unprintedPartProblems } from '@/fill-state/printed-parts'
 import { fillBatch } from '@/fill-state/batch'
 import { fillBoxes, withFillBoxes } from '@/fill-state/boxes'
+import { dataFillScope, ownershipRefusals } from '@/fill-state/ownership-refusals'
+import { fillScope, formOwnership } from '@/validation/ownership'
+import { evaluateFormContext } from '@/logic/runtime/evaluation/context-builder'
 import { effectiveFieldValues, emptyKeys, givenFieldValues, withEmpties, withoutEmpties } from './effective-values'
 import { captureRuntimeContext, restoreRuntimeContext, type RuntimeContext } from '../shared/runtime-context'
 
@@ -674,6 +686,55 @@ function assertKnownPayloadKeys(formDef: Form, payload: unknown): void {
   if (errors.length > 0) throw new FormValidationError(errors)
 }
 
+function problemError(problem: FillBatchProblem): ValidationError {
+  return { field: problem.path, message: problem.message, ...(problem.cause !== undefined && { cause: problem.cause }) }
+}
+
+const SECTIONS = { field: 'fields', party: 'parties', annex: 'annexes' } as const
+
+function ownershipValueErrors(formDef: Form, data: unknown, context: RuntimeContext | undefined): ValidationError[] {
+  if (!isMergeRecord(data) || formOwnership(formDef) === undefined) return []
+  const fields = isMergeRecord(data.fields) ? data.fields : {}
+  const parties = isMergeRecord(data.parties) ? data.parties : {}
+  const annexes = isMergeRecord(data.annexes) ? data.annexes : {}
+  const records = Object.fromEntries(
+    Object.entries(parties).filter(([, value]) =>
+      Array.isArray(value) ? value.every((party) => isMergeRecord(party)) : isMergeRecord(value),
+    ),
+  )
+  const { context: evaluation } = evaluateFormContext(formDef, { fields, parties: records as never, context })
+  const scope = dataFillScope(formDef, parties, context, evaluation)
+  if (scope === undefined) return []
+  return ownershipRefusals(formDef, scope, fields, parties, annexes).map(({ kind, key, verdict }) => ({
+    field: `${SECTIONS[kind]}.${key}`,
+    message: verdict.reason,
+    cause: verdict.cause,
+  }))
+}
+
+function valueStepError(
+  formDef: Form,
+  data: unknown,
+  context: RuntimeContext | undefined,
+  errors: ValidationError[],
+): FormValidationError {
+  return new FormValidationError([...ownershipValueErrors(formDef, data, context), ...errors])
+}
+
+function assertKnownFillRoles(formDef: Form, context: RuntimeContext): void {
+  const roles = Object.keys(formDef.parties ?? {})
+  for (const [what, named] of [
+    ['fill', context.as],
+    ['given', context.given],
+  ] as const) {
+    const unknown = (named ?? []).filter((role) => !roles.includes(role))
+    if (unknown.length === 0) continue
+    throw new TypeError(
+      `Unknown ${what} role ${unknown.map((role) => `"${role}"`).join(', ')}: not a party role of this form. The party roles are: ${roles.join(', ') || 'none'}.`,
+    )
+  }
+}
+
 /**
  * Validate every form payload section, then apply the role-specific party
  * checks that are not represented by the compiled payload schema.
@@ -687,7 +748,7 @@ function validateCompleteFormData(
   // values are required. That decision comes from the evaluated runtime state.
   const result = validateFormData(makeRuntimeOptionalForm(formDef), data as unknown as Record<string, unknown>)
   if (!result.success) {
-    throw new FormValidationError(result.errors)
+    throw valueStepError(formDef, data, options?.context, result.errors)
   }
 
   const validated = result.data as Partial<CompleteFormData>
@@ -696,24 +757,23 @@ function validateCompleteFormData(
   const annexes = validated.annexes ?? data.annexes
   const runtimeResult = evaluateFormDefs(formDef, { fields, parties, context: options?.context })
   const runtimeState = runtimeStateFrom(runtimeResult)
+  const fillState = computeFillState(formDef, fields, parties, annexes, runtimeState, undefined, [], options?.context)
   // Any expression failure blocks completion, including a failed computed
   // value that leaves the presentation state resolved.
   if (runtimeState.issues.length > 0) {
-    throw new FormValidationError(
-      runtimeState.issues.map((issue) => ({
+    const refused = { notApplicable: fillState.notApplicable.filter((item) => item.reason !== undefined) }
+    throw new FormValidationError([
+      ...runtimeState.issues.map((issue) => ({
         field: 'form.logic',
         message: issue.message,
       })),
-    )
+      ...notApplicableProblems(refused).map(problemError),
+    ])
   }
-  const fillState = computeFillState(formDef, fields, parties, annexes, runtimeState, undefined, [], options?.context)
   const missingValues = fillState.openRequired
     .filter((item) => item.kind === 'field' || item.kind === 'annex')
     .map((item) => createMissingValueError(item.kind === 'field' ? 'field' : 'annex', item.key))
-  const notApplicable = notApplicableProblems(fillState).map((problem) => ({
-    field: problem.path,
-    message: problem.message,
-  }))
+  const notApplicable = notApplicableProblems(fillState).map(problemError)
   const unprintedNames = unprintedNameProblems(fillState).map((problem) => ({
     field: problem.path,
     message: problem.message,
@@ -723,10 +783,16 @@ function validateCompleteFormData(
     message: problem.message,
   }))
   const partyContext = buildFormContext(formDef, { fields, parties, context: options?.context })
+  const releasedRoles = new Set(
+    [...fillState.blocked, ...fillState.notApplicable.filter((item) => item.reason !== undefined)]
+      .filter((item) => item.kind === 'party')
+      .map((item) => item.key),
+  )
   const partyErrors = Object.entries(formDef.parties ?? {}).flatMap(([roleId, formParty]) => {
+    const required = evaluatePartyRequiredness(formParty, partyContext) && !releasedRoles.has(roleId)
     const partyResult = validatePartiesForRole(
       parties[roleId],
-      { ...formParty, required: evaluatePartyRequiredness(formParty, partyContext) },
+      { ...formParty, required, ...(releasedRoles.has(roleId) && { min: 0 }) },
       roleId,
     )
     return partyResult.success ? [] : partyResult.errors.map((message) => ({ field: `parties.${roleId}`, message }))
@@ -838,7 +904,7 @@ export interface FormInstance<F extends Form> extends ArtifactMethods<F> {
   /**
    * Validate a single field input against a `fields.<path>` schema.
    */
-  validateFieldInput(input: FieldInputValidationInput): ProgressiveValidationResult<unknown>
+  validateFieldInput(input: FieldInputValidationInput, options?: FillOptions): ProgressiveValidationResult<unknown>
 
   /**
    * Validate a partial fields patch without requiring unrelated fields.
@@ -2339,6 +2405,13 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       let validatedFields = mergePatchValues(givenFields, patchFields)
       let validatedParties = mergePatchValues(partyValues, patchParties)
       let validatedAnnexes = mergePatchValues(annexValues, patchAnnexes)
+      const patchStepError = (errors: ValidationError[]) =>
+        valueStepError(
+          formDef,
+          { fields: validatedFields, parties: validatedParties, annexes: validatedAnnexes },
+          context,
+          errors,
+        )
 
       if (patchFields !== undefined) {
         const empties = emptyFieldKeys(formDef, patchFields)
@@ -2346,17 +2419,17 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         const fieldResult = validateProgressiveFieldsPatch(formDef, presentFields, {
           current: withoutEmpties(givenFields),
         })
-        if (!fieldResult.success) throw new FormValidationError(fieldResult.errors)
+        if (!fieldResult.success) throw patchStepError(fieldResult.errors)
         validatedFields = withEmpties(mergePatchValues(givenFields, fieldResult.value), empties)
       }
       if (patchParties !== undefined) {
         const partyResult = validateProgressivePartiesPatch(formDef, patchParties)
-        if (!partyResult.success) throw new FormValidationError(partyResult.errors)
+        if (!partyResult.success) throw patchStepError(partyResult.errors)
         validatedParties = mergePatchValues(partyValues, partyResult.value)
       }
       if (patchAnnexes !== undefined) {
         const annexResult = validateProgressiveAnnexesPatch(formDef, patchAnnexes)
-        if (!annexResult.success) throw new FormValidationError(annexResult.errors)
+        if (!annexResult.success) throw patchStepError(annexResult.errors)
         validatedAnnexes = mergePatchValues(annexValues, annexResult.value)
       }
 
@@ -2747,7 +2820,17 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         signing: signingStateOf(captures, attestations),
         context,
       })
-      return evaluateFormRules(formDef, fieldValues, state.defsValues, evaluationContext, options)
+      const notChecked = rulesNotChecked(formDef, context.as, context.given)
+      return {
+        ...evaluateFormRules(
+          formWithRulesInScope(formDef, context.as, context.given),
+          fieldValues,
+          state.defsValues,
+          evaluationContext,
+          options,
+        ),
+        ...(notChecked.length > 0 && { notChecked }),
+      }
     },
 
     getVisibleFields(): FieldRuntimeState[] {
@@ -3173,6 +3256,7 @@ export async function runtimeFormFromJSON<F extends Form>(
     integrity: 'integrity' in json ? json.integrity : undefined,
     context: restoreRuntimeContext(json.context),
   } as RuntimeFormConfig<F>
+  assertKnownFillRoles(definition, config.context)
   return createRuntimeForm(config)
 }
 
@@ -3222,6 +3306,7 @@ function createFormInstance<F extends Form>(
       let empties: string[]
       try {
         context = captureRuntimeContext(options)
+        assertKnownFillRoles(formDef, context)
         empties = emptyFieldKeys(formDef, data?.fields)
       } catch (error) {
         if (error instanceof FormValidationError) return failed(error.errors)
@@ -3232,14 +3317,14 @@ function createFormInstance<F extends Form>(
         Object.keys(rawParties).length > 0
           ? validateProgressivePartiesPatch(formDef, rawParties)
           : { success: true as const, value: {} }
-      if (!partyResult.success) return failed(partyResult.errors)
+      if (!partyResult.success) return failed(valueStepError(formDef, data, context, partyResult.errors).errors)
       const present = {
         ...data,
         ...(isMergeRecord(data?.fields) && { fields: withoutEmpties(data.fields) }),
         ...(Object.keys(rawParties).length > 0 && { parties: partyResult.value }),
       }
       const checked = validateFormData(makeRuntimeOptionalForm(formDef), present)
-      if (!checked.success) return checked as ValidationResult<InferFormPayload<F>>
+      if (!checked.success) return failed(valueStepError(formDef, data, context, checked.errors).errors)
       const payload = checked.data as unknown as Partial<CompleteFormData>
       const parties = payload.parties ?? {}
       const given = withEmpties(payload.fields ?? {}, empties)
@@ -3257,8 +3342,19 @@ function createFormInstance<F extends Form>(
       }
     },
 
-    validateFieldInput(input: FieldInputValidationInput): ProgressiveValidationResult<unknown> {
-      return validateProgressiveFieldInput(formDef, input)
+    validateFieldInput(input: FieldInputValidationInput, options?: FillOptions): ProgressiveValidationResult<unknown> {
+      if (options === undefined) return validateProgressiveFieldInput(formDef, input)
+      assertValidArtifactDefinition(formDef)
+      const context = captureRuntimeContext(options)
+      assertKnownFillRoles(formDef, context)
+      const scope = fillScope({
+        form: formDef,
+        as: context.as,
+        given: context.given,
+        present: () => true,
+        demanded: () => false,
+      })
+      return validateProgressiveFieldInput(formDef, input, scope)
     },
 
     validateFieldsPatch(fields: unknown): ProgressiveValidationResult<Record<string, unknown>> {
@@ -3285,6 +3381,7 @@ function createFormInstance<F extends Form>(
       assertValidArtifactDefinition(formDef)
       assertKnownPayloadKeys(formDef, seed)
       const context = captureRuntimeContext(options)
+      assertKnownFillRoles(formDef, context)
 
       const fields = (seed as Record<string, unknown> | undefined)?.fields ?? {}
       const parties = (seed as Record<string, unknown> | undefined)?.parties ?? {}
@@ -3303,20 +3400,22 @@ function createFormInstance<F extends Form>(
       let validatedAnnexes: Record<string, Attachment> = {}
       if (Object.keys(parties as Record<string, unknown>).length > 0) {
         const partyResult = validateProgressivePartiesPatch(formDef, parties)
-        if (!partyResult.success) throw new FormValidationError(partyResult.errors)
+        if (!partyResult.success)
+          throw valueStepError(formDef, { fields, parties, annexes }, context, partyResult.errors)
         validatedParties = partyResult.value
       }
       const empties = emptyFieldKeys(formDef, fields)
       const presentFields = isMergeRecord(fields) ? withoutEmpties(fields) : fields
       const fieldResult = validateFormData(fieldsOnlyForm, { fields: presentFields }, { mode: 'progressive' })
-      if (!fieldResult.success) throw new FormValidationError(fieldResult.errors)
+      if (!fieldResult.success) throw valueStepError(formDef, { fields, parties, annexes }, context, fieldResult.errors)
       const validatedFields = withEmpties(
         (fieldResult.data as { fields?: Record<string, unknown> }).fields ?? {},
         empties,
       )
       if (Object.keys(annexes as Record<string, unknown>).length > 0) {
         const annexResult = validateProgressiveAnnexesPatch(formDef, annexes)
-        if (!annexResult.success) throw new FormValidationError(annexResult.errors)
+        if (!annexResult.success)
+          throw valueStepError(formDef, { fields, parties, annexes }, context, annexResult.errors)
         validatedAnnexes = annexResult.value
       }
 
@@ -3541,6 +3640,8 @@ export interface FormBuilderInterface<
     TAllowAdditionalAnnexes
   >
   allowAdditionalAnnexes<const V extends boolean>(value: V): FormBuilderInterface<TFields, TParties, TAnnexes, V>
+  /** Set the party role that gives every field, party role and annex that states no `filledBy` of its own. */
+  filledBy(value: FilledBy): FormBuilderInterface<TFields, TParties, TAnnexes, TAllowAdditionalAnnexes>
   party<const K extends string, const D extends Buildable<FormParty>>(
     roleId: K,
     partyDef: D,
@@ -3605,6 +3706,7 @@ function createFormBuilder<
     annexes: undefined,
     allowAdditionalAnnexes: undefined,
     parties: undefined,
+    filledBy: undefined,
   }
 
   const builder: FormBuilderInterface<TFields, TParties, TAnnexes, TAllowAdditionalAnnexes> = {
@@ -3635,6 +3737,7 @@ function createFormBuilder<
         ? Object.fromEntries(Object.entries(parsed.annexes).map(([key, annexItem]) => [key, parseFormAnnex(annexItem)]))
         : undefined
       _def.allowAdditionalAnnexes = parsed.allowAdditionalAnnexes
+      _def.filledBy = parsed.filledBy
       _def.parties = parsed.parties
         ? Object.fromEntries(Object.entries(parsed.parties).map(([roleId, p]) => [roleId, parseFormParty(p)]))
         : undefined
@@ -3847,6 +3950,11 @@ function createFormBuilder<
     allowAdditionalAnnexes<const V extends boolean>(value: V) {
       _def.allowAdditionalAnnexes = value
       return builder as unknown as FormBuilderInterface<TFields, TParties, TAnnexes, V>
+    },
+
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return builder
     },
 
     party<const K extends string, const D extends Buildable<FormParty>>(roleId: K, partyDef: D) {

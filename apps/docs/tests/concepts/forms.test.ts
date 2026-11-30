@@ -70,6 +70,37 @@ describe('Forms Concept', () => {
   })
 
   // ============================================================================
+  // Parts for other parties
+  // ============================================================================
+
+  describe('parts for other parties', async () => {
+    const form = await a.form.load(
+      a
+        .form()
+        .name('leave-request')
+        .filledBy('employee')
+        .parties({
+          employee: a.party().label('Employee'),
+          manager: a.party().label('Manager').filledBy('manager'),
+        })
+        .fields({
+          startDate: a.field.date().label('First day of leave').required(),
+          approved: a.field.boolean().label('Approved').required().filledBy('manager'),
+        })
+        .build(),
+    )
+    const data = { parties: { employee: { name: 'Dana Reyes' } }, fields: { startDate: '2027-03-01' } }
+
+    test('a fill for the employee does not demand the manager part', () => {
+      expect(form.fill(data, { context: { as: ['employee'] } }).isValid()).toBe(true)
+    })
+
+    test('a fill with no roles demands every part', () => {
+      expect(form.fill(data).isValid()).toBe(false)
+    })
+  })
+
+  // ============================================================================
   // Signatures
   // ============================================================================
 

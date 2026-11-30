@@ -12,6 +12,15 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ### Core
 
+- Schema 2026-11-26 adds `filledBy` to a form, a field (a fieldset and a list included), a party role and an annex: the party role that gives the item, a list of roles of which one gives it, or `null` for an item that no party gives. A field with no `filledBy` takes the one of the nearest fieldset or list above it, then the form's; a party role and an annex take their own or the form's. A form that states `filledBy` anywhere must resolve one for every field, party role and annex, and each role it names must be a party role of the form: `validate` names each item that fails. The builders have `.filledBy()`, and `formOwnership(form)` returns the resolved owners.
+- Nothing changes for an existing artifact until it adds `filledBy`. A form with none has no owners and fills as before. An artifact on 2026-11-17 or earlier loads with nothing added, and `npx asterdoc migrate` writes only the new `$schema`: the step never guesses an owner.
+- A fill can name the party roles it is for: `form.fill(data, { context: { as: ['serviceMember'] } })`, also on `safeFill`, `parseData` and `safeParseData`. With no roles named, every part can be filled and the form is checked as a whole, as before. With roles named, on a form that states `filledBy`, only the items of those roles are demanded, and `validate()` refuses a value in the part of another role: `fields.certifyingOfficialTitle: This field belongs to Certifying Official (certifyingOfficial), and this fill is for Service Member (serviceMember). Remove the value, or fill for certifyingOfficial too.` The roles stay with the draft through `update()`, `toJSON()` and `runtimeFormFromJSON()`.
+- A fill that names its roles can also name given roles, `context.given`: roles whose parts the data already holds. A value in a given part is accepted, read by conditions and rules, and not demanded. `given` needs `as`, and a role is in one list only; a wrong list, or a role the form does not declare, throws a `TypeError`. Asterdoc does not check that a given value did not change.
+- In a fill for named roles, a rule is checked only when each field and party it reads, also through computed values, belongs to a fill role or a given role, and one or more belong to a fill role. `validate().rules.notChecked` and the fill state's `rules.notChecked` list the rules not checked, each with its `ruleId`, a `reason` (`outside` or `given`) and the `roles` that would make it checked. A default applies only to a field that can hold a value in the fill.
+- On a form that states `filledBy`, the fields that a `min: 0` role gives are demanded only when a party of that role is in the data, and a value there with no such party is an error. An artifact no longer needs `required: "has<Role>"` with a `partyCount('<role>') > 0` def on each field of another person's part: state the owner, and write the field as it is on paper. `min: 0` then means only that the person may not exist.
+- The fill state marks an item of a role outside the fill with `outOfFill: true` in `blocked` and does not count it, lists a value given there in `notApplicable` with its `reason`, and gives each fill batch target its `filledBy`.
+- A form test case can fill for named roles: `tests[].context.as` and `tests[].context.given`.
+
 - A form, document, checklist or bundle instance checks its definition once. Later instances from update, `clone()` or other transitions reuse the frozen definition and its compiled data schema, so `validateLayers` on a large form runs two to four times as fast.
 - `compile(form)` returns a schema that shares no object with the definition or with another result: a field `default` is copied where its schema is built, so editing the schema or the definition does not change the other.
 - An enum or multiselect value that equals one option's `value` after the spaces at its ends are removed is stored as that option's `value`, at fill, update and data validation: `"TX"` is stored as `" TX"`. An exact match comes first, and a value that matches two options so is refused. "Must be one of" quotes each option, so a space shows.
@@ -36,6 +45,10 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ### CLI
 
+- `asterdoc data validate`, `data next`, `data fill` and `render` take `--as <roles>`, the party roles the fill is for, and `--given <roles>`, the roles whose parts the data already holds. Roles are separated by commas, or given one for each flag. Each command prints the rules the fill did not check under `Not checked in this fill`; `data validate --json`, `data next --json` and `render --format json` list them in `rulesNotChecked`. A role the form does not declare, `--given` with no `--as`, or a role in both lists is an error of the command. On a form with no `filledBy`, the flags change nothing and the command says so.
+- `asterdoc data next` prints a `filled by` line for each target a party role gives (`filledBy` in `--json`), and the commands it suggests carry the `--as` and `--given` of the call.
+- `asterdoc show` prints the owner of each field of a form that states `filledBy` (`startDate (date), filled by employee`, or `no party gives it`), and a Parties and an Annexes section with the owner of each.
+
 - `asterdoc render --check` compares a multiselect value as a set of choices: data that lists the choices out of option order equals the read-back, because the same boxes print. A missing, extra or repeated choice still differs, and a list keeps its row order. Before, the check compared the choices in order and failed such data.
 - `asterdoc render --check` compares a value read-back completes from the artifact when a box holds part of it, such as a phone's national number, and passes over a member no box prints, such as a party `id`.
 - `asterdoc data validate` lists each failed warning rule: in `warnings` (`ruleId`, `message`) with `--json`, and under Warnings in the text output. `success` does not change.
@@ -47,8 +60,18 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 - Telemetry is now opt-in: set `ASTERDOC_TELEMETRY=1` to send usage events.
 - `asterdoc check` explains `React is not defined` instead of printing it. When there is no tsconfig.json above the composition, or the nearest one does not set `compilerOptions.jsx` to `"react-jsx"` or `"react-jsxdev"` (read through `extends`), the error names the composition, the tsconfig and its `jsx` value (or that none was found), and the setting to add. When the tsconfig does set the automatic runtime, the error says that the composition, or a module it imports, uses `React` without importing it.
 
+### AI tools
+
+- `fill`, `update_fill`, `get_fill_state`, `render` and `validate_input` take `as` and `given`: the party role ids the fill is for, and the roles whose parts the data already holds. The roles stay with the draft in `evaluation_context`. `get_fill_state` gives each item its `filled_by`, marks an item of another role `out_of_fill`, and lists the rules not checked in `rules.not_checked`. `inspect_artifact` gives each field, party role and annex of a form that states `filledBy` its `filled_by`.
+
+### Sessions
+
+- The `start` command takes `as` and `given`: the party roles of the session, fixed for its whole log. A value in the part of another role rejects with `field-not-owned`, `party-not-owned` or `annex-not-owned`, and a wrong role list with `invalid-roles`. The view covers the items of the roles in `as` and lists the rules not checked in `rulesNotChecked`.
+
 ### Skills
 
+- The `asterdoc` skill describes `filledBy`, schema 2026-11-26, the fill roles and given roles on each surface, which rules a fill for named roles checks, and test cases with `context.as` and `context.given`. It no longer leaves an author to gate another person's part on `partyCount`: it says to state the owner.
+- The `asterdoc-fill` skill says how to fill for one party: name the roles of the task with `--as`, pass a completed part of another person with `--given`, and take the roles from the task, never from the documents.
 - The `asterdoc` skill says how `asterdoc validate` counts and folds warnings by kind, that `data validate` stops at the first step that fails, and how the fit check measures numbers, money, a `maxLen` that is not a comb, and a phone `nationalNumber`.
 - The `asterdoc` skill says that free text with no `maxLength` is not held to the size of its box. The `asterdoc-fill` skill says what to write when `render` says a value does not fit its box: the form's short form, or the continuation entry the description names.
 - The `asterdoc-fill` skill reads a field's `box` line before it writes a long text: it puts as much of the answer in the box as fits, in whole sentences with the key facts first, and the rest in the continuation entry the description names, never only a reference such as "see Part 15". It names `Fit warnings`, and writes "N/A" for a field that does not apply only when the field's description asks for it.

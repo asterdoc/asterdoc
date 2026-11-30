@@ -5,9 +5,11 @@
  * AI agents and step-by-step UIs build forms turn-by-turn.
  */
 
+import type { RuleNotChecked } from '@/validation/ownership'
 import type { EvaluationIssue } from '@/logic/runtime/evaluation/types'
 import type { RuleValidationResult } from '@/logic/runtime/evaluation/rule-evaluator'
 import type { FormPhase, ValuePart } from '@asterdoc/types'
+import type { OwnershipCause } from '@/types'
 
 /** Options for form fill operations. */
 export interface FillOptions {
@@ -102,6 +104,8 @@ export interface FillItemState extends FillTarget {
   blockedBy: string[]
   /** The PDF text boxes that print free text of this item, each with its capacity */
   boxes?: FillBox[]
+  /** The item belongs to a role that is not in this fill, so no answer of this fill opens it */
+  outOfFill?: boolean
 }
 
 /**
@@ -111,6 +115,10 @@ export interface FillItemState extends FillTarget {
 export interface InapplicableFillItem extends FillItemState {
   /** The condition that hides the item */
   condition: string
+  /** Why the item cannot hold a value, when the cause is its `filledBy` and not a condition */
+  reason?: string
+  /** With `reason`: `scope` when no owner of the item is a role of the fill or a given role, `absent` when an owner may not exist and has no party in the data */
+  cause?: OwnershipCause
 }
 
 /**
@@ -202,6 +210,8 @@ export interface FillState {
     errors: RuleValidationResult[]
     /** Failed rules with severity `warning` */
     warnings: RuleValidationResult[]
+    /** The rules a fill for named party roles did not check, when there are any. */
+    notChecked?: RuleNotChecked[]
   }
   /** Logic evaluation failures: failed conditions and failed computed values. */
   issues: EvaluationIssue[]
@@ -287,12 +297,16 @@ export interface FillBatchTarget {
   conditional?: boolean
   /** The PDF text boxes that print free text of this target, each with its capacity */
   boxes?: FillBox[]
+  /** The party roles of which one gives this target, on a form that states `filledBy` */
+  filledBy?: string[]
 }
 
 /** A problem in the data given, at the path of the value. */
 export interface FillBatchProblem {
   path: string
   message: string
+  /** For a value that its fill cannot hold because of who gives the item, why. */
+  cause?: OwnershipCause
 }
 
 /** A failed rule as a filler sees it. */
@@ -314,7 +328,12 @@ export interface FillBatch {
   open: FillBatchTarget[]
   /** Hidden targets that can still open, and the open targets they wait on */
   waiting: { count: number; on: string[] }
-  rules: { errors: FillBatchRule[]; warnings: FillBatchRule[] }
+  rules: {
+    errors: FillBatchRule[]
+    warnings: FillBatchRule[]
+    /** The rules a fill for named party roles did not check, when there are any. */
+    notChecked?: RuleNotChecked[]
+  }
   /** Conditions or computed values that could not be evaluated */
   issues: FillBatchProblem[]
   /** Values given for targets that do not apply, each with the condition that hides it */

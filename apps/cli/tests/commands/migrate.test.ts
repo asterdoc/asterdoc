@@ -145,7 +145,7 @@ describe('asterdoc migrate', () => {
     expect(await readFile(refused, 'utf8')).toBe(before)
   })
 
-  it('moves a 2026-11-12 form whose PDF layer declares its TrueType font as an object to 2026-11-17, font unchanged', async () => {
+  it('moves a 2026-11-12 form whose PDF layer declares its TrueType font as an object through 2026-11-17 to the current date, font unchanged', async () => {
     const font = { path: 'fonts/body.ttf', checksum: `sha256:${'a'.repeat(64)}` }
     const file = path.join(dir, 'lettered.json')
     await writeFile(
@@ -177,11 +177,11 @@ describe('asterdoc migrate', () => {
 
     expect(result.exitCode, result.stderr).toBe(0)
     const migrated = JSON.parse(await readFile(file, 'utf8'))
-    expect(migrated.$schema).toBe('https://schema.asterdoc.com/2026-11-17.json')
+    expect(migrated.$schema).toBe('https://schema.asterdoc.com/2026-11-26.json')
     expect(migrated.layers.pdf.font).toEqual(font)
   })
 
-  it('moves a 2026-11-12 form to 2026-11-17, and refuses one that binds a phone areaCode with no countryCode', async () => {
+  it('moves a 2026-11-12 form through 2026-11-17 to the current date, and refuses one that binds a phone areaCode with no countryCode', async () => {
     const contact = (bindings: Record<string, unknown>) =>
       JSON.stringify(
         {
@@ -202,7 +202,7 @@ describe('asterdoc migrate', () => {
     const result = await run(['migrate', file], dir)
 
     expect(result.exitCode).toBe(0)
-    expect(JSON.parse(await readFile(file, 'utf8')).$schema).toBe('https://schema.asterdoc.com/2026-11-17.json')
+    expect(JSON.parse(await readFile(file, 'utf8')).$schema).toBe('https://schema.asterdoc.com/2026-11-26.json')
 
     const refused = path.join(dir, 'area.json')
     const before = contact({ area: { path: 'phone', part: 'areaCode' } })

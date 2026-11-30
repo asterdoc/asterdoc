@@ -1,7 +1,7 @@
 import { project } from '../event-log/projector'
 import type { ProjectedSession } from '../event-log/types'
 import { fillStateOf, templateFieldPath } from './payload'
-import type { ArtifactRuntime, FormSession } from './types'
+import type { ArtifactRuntime, FillStateSnapshot, FormSession } from './types'
 
 /**
  * Lifecycle phase of a session, derived from (projection × fillState).
@@ -61,6 +61,12 @@ export type SessionView = {
   progress: ProgressSummary
   /** All pending party roles (declaration order); `nextParty` is the head. */
   pendingParties: Array<{ roleId: string; label?: string }>
+  /**
+   * Party roles the session can add and does not need (declaration order): a
+   * role with `min: 0` and no party yet. The fields of such a role open when
+   * its party is answered. The session is `ready` without them.
+   */
+  optionalParties: Array<{ roleId: string; label?: string }>
   /** All required annexes still unattached (declaration order). */
   pendingAnnexes: AnnexTarget[]
   /** Per-field status overview (declaration order). */
@@ -69,6 +75,11 @@ export type SessionView = {
   partyIndex: PartyIndexEntry[]
   /** Per-annex status overview (declaration order). */
   annexIndex: AnnexIndexEntry[]
+  /**
+   * The rules a session for named roles does not check, with the roles that
+   * would make each one checked. Empty when the session names no roles.
+   */
+  rulesNotChecked: NonNullable<FillStateSnapshot['rulesNotChecked']>
 }
 
 export type FieldIndexEntry = {
@@ -77,6 +88,11 @@ export type FieldIndexEntry = {
   status: 'answered' | 'deferred' | 'skipped' | 'pending' | 'hidden'
   /** True when prefill locked this field; `answer`, `revise`, and `clear` reject it with `field-locked`. */
   locked: boolean
+  /**
+   * For a `hidden` field of a role with no party in the session: the roles.
+   * The field opens when `answerParty` adds a party of one of them.
+   */
+  waitsOn?: string[]
   type?: string
   valuePreview?: string
 }
@@ -118,10 +134,12 @@ export function deriveView(session: FormSession, runtime: ArtifactRuntime): Sess
       nextAnnex: null,
       progress: zeroProgress(projected),
       pendingParties: [],
+      optionalParties: [],
       pendingAnnexes: [],
       fieldIndex: [],
       partyIndex: [],
       annexIndex: [],
+      rulesNotChecked: [],
     }
   }
   if (projected.status === 'abandoned') {
@@ -133,10 +151,12 @@ export function deriveView(session: FormSession, runtime: ArtifactRuntime): Sess
       nextAnnex: null,
       progress: zeroProgress(projected),
       pendingParties: [],
+      optionalParties: [],
       pendingAnnexes: [],
       fieldIndex: [],
       partyIndex: [],
       annexIndex: [],
+      rulesNotChecked: [],
     }
   }
 
@@ -150,10 +170,12 @@ export function deriveView(session: FormSession, runtime: ArtifactRuntime): Sess
       nextAnnex: null,
       progress: zeroProgress(projected),
       pendingParties: [],
+      optionalParties: [],
       pendingAnnexes: [],
       fieldIndex: buildFieldIndex(runtime, projected, fillState),
       partyIndex: buildPartyIndex(runtime, projected),
       annexIndex: buildAnnexIndex(runtime, projected, fillState),
+      rulesNotChecked: fillState.rulesNotChecked ?? [],
     }
   }
 
@@ -167,12 +189,26 @@ export function deriveView(session: FormSession, runtime: ArtifactRuntime): Sess
   ]
 
   // Totals come from core's buckets: an answered field is in `done` with its
-  // current status, so a hidden answer counts toward neither total.
+  // current status, so a hidden answer counts toward neither total. A value
+  // in the part of a given role is not the session's to give, so it counts
+  // toward nothing.
+  const given = new Set(fillState.done.filter((f) => f.outOfFill === true).map((f) => f.fieldPath))
+  const counted = fillState.done.filter((f) => f.outOfFill !== true)
+  const answered = new Set<string>()
+  for (const path of Object.keys(projected.answers)) {
+    if (!given.has(path)) {
+      answered.add(path)
+      continue
+    }
+    for (const { fieldPath } of counted) {
+      if (fieldPath.startsWith(`${path}.`) || fieldPath.startsWith(`${path}[`)) answered.add(fieldPath)
+    }
+  }
   const progress: ProgressSummary = {
-    answered: Object.keys(projected.answers).length,
-    requiredTotal: fillState.openRequired.length + fillState.done.filter((f) => f.status === 'required').length,
+    answered: answered.size,
+    requiredTotal: fillState.openRequired.length + counted.filter((f) => f.status === 'required').length,
     requiredRemaining: openRequiredNonDeferred.length,
-    optionalTotal: fillState.openOptional.length + fillState.done.filter((f) => f.status === 'optional').length,
+    optionalTotal: fillState.openOptional.length + counted.filter((f) => f.status === 'optional').length,
     optionalRemaining: openOptionalNonSkipped.length,
     deferredCount: projected.deferred.size,
     skippedCount: projected.skipped.size,
@@ -269,10 +305,15 @@ export function deriveView(session: FormSession, runtime: ArtifactRuntime): Sess
     nextAnnex,
     progress,
     pendingParties,
+    optionalParties: (fillState.openOptionalParties ?? []).map((p) => ({
+      roleId: p.roleId,
+      ...(p.label !== undefined ? { label: p.label } : {}),
+    })),
     pendingAnnexes,
     fieldIndex: buildFieldIndex(runtime, projected, fillState),
     partyIndex: buildPartyIndex(runtime, projected),
     annexIndex: buildAnnexIndex(runtime, projected, fillState),
+    rulesNotChecked: fillState.rulesNotChecked ?? [],
   }
 }
 
@@ -295,6 +336,11 @@ function buildFieldIndex(
   const visible = new Set(
     [...fillState.openRequired, ...fillState.openOptional].map((f) => templateFieldPath(f.fieldPath)),
   )
+  const waiting = new Map<string, Set<string>>()
+  for (const item of fillState.waiting ?? []) {
+    const template = templateFieldPath(item.fieldPath)
+    waiting.set(template, new Set([...(waiting.get(template) ?? []), ...item.on]))
+  }
   const answeredRows = new Map<string, unknown>()
   for (const [path, answer] of Object.entries(projected.answers)) {
     const template = templateFieldPath(path)
@@ -320,11 +366,13 @@ function buildFieldIndex(
     } else {
       status = 'hidden'
     }
+    const waitsOn = status === 'hidden' ? waiting.get(f.fieldPath) : undefined
     return {
       fieldPath: f.fieldPath,
       required: f.required,
       status,
       locked: projected.lockedPaths.has(f.fieldPath),
+      ...(waitsOn !== undefined ? { waitsOn: [...waitsOn] } : {}),
       ...(f.type !== undefined ? { type: f.type } : {}),
       ...(valuePreview !== undefined ? { valuePreview } : {}),
     }

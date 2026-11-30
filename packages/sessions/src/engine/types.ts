@@ -39,8 +39,12 @@ export type FormSession = {
  * `execute()` decides what events (if any) to append.
  */
 export type Command =
-  /** Open the session log; only valid on a session with no events. */
-  | { kind: 'start' }
+  /**
+   * Open the session log; only valid on a session with no events. `as` names
+   * the party roles the session fills for and `given` the roles whose parts
+   * it reads and does not fill. Both are fixed for the session.
+   */
+  | { kind: 'start'; as?: string[]; given?: string[] }
   /**
    * Apply host-supplied values, each checked against its field schema (not
    * visibility: prefill precedes the answers visibility depends on), and lock
@@ -74,6 +78,10 @@ export type CommandErrorCode =
   | 'field-not-visible'
   | 'field-locked'
   | 'party-locked'
+  | 'field-not-owned'
+  | 'party-not-owned'
+  | 'annex-not-owned'
+  | 'invalid-roles'
   | 'unresolved-state'
   | 'field-required'
   | 'field-already-answered'
@@ -108,6 +116,13 @@ export type CommandResult =
  */
 export type FieldValidation = { ok: true; value: unknown } | { ok: false; issues: Issue[] }
 
+/**
+ * The party roles of a fill: `as` are the roles it is for, `given` the roles
+ * whose parts the data holds for it to read. With no `as`, every part can be
+ * filled.
+ */
+export type FillRoles = { as?: readonly string[]; given?: readonly string[] }
+
 /** A field's effective status; `required` implies visible (see @asterdoc/core). */
 export type FieldStatus = 'hidden' | 'optional' | 'required'
 
@@ -130,10 +145,24 @@ export type FillStateSnapshot = {
   openRequired: Array<{ fieldPath: string; order: number; status: FieldStatus }>
   /** Optional, unanswered, visible fields — in artifact declaration order. */
   openOptional: Array<{ fieldPath: string; order: number; status: FieldStatus }>
-  /** Already answered fields, including their current effective visibility. */
-  done: Array<{ fieldPath: string; order: number; status: FieldStatus }>
+  /**
+   * Already answered fields, including their current effective visibility.
+   * `outOfFill` marks a value in the part of a role the fill is not for: a
+   * given value, which the fill reads and progress does not count.
+   */
+  done: Array<{ fieldPath: string; order: number; status: FieldStatus; outOfFill?: boolean }>
   /** Party roles that still need filling — in artifact declaration order. */
   openRequiredParties: Array<{ roleId: string; label?: string; order: number }>
+  /**
+   * Party roles the fill can add and does not need: a role with `min: 0` and
+   * no party yet, of the roles the fill is for.
+   */
+  openOptionalParties?: Array<{ roleId: string; label?: string; order: number }>
+  /**
+   * Fields that are not open because they belong to a role with no party in
+   * the data. `on` are the roles; the field opens when one has a party.
+   */
+  waiting?: Array<{ fieldPath: string; on: string[] }>
   /** Required, unattached, visible annexes — in artifact declaration order. */
   openRequiredAnnexes: Array<{ annexId: string; label?: string; order: number }>
   /** Optional, unattached, visible annexes — in artifact declaration order. */
@@ -143,6 +172,19 @@ export type FillStateSnapshot = {
    * parties), straight from core — the single source of next-field order.
    */
   candidates?: Array<{ kind: 'field' | 'party' | 'annex'; key: string; required: boolean; order: number }>
+  /**
+   * Values the fill cannot hold because of who gives the item: it belongs to
+   * a role that is neither filled for nor given, or to a role with no party
+   * in the data. `reason` is core's message.
+   */
+  notOwned?: Array<{ kind: 'field' | 'party' | 'annex'; key: string; reason: string }>
+  /**
+   * The rules a fill for named roles does not check. `outside`: the rule
+   * reads the part of a role that is neither filled for nor given; `roles`
+   * are the roles to name or give. `given`: the rule reads only given parts;
+   * `roles` are those given roles.
+   */
+  rulesNotChecked?: Array<{ ruleId: string; reason: 'outside' | 'given'; roles: string[] }>
 }
 
 /**
@@ -172,12 +214,20 @@ export interface ArtifactRuntime {
    * Compute the open-required and open-optional buckets given current state:
    * flat field answers, parties keyed by role (an array for a role with
    * `max > 1`), and annexes keyed by id. `sessionPayload` builds the last two.
+   * With `roles`, only the items of the roles the fill is for are open.
    */
   getFillState(
     answers: Record<string, unknown>,
     parties: Record<string, unknown>,
     annexes: Record<string, unknown>,
+    roles?: FillRoles,
   ): FillStateSnapshot
+  /**
+   * Why a session cannot start with these roles: an empty list, a role the
+   * artifact does not define, `given` with no `as`, or a role in both.
+   * `undefined` when it can.
+   */
+  checkRoles(roles: FillRoles): string | undefined
   /** Validate a value against the field's per-field schema. */
   validateField(fieldPath: string, value: unknown): FieldValidation
   /**

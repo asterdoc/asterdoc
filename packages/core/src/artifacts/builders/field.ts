@@ -7,6 +7,7 @@
 
 import type {
   CondExpr,
+  FilledBy,
   FormField,
   FieldsetField,
   TextField,
@@ -120,6 +121,7 @@ export interface TextFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): TextFieldBuilder<V>
   visible(value?: CondExpr): TextFieldBuilder<R>
   sensitive(value?: boolean): TextFieldBuilder<R>
+  filledBy(value: FilledBy): TextFieldBuilder<R>
   minLength(value: number): TextFieldBuilder<R>
   maxLength(value: number): TextFieldBuilder<R>
   pattern(value: string): TextFieldBuilder<R>
@@ -136,6 +138,7 @@ export interface BooleanFieldBuilder<R extends CondExpr | undefined = undefined>
   required<const V extends CondExpr>(value: V): BooleanFieldBuilder<V>
   visible(value?: CondExpr): BooleanFieldBuilder<R>
   sensitive(value?: boolean): BooleanFieldBuilder<R>
+  filledBy(value: FilledBy): BooleanFieldBuilder<R>
   default(value: boolean): BooleanFieldBuilder<R>
   build(): BuiltField<BooleanField, R>
 }
@@ -148,6 +151,7 @@ export interface NumberFieldBuilder<R extends CondExpr | undefined = undefined> 
   required<const V extends CondExpr>(value: V): NumberFieldBuilder<V>
   visible(value?: CondExpr): NumberFieldBuilder<R>
   sensitive(value?: boolean): NumberFieldBuilder<R>
+  filledBy(value: FilledBy): NumberFieldBuilder<R>
   min(value: number): NumberFieldBuilder<R>
   max(value: number): NumberFieldBuilder<R>
   /** Set the allowed increment: a value must be a multiple of `step` (for example 0.01 for cents). */
@@ -164,6 +168,7 @@ export interface CoordinateFieldBuilder<R extends CondExpr | undefined = undefin
   required<const V extends CondExpr>(value: V): CoordinateFieldBuilder<V>
   visible(value?: CondExpr): CoordinateFieldBuilder<R>
   sensitive(value?: boolean): CoordinateFieldBuilder<R>
+  filledBy(value: FilledBy): CoordinateFieldBuilder<R>
   default(value: Coordinate): CoordinateFieldBuilder<R>
   build(): BuiltField<CoordinateField, R>
 }
@@ -176,6 +181,7 @@ export interface BboxFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): BboxFieldBuilder<V>
   visible(value?: CondExpr): BboxFieldBuilder<R>
   sensitive(value?: boolean): BboxFieldBuilder<R>
+  filledBy(value: FilledBy): BboxFieldBuilder<R>
   default(value: Bbox): BboxFieldBuilder<R>
   build(): BuiltField<BboxField, R>
 }
@@ -188,6 +194,7 @@ export interface MoneyFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): MoneyFieldBuilder<V>
   visible(value?: CondExpr): MoneyFieldBuilder<R>
   sensitive(value?: boolean): MoneyFieldBuilder<R>
+  filledBy(value: FilledBy): MoneyFieldBuilder<R>
   min(value: number): MoneyFieldBuilder<R>
   max(value: number): MoneyFieldBuilder<R>
   /** Set the ISO 4217 alpha-3 currency code a value must use (for example USD). */
@@ -204,6 +211,7 @@ export interface AddressFieldBuilder<R extends CondExpr | undefined = undefined>
   required<const V extends CondExpr>(value: V): AddressFieldBuilder<V>
   visible(value?: CondExpr): AddressFieldBuilder<R>
   sensitive(value?: boolean): AddressFieldBuilder<R>
+  filledBy(value: FilledBy): AddressFieldBuilder<R>
   codes(value?: boolean): AddressFieldBuilder<R>
   default(value: Address): AddressFieldBuilder<R>
   build(): BuiltField<AddressField, R>
@@ -217,6 +225,7 @@ export interface CountryFieldBuilder<R extends CondExpr | undefined = undefined>
   required<const V extends CondExpr>(value: V): CountryFieldBuilder<V>
   visible(value?: CondExpr): CountryFieldBuilder<R>
   sensitive(value?: boolean): CountryFieldBuilder<R>
+  filledBy(value: FilledBy): CountryFieldBuilder<R>
   default(value: string): CountryFieldBuilder<R>
   build(): BuiltField<CountryField, R>
 }
@@ -229,6 +238,7 @@ export interface RegionFieldBuilder<R extends CondExpr | undefined = undefined> 
   required<const V extends CondExpr>(value: V): RegionFieldBuilder<V>
   visible(value?: CondExpr): RegionFieldBuilder<R>
   sensitive(value?: boolean): RegionFieldBuilder<R>
+  filledBy(value: FilledBy): RegionFieldBuilder<R>
   country(code: string): RegionFieldBuilder<R>
   default(value: string): RegionFieldBuilder<R>
   build(): BuiltField<RegionField, R>
@@ -242,6 +252,7 @@ export interface PhoneFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): PhoneFieldBuilder<V>
   visible(value?: CondExpr): PhoneFieldBuilder<R>
   sensitive(value?: boolean): PhoneFieldBuilder<R>
+  filledBy(value: FilledBy): PhoneFieldBuilder<R>
   /** The country calling code every number must have, without `+`: `1` for the North American plan. */
   countryCode(code: string): PhoneFieldBuilder<R>
   default(value: Phone): PhoneFieldBuilder<R>
@@ -256,6 +267,7 @@ export interface DurationFieldBuilder<R extends CondExpr | undefined = undefined
   required<const V extends CondExpr>(value: V): DurationFieldBuilder<V>
   visible(value?: CondExpr): DurationFieldBuilder<R>
   sensitive(value?: boolean): DurationFieldBuilder<R>
+  filledBy(value: FilledBy): DurationFieldBuilder<R>
   default(value: Duration): DurationFieldBuilder<R>
   build(): BuiltField<DurationField, R>
 }
@@ -268,6 +280,7 @@ export interface EmailFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): EmailFieldBuilder<V>
   visible(value?: CondExpr): EmailFieldBuilder<R>
   sensitive(value?: boolean): EmailFieldBuilder<R>
+  filledBy(value: FilledBy): EmailFieldBuilder<R>
   minLength(value: number): EmailFieldBuilder<R>
   maxLength(value: number): EmailFieldBuilder<R>
   default(value: string): EmailFieldBuilder<R>
@@ -282,6 +295,7 @@ export interface UuidFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): UuidFieldBuilder<V>
   visible(value?: CondExpr): UuidFieldBuilder<R>
   sensitive(value?: boolean): UuidFieldBuilder<R>
+  filledBy(value: FilledBy): UuidFieldBuilder<R>
   minLength(value: number): UuidFieldBuilder<R>
   maxLength(value: number): UuidFieldBuilder<R>
   pattern(value: string): UuidFieldBuilder<R>
@@ -297,6 +311,7 @@ export interface UriFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): UriFieldBuilder<V>
   visible(value?: CondExpr): UriFieldBuilder<R>
   sensitive(value?: boolean): UriFieldBuilder<R>
+  filledBy(value: FilledBy): UriFieldBuilder<R>
   minLength(value: number): UriFieldBuilder<R>
   maxLength(value: number): UriFieldBuilder<R>
   pattern(value: string): UriFieldBuilder<R>
@@ -312,6 +327,7 @@ export interface EnumFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): EnumFieldBuilder<V>
   visible(value?: CondExpr): EnumFieldBuilder<R>
   sensitive(value?: boolean): EnumFieldBuilder<R>
+  filledBy(value: FilledBy): EnumFieldBuilder<R>
   options(values: EnumOption[]): EnumFieldBuilder<R>
   default(value: EnumOptionValue): EnumFieldBuilder<R>
   build(): BuiltField<EnumField, R>
@@ -325,6 +341,7 @@ export interface DateFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): DateFieldBuilder<V>
   visible(value?: CondExpr): DateFieldBuilder<R>
   sensitive(value?: boolean): DateFieldBuilder<R>
+  filledBy(value: FilledBy): DateFieldBuilder<R>
   min(value: string): DateFieldBuilder<R>
   max(value: string): DateFieldBuilder<R>
   default(value: string): DateFieldBuilder<R>
@@ -339,6 +356,7 @@ export interface DatetimeFieldBuilder<R extends CondExpr | undefined = undefined
   required<const V extends CondExpr>(value: V): DatetimeFieldBuilder<V>
   visible(value?: CondExpr): DatetimeFieldBuilder<R>
   sensitive(value?: boolean): DatetimeFieldBuilder<R>
+  filledBy(value: FilledBy): DatetimeFieldBuilder<R>
   min(value: string): DatetimeFieldBuilder<R>
   max(value: string): DatetimeFieldBuilder<R>
   default(value: string): DatetimeFieldBuilder<R>
@@ -353,6 +371,7 @@ export interface TimeFieldBuilder<R extends CondExpr | undefined = undefined> {
   required<const V extends CondExpr>(value: V): TimeFieldBuilder<V>
   visible(value?: CondExpr): TimeFieldBuilder<R>
   sensitive(value?: boolean): TimeFieldBuilder<R>
+  filledBy(value: FilledBy): TimeFieldBuilder<R>
   min(value: string): TimeFieldBuilder<R>
   max(value: string): TimeFieldBuilder<R>
   default(value: string): TimeFieldBuilder<R>
@@ -367,6 +386,7 @@ export interface PersonFieldBuilder<R extends CondExpr | undefined = undefined> 
   required<const V extends CondExpr>(value: V): PersonFieldBuilder<V>
   visible(value?: CondExpr): PersonFieldBuilder<R>
   sensitive(value?: boolean): PersonFieldBuilder<R>
+  filledBy(value: FilledBy): PersonFieldBuilder<R>
   default(value: Person): PersonFieldBuilder<R>
   build(): BuiltField<PersonField, R>
 }
@@ -379,6 +399,7 @@ export interface OrganizationFieldBuilder<R extends CondExpr | undefined = undef
   required<const V extends CondExpr>(value: V): OrganizationFieldBuilder<V>
   visible(value?: CondExpr): OrganizationFieldBuilder<R>
   sensitive(value?: boolean): OrganizationFieldBuilder<R>
+  filledBy(value: FilledBy): OrganizationFieldBuilder<R>
   default(value: Organization): OrganizationFieldBuilder<R>
   build(): BuiltField<OrganizationField, R>
 }
@@ -391,6 +412,7 @@ export interface IdentificationFieldBuilder<R extends CondExpr | undefined = und
   required<const V extends CondExpr>(value: V): IdentificationFieldBuilder<V>
   visible(value?: CondExpr): IdentificationFieldBuilder<R>
   sensitive(value?: boolean): IdentificationFieldBuilder<R>
+  filledBy(value: FilledBy): IdentificationFieldBuilder<R>
   allowedTypes(...types: string[]): IdentificationFieldBuilder<R>
   default(value: Identification): IdentificationFieldBuilder<R>
   build(): BuiltField<IdentificationField, R>
@@ -404,6 +426,7 @@ export interface MultiselectFieldBuilder<R extends CondExpr | undefined = undefi
   required<const V extends CondExpr>(value: V): MultiselectFieldBuilder<V>
   visible(value?: CondExpr): MultiselectFieldBuilder<R>
   sensitive(value?: boolean): MultiselectFieldBuilder<R>
+  filledBy(value: FilledBy): MultiselectFieldBuilder<R>
   options(values: EnumOption[]): MultiselectFieldBuilder<R>
   min(value: number): MultiselectFieldBuilder<R>
   max(value: number): MultiselectFieldBuilder<R>
@@ -419,6 +442,7 @@ export interface PercentageFieldBuilder<R extends CondExpr | undefined = undefin
   required<const V extends CondExpr>(value: V): PercentageFieldBuilder<V>
   visible(value?: CondExpr): PercentageFieldBuilder<R>
   sensitive(value?: boolean): PercentageFieldBuilder<R>
+  filledBy(value: FilledBy): PercentageFieldBuilder<R>
   min(value: number): PercentageFieldBuilder<R>
   max(value: number): PercentageFieldBuilder<R>
   precision(value: number): PercentageFieldBuilder<R>
@@ -434,6 +458,7 @@ export interface RatingFieldBuilder<R extends CondExpr | undefined = undefined> 
   required<const V extends CondExpr>(value: V): RatingFieldBuilder<V>
   visible(value?: CondExpr): RatingFieldBuilder<R>
   sensitive(value?: boolean): RatingFieldBuilder<R>
+  filledBy(value: FilledBy): RatingFieldBuilder<R>
   min(value: number): RatingFieldBuilder<R>
   max(value: number): RatingFieldBuilder<R>
   step(value: number): RatingFieldBuilder<R>
@@ -452,6 +477,7 @@ export interface FieldsetFieldBuilder<
   required<const V extends CondExpr>(value: V): FieldsetFieldBuilder<V, Fields>
   visible(value?: CondExpr): FieldsetFieldBuilder<R, Fields>
   sensitive(value?: boolean): FieldsetFieldBuilder<R, Fields>
+  filledBy(value: FilledBy): FieldsetFieldBuilder<R, Fields>
   field<const K extends string, const D extends Buildable<FormField>>(
     id: K,
     fieldDef: D,
@@ -475,6 +501,7 @@ export interface ListFieldBuilder<R extends CondExpr | undefined = undefined, It
   required<const V extends CondExpr>(value: V): ListFieldBuilder<V, Item>
   visible(value?: CondExpr): ListFieldBuilder<R, Item>
   sensitive(value?: boolean): ListFieldBuilder<R, Item>
+  filledBy(value: FilledBy): ListFieldBuilder<R, Item>
   item<const D extends Buildable<FormField>>(field: D): ListFieldBuilder<R, BuiltFieldDefinition<D>>
   minItems(value: number): ListFieldBuilder<R, Item>
   maxItems(value: number): ListFieldBuilder<R, Item>
@@ -506,6 +533,10 @@ export function textField(): TextFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     minLength(value: number) {
@@ -558,6 +589,10 @@ export function booleanField(): BooleanFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     default(value: boolean) {
       _def.default = value
       return self
@@ -590,6 +625,10 @@ export function numberField(): NumberFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     min(value: number) {
@@ -638,6 +677,10 @@ export function coordinateField(): CoordinateFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     default(value: Coordinate) {
       _def.default = value
       return self
@@ -672,6 +715,10 @@ export function bboxField(): BboxFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     default(value: Bbox) {
       _def.default = value
       return self
@@ -704,6 +751,10 @@ export function moneyField(): MoneyFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     min(value: number) {
@@ -752,6 +803,10 @@ export function addressField(): AddressFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     codes(value = true) {
       _def.codes = value
       return self
@@ -790,6 +845,10 @@ export function countryField(): CountryFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     default(value: string) {
       _def.default = value
       return self
@@ -822,6 +881,10 @@ export function regionField(): RegionFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     country(code: string) {
@@ -862,6 +925,10 @@ export function phoneField(): PhoneFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     countryCode(code: string) {
       _def.countryCode = code
       return self
@@ -900,6 +967,10 @@ export function durationField(): DurationFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     default(value: Duration) {
       _def.default = value
       return self
@@ -932,6 +1003,10 @@ export function emailField(): EmailFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     minLength(value: number) {
@@ -974,6 +1049,10 @@ export function uuidField(): UuidFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     minLength(value: number) {
@@ -1022,6 +1101,10 @@ export function uriField(): UriFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     minLength(value: number) {
       _def.minLength = value
       return self
@@ -1068,6 +1151,10 @@ export function enumField(): EnumFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     options(values: EnumOption[]) {
       _def.enum = values
       return self
@@ -1104,6 +1191,10 @@ export function dateField(): DateFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     min(value: string) {
@@ -1148,6 +1239,10 @@ export function datetimeField(): DatetimeFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     min(value: string) {
       _def.min = value
       return self
@@ -1188,6 +1283,10 @@ export function timeField(): TimeFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     min(value: string) {
@@ -1232,6 +1331,10 @@ export function personField(): PersonFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     default(value: Person) {
       _def.default = value
       return self
@@ -1266,6 +1369,10 @@ export function organizationField(): OrganizationFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     default(value: Organization) {
       _def.default = value
       return self
@@ -1298,6 +1405,10 @@ export function identificationField(): IdentificationFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     allowedTypes(...types: string[]) {
@@ -1336,6 +1447,10 @@ export function multiselectField(): MultiselectFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     options(values: EnumOption[]) {
@@ -1384,6 +1499,10 @@ export function percentageField(): PercentageFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     min(value: number) {
       _def.min = value
       return self
@@ -1428,6 +1547,10 @@ export function ratingField(): RatingFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     min(value: number) {
@@ -1476,6 +1599,10 @@ export function fieldsetField(): FieldsetFieldBuilder {
       _def.sensitive = value
       return self
     },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
+      return self
+    },
     field(fieldId: string, fieldDef: Buildable<FormField>) {
       const fields = { ...((_def.fields as Record<string, Buildable<FormField>>) || {}) }
       fields[fieldId] = fieldDef
@@ -1520,6 +1647,10 @@ export function listField(): ListFieldBuilder {
     },
     sensitive(value = true) {
       _def.sensitive = value
+      return self
+    },
+    filledBy(value: FilledBy) {
+      _def.filledBy = value
       return self
     },
     item(value: Buildable<FormField>) {

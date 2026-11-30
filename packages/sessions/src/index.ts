@@ -8,6 +8,7 @@ export type {
   ExecuteOptions,
   FieldStatus,
   FieldValidation,
+  FillRoles,
   FillStateSnapshot,
   FormSession,
   PartyValidation,

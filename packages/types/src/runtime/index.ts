@@ -224,6 +224,14 @@ export interface RuntimeAsOf {
 export interface RuntimeContext {
   /** The fixed clock used by temporal expressions. */
   asOf: RuntimeAsOf
+  /** The party roles the instance is filled for. Omitted, every part of the form can be filled. */
+  as?: readonly string[]
+  /**
+   * The party roles whose parts the instance holds as given data. A fill for
+   * the roles in `as` reads them in conditions and rules, and does not demand
+   * them. Needs `as`.
+   */
+  given?: readonly string[]
 }
 
 // =============================================================================

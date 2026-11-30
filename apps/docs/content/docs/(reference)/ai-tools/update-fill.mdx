@@ -19,7 +19,9 @@ Takes a [source](/ai-tools#sources) plus:
 | `patch` | `object` | No | Values to merge, in the same shape as `data` |
 | `clear` | `string[]` | No | Paths to empty, such as `fields.weight`, `annexes.<id>`, or `items.<id>` for a checklist. A cleared form field stays empty: `data` holds it as `null`, and it gets no default in later calls |
 | `reset` | `string[]` | No | Paths to set back to their declared default. A path with no default is emptied |
-| `evaluation_context` | `object` | No | The draft's `evaluation_context` |
+| `evaluation_context` | `object` | No | The draft's `evaluation_context`. It carries the party roles of the draft |
+| `as` | `string[]` | No | Form only. The party role ids whose parts this fill completes. See [Fill for named party roles](/ai-tools/fill#fill-for-named-party-roles) |
+| `given` | `string[]` | No | Form only, and only with `as`. The party role ids whose completed parts the data already holds |
 
 A path that the artifact does not declare fails the call.
 
