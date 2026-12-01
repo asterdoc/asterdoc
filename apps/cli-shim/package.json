@@ -36,6 +36,7 @@
     "access": "public"
   },
   "scripts": {
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "test": "bun-test-budget ./tests"
   },

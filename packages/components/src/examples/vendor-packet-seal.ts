@@ -105,7 +105,7 @@ export async function insuranceCertificatePdf(options: RenderPdfOptions = {}): P
 export function fillPurchaseOrderForSeal(data: PurchaseOrderData = purchaseOrderData) {
   // See `seal.ts`: `DocumentData` carries `Record<string, unknown>` fields and
   // core infers a fully typed payload, and nothing published bridges the two.
-  let draft = purchaseOrder.fill({
+  const draft = purchaseOrder.fill({
     fields: data.fields,
     parties: data.parties,
   } as Parameters<typeof purchaseOrder.fill>[0]);

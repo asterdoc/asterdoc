@@ -18,7 +18,7 @@
 		"ASTERDOC_DOCS_PLATFORM_API",
 		"AUDIT_DOCS_URL"
 	],
-	"globalPassThroughEnv": ["ASTERDOC_TEST_SLOTS"],
+	"globalPassThroughEnv": ["ASTERDOC_TEST_SLOTS", "ASTERDOC_CLI_PACKAGE"],
 	"tasks": {
 		"build": {
 			"dependsOn": ["^build"],

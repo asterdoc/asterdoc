@@ -86,7 +86,7 @@ export function fillProposalForSeal(data: ProposalData) {
   // components need to read a path they are given as a string, and core infers
   // a fully typed payload from the artifact. Nothing published bridges the two,
   // so the sample asserts the payload at this boundary.
-  let draft = proposal.fill({
+  const draft = proposal.fill({
     fields: data.fields,
     parties: data.parties,
     annexes: data.annexes,

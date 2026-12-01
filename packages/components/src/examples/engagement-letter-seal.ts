@@ -94,7 +94,7 @@ export function fillEngagementLetterForSeal(data: EngagementLetterData) {
   // components need to read a path they are given as a string, and core infers
   // a fully typed payload from the artifact. Nothing published bridges the two,
   // so the payload is asserted here, exactly as the proposal's seal does.
-  let draft = engagementLetter.fill({
+  const draft = engagementLetter.fill({
     fields: data.fields,
     parties: data.parties,
   } as Parameters<typeof engagementLetter.fill>[0]);

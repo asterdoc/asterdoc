@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "lint": "bun --no-env-file lint --no-script --threads=1",
     "registry:build": "tsx scripts/build-registry.ts",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "test": "bun-test-budget ./tests --path-ignore-patterns='tests/registry/**'",
