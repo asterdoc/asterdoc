@@ -54,7 +54,7 @@ const LAB_DIRECTORY = 'tools/react-lab'
 /**
  * The workspace root the lab is a package of.
  *
- * The outermost `pnpm-workspace.yaml` inside this Git work tree, not the
+ * The outermost `bun.lock` inside this Git work tree, not the
  * nearest one: `framework/` is itself a workspace root, the one projected to the
  * public repository, and the lab is a sibling of that projection rather than a
  * member of it. Stopping at the nearest marker would look for the lab in a
@@ -70,7 +70,7 @@ export function workspaceRoot(): string {
   let directory = start
   let outermost: string | undefined
   for (;;) {
-    if (existsSync(join(directory, 'pnpm-workspace.yaml'))) outermost = directory
+    if (existsSync(join(directory, 'bun.lock'))) outermost = directory
     // The work tree bounds the walk: `.git` is a directory in a checkout and a
     // file in a linked worktree, so its presence is the test rather than its kind.
     if (existsSync(join(directory, '.git'))) break
@@ -79,7 +79,7 @@ export function workspaceRoot(): string {
     directory = parent
   }
   if (outermost === undefined) {
-    throw new Error(`No pnpm-workspace.yaml between ${start} and the Git work tree above it.`)
+    throw new Error(`No bun.lock between ${start} and the Git work tree above it.`)
   }
   if (!existsSync(join(outermost, LAB_DIRECTORY))) {
     throw new Error(
@@ -169,8 +169,19 @@ export async function startLab(options: { port?: number; workspace?: string } = 
   }
 
   const child: ChildProcess = spawn(
-    'pnpm',
-    ['--filter', LAB_PACKAGE, 'exec', 'vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
+    'bun',
+    [
+      '--no-env-file',
+      'run',
+      '--filter',
+      LAB_PACKAGE,
+      'vite',
+      '--port',
+      String(port),
+      '--strictPort',
+      '--host',
+      '127.0.0.1',
+    ],
     // Inherited output, so a dev server that will not start says why in the
     // test run rather than in a buffer nobody reads.
     { cwd: options.workspace ?? workspaceRoot(), detached: true, stdio: ['ignore', 'inherit', 'inherit'] },
@@ -182,7 +193,7 @@ export async function startLab(options: { port?: number; workspace?: string } = 
   const stop = async () => {
     if (exited() || child.pid === undefined) return
 
-    // The dev server is a child of pnpm, so signalling the process alone leaves
+    // The dev server is a child of Bun, so signalling the process alone leaves
     // Vite holding the port. `detached` put both in one group; kill the group.
     const signal = (name: 'SIGTERM' | 'SIGKILL') => {
       try {

@@ -330,9 +330,7 @@ describe('the registry installs into a fresh project', () => {
 
     expect(asked).toContain(`@asterdoc/react@^${version}`)
     expect(asked).toContain(`@asterdoc/core@^${version}`)
-    // The packet block declares it without importing it: the W-9 is one of the
-    // packet's parts, and nothing can fill or seal it without that artifact.
-    expect(asked).toContain(`@asterdoc/essentials@^${version}`)
+    expect(asked).toContain(`@asterdoc/types@^${version}`)
   })
 
   it("keeps each component's own explanation in the installed file", () => {
@@ -387,14 +385,12 @@ describe('the registry installs into a fresh project', () => {
     const packed = path.join(workspace, 'packed-runtime')
     mkdirSync(packed, { recursive: true })
     const runtimeRoot = path.resolve(packageRoot, '../react')
-    const pnpm = process.env.npm_execpath
-    if (!pnpm) throw new Error('The registry suite requires npm_execpath to pack the runtime.')
-    await run(pnpm, ['pack', '--pack-destination', packed], {
+    await run('bun', ['--no-env-file', 'pm', 'pack', '--destination', packed], {
       cwd: runtimeRoot,
       encoding: 'utf8',
     })
     const archive = readdirSync(packed).find((name) => name.endsWith('.tgz'))
-    if (!archive) throw new Error('pnpm pack produced no React tarball.')
+    if (!archive) throw new Error('Bun pack produced no React tarball.')
     await run('/usr/bin/tar', ['-xzf', path.join(packed, archive), '-C', packed])
 
     const extracted = path.join(packed, 'package')

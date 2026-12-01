@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import http from 'node:http'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AddressInfo } from 'node:net'
@@ -13,7 +14,6 @@ import { NODE } from '../setup/node'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CLI = path.resolve(__dirname, '../../dist/index.js')
-const SCRATCH = '/tmp/asterdoc-cli-015'
 
 const ITEM_YAML = `$schema: https://schema.asterdoc.com/2026-11-06.json
 name: lease
@@ -78,9 +78,8 @@ function run(args: string[], home: string, cwd: string): Promise<{ out: string; 
 
 describe('add installs an item the registry serves as application/yaml', () => {
   it('add installs an item the registry serves as application/yaml', async () => {
-    mkdirSync(SCRATCH, { recursive: true })
-    const home = mkdtempSync(path.join(SCRATCH, 'home-015-'))
-    const cwd = mkdtempSync(path.join(SCRATCH, 'cwd-015-'))
+    const home = mkdtempSync(path.join(tmpdir(), 'home-015-'))
+    const cwd = mkdtempSync(path.join(tmpdir(), 'cwd-015-'))
     mkdirSync(path.join(home, '.asterdoc'), { recursive: true })
     writeFileSync(path.join(home, '.asterdoc', 'config.json'), JSON.stringify({ registries: { '@val': url } }))
 

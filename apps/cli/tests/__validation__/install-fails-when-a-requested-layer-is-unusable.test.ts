@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import http from 'node:http'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AddressInfo } from 'node:net'
@@ -14,7 +15,6 @@ import { NODE } from '../setup/node'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CLI = path.resolve(__dirname, '../../dist/index.js')
-const SCRATCH = '/tmp/asterdoc-cli-016'
 
 const ITEM = {
   $schema: 'https://schema.asterdoc.com/2026-11-06.json',
@@ -88,9 +88,8 @@ function run(args: string[], home: string, cwd: string): Promise<{ out: string; 
 }
 
 function project() {
-  mkdirSync(SCRATCH, { recursive: true })
-  const home = mkdtempSync(path.join(SCRATCH, 'home-016-'))
-  const cwd = mkdtempSync(path.join(SCRATCH, 'cwd-016-'))
+  const home = mkdtempSync(path.join(tmpdir(), 'home-016-'))
+  const cwd = mkdtempSync(path.join(tmpdir(), 'cwd-016-'))
   mkdirSync(path.join(home, '.asterdoc'), { recursive: true })
   writeFileSync(path.join(home, '.asterdoc', 'config.json'), JSON.stringify({ registries: { '@val': url } }))
   mkdirSync(path.join(cwd, '.asterdoc'), { recursive: true })

@@ -12,7 +12,7 @@
     "generate:skills": "tsx scripts/generate-skills.ts",
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
-    "check": "pnpm lint && pnpm check-types",
+    "check": "bun --no-env-file run lint && bun --no-env-file run check-types",
     "test": "bun-test-budget ./tests"
   },
   "license": "MIT",

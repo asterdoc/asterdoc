@@ -5,6 +5,7 @@
  */
 import { spawnSync } from 'node:child_process'
 import { promises as fs } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -13,12 +14,11 @@ import { testRegistryUrl } from '../setup/run-env'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const cliRoot = path.resolve(here, '../..')
-const T = '/tmp/framework-cli-seam-012'
 const REGISTRY = testRegistryUrl()
 const REF = '@acme/lease-addendum'
 
 function cli(cwd: string, args: string[]) {
-  const home = path.join(T, 'home')
+  const home = path.join(cwd, 'home')
   const r = spawnSync(NODE, [path.join(cliRoot, 'dist/index.js'), ...args], {
     cwd,
     env: { ...process.env, HOME: home, USERPROFILE: home, DO_NOT_TRACK: '1', NO_COLOR: '1', CI: '1' },
@@ -29,8 +29,8 @@ function cli(cwd: string, args: string[]) {
 }
 
 async function project(output: string): Promise<string> {
-  await fs.mkdir(T, { recursive: true })
-  const dir = await fs.mkdtemp(path.join(T, `s012-${output}-`))
+  const dir = await fs.mkdtemp(path.join(tmpdir(), `asterdoc-s012-${output}-`))
+  await fs.mkdir(path.join(dir, 'home'))
   await fs.mkdir(path.join(dir, '.asterdoc'))
   await fs.writeFile(
     path.join(dir, 'asterdoc.json'),

@@ -62,14 +62,14 @@
     "dev": "tsup --watch",
     "clean": "rm -rf dist",
     "prebuild": "bun --no-env-file run clean",
-    "pack:dry": "pnpm run build && npm pack --dry-run",
-    "prepublishOnly": "pnpm run build",
+    "pack:dry": "bun --no-env-file run build && npm pack --dry-run",
+    "prepublishOnly": "bun --no-env-file run build",
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
-    "check": "pnpm lint && pnpm check-types",
+    "check": "bun --no-env-file run lint && bun --no-env-file run check-types",
     "test": "bun-test-budget ./tests",
     "test:watch": "bun-test-budget --watch ./tests",
-    "benchmark": "pnpm --silent run build >/dev/null && node scripts/benchmark.mjs"
+    "benchmark": "bun --no-env-file --silent run build >/dev/null && node scripts/benchmark.mjs"
   },
   "dependencies": {
     "@asterdoc/types": "workspace:^",

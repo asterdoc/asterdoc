@@ -38,7 +38,7 @@ describe('package scripts', () => {
   >
 
   it('builds the prod deploy with the beacon on', () => {
-    expect(scripts['deploy:prod']).toMatch(/\bWEB_ANALYTICS=on pnpm build && /)
+    expect(scripts['deploy:prod']).toMatch(/\bWEB_ANALYTICS=on bun --no-env-file run build && /)
   })
 
   it('leaves the plain build without the beacon', () => {
