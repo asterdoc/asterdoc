@@ -55,7 +55,7 @@
   "scripts": {
     "build": "tsup",
     "clean": "rm -rf dist",
-    "prebuild": "pnpm run clean",
+    "prebuild": "bun --no-env-file run clean",
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "pnpm lint && pnpm check-types",

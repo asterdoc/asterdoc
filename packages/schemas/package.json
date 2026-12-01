@@ -50,7 +50,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsx scripts/prepare-schema-output.ts && tsup && pnpm export:all",
+    "build": "tsx scripts/prepare-schema-output.ts && tsup && bun --no-env-file run export:all",
     "dev": "tsup --watch",
     "clean": "rm -rf dist schemas",
     "pack:dry": "npm pack --dry-run",
@@ -64,7 +64,7 @@
     "export:individual-schemas": "tsx scripts/export-all-schemas-zod.ts",
     "export:manifest": "tsx scripts/export-manifest-schema-zod.ts",
     "export:registry": "tsx scripts/export-registry-schemas-zod.ts",
-    "export:all": "pnpm export:bundled-schema && pnpm export:individual-schemas && pnpm export:manifest && pnpm export:registry"
+    "export:all": "bun --no-env-file run export:bundled-schema && bun --no-env-file run export:individual-schemas && bun --no-env-file run export:manifest && bun --no-env-file run export:registry"
   },
   "dependencies": {
     "@asterdoc/types": "workspace:*",

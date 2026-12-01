@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NODE } from './setup/node'
@@ -19,9 +20,6 @@ import { NODE } from './setup/node'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const builtCli = path.resolve(__dirname, '../dist/index.js')
-const runRoot =
-  '/private/tmp/claude-501/-Users-amuaddi-projects-asterdoc-workspace/3c3d0125-1acb-434a-8ef8-4b49600f0eae/scratchpad/val-seam-c/runs/seam-013'
-
 function runCli(
   args: string[],
   cwd: string,
@@ -53,8 +51,14 @@ function runCli(
 }
 
 describe('add and generate name TS exports from different sources', () => {
+  let dir: string | undefined
+
+  afterEach(async () => {
+    if (dir) await fs.rm(dir, { recursive: true, force: true })
+  })
+
   it("generate derives the export name from the filename, not the artifact's own `name` (unlike add)", async () => {
-    const dir = path.join(runRoot, 'dir-' + Date.now())
+    dir = await fs.mkdtemp(path.join(tmpdir(), 'asterdoc-generate-export-'))
     const home = path.join(dir, 'home')
     await fs.mkdir(home, { recursive: true })
 

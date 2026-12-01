@@ -53,7 +53,7 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "clean": "rm -rf dist",
-    "prebuild": "pnpm run clean",
+    "prebuild": "bun --no-env-file run clean",
     "pack:dry": "pnpm run build && npm pack --dry-run",
     "prepublishOnly": "pnpm run build",
     "test": "bun-test-budget ./tests --path-ignore-patterns='tests/integration/**'",

@@ -1,20 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const cliPath = path.resolve(__dirname, '../dist/index.js')
-const scratch =
-  '/private/tmp/claude-501/-Users-amuaddi-projects-asterdoc-workspace/3c3d0125-1acb-434a-8ef8-4b49600f0eae/scratchpad/val-p2a'
-
-function tempDir(name: string): string {
-  const dir = path.join(scratch, 'runs', `${name}-${process.pid}-${Math.random().toString(36).slice(2)}`)
-  fs.mkdirSync(dir, { recursive: true })
-  return dir
-}
-
 function run(args: string[], cwd: string, input?: string) {
   const r = spawnSync('node', [cliPath, ...args], {
     cwd,
@@ -22,7 +14,7 @@ function run(args: string[], cwd: string, input?: string) {
     encoding: 'utf8',
     env: {
       ...process.env,
-      HOME: path.join(scratch, 'home'),
+      HOME: path.join(path.dirname(cwd), 'home'),
       DO_NOT_TRACK: '1',
       ASTERDOC_TELEMETRY_DISABLED: '1',
       CI: '1',
@@ -37,8 +29,19 @@ const SCHEMA = 'https://schema.asterdoc.com/2026-11-06.json'
 const artifact = { $schema: SCHEMA, kind: 'form', name: 'nec', title: 'NEC', version: '1.0.0', fields: {} }
 
 describe('generate prints the real export name', () => {
+  let scratch: string
+  let dir: string
+
+  beforeEach(() => {
+    scratch = fs.mkdtempSync(path.join(tmpdir(), 'asterdoc-real-export-'))
+    dir = path.join(scratch, 'work')
+    fs.mkdirSync(dir)
+    fs.mkdirSync(path.join(scratch, 'home'))
+  })
+
+  afterEach(() => fs.rmSync(scratch, { recursive: true, force: true }))
+
   it('--output ts: the printed import names the export the module has', () => {
-    const dir = tempDir('117ts')
     const file = path.join(dir, '1099-nec.json')
     fs.writeFileSync(file, JSON.stringify(artifact, null, 2))
     const r = run(['generate', file, '--output', 'ts'], dir)
@@ -48,7 +51,6 @@ describe('generate prints the real export name', () => {
     expect(r.stdout).toContain(`import { ${exported} } from './1099-nec.js'`)
   })
   it('typed: the printed const is a valid identifier', () => {
-    const dir = tempDir('117typed')
     const file = path.join(dir, '1099-nec.json')
     fs.writeFileSync(file, JSON.stringify(artifact, null, 2))
     const r = run(['generate', file], dir)
@@ -57,7 +59,6 @@ describe('generate prints the real export name', () => {
     expect(m?.[1]).toMatch(/^[A-Za-z_$][\w$]*$/)
   })
   it('an upper-case extension is stripped from the output name', () => {
-    const dir = tempDir('117ext')
     const file = path.join(dir, 'form.JSON')
     fs.writeFileSync(file, JSON.stringify(artifact, null, 2))
     const r = run(['generate', file, '--output', 'ts'], dir)

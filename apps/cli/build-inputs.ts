@@ -45,7 +45,9 @@ export function frameworkLockfile(root: string): string {
       if (!existsSync(lockfile)) throw new Error(`build-inputs: ${dir} has a pnpm-workspace.yaml but no pnpm-lock.yaml`)
       return lockfile
     }
-    if (path.dirname(dir) === dir) throw new Error(`build-inputs: no pnpm-workspace.yaml above ${root}`)
+    const bunLockfile = path.join(dir, 'bun.lock')
+    if (existsSync(bunLockfile)) return bunLockfile
+    if (path.dirname(dir) === dir) throw new Error(`build-inputs: no workspace lockfile above ${root}`)
   }
 }
 

@@ -41,7 +41,7 @@
     "dev": "tsup src/index.ts --format esm --watch",
     "start": "tsx src/index.ts",
     "clean": "rm -rf dist",
-    "prebuild": "pnpm run clean",
+    "prebuild": "bun --no-env-file run clean",
     "pack:dry": "pnpm run build && npm pack --dry-run",
     "prepublishOnly": "pnpm run build",
     "lint": "bun --no-env-file lint --no-script --threads=1 --max-warnings 0",

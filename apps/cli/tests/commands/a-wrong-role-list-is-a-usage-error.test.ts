@@ -88,16 +88,22 @@ describe('a role list the form cannot take', () => {
     }
   })
 
-  it('each command refuses a role list with an empty role between, before or after its commas', async () => {
-    for (const [name, args] of commands) {
-      for (const list of ['member,,official', ',member', 'member,']) {
+  it.each(['member,,official', ',member', 'member,'])(
+    'each command refuses the malformed --as list %s',
+    async (list) => {
+      for (const [name, args] of commands) {
         const result = await run([...args(own), `--as=${list}`], dir)
-        expect(result.exitCode, `${name} ${list}`).toBe(1)
-        expect(result.stderr, `${name} ${list}`).toContain(
+        expect(result.exitCode, name).toBe(1)
+        expect(result.stderr, name).toContain(
           `Error: --as "${list}" has an empty role. Put one comma between two party roles, and none before the first or after the last.`,
         )
-        expect(result.stdout, `${name} ${list}`).not.toContain('Problems in the data')
+        expect(result.stdout, name).not.toContain('Problems in the data')
       }
+    },
+  )
+
+  it('each command refuses an empty role in --given', async () => {
+    for (const [name, args] of commands) {
       const given = await run([...args(own), '--as', 'member', '--given=official,'], dir)
       expect(given.exitCode, name).toBe(1)
       expect(given.stderr, name).toContain('Error: --given "official," has an empty role.')

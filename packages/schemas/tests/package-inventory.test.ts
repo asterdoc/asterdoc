@@ -17,7 +17,7 @@ const liveRootSchemas = [
 describe('published package schema inventory', () => {
   it('contains only the current dated set and every live root schema', () => {
     const pack = JSON.parse(
-      execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+      execFileSync('npm', ['pack', '--workspaces=false', '--dry-run', '--json', '--ignore-scripts'], {
         cwd: packageDir,
         encoding: 'utf8',
       }),

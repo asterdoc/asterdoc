@@ -21,7 +21,7 @@
     "build:public": "turbo run build --filter='./packages/*' --filter='@asterdoc/cli'",
     "test:public": "turbo-budget run test --filter='./packages/*' --filter='@asterdoc/cli'",
     "check:public": "turbo run lint check-types --filter='./packages/*' --filter='@asterdoc/cli'",
-    "verify:public": "pnpm check:public && pnpm test:public && pnpm build:public"
+    "verify:public": "bun --no-env-file run check:public && bun --no-env-file run test:public && bun --no-env-file run build:public"
   },
   "devDependencies": {
     "@asterdoc/test-config": "workspace:*",

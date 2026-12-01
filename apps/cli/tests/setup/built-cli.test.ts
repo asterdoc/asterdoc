@@ -123,7 +123,9 @@ describe('built CLI check before the run', () => {
     ]) {
       expect(inputs).toContain(expected)
     }
-    expect(inputs.filter((input) => input.endsWith('pnpm-lock.yaml'))).toEqual(['../../pnpm-lock.yaml'])
+    expect(inputs.filter((input) => /(?:pnpm-lock\.yaml|bun\.lock)$/.test(input))).toEqual([
+      path.relative(packageRoot, frameworkLockfile(packageRoot)),
+    ])
     expect(inputs.some((input) => /[/]tsup[/]package\.json$/.test(input))).toBe(true)
     expect(inputs.some((input) => /[/]esbuild[/]package\.json$/.test(input))).toBe(true)
   })
@@ -176,6 +178,13 @@ describe('built CLI check before the run', () => {
     it('refuses to record a workspace with no lockfile', async () => {
       await rm(path.join(monorepo, 'framework/pnpm-lock.yaml'))
       expect(() => frameworkLockfile(cli)).toThrow('has a pnpm-workspace.yaml but no pnpm-lock.yaml')
+    })
+
+    it('records the standalone Bun lockfile before the surrounding pnpm workspace', async () => {
+      await rm(path.join(monorepo, 'framework/pnpm-workspace.yaml'))
+      const lockfile = path.join(monorepo, 'framework/bun.lock')
+      await writeFile(lockfile, '{}\n')
+      expect(frameworkLockfile(cli)).toBe(lockfile)
     })
   })
 
