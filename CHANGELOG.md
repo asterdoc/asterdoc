@@ -4,6 +4,21 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+### Breaking changes
+
+#### React
+
+- `Pages` refuses to paginate text set in a generic family such as `sans-serif` or `system-ui`, because each computer draws it in its own font and the PDF would break onto other pages. Load a font file, for example from an `@fontsource` package, and set the document in its family. The captured plan now also carries the faces of fallback families in each font stack.
+
+#### React PDF
+
+- The Chromium adapter throws `HostFontError` when it would draw any text, including a header or footer band, in a font installed on the rendering computer. That covers a generic family and a character no supplied face covers.
+- With no faces from `fonts` or the plan, the Chromium adapter sets the document in Geist, shipped in the package as `DEFAULT_FONT_FAMILY` (about 46 KB). Supplied faces set the document in their family when no stylesheet names one, as Takumi already does.
+
+### Fixes
+
+- With signing markers on, the Chromium adapter no longer hides a variable-weight face behind the braille marker face, which made its text fall back to a host font.
+
 ## [0.15.0] - 2026-11-30
 
 Asterdoc 0.15 adds party ownership to form items and lets callers fill the parts assigned to named roles. It also updates the ten Essentials forms and reports how much text each PDF box can hold.

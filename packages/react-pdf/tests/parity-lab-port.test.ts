@@ -9,6 +9,7 @@
  */
 
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createServer as createHttpServer, type Server } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -67,7 +68,12 @@ describe('startLab', () => {
     expect(ports[0]).toBeGreaterThan(0)
     expect(ports[1]).toBeGreaterThan(0)
     expect(ports[0]).not.toBe(ports[1])
-    expect(spawn.mock.calls.map((call) => (call[2] as { cwd: string }).cwd)).toEqual([workspace, workspace])
+    const lab = join(workspace, 'tools/react-lab')
+    expect(spawn.mock.calls.map((call) => (call[2] as { cwd: string }).cwd)).toEqual([lab, lab])
+    expect(spawn.mock.calls.map((call) => (call[1] as string[]).slice(0, 3))).toEqual([
+      ['--no-env-file', 'run', 'vite'],
+      ['--no-env-file', 'run', 'vite'],
+    ])
   })
 
   it('starts on the port it is given', async () => {

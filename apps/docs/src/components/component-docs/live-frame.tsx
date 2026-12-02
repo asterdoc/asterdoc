@@ -7,20 +7,16 @@ import type { ReactNode } from 'react'
  * accepted no-JS degradation — everything except the live render still
  * shows).
  *
- * The rendered content gets an explicit, generic `font-family` rather than
- * inheriting the docs site's own "Geist Sans Variable" chrome font. A real
- * consuming project supplies its own typography for an installed component
- * (see `@asterdoc/components`'s own `styles.css`), so this preview sandbox
- * should not stand in for one; it also keeps `Pages`' pagination measurement
- * from failing here, since that measurement requires an embeddable
- * `@font-face` for every font family it finds in the tree it measures, and
- * the docs site's own font is not one.
+ * The rendered content is set in Geist, from the `@font-face` rules the docs
+ * site loads. `Pages` measures with the faces it finds and refuses text set in
+ * a generic family, because each computer draws that in its own font and the
+ * PDF would break onto other pages than the preview.
  */
 export function LiveFrame({ children }: { children: ReactNode }) {
   return (
     <div className="not-prose my-4 overflow-hidden rounded-lg border border-fd-border bg-white">
       <ClientOnly fallback={<LiveFrameFallback />}>
-        <div className="p-6" style={{ fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>
+        <div className="p-6" style={{ fontFamily: '"Geist Variable", sans-serif' }}>
           {children}
         </div>
       </ClientOnly>

@@ -16,10 +16,12 @@ export {
   assertDirectionSupported,
   MissingAdapterPeerError,
   FontResourceIdentityMismatchError,
+  HostFontError,
   UnsupportedApplicationTypographyError,
   UnsupportedDirectionError,
   UnsupportedPdfContentError,
   type PdfAdapter,
+  type HostFontText,
   type PdfAdapterName,
   type PdfAdapterOptions,
   type PdfPageGeometry,
@@ -66,6 +68,8 @@ export {
   type ReactLayerRendererOptions,
 } from './layer'
 export {
+  DEFAULT_FONT_FAMILY,
+  defaultFontFiles,
   resolveFontResource,
   resolveFontResources,
   FontResourceError,

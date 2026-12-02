@@ -42,7 +42,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Browser, Page } from 'puppeteer'
 
 import {
+  HostFontError,
   UnsupportedPdfContentError,
+  type HostFontText,
   type PdfAdapter,
   type PdfAdapterOptions,
   type PdfRenderResult,
@@ -64,6 +66,7 @@ import {
   furnitureMarkup,
   prepareBandsInPage,
   measureStampInPage,
+  removeBandHostsInPage,
   stampLayer,
   STAMP_LAYER_ATTRIBUTE,
   type BandInput,
@@ -216,7 +219,6 @@ interface PageOutcome {
   unknownBreaks: string[]
   unknownRepeats: string[]
   missingImages: string[]
-  fontsLoaded: boolean
 }
 
 /** The plan, flattened for a function that is sent to the page as source. */
@@ -237,7 +239,6 @@ function applyInPage(
   plan: PagePlanInput | null,
   images: Record<string, string>,
   attributes: { keep: string; repeat: string; continuedLabel: string },
-  faces: { family: string; weight: string; style: string }[],
 ): PageOutcome {
   const { keep: KEEP, repeat: REPEAT, continuedLabel: CONTINUED_LABEL } = attributes
 
@@ -307,31 +308,109 @@ function applyInPage(
     if (!taken) target.style.breakBefore = 'page'
   })
 
-  const configured = new Set(faces.map((face) => face.family))
-  const fontsLoaded = [...document.querySelectorAll<HTMLElement>('.asterdoc-document, .asterdoc-document *')]
-    .filter((element) => (element.textContent?.length ?? 0) > 0)
-    .every((element) => {
-      const style = getComputedStyle(element)
-      const families = style.fontFamily
-        .split(',')
-        .map((family) => family.trim().replaceAll('"', '').replaceAll("'", ''))
-      const selected = families.find((family) => configured.has(family))
-      if (selected === undefined) return true
-      return [...document.fonts].some(
-        (face) =>
-          face.family.replaceAll('"', '') === selected &&
-          face.status === 'loaded' &&
-          face.style === style.fontStyle &&
-          (() => {
-            if (face.weight === style.fontWeight) return true
-            const range = face.weight.split(/\s+/u).map(Number)
-            const requested = Number(style.fontWeight)
-            return range.length === 2 && Number.isFinite(requested) && requested >= range[0]! && requested <= range[1]!
-          })(),
-      )
-    })
+  return { unknownBreaks, unknownRepeats, missingImages }
+}
 
-  return { unknownBreaks, unknownRepeats, missingImages, fontsLoaded }
+const TEXT_RUN_ATTRIBUTE = 'data-asterdoc-text-run'
+const BAND_HOST_ATTRIBUTE = 'data-asterdoc-band-host'
+const REPORTED_TEXTS = 3
+const REPORTED_TEXT_LENGTH = 60
+
+interface TextRun {
+  text: string
+  parent: number
+}
+
+function markTextRunsInPage(attribute: string): TextRun[] {
+  const runs: TextRun[] = []
+  const indexes = new Map<Element, number>()
+  for (const element of [...document.querySelectorAll('.asterdoc-document, .asterdoc-document *')]) {
+    const text = [...element.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent ?? '')
+      .join('')
+      .replace(/\s+/gu, ' ')
+      .trim()
+    if (text.length === 0) continue
+    let parent = -1
+    for (let ancestor = element.parentElement; ancestor !== null; ancestor = ancestor.parentElement) {
+      const found = indexes.get(ancestor)
+      if (found !== undefined) {
+        parent = found
+        break
+      }
+    }
+    indexes.set(element, runs.length)
+    element.setAttribute(attribute, String(runs.length))
+    runs.push({ text, parent })
+  }
+  return runs
+}
+
+function unmarkTextRunsInPage(attribute: string): void {
+  for (const element of [...document.querySelectorAll(`[${attribute}]`)]) element.removeAttribute(attribute)
+}
+
+async function hostFontsByRun(page: Page, count: number): Promise<string[][]> {
+  const session = await page.createCDPSession()
+  try {
+    await session.send('DOM.enable')
+    await session.send('CSS.enable')
+    const { root } = await session.send('DOM.getDocument', { depth: 0 })
+    const { nodeIds } = await session.send('DOM.querySelectorAll', {
+      nodeId: root.nodeId,
+      selector: `[${TEXT_RUN_ATTRIBUTE}]`,
+    })
+    const byRun: string[][] = Array.from({ length: count }, () => [])
+    await Promise.all(
+      nodeIds.map(async (nodeId) => {
+        const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId })
+        const host = fonts.filter((font) => !font.isCustomFont).map((font) => font.familyName)
+        if (host.length === 0) return
+        const { attributes } = await session.send('DOM.getAttributes', { nodeId })
+        const index = Number(attributes[attributes.indexOf(TEXT_RUN_ATTRIBUTE) + 1])
+        byRun[index] = host
+      }),
+    )
+    return byRun
+  } finally {
+    await session.detach()
+  }
+}
+
+function shortened(text: string): string {
+  return text.length <= REPORTED_TEXT_LENGTH ? text : `${text.slice(0, REPORTED_TEXT_LENGTH - 1)}…`
+}
+
+/**
+ * Fails when any text in the document, its stamp or its bands is drawn in a
+ * font of this computer rather than in a face the render supplied. Chromium
+ * reports the font it actually drew each run in, so a glyph that fell back to a
+ * host font is caught as well as a family that was never supplied.
+ *
+ * @throws {HostFontError} naming the host fonts and the text drawn in them.
+ */
+async function assertSuppliedFaces(page: Page): Promise<void> {
+  const runs = await page.evaluate(markTextRunsInPage, TEXT_RUN_ATTRIBUTE)
+  try {
+    if (runs.length === 0) return
+    const byRun = await hostFontsByRun(page, runs.length)
+    const offending = new Set(byRun.flatMap((fonts, index) => (fonts.length > 0 ? [index] : [])))
+    if (offending.size === 0) return
+    for (const index of offending) {
+      for (let parent = runs[index]!.parent; parent !== -1; parent = runs[parent]!.parent) {
+        if (offending.has(parent)) byRun[parent] = byRun[parent]!.filter((font) => !byRun[index]!.includes(font))
+      }
+    }
+    const fonts = [...new Set([...offending].flatMap((index) => byRun[index]!))]
+    const texts: HostFontText[] = [...offending]
+      .filter((index) => byRun[index]!.length > 0)
+      .slice(0, REPORTED_TEXTS)
+      .map((index) => ({ fonts: byRun[index]!, text: shortened(runs[index]!.text) }))
+    throw new HostFontError(fonts, texts)
+  } finally {
+    await page.evaluate(unmarkTextRunsInPage, TEXT_RUN_ATTRIBUTE)
+  }
 }
 
 /** Waits for every face and every image the page will print with. */
@@ -416,30 +495,25 @@ export const chromiumAdapter: PdfAdapter = {
             },
         images,
         { keep: KEEP_ID_ATTRIBUTE, repeat: KEEP_REPEAT_ATTRIBUTE, continuedLabel: CONTINUED_LABEL_ATTRIBUTE },
-        input.fonts.map((font) => ({ family: font.family, weight: font.weight, style: font.style ?? 'normal' })),
       )
 
       if (outcome.missingImages.length > 0) {
         throw new UnsupportedPdfContentError([], outcome.missingImages)
       }
 
-      if (!outcome.fontsLoaded) {
-        throw new Error(
-          `The Chromium adapter could not load every configured document face (${[...new Set(input.fonts.map((font) => `"${font.family}"`))].join(', ')}). ` +
-            'A page printed against a fallback is not the page the preview drew.',
-        )
-      }
-
       // The bands are laid out in this document, with its faces and images, so
-      // what is measured is what the templates will draw. After the face check,
-      // so a band is never measured against a fallback.
+      // what is measured is what the templates will draw. Their hosts stay in
+      // the page until the face check has read them.
       const prepared = await page.evaluate(prepareBandsInPage, bandInputs, images, {
         widthPx: input.geometry.widthPx,
         marginPx: input.geometry.marginPx,
         counterAttribute: PAGE_COUNTER_ATTRIBUTE,
         counterClasses: CHROMIUM_COUNTER_CLASS,
         templateClasses: CHROMIUM_TEMPLATE_CLASSES,
+        hostAttribute: BAND_HOST_ATTRIBUTE,
       })
+      await assertSuppliedFaces(page)
+      await page.evaluate(removeBandHostsInPage, BAND_HOST_ATTRIBUTE)
       if (prepared.missingImages.length > 0) {
         throw new UnsupportedPdfContentError([], prepared.missingImages)
       }

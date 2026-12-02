@@ -31,6 +31,11 @@ beneath it — a `Field`, a titled `Section`'s heading, each of a `Table`'s
 rows — is what the plan actually places page by page; `Pages` moves nothing
 itself, it only decides which keeps belong on which page.
 
+`Pages` measures with your application's fonts, so set the document in a
+font file you load, for example from an `@fontsource` package. Text set in a
+generic family such as `sans-serif` throws, because each computer draws it in
+its own font and the PDF would break onto other pages.
+
 `onPaginate` is called with the measured plan whenever pagination changes,
 which is how a caller — the docs preview included — reads the page count or
 drives a PDF render from the same plan the browser laid out. A `Table` whose

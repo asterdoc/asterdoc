@@ -186,6 +186,41 @@ export function assertDirectionSupported(
   }
 }
 
+/** One run of text the browser drew in a font of the host rather than in a supplied face. */
+export interface HostFontText {
+  /** The host fonts the text was drawn in. */
+  fonts: readonly string[]
+  /** The text itself, shortened. */
+  text: string
+}
+
+/**
+ * Text the Chromium adapter would draw in a font installed on the computer
+ * that renders it.
+ *
+ * Another computer has other fonts, with other widths, so the same document
+ * would break onto other pages there. The render stops instead.
+ */
+export class HostFontError extends Error {
+  /** The host fonts the text was drawn in, in the order first seen. */
+  readonly fonts: readonly string[]
+  /** The text drawn in them, at most a few runs. */
+  readonly texts: readonly HostFontText[]
+
+  constructor(fonts: readonly string[], texts: readonly HostFontText[]) {
+    super(
+      `The Chromium adapter would draw text in fonts installed on this computer (${fonts.join(', ')}), ` +
+        `not in a face this render supplied: ${texts.map((each) => JSON.stringify(each.text)).join(', ')}. ` +
+        'Another computer has other fonts, so the pages would break in other places. Supply a face that ' +
+        'covers this text, for example from an @fontsource package, through `fonts` or the preview plan, ' +
+        'and set the document in its family.',
+    )
+    this.name = 'HostFontError'
+    this.fonts = fonts
+    this.texts = texts
+  }
+}
+
 /** What the render refused, with every offender named. */
 export class UnsupportedPdfContentError extends Error {
   /** Classes outside the verified vocabulary, in document order. */

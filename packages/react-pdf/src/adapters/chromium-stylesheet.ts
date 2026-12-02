@@ -33,6 +33,8 @@ import { LTR_ISOLATE_STYLESHEET } from '@asterdoc/react'
 
 const require = createRequire(import.meta.url)
 
+const SIGNING_MARKER_FAMILY = 'Asterdoc Signing Marker'
+
 /** Shared direction isolation appended to the inline Tailwind source. */
 const DOCUMENT_STYLES = LTR_ISOLATE_STYLESHEET
 
@@ -167,6 +169,16 @@ export interface ChromiumStylesheets {
   content: string
 }
 
+function documentFamilyRule(fonts: readonly PdfFontFile[]): string {
+  const families = [...new Set(fonts.map((font) => font.family))]
+  const ordered = [
+    ...families.filter((family) => family !== SIGNING_MARKER_FAMILY),
+    ...families.filter((family) => family === SIGNING_MARKER_FAMILY),
+  ]
+  if (ordered.length === 0) return ''
+  return `html { font-family: ${ordered.map((family) => JSON.stringify(family)).join(', ')}; }`
+}
+
 /**
  * The stylesheets for one render: Tailwind compiled for this markup, the
  * application's CSS, the document's faces, and, for the printed document, the
@@ -186,9 +198,7 @@ export async function chromiumStylesheets(
 
   const content = [
     compiled.build(classCandidates(markup)),
-    fonts.some((font) => font.family === 'Asterdoc Signing Marker')
-      ? 'body { font-family: sans-serif, "Asterdoc Signing Marker"; }'
-      : '',
+    documentFamilyRule(fonts),
     applicationCss ?? '',
     fonts.map(fontFace).join('\n\n'),
   ].join('\n\n')

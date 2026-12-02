@@ -412,6 +412,7 @@ and `page` is a packet page. When two parts share a signer, map them with
 | `ArtifactFieldFormatError` | An incomplete value. Complete it, or render with `partial: true` |
 | `UnsupportedDirectionError` | An RTL document on Takumi. Use `adapter: 'chromium'` |
 | `MissingAdapterPeerError` | `puppeteer` or `tailwindcss` is missing for Chromium |
+| `HostFontError` | Chromium would draw text in a font of the rendering computer: a generic family, or a character no supplied face covers (Arabic or CJK under the default face). Supply a face that covers it through `fonts` and set the document in its family |
 | `PageFurnitureOverflowError` | A header or footer is taller than the margin. Raise `marginPx` or shorten the band |
 | `SealConfigError` | A required slot has no signatory, or a flow slot is not `signature`/`initials` |
 | `MissingSigningMarkerError` | A slot's marker is not in the PDF. The layer declares a flow slot that no `Signature` block draws (check role, index, type), or a custom adapter's fonts do not cover the marker glyphs |

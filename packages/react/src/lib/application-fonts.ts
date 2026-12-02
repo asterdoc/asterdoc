@@ -53,6 +53,25 @@ function fetchFont(source: string): Promise<{ bytes: ArrayBuffer; integrity: str
   return cached.pending
 }
 
+const GENERIC_FAMILIES = new Set([
+  'serif',
+  'sans-serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'math',
+  'fangsong',
+  'system-ui',
+  'ui-serif',
+  'ui-sans-serif',
+  'ui-monospace',
+  'ui-rounded',
+])
+
+function hasOwnText(element: Element): boolean {
+  return [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+}
+
 function unquote(value: string): string {
   return value.trim().replace(/^['"]|['"]$/gu, '')
 }
@@ -78,22 +97,35 @@ async function sha256(bytes: ArrayBuffer): Promise<string> {
   return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('')
 }
 
-/** Resolve the exact application font faces capable of affecting a rendered subtree. */
+/**
+ * Resolve the exact application font faces capable of affecting a rendered subtree.
+ *
+ * @throws when a family the subtree names has no embeddable `@font-face`, or
+ * when text in it is set in a generic family such as `sans-serif`, which each
+ * computer draws in its own installed font.
+ */
 export async function captureApplicationFonts(root: Element): Promise<ApplicationFontSnapshot> {
   const used = new Set<string>()
+  const generic = new Set<string>()
   const requested = new Map<string, { weight: string; style: string; text: string }[]>()
   const requests: Promise<FontFace[]>[] = []
   for (const element of [root, ...root.querySelectorAll('*')]) {
     const style = getComputedStyle(element)
     const text = element.textContent?.trim()
-    const family = unquote(style.fontFamily.split(',')[0] ?? '')
-    if (family) {
-      used.add(family)
-      const descriptors = requested.get(family) ?? []
+    const families = style.fontFamily
+      .split(',')
+      .map(unquote)
+      .filter((each) => each.length > 0)
+    const family = families[0] ?? ''
+    if (GENERIC_FAMILIES.has(family) && hasOwnText(element)) generic.add(family)
+    if (family) used.add(family)
+    for (const each of families) {
+      if (GENERIC_FAMILIES.has(each)) continue
+      const descriptors = requested.get(each) ?? []
       const existing = descriptors.find((entry) => entry.weight === style.fontWeight && entry.style === style.fontStyle)
       if (existing === undefined) {
         descriptors.push({ weight: style.fontWeight, style: style.fontStyle, text: text ?? '' })
-        requested.set(family, descriptors)
+        requested.set(each, descriptors)
       } else existing.text += text ?? ''
     }
     if (text && typeof document.fonts?.load === 'function') {
@@ -119,8 +151,8 @@ export async function captureApplicationFonts(root: Element): Promise<Applicatio
       if (rule.type !== CSSRule.FONT_FACE_RULE) continue
       const face = rule as CSSFontFaceRule
       const family = unquote(face.style.getPropertyValue('font-family'))
-      if (!used.has(family)) continue
-      const wanted = requested.get(family)!
+      const wanted = requested.get(family)
+      if (wanted === undefined) continue
       const weight = face.style.getPropertyValue('font-weight') || '400'
       const style = face.style.getPropertyValue('font-style') || 'normal'
       const range = weight.split(/\s+/u).map(numericWeight)
@@ -181,24 +213,14 @@ export async function captureApplicationFonts(root: Element): Promise<Applicatio
   }
   resources.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
   const covered = new Set(resources.map((resource) => resource.family))
-  const generics = new Set([
-    'serif',
-    'sans-serif',
-    'monospace',
-    'cursive',
-    'fantasy',
-    'math',
-    'fangsong',
-    'system-ui',
-    'ui-serif',
-    'ui-sans-serif',
-    'ui-monospace',
-    'ui-rounded',
-  ])
-  const missing = [...used].filter((family) => !covered.has(family) && !generics.has(family))
+  const missing = [...used].filter((family) => !covered.has(family) && !GENERIC_FAMILIES.has(family))
   if (missing.length > 0)
     throw new Error(
       `No embeddable @font-face resource is available for: ${missing.join(', ')}. Supply reachable application font files before paginating.`,
+    )
+  if (generic.size > 0)
+    throw new Error(
+      `The document sets text in the generic font family ${[...generic].join(', ')}, which each computer draws in its own installed font, so the PDF would break onto other pages than this preview. Load a font file, for example from an @fontsource package, and set the document in its family before paginating.`,
     )
   const applicationCss = css.join('\n')
   const identity =

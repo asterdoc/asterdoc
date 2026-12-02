@@ -51,7 +51,7 @@ await writeFile("invoice.pdf", bytes);
 | `partial` | `boolean` | Print missing values blank instead of failing. Off by default; use it for drafts, never for a finished document |
 | `adapter` | `"takumi" \| "chromium" \| PdfAdapter` | The engine that writes the bytes. Defaults to `"takumi"` |
 | `images` | `PdfImage[]` | Bytes for every image `src` that is neither a `data:` URI nor inline SVG markup. No engine fetches images; a missing one fails the render |
-| `fonts` | `PdfFontResource[]` | Application font faces to embed. A preview plan already carries the faces it measured with |
+| `fonts` | `PdfFontResource[]` | Application font faces to embed. A preview plan already carries the faces it measured with. With none, Chromium uses `DEFAULT_FONT_FAMILY` |
 | `applicationCss` | `string` | Compiled application CSS (Chromium adapter only) |
 | `formatter` / `progressive` | | Override the formatter and its progressive policy. Without one, values print with `@asterdoc/render`'s default formatter, which carries every lookup provider, so phone styles print. `checkComposition` and `checkElement` check with the same formatter |
 | `presentation` | `LayerFormat` | How every value prints, as a layer `format` declares it. A React layer renders with its own `format` merged over this one |
@@ -104,6 +104,8 @@ import { closeChromium } from "@asterdoc/react-pdf/chromium";
 const { bytes } = await renderPdf(document, { adapter: "chromium" });
 await closeChromium();
 ```
+
+Chromium draws every run of text in a face the render supplied, so a document breaks onto the same pages on any computer. With no faces from `fonts` or the plan, it sets the document in Geist, which ships in the package as `DEFAULT_FONT_FAMILY`. Text that would fall back to a font installed on the rendering computer throws `HostFontError`, naming the fonts and the text: a generic family such as `serif`, or a character no supplied face covers, such as Arabic or CJK text under the default face.
 
 `adapter: "chromium"` loads the adapter on demand and throws `MissingAdapterPeerError` if a peer is missing. The adapter needs a Chrome: it uses `PUPPETEER_EXECUTABLE_PATH` when set, then well-known install paths, then Puppeteer's bundled browser (`chromiumExecutable()` reports which). It keeps one browser open across renders; `closeChromium()` closes it. Import `chromiumAdapter` to hold the adapter directly.
 

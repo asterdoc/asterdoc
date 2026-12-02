@@ -47,7 +47,13 @@ import {
   type PreparedPdfInput,
 } from './adapter'
 import { takumiAdapter } from './adapters/takumi'
-import { markerFontFile, resolveFontResources, type PdfFontResource, type PdfImage } from './resources'
+import {
+  defaultFontFiles,
+  markerFontFile,
+  resolveFontResources,
+  type PdfFontResource,
+  type PdfImage,
+} from './resources'
 import {
   withDrawnPaper,
   withFurnitureTokens,
@@ -59,8 +65,10 @@ import type { PageBreakPlan } from './tree'
 
 export {
   assertDirectionSupported,
+  HostFontError,
   UnsupportedDirectionError,
   UnsupportedPdfContentError,
+  type HostFontText,
   type PdfAdapter,
   type PdfAdapterName,
   type PdfAdapterOptions,
@@ -70,7 +78,13 @@ export {
 } from './adapter'
 
 export interface RenderPdfOptions {
-  /** Application-owned font faces shared by headless renders. */
+  /**
+   * Application-owned font faces shared by headless renders. The document is
+   * set in their families unless the application CSS says otherwise. With no
+   * faces here and none in the plan, the Chromium adapter sets the document in
+   * {@link DEFAULT_FONT_FAMILY}, which ships in this package; Takumi uses its
+   * own built-in faces.
+   */
   fonts?: readonly PdfFontResource[]
   /** Directory package font specifiers and relative font paths resolve from. Defaults to `process.cwd()`. */
   resolveFrom?: string
@@ -242,6 +256,9 @@ async function resolveAdapter(name: PdfAdapterName | PdfAdapter): Promise<PdfAda
  * tokens from the element walk produces.
  * Glyph coverage is the application's responsibility: supply faces that cover
  * every codepoint the document prints.
+ * @throws {HostFontError} when the Chromium adapter would draw text in a font
+ * installed on this computer rather than in a supplied face, naming the fonts
+ * and the text.
  * @throws {UnsupportedApplicationTypographyError} when `applicationCss` is
  * passed to the Takumi adapter, which cannot apply a stylesheet.
  * @throws {UnsupportedDirectionError} when the chosen engine does not lay out
@@ -280,12 +297,25 @@ export async function renderPdf(element: ReactNode, options: RenderPdfOptions = 
 
   const fonts = [...(explicitFonts ?? plannedFonts ?? [])]
   const adapter = await resolveAdapter(options.adapter ?? 'takumi')
+  if (adapter.name === 'chromium' && fonts.length === 0) fonts.push(...(await defaultFontFiles()))
   if (signingMarkers) {
-    const families =
+    const descriptors =
       adapter.name === 'chromium'
-        ? new Set(['Asterdoc Signing Marker', ...fonts.map((font) => font.family)])
-        : new Set(['sans-serif', ...fonts.map((font) => font.family)])
-    fonts.push(...(await Promise.all([...families].map(markerFontFile))))
+        ? [
+            { family: 'Asterdoc Signing Marker', weight: '400', style: 'normal' },
+            ...fonts.map((font) => ({ family: font.family, weight: font.weight, style: font.style ?? 'normal' })),
+          ]
+        : [...new Set(['sans-serif', ...fonts.map((font) => font.family)])].map((family) => ({
+            family,
+            weight: '400',
+            style: 'normal',
+          }))
+    const unique = new Map(descriptors.map((descriptor) => [JSON.stringify(descriptor), descriptor]))
+    fonts.push(
+      ...(await Promise.all(
+        [...unique.values()].map(({ family, weight, style }) => markerFontFile(family, weight, style)),
+      )),
+    )
   }
 
   const input: PreparedPdfInput = {

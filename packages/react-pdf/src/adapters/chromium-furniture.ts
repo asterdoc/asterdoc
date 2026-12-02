@@ -210,6 +210,8 @@ export interface PrepareBandsSettings {
   counterClasses: Record<string, string>
   /** The classes a template fills, taken off every element before the hooks go on. */
   templateClasses: readonly string[]
+  /** The attribute each band's host keeps until {@link removeBandHostsInPage} takes it out. */
+  hostAttribute: string
 }
 
 /**
@@ -220,7 +222,9 @@ export interface PrepareBandsSettings {
  * Measured here rather than in a template because this document carries the
  * faces, the images and the stylesheet the band will be drawn with, and a band
  * measured against anything else is measured wrong. It is one self-contained
- * function because `page.evaluate` sends its source to the browser.
+ * function because `page.evaluate` sends its source to the browser. The hosts
+ * stay in the page, hidden, so the faces their text is drawn in can be checked;
+ * {@link removeBandHostsInPage} takes them out before the page is printed.
  */
 export async function prepareBandsInPage(
   bands: BandInput[],
@@ -277,12 +281,17 @@ export async function prepareBandsInPage(
       if (hook !== undefined) slotElement.classList.add(hook)
     }
     const html = host.innerHTML
-    host.remove()
+    host.setAttribute(settings.hostAttribute, slot)
     return { slot, html, heightPx }
   })
 
   const rootFontSizePx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
   return { bands: prepared, missingImages, rootFontSizePx }
+}
+
+/** Runs inside the page: takes out the band hosts {@link prepareBandsInPage} left in it. */
+export function removeBandHostsInPage(hostAttribute: string): void {
+  for (const host of [...document.querySelectorAll(`[${hostAttribute}]`)]) host.remove()
 }
 
 /**

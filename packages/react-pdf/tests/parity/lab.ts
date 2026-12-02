@@ -170,21 +170,14 @@ export async function startLab(options: { port?: number; workspace?: string } = 
 
   const child: ChildProcess = spawn(
     'bun',
-    [
-      '--no-env-file',
-      'run',
-      '--filter',
-      LAB_PACKAGE,
-      'vite',
-      '--port',
-      String(port),
-      '--strictPort',
-      '--host',
-      '127.0.0.1',
-    ],
+    ['--no-env-file', 'run', 'vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
     // Inherited output, so a dev server that will not start says why in the
     // test run rather than in a buffer nobody reads.
-    { cwd: options.workspace ?? workspaceRoot(), detached: true, stdio: ['ignore', 'inherit', 'inherit'] },
+    {
+      cwd: join(options.workspace ?? workspaceRoot(), LAB_DIRECTORY),
+      detached: true,
+      stdio: ['ignore', 'inherit', 'inherit'],
+    },
   )
 
   /** True once the process is gone, without needing an event listener. */

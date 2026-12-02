@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DrawnPaperProvider, drawnPaper } from '../src/components/paper-geometry'
 import { RootTokenMismatchError, markDocumentRoot, useDocumentRootTokens } from '../src/components/tokens-context'
@@ -66,10 +66,47 @@ describe('document token guards', () => {
 })
 
 describe('application font capture guards', () => {
-  it('accepts a generic family with no font resource', async () => {
+  it('accepts a generic family on an element that sets no text of its own', async () => {
     const root = document.createElement('div')
     root.style.fontFamily = 'sans-serif'
+    root.append(document.createElement('span'))
     await expect(captureApplicationFonts(root)).resolves.toMatchObject({ resources: [] })
+  })
+
+  it('rejects text set in a generic family, which each computer draws in its own font', async () => {
+    const root = document.createElement('div')
+    const line = document.createElement('p')
+    line.style.fontFamily = 'system-ui, sans-serif'
+    line.textContent = 'Total due'
+    root.append(line)
+    await expect(captureApplicationFonts(root)).rejects.toThrow(/generic font family system-ui/)
+  })
+
+  it('captures the faces of every named family in the stack, so a fallback family travels with the plan', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(new Uint8Array([0, 1, 0, 0]).buffer)),
+    )
+    const sheet = document.createElement('style')
+    sheet.textContent = [
+      '@font-face { font-family: "Script Face"; src: url(https://fonts.example/script.woff2); }',
+      '@font-face { font-family: "Latin Face"; src: url(https://fonts.example/latin.woff2); }',
+    ].join('\n')
+    document.head.append(sheet)
+    const root = document.createElement('p')
+    root.style.fontFamily = '"Script Face", "Latin Face", sans-serif'
+    root.style.fontWeight = '400'
+    root.style.fontStyle = 'normal'
+    root.textContent = 'Order 42'
+    document.body.append(root)
+    try {
+      const snapshot = await captureApplicationFonts(root)
+      expect(snapshot.resources.map((resource) => resource.family).sort()).toEqual(['Latin Face', 'Script Face'])
+    } finally {
+      root.remove()
+      sheet.remove()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('rejects a named family with no embeddable face', async () => {

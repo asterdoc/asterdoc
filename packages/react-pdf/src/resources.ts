@@ -160,30 +160,85 @@ export function pdfFonts(files: readonly PdfFontFile[]): Promise<FontLoader[]> {
 const MARKER_FONT_FILE = '@fontsource/noto-sans-symbols-2/files/noto-sans-symbols-2-braille-400-normal.woff2'
 const markerFaces = new Map<string, Promise<PdfFontFile>>()
 
-/** Internal braille coverage used only while locating flow-positioned signature slots. */
-export function markerFontFile(family: string): Promise<PdfFontFile> {
-  let pending = markerFaces.get(family)
+/**
+ * Internal braille coverage used only while locating flow-positioned signature
+ * slots. The face takes the weight and style of the face it sits beside: a
+ * browser that finds a closer weight in a family uses only that face, so a
+ * braille face at another weight would hide the family's own text face.
+ */
+export function markerFontFile(family: string, weight = '400', style = 'normal'): Promise<PdfFontFile> {
+  const key = JSON.stringify([family, weight, style])
+  let pending = markerFaces.get(key)
   if (pending === undefined) {
     pending = (async () => {
       const path = require.resolve(MARKER_FONT_FILE)
       const data = new Uint8Array(await readFile(path))
       return {
-        name: `${family} signing marker`,
+        name: `${family} ${weight} ${style} signing marker`,
         family,
         path,
         data,
         identity: createHash('sha256').update(data).digest('hex'),
-        weight: '400',
+        weight,
+        style,
         unicodeRange: 'U+2800-28FF',
         format: 'woff2',
       }
     })().catch((error: unknown) => {
-      markerFaces.delete(family)
+      markerFaces.delete(key)
       throw error
     })
-    markerFaces.set(family, pending)
+    markerFaces.set(key, pending)
   }
   return pending
+}
+
+/**
+ * The family the Chromium adapter sets a document in when the render supplies
+ * no face of its own: Geist, shipped in this package, so the pages do not
+ * depend on the fonts of the computer that renders them.
+ */
+export const DEFAULT_FONT_FAMILY = 'Asterdoc Sans'
+
+const DEFAULT_FONT_SUBSETS = [
+  {
+    file: 'geist-latin-wght-normal.woff2',
+    unicodeRange:
+      'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+  },
+  {
+    file: 'geist-latin-ext-wght-normal.woff2',
+    unicodeRange:
+      'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
+  },
+] as const
+
+let defaultFaces: Promise<PdfFontFile[]> | undefined
+
+/** The faces of {@link DEFAULT_FONT_FAMILY}, read from this package's own `fonts` folder. */
+export function defaultFontFiles(): Promise<PdfFontFile[]> {
+  defaultFaces ??= Promise.all(
+    DEFAULT_FONT_SUBSETS.map(async (subset) => {
+      const path = fileURLToPath(new URL(`../fonts/${subset.file}`, import.meta.url))
+      const data = new Uint8Array(await readFile(path))
+      const identity = createHash('sha256').update(data).digest('hex')
+      return {
+        name: `${DEFAULT_FONT_FAMILY} ${identity.slice(0, 12)}`,
+        family: DEFAULT_FONT_FAMILY,
+        path,
+        data,
+        identity,
+        weight: '100 900',
+        style: 'normal',
+        unicodeRange: subset.unicodeRange,
+        format: 'woff2',
+      }
+    }),
+  ).catch((error: unknown) => {
+    defaultFaces = undefined
+    throw error
+  })
+  return defaultFaces
 }
 
 /** An image the engine renders, keyed by the `src` the tree names. */
