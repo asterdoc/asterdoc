@@ -47,7 +47,7 @@
     "lint": "bun --no-env-file lint --no-script --threads=1 --max-warnings 0",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "bun --no-env-file run lint && bun --no-env-file run check-types",
-    "test": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 ./tests",
+    "test": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --max-minutes=40 --timeout=10000 ./tests",
     "test:watch": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 --watch ./tests",
     "test:coverage": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 ./tests --coverage",
     "test:perf": "ASTERDOC_PERF_TESTS=1 bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 ./tests/commands/startup.test.ts",
