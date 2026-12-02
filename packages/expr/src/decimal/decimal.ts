@@ -61,7 +61,7 @@ export class Decimal {
     if (fracPart.length > MAX_DECIMAL_SCALE) throw new RangeError(`Decimal scale exceeds ${MAX_DECIMAL_SCALE}`)
     const digits = (intPart + fracPart).replace(/^0+(?=\d)/, '')
     const mag = BigInt(digits === '' ? '0' : digits)
-    return new Decimal(negative ? -mag : mag, fracPart.length).trim()
+    return new Decimal(negative ? -mag : mag, fracPart.length).#trim()
   }
 
   static fromInt(i: bigint | number): Decimal {
@@ -86,19 +86,19 @@ export class Decimal {
 
   add(b: Decimal): Decimal {
     const { an, bn, scale } = Decimal.align(this, b)
-    return new Decimal(an + bn, scale).trim()
+    return new Decimal(an + bn, scale).#trim()
   }
 
   sub(b: Decimal): Decimal {
     const { an, bn, scale } = Decimal.align(this, b)
-    return new Decimal(an - bn, scale).trim()
+    return new Decimal(an - bn, scale).#trim()
   }
 
   mul(b: Decimal): Decimal {
     const n = this.n * b.n
     const scale = this.scale + b.scale
     assertDecimalWork(n, scale)
-    return new Decimal(n, scale).trim()
+    return new Decimal(n, scale).#trim()
   }
 
   div(b: Decimal, rm: RoundingMode = 'half-up'): Decimal {
@@ -109,13 +109,13 @@ export class Decimal {
     let den = b.n
     if (exp >= 0) num *= pow10(exp)
     else den *= pow10(-exp)
-    return new Decimal(roundDiv(num, den, rm), DIV_SCALE).trim()
+    return new Decimal(roundDiv(num, den, rm), DIV_SCALE).#trim()
   }
 
   mod(b: Decimal): Decimal {
     if (b.n === 0n) throw new DivisionByZeroError()
     const { an, bn, scale } = Decimal.align(this, b)
-    return new Decimal(an % bn, scale).trim()
+    return new Decimal(an % bn, scale).#trim()
   }
 
   neg(): Decimal {
@@ -170,14 +170,14 @@ export class Decimal {
 
   private toScale(target: number, rm: RoundingMode): Decimal {
     if (target >= this.scale) {
-      return new Decimal(this.n * pow10(target - this.scale), target).trim()
+      return new Decimal(this.n * pow10(target - this.scale), target).#trim()
     }
     const factor = pow10(this.scale - target)
-    return new Decimal(roundDiv(this.n, factor, rm), target).trim()
+    return new Decimal(roundDiv(this.n, factor, rm), target).#trim()
   }
 
   /** Remove trailing fractional zeros, keeping the value identical. */
-  private trim(): Decimal {
+  #trim(): Decimal {
     let { n, scale } = this
     while (scale > 0 && n % 10n === 0n) {
       n /= 10n

@@ -350,7 +350,7 @@ export class PdfModel {
     const startxref = lastStartxref(source)
     const trailer = newestTrailer(source, startxref, trailers, objects) ?? { kind: 'dict', entries: new Map() }
     const model = new PdfModel(bytes, objects, trailer, startxref)
-    await model.expandObjectStreams()
+    await model.#expandObjectStreams()
     return model
   }
 
@@ -441,7 +441,7 @@ export class PdfModel {
     return writePdf(records, trailer)
   }
 
-  private async expandObjectStreams(): Promise<void> {
+  async #expandObjectStreams(): Promise<void> {
     for (const record of [...this.objects.values()]) {
       if (!isDict(record.value) || !record.stream) continue
       const type = record.value.entries.get('Type')

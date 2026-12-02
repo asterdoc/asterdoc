@@ -80,7 +80,7 @@ ignorePatterns = ["**/dist/**", "**/scripts/**", "**/.wrangler/**", "**/src/gene
 "no-unsafe-finally" = "error"
 "no-unsafe-optional-chaining" = "error"
 "no-unused-labels" = "error"
-"no-unused-private-class-members" = "off"
+"no-unused-private-class-members" = "error"
 "no-useless-backreference" = "error"
 "no-useless-catch" = "error"
 "no-useless-escape" = "error"
@@ -130,6 +130,14 @@ files = ["**/*.test.ts", "**/*.test.tsx", "**/tests/**/*.ts", "**/tests/**/*.tsx
 "@typescript-eslint/no-unused-vars" = "off"
 
 [[lint.overrides]]
+files = ["**/*.tsx", "**/*.jsx"]
+[lint.overrides.rules]
+"react/display-name" = "error"
+"react/no-children-prop" = "error"
+"react/no-unescaped-entities" = ["error", { forbid = [">", "}"] }]
+"react/no-unknown-property" = "error"
+
+[[lint.overrides]]
 files = ["packages/react/**", "packages/react-pdf/**"]
 [lint.overrides.rules]
 "react-hooks/exhaustive-deps" = "error"
@@ -150,7 +158,7 @@ files = ["packages/react/**", "packages/react-pdf/**"]
 "react/no-is-mounted" = "error"
 "react/no-render-return-value" = "error"
 "react/no-string-refs" = "error"
-"react/no-unescaped-entities" = "error"
+"react/no-unescaped-entities" = ["error", { forbid = [">", "}"] }]
 "react/no-unknown-property" = "error"
 "react/require-render-return" = "error"
 
@@ -159,6 +167,7 @@ files = ["apps/docs/src/**"]
 [lint.overrides.rules]
 "react-hooks/exhaustive-deps" = "error"
 "react-hooks/rules-of-hooks" = "error"
+"react/display-name" = "error"
 "react/jsx-key" = "error"
 "react/jsx-no-comment-textnodes" = "error"
 "react/jsx-no-duplicate-props" = "error"
@@ -174,6 +183,8 @@ files = ["apps/docs/src/**"]
 "react/no-is-mounted" = "error"
 "react/no-render-return-value" = "error"
 "react/no-string-refs" = "error"
+"react/no-unescaped-entities" = ["error", { forbid = [">", "}"] }]
+"react/no-unknown-property" = "error"
 "react/require-render-return" = "error"
 "jsx-a11y/alt-text" = "error"
 "jsx-a11y/anchor-has-content" = "error"
