@@ -83,7 +83,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@types/semver": "^7.7.1",
-    "@vitejs/plugin-react": "^5.0.4",
+    "@vitejs/plugin-react": "catalog:",
     "bun": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -91,7 +91,7 @@
     "tsup": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vite": "^7.3.7",
+    "vite": "catalog:",
     "zod": "catalog:",
     "bun-types": "catalog:"
   },
@@ -104,7 +104,7 @@
     "react-dom": "^19",
     "tailwindcss": "catalog:",
     "tsx": "^4",
-    "vite": "^6 || ^7"
+    "vite": "^6 || ^7 || ^8"
   },
   "peerDependenciesMeta": {
     "@asterdoc/react": {

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { DOCS_FILES_WITHOUT_PLATFORM_API, filterDocsFiles, PLATFORM_API_PAGES } from '@/lib/docs-features'
+import { docsFilesWithoutPlatformApi, filterDocsFiles, PLATFORM_API_PAGES } from '@/lib/docs-features'
 
 const CONTENT_DIR = path.resolve(__dirname, '../content/docs')
 
@@ -60,21 +60,27 @@ describe('docs feature flags', () => {
 
 describe('gated-off content glob', () => {
   test('excludes every platform API page and keeps every other page', () => {
+    const glob = docsFilesWithoutPlatformApi(contentPages())
     for (const page of PLATFORM_API_PAGES) {
-      expect(path.matchesGlob(page, DOCS_FILES_WITHOUT_PLATFORM_API), page).toBe(false)
+      expect(contentPages()).toContain(page)
+      expect(path.matchesGlob(page, glob), page).toBe(false)
     }
     const ungated = contentPages().filter(
       (file) => !PLATFORM_API_PAGES.includes(file as (typeof PLATFORM_API_PAGES)[number]),
     )
     expect(ungated).toContain('guides/sealing-and-conversion.mdx')
     for (const page of ungated) {
-      expect(path.matchesGlob(page, DOCS_FILES_WITHOUT_PLATFORM_API), page).toBe(true)
+      expect(path.matchesGlob(page, glob), page).toBe(true)
     }
+  })
+
+  test('uses only syntax the Vite glob matcher understands', () => {
+    expect(docsFilesWithoutPlatformApi(contentPages())).not.toMatch(/[!@+?*]\(/)
   })
 
   test('is the glob source.config.ts compiles when the pages are gated off', () => {
     const config = readFileSync(path.resolve(__dirname, '../source.config.ts'), 'utf8')
-    expect(config).toMatch(/:\s*\[DOCS_FILES_WITHOUT_PLATFORM_API\]/)
+    expect(config).toMatch(/:\s*\[docsFilesWithoutPlatformApi\(/)
   })
 })
 

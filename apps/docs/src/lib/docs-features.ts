@@ -14,11 +14,13 @@ const PLATFORM_API_META_ENTRIES = new Set(
   PLATFORM_API_PAGES.map((page) => page.replace(/^.*\//, '').replace(/\.mdx$/, '')),
 )
 
-/**
- * The content glob `source.config.ts` compiles when the platform API pages
- * are gated off: every page except the gated ones, by file name.
- */
-export const DOCS_FILES_WITHOUT_PLATFORM_API = `**/!(${[...PLATFORM_API_META_ENTRIES].join('|')}).{md,mdx}`
+export function docsFilesWithoutPlatformApi(contentFiles: readonly string[]): string {
+  const names = contentFiles
+    .filter((file) => /\.mdx?$/.test(file))
+    .map((file) => file.replace(/^.*[\\/]/, '').replace(/\.mdx?$/, ''))
+    .filter((name) => !PLATFORM_API_META_ENTRIES.has(name))
+  return `**/{${[...new Set(names)].sort().join(',')}}.{md,mdx}`
+}
 
 interface DocsFile {
   type: string

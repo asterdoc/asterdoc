@@ -270,8 +270,8 @@ function harnessPlugin(
     enforce: 'pre',
 
     resolveId(source) {
-      const id = source.startsWith('/') ? resolve(root, source.slice(1)) : source
-      return Object.values(paths).includes(id) ? id : undefined
+      const candidates = source.startsWith('/') ? [source, resolve(root, source.slice(1))] : [source]
+      return candidates.find((id) => Object.values(paths).includes(id))
     },
 
     load(id) {
