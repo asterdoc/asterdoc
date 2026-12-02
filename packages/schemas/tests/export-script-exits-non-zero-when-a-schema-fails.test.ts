@@ -23,7 +23,7 @@ describe('The schema export script exits non-zero when a schema fails', () => {
     })
     try {
       appendFileSync(join(copyDir, 'src/zod/module.ts'), '\nexport const BrokenSchema = z.date();\n')
-      const run = spawnSync(process.execPath, ['--no-env-file', 'run', 'tsx', 'scripts/export-all-schemas-zod.ts'], {
+      const run = spawnSync(process.execPath, ['--no-env-file', 'scripts/export-all-schemas-zod.ts'], {
         cwd: copyDir,
         encoding: 'utf-8',
       })

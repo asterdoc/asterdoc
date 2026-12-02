@@ -487,7 +487,6 @@
         "bun": "catalog:",
         "bun-types": "catalog:",
         "tsup": "catalog:",
-        "tsx": "^4.20.6",
         "typescript": "catalog:"
       }
     },

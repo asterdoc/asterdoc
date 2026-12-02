@@ -1,4 +1,3 @@
-#!/usr/bin/env tsx
 /**
  * Export the root Asterdoc schema to JSON Schema 2020-12 compliant format
  *

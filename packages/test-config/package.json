@@ -59,7 +59,7 @@
     "bun-test-budget": "./bun-test.js"
   },
   "scripts": {
-    "test": "node ./bun-test.js ./tests",
+    "test": "bun --no-env-file ./bun-test.js ./tests",
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1"
   },

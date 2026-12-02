@@ -299,11 +299,11 @@ defaults, but a known capacity or name wins over `placeholder`.
 
 ## Benchmarking
 
-From a repository checkout, run `pnpm benchmark` from this package to record
+From a repository checkout, run `bun run benchmark` from this package to record
 current text, PDF, and DOCX timings. The benchmark is
 intentionally separate from the unit-test gate, so timing variance does not
 make ordinary tests flaky. Set
 `ASTERDOC_BENCHMARK_ITERATIONS` to change the number of measured iterations.
 Set `ASTERDOC_BINARY_BENCHMARK_ITERATIONS` for PDF and DOCX iterations. Use
-`pnpm size-report` to verify browser bundles, server imports, and the exact npm
+`bun run size-report` to verify browser bundles, server imports, and the exact npm
 tarball contents and sizes without publishing.

@@ -50,7 +50,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsx scripts/prepare-schema-output.ts && tsup && bun --no-env-file run export:all",
+    "build": "bun --no-env-file scripts/prepare-schema-output.ts && tsup && bun --no-env-file run export:all",
     "dev": "tsup --watch",
     "clean": "rm -rf dist schemas",
     "pack:dry": "npm pack --dry-run",
@@ -60,10 +60,10 @@
     "check": "bun --no-env-file run lint && bun --no-env-file run check-types",
     "test": "bun-test-budget ./tests",
     "test:watch": "bun-test-budget --watch ./tests",
-    "export:bundled-schema": "tsx scripts/export-root-schema-zod.ts",
-    "export:individual-schemas": "tsx scripts/export-all-schemas-zod.ts",
-    "export:manifest": "tsx scripts/export-manifest-schema-zod.ts",
-    "export:registry": "tsx scripts/export-registry-schemas-zod.ts",
+    "export:bundled-schema": "bun --no-env-file scripts/export-root-schema-zod.ts",
+    "export:individual-schemas": "bun --no-env-file scripts/export-all-schemas-zod.ts",
+    "export:manifest": "bun --no-env-file scripts/export-manifest-schema-zod.ts",
+    "export:registry": "bun --no-env-file scripts/export-registry-schemas-zod.ts",
     "export:all": "bun --no-env-file run export:bundled-schema && bun --no-env-file run export:individual-schemas && bun --no-env-file run export:manifest && bun --no-env-file run export:registry"
   },
   "dependencies": {
@@ -78,7 +78,6 @@
     "@types/safe-regex": "^1.1.6",
     "bun": "catalog:",
     "tsup": "catalog:",
-    "tsx": "^4.20.6",
     "typescript": "catalog:",
     "bun-types": "catalog:"
   }

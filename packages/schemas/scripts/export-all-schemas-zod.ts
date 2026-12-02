@@ -1,4 +1,3 @@
-#!/usr/bin/env tsx
 /**
  * Export individual Zod schemas to JSON Schema 2020-12 compliant files
  *

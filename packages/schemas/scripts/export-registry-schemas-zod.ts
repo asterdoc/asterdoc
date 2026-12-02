@@ -1,4 +1,3 @@
-#!/usr/bin/env tsx
 /**
  * Export the Asterdoc registry schemas to JSON Schema 2020-12 compliant format
  *
