@@ -27,6 +27,9 @@ reportUnusedDisableDirectives = "error"
 plugins = ["turbo"]
 ignorePatterns = ["**/dist/**", "**/scripts/**", "**/.wrangler/**", "**/src/generated/**", "**/routeTree.gen.ts", "packages/render/tests/bench/**"]
 
+[lint.settings.react]
+version = "19"
+
 [lint.rules]
 "@typescript-eslint/ban-ts-comment" = "error"
 "@typescript-eslint/no-array-constructor" = "error"
@@ -35,14 +38,14 @@ ignorePatterns = ["**/dist/**", "**/scripts/**", "**/.wrangler/**", "**/src/gene
 "@typescript-eslint/no-explicit-any" = "error"
 "@typescript-eslint/no-extra-non-null-assertion" = "error"
 "@typescript-eslint/no-misused-new" = "error"
-"@typescript-eslint/no-namespace" = "error"
+"@typescript-eslint/no-namespace" = ["error", { allowDeclarations = false }]
 "@typescript-eslint/no-non-null-asserted-optional-chain" = "error"
 "@typescript-eslint/no-require-imports" = "error"
 "@typescript-eslint/no-this-alias" = "error"
 "@typescript-eslint/no-unnecessary-type-constraint" = "error"
 "@typescript-eslint/no-unsafe-declaration-merging" = "error"
 "@typescript-eslint/no-unsafe-function-type" = "error"
-"@typescript-eslint/no-unused-expressions" = "error"
+"@typescript-eslint/no-unused-expressions" = ["error", { allowShortCircuit = false, allowTernary = false }]
 "@typescript-eslint/no-wrapper-object-types" = "error"
 "@typescript-eslint/prefer-as-const" = "error"
 "@typescript-eslint/prefer-namespace-keyword" = "error"
@@ -52,7 +55,7 @@ ignorePatterns = ["**/dist/**", "**/scripts/**", "**/.wrangler/**", "**/src/gene
 "no-case-declarations" = "error"
 "no-compare-neg-zero" = "error"
 "no-cond-assign" = "error"
-"no-constant-binary-expression" = "error"
+"no-constant-binary-expression" = ["error", { allowLiteralToggle = false }]
 "no-constant-condition" = "error"
 "no-control-regex" = "error"
 "no-debugger" = "error"
@@ -61,15 +64,15 @@ ignorePatterns = ["**/dist/**", "**/scripts/**", "**/.wrangler/**", "**/src/gene
 "no-duplicate-case" = "error"
 "no-empty" = "error"
 "no-empty-character-class" = "error"
-"no-empty-pattern" = "error"
+"no-empty-pattern" = ["error", { allowObjectPatternsAsParameters = false }]
 "no-empty-static-block" = "error"
 "no-ex-assign" = "error"
 "no-extra-boolean-cast" = "error"
-"no-fallthrough" = "error"
+"no-fallthrough" = ["error", { commentPattern = "(?i:falls?\\s?through)" }]
 "no-global-assign" = "error"
 "no-invalid-regexp" = "error"
-"no-irregular-whitespace" = "error"
-"no-loss-of-precision" = "error"
+"no-irregular-whitespace" = ["error", { skipComments = false, skipTemplates = false, skipJSXText = false, skipRegExps = false }]
+"no-loss-of-precision" = ["error", { ignoreDecimals = false }]
 "no-misleading-character-class" = "error"
 "no-nonoctal-decimal-escape" = "error"
 "no-octal" = "error"
@@ -99,7 +102,7 @@ ignorePatterns = ["**/dist/**", "**/scripts/**", "**/.wrangler/**", "**/src/gene
 "react-hooks/rules-of-hooks" = "error"
 "bun:test/no-disabled-tests" = "error"
 "bun:test/no-export" = "error"
-"@typescript-eslint/no-unused-vars" = ["error", { argsIgnorePattern = "^_", varsIgnorePattern = "^_", caughtErrorsIgnorePattern = "^_" }]
+"@typescript-eslint/no-unused-vars" = ["error", { argsIgnorePattern = "^_", varsIgnorePattern = "^_", caughtErrorsIgnorePattern = "^_", destructuredArrayIgnorePattern = "", ignoreRestSiblings = false }]
 "turbo/no-undeclared-env-vars" = ["error", { allowList = ["^DEV$", "^PROD$", "^MODE$", "^SSR$", "^BASE_URL$"] }]
 
 [[lint.overrides]]
@@ -144,7 +147,7 @@ files = ["packages/react/**", "packages/react-pdf/**"]
 "react-hooks/exhaustive-deps" = "error"
 "react-hooks/rules-of-hooks" = "error"
 "react/display-name" = "error"
-"react/jsx-key" = "error"
+"react/jsx-key" = ["error", { checkArraysOutsideJSX = true }]
 "react/jsx-no-comment-textnodes" = "error"
 "react/jsx-no-duplicate-props" = "error"
 "react/jsx-no-target-blank" = "error"
@@ -169,7 +172,7 @@ files = ["apps/docs/src/**"]
 "react-hooks/exhaustive-deps" = "error"
 "react-hooks/rules-of-hooks" = "error"
 "react/display-name" = "error"
-"react/jsx-key" = "error"
+"react/jsx-key" = ["error", { checkArraysOutsideJSX = true }]
 "react/jsx-no-comment-textnodes" = "error"
 "react/jsx-no-duplicate-props" = "error"
 "react/jsx-no-target-blank" = "error"
