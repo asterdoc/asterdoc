@@ -39,7 +39,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup src/index.ts --format esm --watch",
-    "start": "tsx src/index.ts",
+    "start": "bun --no-env-file src/index.ts",
     "clean": "rm -rf dist",
     "prebuild": "bun --no-env-file run clean",
     "pack:dry": "bun --no-env-file run build && npm pack --dry-run",
@@ -51,7 +51,7 @@
     "test:watch": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 --watch ./tests",
     "test:coverage": "bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 ./tests --coverage",
     "test:perf": "ASTERDOC_PERF_TESTS=1 bun-test-budget --global-setup ./tests/setup/built-cli.ts --global-setup ./tests/setup/test-home.ts --global-setup ./tests/setup/test-registry-server.ts --timeout=10000 ./tests/commands/startup.test.ts",
-    "test-registry": "tsx test-registry/server.ts"
+    "test-registry": "bun --no-env-file test-registry/server.ts"
   },
   "dependencies": {
     "@asterdoc/render": "workspace:^",

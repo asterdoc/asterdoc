@@ -1,7 +1,7 @@
 /**
  * Generate the Agent Skills distribution for a host and verify it.
  *
- *   tsx scripts/generate-skills.ts <skillsDir> <outDir>
+ *   bun --no-env-file scripts/generate-skills.ts <skillsDir> <outDir>
  *
  * Run by each host's build. Exits non-zero when a skill has broken references
  * or the written distribution fails verification.

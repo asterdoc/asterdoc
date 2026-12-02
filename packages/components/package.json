@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "lint": "bun --no-env-file lint --no-script --threads=1",
-    "registry:build": "tsx scripts/build-registry.ts",
+    "registry:build": "bun --no-env-file scripts/build-registry.ts",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "test": "bun-test-budget ./tests --path-ignore-patterns='tests/registry/**'",
     "test:registry": "bun-test-budget --serial --max-minutes=60 ./tests/registry --timeout=300000",
-    "regenerate:annex": "tsx scripts/regenerate-annex.ts",
-    "regenerate:styles": "tsx scripts/generate-shared-styles.ts"
+    "regenerate:annex": "bun --no-env-file scripts/regenerate-annex.ts",
+    "regenerate:styles": "bun --no-env-file scripts/generate-shared-styles.ts"
   },
   "dependencies": {
     "@asterdoc/core": "workspace:^",
@@ -40,7 +40,6 @@
     "react-dom": "catalog:",
     "shadcn": "catalog:",
     "tailwindcss": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:"
   },
   "exports": {

@@ -93,7 +93,9 @@ const COMPONENT_SOURCES_DIR = resolve(COMPONENTS_SRC_DIR, 'components')
 const TARGET = resolve(here, '../src/generated/component-docs-content.ts')
 
 /** Demo and variant files are derived from the component package's examples directory. */
-const exampleFiles = readdirSync(EXAMPLES_DIR).filter((file) => file.endsWith('.tsx'))
+const exampleFiles = readdirSync(EXAMPLES_DIR)
+  .sort()
+  .filter((file) => file.endsWith('.tsx'))
 const allDemoFiles = Object.fromEntries(
   exampleFiles.filter((file) => file.endsWith('-demo.tsx')).map((file) => [file.slice(0, -'-demo.tsx'.length), file]),
 )
@@ -106,6 +108,7 @@ const allVariantFiles = exampleFiles
   }, {})
 const componentNames = new Set(
   readdirSync(COMPONENT_SOURCES_DIR)
+    .sort()
     .filter((file) => file.endsWith('.tsx'))
     .map((file) => file.slice(0, -4)),
 )
@@ -147,7 +150,7 @@ const PROPS_INTERFACES = Object.fromEntries(
 
 function readRegistryContent(): Record<string, RegistryItem> {
   const items: Record<string, RegistryItem> = {}
-  for (const file of readdirSync(REGISTRY_DIR)) {
+  for (const file of readdirSync(REGISTRY_DIR).sort()) {
     if (!file.endsWith('.json') || file === 'registry.json') continue
     const parsed = JSON.parse(readFileSync(resolve(REGISTRY_DIR, file), 'utf8')) as RegistryItem
     items[parsed.name] = parsed

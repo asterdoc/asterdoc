@@ -9,7 +9,7 @@
     "./skills": "./src/skills.ts"
   },
   "scripts": {
-    "generate:skills": "tsx scripts/generate-skills.ts",
+    "generate:skills": "bun --no-env-file scripts/generate-skills.ts",
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
     "check": "bun --no-env-file run lint && bun --no-env-file run check-types",
@@ -23,7 +23,6 @@
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
     "bun": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"
   },

@@ -10,7 +10,7 @@
  * port the operating system picks, so parallel runs in different worktrees do
  * not collide (see tests/setup/test-registry-server.ts).
  *
- * Run it by hand with: npx tsx test-registry/server.ts [--port <port>]
+ * Run it by hand with: bun --no-env-file test-registry/server.ts [--port <port>]
  * The port defaults to 4567. Port 0 asks the operating system for a free one.
  */
 

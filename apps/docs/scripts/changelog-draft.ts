@@ -4,7 +4,7 @@
  * result into framework/CHANGELOG.md.
  *
  * Usage:
- *   tsx scripts/changelog-draft.ts [next-version]
+ *   bun --no-env-file scripts/changelog-draft.ts [next-version]
  */
 import { execFileSync, execSync } from 'node:child_process'
 import { resolve } from 'node:path'

@@ -148,7 +148,6 @@
         "bun": "catalog:",
         "bun-types": "catalog:",
         "remark-gfm": "^4.0.1",
-        "tsx": "catalog:",
         "typescript": "catalog:",
         "vite": "^7.3.7",
         "wrangler": "^4.61.0",
@@ -169,7 +168,6 @@
         "ajv-formats": "catalog:",
         "bun": "catalog:",
         "bun-types": "catalog:",
-        "tsx": "catalog:",
         "typescript": "catalog:"
       }
     },
@@ -246,7 +244,6 @@
         "react-dom": "catalog:",
         "shadcn": "catalog:",
         "tailwindcss": "catalog:",
-        "tsx": "catalog:",
         "typescript": "catalog:"
       }
     },
@@ -375,7 +372,6 @@
         "react": "catalog:",
         "react-dom": "catalog:",
         "tsup": "catalog:",
-        "tsx": "catalog:",
         "typescript": "catalog:"
       },
       "peerDependencies": {
