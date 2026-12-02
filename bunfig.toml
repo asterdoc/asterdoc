@@ -23,6 +23,7 @@ ignorePatterns = [
 ]
 
 [lint]
+reportUnusedDisableDirectives = "error"
 plugins = ["turbo"]
 ignorePatterns = ["**/dist/**", "**/scripts/**", "**/.wrangler/**", "**/src/generated/**", "**/routeTree.gen.ts", "packages/render/tests/bench/**"]
 
@@ -237,8 +238,6 @@ files = ["apps/docs/src/**"]
 "no-setter-return" = "error"
 "no-obj-calls" = "error"
 "no-unsafe-negation" = "error"
-"jsx-a11y/prefer-tag-over-role" = "error"
-"react/no-array-index-key" = "error"
 
 [[lint.overrides]]
 files = ["packages/react-pdf/**"]
