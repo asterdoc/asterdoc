@@ -19,8 +19,8 @@ const builtCliPath = path.resolve(__dirname, '../../dist/index.js')
 beforeAll(() => {
   if (!existsSync(builtCliPath)) {
     throw new Error(
-      `Built binary not found at ${builtCliPath}. Run 'pnpm build' first, or run this suite through ` +
-        "'pnpm turbo run test --filter=@asterdoc/cli'.",
+      `Built binary not found at ${builtCliPath}. Run 'bun run build' first, or run this suite through ` +
+        "'bun run turbo run test --filter=@asterdoc/cli'.",
     )
   }
 })

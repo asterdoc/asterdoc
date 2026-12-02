@@ -21,9 +21,9 @@ export function getRegistryItem(name: string): RegistryItem {
   const item = REGISTRY_CONTENT[name]
   if (!item) {
     throw new Error(
-      `No shadcn registry item named "${name}". Run \`pnpm registry:build\` in ` +
-        'framework/packages/components, then `pnpm sync:component-docs` (or `pnpm dev` / ' +
-        '`pnpm build`, which run it automatically) in framework/apps/docs.',
+      `No shadcn registry item named "${name}". Run \`bun run registry:build\` in ` +
+        'framework/packages/components, then `bun run sync:component-docs` (or `bun run dev` / ' +
+        '`bun run build`, which run it automatically) in framework/apps/docs.',
     )
   }
   return item
@@ -48,7 +48,7 @@ export function getPreviewSource(name: string): string {
 export function getUsageSnippet(name: string): string {
   const snippet = USAGE_SNIPPETS[name]
   if (!snippet) {
-    throw new Error(`No usage snippet for "${name}". Run \`pnpm sync:component-docs\`.`)
+    throw new Error(`No usage snippet for "${name}". Run \`bun run sync:component-docs\`.`)
   }
   return snippet
 }
@@ -96,8 +96,8 @@ export function getBlockUsageFiles(name: string): BlockUsageFiles {
   if (!composition?.content || !data?.content) {
     throw new Error(
       `Block "${name}" is missing its composition or sample-data file content. Run ` +
-        '`pnpm registry:build` in framework/packages/components, then `pnpm sync:component-docs` ' +
-        '(or `pnpm dev` / `pnpm build`, which run it automatically) in framework/apps/docs.',
+        '`bun run registry:build` in framework/packages/components, then `bun run sync:component-docs` ' +
+        '(or `bun run dev` / `bun run build`, which run it automatically) in framework/apps/docs.',
     )
   }
   return { composition, data }

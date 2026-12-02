@@ -85,7 +85,7 @@ export interface RegistryManifestFile {
    * vendor supplied, and a block installed into a browser project has no engine
    * to draw a substitute with. So the generator reads those bytes and emits a
    * module that carries them, and `path` names the module rather than the PDF.
-   * `pnpm registry:build` writes the same module into `src/`, which is what the
+   * `bun run registry:build` writes the same module into `src/`, which is what the
    * package and the block's own sample import; the freshness test regenerates
    * both and fails on a difference, so neither is edited by hand.
    */
@@ -176,7 +176,7 @@ function artifactFile(source: string, installedAs: string): RegistryManifestFile
 /**
  * A module generated from a binary file, installed where artifacts go.
  *
- * `source` names the module `pnpm registry:build` writes into `src/`, which is
+ * `source` names the module `bun run registry:build` writes into `src/`, which is
  * what the package and the block's own sample import; `binary` is the file it
  * carries. Same naming rule as `artifactFile`.
  */

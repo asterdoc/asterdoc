@@ -7,11 +7,11 @@ The public Asterdoc framework documentation at [docs.asterdoc.com](https://docs.
 From this directory:
 
 ```bash
-pnpm dev          # sync generated content, then start on port 3001
-pnpm build        # sync generated content, then make the Worker build
-pnpm check        # lint and type-check
-pnpm test         # run the docs and snippet tests
-pnpm preview      # serve the production build locally
+bun run dev          # sync generated content, then start on port 3001
+bun run build        # sync generated content, then make the Worker build
+bun run check        # lint and type-check
+bun run test         # run the docs and snippet tests
+bun run preview      # serve the production build locally
 ```
 
 Pages live in `content/docs/`. `ASTERDOC_DOCS_PLATFORM_API=true` includes the
@@ -20,15 +20,15 @@ production build.
 
 ## Generated content
 
-`predev`, `prebuild`, `precheck-types`, and `pretest` run `pnpm sync`. The sync writes two ignored inputs:
+`predev`, `prebuild`, `precheck-types`, and `pretest` run `bun run sync`. The sync writes two ignored inputs:
 
 - `sync:changelog` converts `framework/CHANGELOG.md` to the changelog page.
 - `sync:component-docs` reads the component examples and `public/r/*.json` into `src/generated/component-docs-content.ts`.
 
-Refresh `public/r/*.json` first with `pnpm --filter @asterdoc/components registry:build` when component registry content changes. `pnpm changelog:draft` previews public framework commits for the next changelog entry.
+Refresh `public/r/*.json` first with `bun run --cwd framework/packages/components registry:build` when component registry content changes. `bun run changelog:draft` previews public framework commits for the next changelog entry.
 
 ## Operations
 
-`pnpm health` checks the deployed Worker's `/api/health` response. `pnpm cf-typegen` refreshes Cloudflare binding types. `pnpm deploy:prod` builds with gated Platform API docs disabled and deploys through Wrangler; run it only through the authorized release workflow.
+`bun run health` checks the deployed Worker's `/api/health` response. `bun run cf-typegen` refreshes Cloudflare binding types. `bun run deploy:prod` builds with gated Platform API docs disabled and deploys through Wrangler; run it only through the authorized release workflow.
 
 The public package is MIT licensed. See [LICENSE](../../LICENSE), [CONTRIBUTING.md](../../CONTRIBUTING.md), and [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md).

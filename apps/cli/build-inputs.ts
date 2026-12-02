@@ -40,11 +40,6 @@ function workspacePackageRoot(file: string): string | undefined {
 
 export function frameworkLockfile(root: string): string {
   for (let dir = path.resolve(root); ; dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, 'pnpm-workspace.yaml'))) {
-      const lockfile = path.join(dir, 'pnpm-lock.yaml')
-      if (!existsSync(lockfile)) throw new Error(`build-inputs: ${dir} has a pnpm-workspace.yaml but no pnpm-lock.yaml`)
-      return lockfile
-    }
     const bunLockfile = path.join(dir, 'bun.lock')
     if (existsSync(bunLockfile)) return bunLockfile
     if (path.dirname(dir) === dir) throw new Error(`build-inputs: no workspace lockfile above ${root}`)

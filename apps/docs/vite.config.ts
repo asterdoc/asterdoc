@@ -13,9 +13,9 @@ import { webAnalyticsDefines } from './build-web-analytics'
 
 const require = createRequire(import.meta.url)
 
-// The font packages resolve into the pnpm store of the enclosing monorepo,
+// The font packages resolve into the node_modules of the enclosing monorepo,
 // which sits above the nearest workspace root (framework/ carries its own
-// pnpm-workspace.yaml for the public repo). Vite's serving allow list stops at
+// workspace package.json for the public repo). Vite's serving allow list stops at
 // that nearer root, so the store paths are added explicitly.
 function packageDir(name: string): string {
   return path.dirname(realpathSync(require.resolve(`${name}/package.json`)))

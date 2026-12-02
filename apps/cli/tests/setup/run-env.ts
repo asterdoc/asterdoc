@@ -1,6 +1,6 @@
 const missing = (name: string, setup: string) =>
   new Error(
-    `${name} is not set. The CLI tests read it from the global setup in ${setup}; run them with 'pnpm test', which runs bun-test-budget with that setup.`,
+    `${name} is not set. The CLI tests read it from the global setup in ${setup}; run them with 'bun run test', which runs bun-test-budget with that setup.`,
   )
 
 export const TEST_REGISTRY_URL = 'TEST_REGISTRY_URL'

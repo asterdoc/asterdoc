@@ -1,5 +1,5 @@
 // Generated from Asterdoc's forms library. Do not edit by hand.
-// Regenerate with: pnpm essentials:sync
+// Regenerate with: bun run essentials:sync
 
 export { w9 } from "./w-9.js";
 export { f1099NEC } from "./1099-nec.js";

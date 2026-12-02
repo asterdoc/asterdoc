@@ -1,5 +1,5 @@
 // Generated from Asterdoc's forms library. Do not edit by hand.
-// Regenerate with: pnpm essentials:sync
+// Regenerate with: bun run essentials:sync
 
 export { achBankAccountInfo } from "./ach-bank-account-info.js";
 export { achChangeForm } from "./ach-change-form.js";

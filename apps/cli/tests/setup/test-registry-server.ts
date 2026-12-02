@@ -7,7 +7,7 @@
  *
  * To run the tests against a registry you started yourself, set
  * TEST_REGISTRY_URL (for example `http://127.0.0.1:4567` after
- * `pnpm test-registry`). Setup then checks that it answers and starts none.
+ * `bun run test-registry`). Setup then checks that it answers and starts none.
  */
 
 import type { GlobalSetup } from '@asterdoc/test-config/global-setup'

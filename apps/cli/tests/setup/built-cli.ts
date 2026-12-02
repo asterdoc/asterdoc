@@ -7,7 +7,7 @@ import { BUILT_CLI_CHECKED } from './run-env'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const rebuild =
-  "Run 'pnpm exec turbo run build --filter=@asterdoc/cli' first, which also builds the packages the CLI bundles, or run the tests through 'pnpm exec turbo run test --filter=@asterdoc/cli', which builds before testing."
+  "Run 'bun run turbo run build --filter=@asterdoc/cli' first, which also builds the packages the CLI bundles, or run the tests through 'bun run turbo run test --filter=@asterdoc/cli', which builds before testing."
 
 export function builtCliProblem(root: string): string | undefined {
   const entry = path.join(root, 'dist/index.js')

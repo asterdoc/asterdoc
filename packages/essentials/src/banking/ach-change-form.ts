@@ -1,5 +1,5 @@
 // Generated from Asterdoc's forms library (Fab release 7fc73740-34bf-40d1-80ae-479754bd4a60). Do not edit by hand.
-// Regenerate with: pnpm essentials:sync
+// Regenerate with: bun run essentials:sync
 
 import { a } from "@asterdoc/core";
 import { createMemoryResolver } from "@asterdoc/resolvers/memory";

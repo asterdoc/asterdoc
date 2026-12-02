@@ -11,7 +11,7 @@ const siblings = (section: Record<string, string> = {}) =>
 
 describe('package manifest', () => {
   // Packages release in lockstep. A literal range goes stale when the release
-  // bumps only `version`; the workspace protocol makes pnpm publish write the
+  // bumps only `version`; the workspace protocol makes `bun pm pack` write the
   // released version into the published manifest.
   it('peers on sibling @asterdoc packages through the workspace protocol', () => {
     const peers = siblings(manifest.peerDependencies)

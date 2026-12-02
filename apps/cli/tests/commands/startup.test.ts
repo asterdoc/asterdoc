@@ -57,7 +57,7 @@ describe('CLI startup (built)', () => {
 /**
  * Wall-clock startup budget for the built binary. Opt-in only: the 500ms p95
  * target holds on an idle machine but not inside a loaded parallel run, where
- * CPU contention inflates spawn and boot time. Run it with `pnpm test:perf`
+ * CPU contention inflates spawn and boot time. Run it with `bun run test:perf`
  * (sets ASTERDOC_PERF_TESTS=1) on a quiet machine.
  */
 describe.runIf(process.env.ASTERDOC_PERF_TESTS === '1')('CLI startup performance (built)', { timeout: 60_000 }, () => {

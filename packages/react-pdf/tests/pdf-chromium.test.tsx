@@ -7,7 +7,7 @@
  *
  * What this file does not measure is parity. Whether a Chromium page is the
  * preview's page pixel for pixel is a browser measurement against a running
- * lab, which is `tests/parity/` and is deliberately not part of `pnpm test`.
+ * lab, which is `tests/parity/` and is deliberately not part of `bun run test`.
  * What is checked here is the adapter's contract: the same plan, applied the
  * same way, reported the same way, and takumi still answering a call that names
  * no adapter.

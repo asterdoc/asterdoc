@@ -16,7 +16,7 @@ We are committed to providing a welcoming and inclusive environment for all cont
 ### Prerequisites
 
 - Node.js 24.14 or later (the CLI needs it; the published packages run on Node 20 or later, the AI integration packages on Node 22 or later)
-- pnpm 10.5.2 or later
+- Bun, at the version in `packageManager` of the root `package.json`
 
 ### Development Setup
 
@@ -30,31 +30,31 @@ We are committed to providing a welcoming and inclusive environment for all cont
 
 3. **Install dependencies**:
    ```bash
-   pnpm install --frozen-lockfile
+   bun install --frozen-lockfile
    ```
 
-   `pnpm-workspace.yaml` and `pnpm-lock.yaml` are generated in the Asterdoc monorepo, which this repository is published from, by `pnpm framework:workspace`. They change only there. Leave them out of your pull request. If your change needs a new or different dependency, say so in the pull request, and a maintainer will make the change in the monorepo.
+   The workspace fields of the root `package.json` and `bun.lock` are generated in the Asterdoc monorepo, which this repository is published from, by `bun run framework:workspace`. They change only there. Leave them out of your pull request. If your change needs a new or different dependency, say so in the pull request, and a maintainer will make the change in the monorepo.
 
 4. **Build all packages**:
    ```bash
-   pnpm build
+   bun run build
    ```
 
 5. **Run tests**:
    ```bash
-   pnpm test
+   bun run test
    ```
 
 ### Development Workflow
 
 This is a Turborepo monorepo containing multiple packages. Common commands:
 
-- `pnpm build` - Build all packages
-- `pnpm dev` - Start development mode
-- `pnpm test` - Run all tests
-- `pnpm lint` - Lint all packages
-- `pnpm check-types` - Type check all packages
-- `pnpm clean` - Clean build outputs
+- `bun run build` - Build all packages
+- `bun run dev` - Start development mode
+- `bun run test` - Run all tests
+- `bun run lint` - Lint all packages
+- `bun run check-types` - Type check all packages
+- `bun run clean` - Clean build outputs
 
 ## How to Contribute
 
@@ -90,13 +90,13 @@ You can submit a PR directly for:
 
 4. **Ensure all tests pass**:
    ```bash
-   pnpm test
+   bun run test
    ```
 
 5. **Run lint and type checks**:
    ```bash
-   pnpm lint
-   pnpm check-types
+   bun run lint
+   bun run check-types
    ```
 
 6. **Commit your changes** using Conventional Commits format (see below)
@@ -115,7 +115,7 @@ You can submit a PR directly for:
 
 ### Code Formatting
 
-We format with `bun fmt`, which pnpm installs as a dev dependency. Run `pnpm format` to format your changes, `pnpm format:check` to check them, and `pnpm lint` to lint with `bun lint`. Lint rules live in the `[lint]` section of `bunfig.toml`.
+We format with `bun fmt`. Run `bun run format` to format your changes, `bun run format:check` to check them, and `bun run lint` to lint with `bun lint`. Lint rules live in the `[lint]` section of `bunfig.toml`.
 
 ### Commit Message Convention
 
@@ -179,14 +179,7 @@ Before the first release, configure the following GitHub secrets:
 
 ### Release Workflow
 
-The project uses [Changesets](https://github.com/changesets/changesets) for version management and publishing:
-
-1. Contributors add changesets to their PRs using `pnpm changeset`
-2. When ready to release, the CI/CD workflow automatically:
-   - Versions packages based on changesets
-   - Updates CHANGELOGs
-   - Publishes to NPM
-   - Creates GitHub releases
+Maintainers release from the Asterdoc monorepo. All packages get the same version, and each release updates the CHANGELOG, npm and the GitHub releases. Pull requests need no version change.
 
 ## Questions or Need Help?
 

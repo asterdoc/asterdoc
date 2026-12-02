@@ -12,4 +12,4 @@ The stock CLI reads the `@asterdoc` namespace from `components.json`, writes sou
 
 Manual copying uses the same files under `src/components`. Copy the component and its local sibling imports, install the public packages named in `package.json`, copy `src/styles.css`, and import that stylesheet once. No build output from this private workspace is a runtime dependency.
 
-Run `pnpm --filter @asterdoc/components registry:build` after changing a component, block, artifact, asset, or preset. The generated JSON under `framework/apps/docs/public/r` is committed and checked for freshness.
+Run `bun run --cwd framework/packages/components registry:build` after changing a component, block, artifact, asset, or preset. The generated JSON under `framework/apps/docs/public/r` is committed and checked for freshness.

@@ -90,7 +90,7 @@ export async function insuranceCertificateFixture(): Promise<Uint8Array> {
  * The annex, redrawn.
  *
  * This is what generated the checked-in file, and the way to regenerate it:
- * `pnpm --filter @asterdoc/components regenerate:annex`. The packet treats the bytes
+ * `bun run --cwd framework/packages/components regenerate:annex`. The packet treats the bytes
  * exactly as it would treat an upload either way.
  */
 export async function insuranceCertificatePdf(options: RenderPdfOptions = {}): Promise<Uint8Array> {

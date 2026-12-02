@@ -7,7 +7,7 @@ import { pagePdf } from './pdf-fixtures'
 const form = { fields: {} } as never
 
 // PDF rendering never drew signature text, so it takes no signature options.
-// The type checks below fail `pnpm check-types` if the options come back.
+// The type checks below fail `bun run check-types` if the options come back.
 describe('PDF renderer options', () => {
   it('pdfRenderer takes its supported options and renders', async () => {
     const renderer = pdf.pdfRenderer({ formatter: undefined })

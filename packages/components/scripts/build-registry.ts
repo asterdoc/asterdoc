@@ -1,5 +1,5 @@
 /**
- * `pnpm registry:build` — emits the shadcn registry from the manifest and the
+ * `bun run registry:build` — emits the shadcn registry from the manifest and the
  * component sources.
  *
  * The output is committed, because the docs app serves it as static files and

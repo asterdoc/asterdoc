@@ -8,7 +8,7 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
  * payload as `fill`, and the inferred checklist payload must keep each
  * item's own id and value type instead of collapsing to an open record.
  *
- * The assertions below are type-level: `pnpm check-types` fails if fill
+ * The assertions below are type-level: `bun run check-types` fails if fill
  * inference regresses, because either a `@ts-expect-error` stops being
  * needed (an invalid call starts compiling) or a valid call stops
  * compiling. `npx vitest run` alone does not check these — they only bite

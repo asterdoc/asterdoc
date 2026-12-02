@@ -33,7 +33,7 @@ JSON Schema exports are maintained by `@asterdoc/schemas`. To regenerate the
 latest and versioned bundles, run:
 
 ```bash
-pnpm --filter @asterdoc/schemas export:bundled-schema
+bun run --cwd framework/packages/schemas export:bundled-schema
 ```
 
 ## Installation

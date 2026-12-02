@@ -24,7 +24,7 @@ We aim to:
 
 When using Asterdoc:
 
-1. **Keep dependencies updated** - Regularly update npm packages using `pnpm update`
+1. **Keep dependencies updated** - Regularly update npm packages with your package manager's update command
 2. **Review changelogs** - Check release notes for security updates
 3. **Follow npm security guidelines** - Ensure your `NPM_TOKEN` and credentials are never committed
 4. **Report issues responsibly** - Use this security policy for vulnerability reports

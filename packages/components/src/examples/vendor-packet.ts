@@ -114,7 +114,7 @@ export const VENDOR_PACKET_ANNEX_FILENAME = "certificate-of-insurance.pdf";
  * with the default adapter, and that is how to regenerate it:
  *
  * ```sh
- * pnpm --filter @asterdoc/components regenerate:annex
+ * bun run --cwd framework/packages/components regenerate:annex
  * ```
  */
 export const VENDOR_PACKET_ANNEX_PATH = "certificate-of-insurance.pdf";

@@ -82,7 +82,7 @@ export function buildPage(markdown: string): string {
     `ogDescription: "${escapeYaml(description)}"`,
     '---',
     '',
-    '{/* GENERATED FILE. Edit framework/CHANGELOG.md and run `pnpm sync:changelog`. */}',
+    '{/* GENERATED FILE. Edit framework/CHANGELOG.md and run `bun run sync:changelog`. */}',
     '',
   ].join('\n')
 
@@ -122,7 +122,7 @@ export function buildReleasePage(release: ReleaseSection): string {
     `ogDescription: "${escapeYaml(ogDescription)}"`,
     '---',
     '',
-    '{/* GENERATED FILE. Edit framework/CHANGELOG.md and run `pnpm sync:changelog`. */}',
+    '{/* GENERATED FILE. Edit framework/CHANGELOG.md and run `bun run sync:changelog`. */}',
     '',
   ].join('\n')
 

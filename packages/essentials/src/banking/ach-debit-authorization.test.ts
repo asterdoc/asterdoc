@@ -1,5 +1,5 @@
 // Generated from Asterdoc's forms library. Do not edit by hand.
-// Regenerate with: pnpm essentials:sync
+// Regenerate with: bun run essentials:sync
 
 import { describe, it, expect } from "vitest";
 import { achDebitAuthorization } from "./ach-debit-authorization.js";

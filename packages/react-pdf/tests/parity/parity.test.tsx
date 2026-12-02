@@ -62,7 +62,7 @@
  * which is the clause a browser printing its own page is the only candidate to
  * reach.
  *
- * It is not part of `pnpm test`. It starts the lab, drives a real Chrome and
+ * It is not part of `bun run test`. It starts the lab, drives a real Chrome and
  * rasterizes every page, and the rest of the package's tests need neither.
  */
 

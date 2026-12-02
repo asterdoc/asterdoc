@@ -72,7 +72,7 @@ describe('built CLI check before the run', () => {
   it('names the build command when the dist entry is missing', () => {
     const problem = builtCliProblem(root)
     expect(problem).toContain(path.join(root, 'dist/index.js'))
-    expect(problem).toContain("Run 'pnpm exec turbo run build --filter=@asterdoc/cli' first")
+    expect(problem).toContain("Run 'bun run turbo run build --filter=@asterdoc/cli' first")
   })
 
   it('names the build command when the build recorded no inputs', async () => {
@@ -80,7 +80,7 @@ describe('built CLI check before the run', () => {
     await rm(path.join(root, BUILD_INPUTS_FILE))
     const problem = builtCliProblem(root)
     expect(problem).toContain(BUILD_INPUTS_FILE)
-    expect(problem).toContain("Run 'pnpm exec turbo run build --filter=@asterdoc/cli' first")
+    expect(problem).toContain("Run 'bun run turbo run build --filter=@asterdoc/cli' first")
   })
 
   it.each([
@@ -95,7 +95,7 @@ describe('built CLI check before the run', () => {
     await writeFile(path.resolve(root, file), content)
     const problem = builtCliProblem(root)
     expect(problem).toContain('was built from other sources than the ones here')
-    expect(problem).toContain("Run 'pnpm exec turbo run build --filter=@asterdoc/cli' first")
+    expect(problem).toContain("Run 'bun run turbo run build --filter=@asterdoc/cli' first")
   })
 
   it('refuses the build when a recorded input is deleted', async () => {
@@ -123,7 +123,7 @@ describe('built CLI check before the run', () => {
     ]) {
       expect(inputs).toContain(expected)
     }
-    expect(inputs.filter((input) => /(?:pnpm-lock\.yaml|bun\.lock)$/.test(input))).toEqual([
+    expect(inputs.filter((input) => /bun\.lock$/.test(input))).toEqual([
       path.relative(packageRoot, frameworkLockfile(packageRoot)),
     ])
     expect(inputs.some((input) => /[/]tsup[/]package\.json$/.test(input))).toBe(true)
@@ -138,13 +138,8 @@ describe('built CLI check before the run', () => {
       monorepo = await mkdtemp(path.join(tmpdir(), 'asterdoc-cli-lockfile-'))
       cli = path.join(monorepo, 'framework/apps/cli')
       await mkdir(path.join(cli, 'dist'), { recursive: true })
-      await writeFile(path.join(monorepo, 'pnpm-workspace.yaml'), "packages: ['framework/**', 'platform/**']\n")
-      await writeFile(
-        path.join(monorepo, 'pnpm-lock.yaml'),
-        'importers:\n  framework/apps/cli: {}\n  platform/api: {}\n',
-      )
-      await writeFile(path.join(monorepo, 'framework/pnpm-workspace.yaml'), "packages: ['apps/*']\n")
-      await writeFile(path.join(monorepo, 'framework/pnpm-lock.yaml'), 'importers:\n  apps/cli: {}\n')
+      await writeFile(path.join(monorepo, 'bun.lock'), 'importers:\n  framework/apps/cli: {}\n  platform/api: {}\n')
+      await writeFile(path.join(monorepo, 'framework/bun.lock'), 'importers:\n  apps/cli: {}\n')
       await writeFile(path.join(cli, 'dist/index.js'), 'export {}\n')
       await writeFile(
         path.join(cli, BUILD_INPUTS_FILE),
@@ -155,13 +150,13 @@ describe('built CLI check before the run', () => {
     afterEach(() => rm(monorepo, { recursive: true, force: true }))
 
     it('records the framework lockfile, not the one of the workspace around it', () => {
-      expect(frameworkLockfile(cli)).toBe(path.join(monorepo, 'framework/pnpm-lock.yaml'))
-      expect(readBuildInputs(cli)?.inputs).toEqual(['../../pnpm-lock.yaml'])
+      expect(frameworkLockfile(cli)).toBe(path.join(monorepo, 'framework/bun.lock'))
+      expect(readBuildInputs(cli)?.inputs).toEqual(['../../bun.lock'])
     })
 
     it('refuses the build when the framework lockfile changes', async () => {
       await writeFile(
-        path.join(monorepo, 'framework/pnpm-lock.yaml'),
+        path.join(monorepo, 'framework/bun.lock'),
         'importers:\n  apps/cli:\n    dependencies: { tsup: 8.6.0 }\n',
       )
       expect(builtCliProblem(cli)).toContain('was built from other sources than the ones here')
@@ -169,22 +164,16 @@ describe('built CLI check before the run', () => {
 
     it('accepts the build when only a part of the root lockfile outside the framework changes', async () => {
       await writeFile(
-        path.join(monorepo, 'pnpm-lock.yaml'),
+        path.join(monorepo, 'bun.lock'),
         'importers:\n  framework/apps/cli: {}\n  platform/api:\n    dependencies: { hono: 4.0.0 }\n',
       )
       expect(builtCliProblem(cli)).toBeUndefined()
     })
 
     it('refuses to record a workspace with no lockfile', async () => {
-      await rm(path.join(monorepo, 'framework/pnpm-lock.yaml'))
-      expect(() => frameworkLockfile(cli)).toThrow('has a pnpm-workspace.yaml but no pnpm-lock.yaml')
-    })
-
-    it('records the standalone Bun lockfile before the surrounding pnpm workspace', async () => {
-      await rm(path.join(monorepo, 'framework/pnpm-workspace.yaml'))
-      const lockfile = path.join(monorepo, 'framework/bun.lock')
-      await writeFile(lockfile, '{}\n')
-      expect(frameworkLockfile(cli)).toBe(lockfile)
+      await rm(path.join(monorepo, 'framework/bun.lock'))
+      await rm(path.join(monorepo, 'bun.lock'))
+      expect(() => frameworkLockfile(cli)).toThrow('no workspace lockfile above')
     })
   })
 

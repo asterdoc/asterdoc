@@ -29,7 +29,7 @@
  * with a foot whose words differ from the preview's, and every page fails; and the preview
  * alone loses its foot on one page, and that page fails while the others pass.
  *
- * It is not part of `pnpm test`, like the rest of `tests/parity/`.
+ * It is not part of `bun run test`, like the rest of `tests/parity/`.
  */
 
 import type { Browser } from 'puppeteer'
