@@ -122,7 +122,7 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/test-config": "workspace:*",
     "@types/node": "catalog:",
-    "ai": "^7.0.94",
+    "ai": "catalog:",
     "bun": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",

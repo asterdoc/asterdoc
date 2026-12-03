@@ -181,7 +181,7 @@
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
-        "ai": "^7.0.94",
+        "ai": "catalog:",
         "bun": "catalog:",
         "bun-types": "catalog:",
         "tsup": "catalog:",
@@ -638,6 +638,7 @@
     "wrangler": "4.147.0",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
+    "ai": "^7.0.94",
     "qrcode.react": "4.2.0",
     "@takumi-rs/helpers": "2.5.11",
     "jsdom": "^25.0.1",
@@ -723,6 +724,16 @@
         }
       },
       "sha512-hWNtiveILLtkXm1t5tNmzeII8p+j/mzxlL2OtPAgU/0h4ZInkIVILX8Svx4SzI5U9d80B59gCPaKRAhb7jTtAw=="
+    ],
+    "@ai-sdk/provider": [
+      "@ai-sdk/provider@4.0.11",
+      "",
+      {
+        "dependencies": {
+          "json-schema": "0.4.0"
+        }
+      },
+      "sha512-A/Cyjma9RLTLsF9xv/2OSaw9eyFhOIBqzoeOVZhp+xKZD8wv5opN+qyIa83NE4Jug2SjQ/Kaf08w1JX6CESR/w=="
     ],
     "@ai-sdk/provider-utils": [
       "@ai-sdk/provider-utils@5.0.37",
@@ -11170,16 +11181,6 @@
       {},
       "sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w=="
     ],
-    "ai/@ai-sdk/provider": [
-      "@ai-sdk/provider@4.0.11",
-      "",
-      {
-        "dependencies": {
-          "json-schema": "0.4.0"
-        }
-      },
-      "sha512-A/Cyjma9RLTLsF9xv/2OSaw9eyFhOIBqzoeOVZhp+xKZD8wv5opN+qyIa83NE4Jug2SjQ/Kaf08w1JX6CESR/w=="
-    ],
     "babel-dead-code-elimination/@babel/core": [
       "@babel/core@7.29.7",
       "",
@@ -12729,16 +12730,6 @@
       },
       "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A=="
     ],
-    "@ai-sdk/gateway/@ai-sdk/provider": [
-      "@ai-sdk/provider@4.0.11",
-      "",
-      {
-        "dependencies": {
-          "json-schema": "0.4.0"
-        }
-      },
-      "sha512-A/Cyjma9RLTLsF9xv/2OSaw9eyFhOIBqzoeOVZhp+xKZD8wv5opN+qyIa83NE4Jug2SjQ/Kaf08w1JX6CESR/w=="
-    ],
     "@ai-sdk/provider-utils-v6/@ai-sdk/provider": [
       "@ai-sdk/provider@3.0.19",
       "",
@@ -12758,16 +12749,6 @@
         }
       },
       "sha512-yBz6fmLS8MSCIzy7NiHEUAq56ZLD4ZA1GR6bpXBxgbwUacP1La7LuwAr/xy9jSzthem4F8Xu2OrhvU/JrE9fYA=="
-    ],
-    "@ai-sdk/provider-utils/@ai-sdk/provider": [
-      "@ai-sdk/provider@4.0.11",
-      "",
-      {
-        "dependencies": {
-          "json-schema": "0.4.0"
-        }
-      },
-      "sha512-A/Cyjma9RLTLsF9xv/2OSaw9eyFhOIBqzoeOVZhp+xKZD8wv5opN+qyIa83NE4Jug2SjQ/Kaf08w1JX6CESR/w=="
     ],
     "@asterdoc/cli/@types/node": [
       "@types/node@24.19.2",

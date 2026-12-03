@@ -63,6 +63,7 @@
       "wrangler": "4.147.0",
       "ajv": "^8.17.1",
       "ajv-formats": "^3.0.1",
+      "ai": "^7.0.94",
       "qrcode.react": "4.2.0",
       "@takumi-rs/helpers": "2.5.11",
       "jsdom": "^25.0.1",
