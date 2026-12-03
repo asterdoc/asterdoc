@@ -89,7 +89,7 @@
   "dependencies": {
     "@asterdoc/expr": "workspace:^",
     "@asterdoc/format": "workspace:^",
-    "fflate": "^0.8.3"
+    "fflate": "catalog:"
   },
   "devDependencies": {
     "@asterdoc/types": "workspace:^",

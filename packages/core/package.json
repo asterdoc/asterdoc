@@ -85,7 +85,7 @@
     "@asterdoc/test-config": "workspace:*",
     "@types/node": "catalog:",
     "bun": "catalog:",
-    "fflate": "^0.8.3",
+    "fflate": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"

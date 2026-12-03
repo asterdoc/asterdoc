@@ -68,7 +68,7 @@
   },
   "dependencies": {
     "@asterdoc/types": "workspace:*",
-    "safe-regex": "^2.1.1",
+    "safe-regex": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

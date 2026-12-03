@@ -262,3 +262,6 @@ files = ["apps/cli/src/**"]
 files = ["apps/cli/src/commands/dev/index.ts"]
 [lint.overrides.rules]
 "no-restricted-properties" = "off"
+
+[install]
+minimumReleaseAge = 86400
