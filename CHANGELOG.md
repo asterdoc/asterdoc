@@ -15,6 +15,12 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 - The Chromium adapter throws `HostFontError` when it would draw any text, including a header or footer band, in a font installed on the rendering computer. That covers a generic family and a character no supplied face covers.
 - With no faces from `fonts` or the plan, the Chromium adapter sets the document in Geist, shipped in the package as `DEFAULT_FONT_FAMILY` (about 46 KB). Supplied faces set the document in their family when no stylesheet names one, as Takumi already does.
 
+### Other changes
+
+#### CLI
+
+- `asterdoc dev` also accepts `@vitejs/plugin-react` 6, next to 4 and 5. Version 6 needs Vite 8.
+
 ### Fixes
 
 - With signing markers on, the Chromium adapter no longer hides a variable-weight face behind the braille marker face, which made its text fall back to a host font.

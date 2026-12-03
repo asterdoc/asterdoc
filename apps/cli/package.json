@@ -99,7 +99,7 @@
     "@asterdoc/react": "workspace:^",
     "@asterdoc/react-pdf": "workspace:^",
     "@tailwindcss/vite": "^4",
-    "@vitejs/plugin-react": "^4 || ^5",
+    "@vitejs/plugin-react": "^4 || ^5 || ^6",
     "react": "^19",
     "react-dom": "^19",
     "tailwindcss": "catalog:",

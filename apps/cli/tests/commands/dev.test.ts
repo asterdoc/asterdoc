@@ -21,6 +21,7 @@ import { createServer as createTcpServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import * as semver from 'semver'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clientModule, manifestModule, previewModule, stylesheetModule } from '../../src/commands/dev/harness.js'
@@ -459,6 +460,42 @@ describe('the running dev server', () => {
       })
       expect(pdf.status).toBe(200)
       expect(pdf.headers.get('content-type')).toBe('application/pdf')
+    } finally {
+      await server.close()
+    }
+  }, 30_000)
+
+  it('refreshes a composition in place with the React plugin it declares', async () => {
+    const manifest = JSON.parse(await fs.readFile(path.resolve(__dirname, '../../package.json'), 'utf8'))
+    const range = manifest.peerDependencies['@vitejs/plugin-react']
+    for (const version of ['4.7.0', '5.2.0', '6.3.1']) expect(semver.satisfies(version, range)).toBe(true)
+    for (const version of ['3.1.0', '7.0.0']) expect(semver.satisfies(version, range)).toBe(false)
+
+    const plugin = JSON.parse(
+      await fs.readFile(path.resolve(__dirname, '../../node_modules/@vitejs/plugin-react/package.json'), 'utf8'),
+    )
+    expect(semver.satisfies(plugin.version, range)).toBe(true)
+
+    const port = await availablePort()
+    const server = await startDevServer({
+      root: path.join(FIXTURES, 'layer-format'),
+      host: '127.0.0.1',
+      port,
+      open: false,
+    })
+    try {
+      const page = await (await fetch(server.url)).text()
+      expect(page).toContain('/@react-refresh')
+      expect(page).toContain('$RefreshReg$')
+
+      expect((await fetch(`${server.url}/@react-refresh`)).status).toBe(200)
+
+      const composition = await fetch(`${server.url}/compositions/signed.tsx`)
+      expect(composition.status).toBe(200)
+      const code = await composition.text()
+      expect(code).toContain('$RefreshReg$(')
+      expect(code).toContain('import.meta.hot.accept')
+      expect(code).not.toContain('<Document')
     } finally {
       await server.close()
     }
