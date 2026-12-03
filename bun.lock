@@ -11367,6 +11367,24 @@
       {},
       "sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ=="
     ],
+    "cliui/string-width": [
+      "string-width@4.2.3",
+      "",
+      {
+        "dependencies": {
+          "emoji-regex": "8.0.0",
+          "is-fullwidth-code-point": "3.0.0",
+          "strip-ansi": "6.0.1"
+        }
+      },
+      "sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g=="
+    ],
+    "cliui/string-width/emoji-regex": [
+      "emoji-regex@8.0.0",
+      "",
+      {},
+      "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A=="
+    ],
     "cliui/strip-ansi": [
       "strip-ansi@6.0.1",
       "",
@@ -12702,6 +12720,34 @@
       },
       "sha512-bm4Mowrv+GXMlpWX++EcXw/iLyd1o3+bJkC2DkWXYVvgZCqD/bSj9ctZeAMC3cIxgjRVR2Dufaiu4YPxr5gW1A=="
     ],
+    "wrap-ansi/string-width": [
+      "string-width@4.2.3",
+      "",
+      {
+        "dependencies": {
+          "emoji-regex": "8.0.0",
+          "is-fullwidth-code-point": "3.0.0",
+          "strip-ansi": "6.0.1"
+        }
+      },
+      "sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g=="
+    ],
+    "wrap-ansi/string-width/emoji-regex": [
+      "emoji-regex@8.0.0",
+      "",
+      {},
+      "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A=="
+    ],
+    "wrap-ansi/strip-ansi": [
+      "strip-ansi@6.0.1",
+      "",
+      {
+        "dependencies": {
+          "ansi-regex": "5.0.1"
+        }
+      },
+      "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A=="
+    ],
     "yargs/string-width": [
       "string-width@4.2.3",
       "",
@@ -13296,44 +13342,6 @@
         }
       },
       "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="
-    ],
-    "@puppeteer/browsers/yargs/cliui/strip-ansi": [
-      "strip-ansi@6.0.1",
-      "",
-      {
-        "dependencies": {
-          "ansi-regex": "5.0.1"
-        }
-      },
-      "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A=="
-    ],
-    "@puppeteer/browsers/yargs/string-width": [
-      "string-width@4.2.3",
-      "",
-      {
-        "dependencies": {
-          "emoji-regex": "8.0.0",
-          "is-fullwidth-code-point": "3.0.0",
-          "strip-ansi": "6.0.1"
-        }
-      },
-      "sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g=="
-    ],
-    "@puppeteer/browsers/yargs/string-width/emoji-regex": [
-      "emoji-regex@8.0.0",
-      "",
-      {},
-      "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A=="
-    ],
-    "@puppeteer/browsers/yargs/string-width/strip-ansi": [
-      "strip-ansi@6.0.1",
-      "",
-      {
-        "dependencies": {
-          "ansi-regex": "5.0.1"
-        }
-      },
-      "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A=="
     ],
     "@tailwindcss/node/lightningcss/lightningcss-android-arm64": [
       "lightningcss-android-arm64@1.32.0",
