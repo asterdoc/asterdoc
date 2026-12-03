@@ -76,7 +76,7 @@
     "@asterdoc/schemas": "workspace:^",
     "@asterdoc/types": "workspace:^",
     "@standard-schema/spec": "^1.0.0",
-    "yaml": "catalog:",
+    "yaml": "catalog:published",
     "zod": "catalog:"
   },
   "devDependencies": {
