@@ -456,9 +456,10 @@ paint that times out falls back to the card the same way.
 | `bytes` | `Uint8Array` | The PDF. Hold the reference stable (state or memo); a new reference repaints. |
 | `filename` | `string` | Shown on the fallback card. |
 | `mimeType` | `string?` | Default `"application/pdf"`. |
-| `workerSrc` | `string?` | The pdf.js worker URL. |
+| `workerSrc` | `string?` | The pdf.js worker URL. Serve `pdfjs-dist/legacy/build/pdf.worker.min.mjs`. |
 | `standardFontDataUrl` | `string?` | Where pdf.js loads the standard fonts. |
 | `cMapUrl` | `string?` | Where pdf.js loads CMaps. |
+| `wasmUrl` | `string?` | Where pdf.js loads its image decoders. Serve `pdfjs-dist/wasm/`; a scanned PDF (JBIG2, CCITT fax, JPEG 2000) becomes the fallback card without it. |
 | `scale` | `number?` | CSS pixels per PDF point. Default `96 / 72`. |
 | `timeoutMs` | `number?` | Default `20000`. |
 | `onPaint` | `(report: PdfPaintReport) => void?` | Called once the paint settles. |

@@ -17,10 +17,11 @@
  * page that has been painted is visible to a test and to a person reading the
  * document.
  *
- * **Nothing here may hang.** pdf.js waits on the network for two asset sets it
- * does not bundle, the standard fourteen fonts and the CMaps, and a page that
- * needs one and cannot reach it stalls rather than failing. So the caller
- * passes `standardFontDataUrl` and `cMapUrl`, and the whole paint is bounded by
+ * **Nothing here may hang.** pdf.js waits on the network for asset sets it does
+ * not bundle: the standard fourteen fonts, the CMaps, and the WebAssembly image
+ * decoders. A page that needs one and cannot reach it can stall rather than
+ * fail. So the caller passes `standardFontDataUrl`, `cMapUrl`, and `wasmUrl`,
+ * and the whole paint is bounded by
  * `timeoutMs` regardless: a preview that shows an attachment card is a preview,
  * and one that never resolves is a bug that looks like a slow machine.
  *
@@ -68,7 +69,9 @@ export interface PaintPdfOptions {
    * Leave it unset and the painter loads pdf.js's worker module into the page
    * itself, which paints on the main thread and needs no URL. A host that has
    * a worker URL its bundler produced should pass it: painting then happens off
-   * the main thread and a long document does not block the preview.
+   * the main thread and a long document does not block the preview. Serve
+   * `pdfjs-dist/legacy/build/pdf.worker.min.mjs`: the painter uses pdf.js's
+   * legacy build, and the worker in `pdfjs-dist/build/` needs a newer browser.
    */
   workerSrc?: string
   /**
@@ -85,6 +88,13 @@ export interface PaintPdfOptions {
    * using a predefined CJK encoding. Serve `pdfjs-dist/cmaps/`.
    */
   cMapUrl?: string
+  /**
+   * Where pdf.js loads its WebAssembly decoders from, with a trailing slash.
+   * JBIG2, CCITT fax, and JPEG 2000 images, which scanned documents use, need
+   * it: a document that has one and cannot load its decoder is refused, never
+   * painted with the image missing. Serve `pdfjs-dist/wasm/`.
+   */
+  wasmUrl?: string
   /**
    * CSS pixels per PDF point. Defaults to 96/72, the ratio that makes a US
    * Letter page 816 pixels wide, which is the width this package's own paper is.
@@ -111,17 +121,33 @@ interface PdfJsModule {
   GlobalWorkerOptions: { workerSrc: string }
   getDocument(parameters: {
     data: Uint8Array
-    isEvalSupported: boolean
     standardFontDataUrl?: string
     cMapUrl?: string
     cMapPacked?: boolean
-  }): { promise: Promise<PdfJsDocument>; destroy(): Promise<void> }
+    wasmUrl?: string
+    useWorkerFetch: boolean
+    BinaryDataFactory: PdfAssetFactory
+  }): PdfJsLoadingTask
+}
+
+interface PdfAssetUrls {
+  cMapUrl?: string | null
+  standardFontDataUrl?: string | null
+  wasmUrl?: string | null
+}
+
+type PdfAssetFactory = new (urls: PdfAssetUrls) => {
+  fetch(asset: { kind: keyof PdfAssetUrls; filename: string }): Promise<Uint8Array>
+}
+
+interface PdfJsLoadingTask {
+  promise: Promise<PdfJsDocument>
+  destroy(): Promise<void>
 }
 
 interface PdfJsDocument {
   numPages: number
   getPage(pageNumber: number): Promise<PdfJsPage>
-  destroy(): Promise<void>
 }
 
 interface PdfJsPage {
@@ -144,14 +170,14 @@ function isModuleMissing(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code
   if (code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND') return true
   const message = error instanceof Error ? error.message : String(error)
-  return /Cannot find (module|package)|Failed to resolve (module|import)|Missing "\.\/build/.test(message)
+  return /Cannot find (module|package)|Failed to resolve (module|import)|Missing "\.\/(legacy\/)?build/.test(message)
 }
 
 /** pdf.js, with a worker it can reach. */
 async function loadPdfjs(workerSrc: string | undefined): Promise<PdfJsModule> {
   let pdfjs: PdfJsModule
   try {
-    pdfjs = (await import('pdfjs-dist')) as unknown as PdfJsModule
+    pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as PdfJsModule
   } catch (error) {
     if (isModuleMissing(error)) throw new MissingPdfPainterError(error)
     throw new UnpaintablePdfError(
@@ -168,7 +194,7 @@ async function loadPdfjs(workerSrc: string | undefined): Promise<PdfJsModule> {
     // pdf.js runs without one. Painting then costs main-thread time, which is
     // the trade a caller who passed no worker URL has already made.
     try {
-      await import('pdfjs-dist/build/pdf.worker.mjs')
+      await import('pdfjs-dist/legacy/build/pdf.worker.mjs')
     } catch (error) {
       if (isModuleMissing(error)) throw new MissingPdfPainterError(error)
       throw new UnpaintablePdfError(
@@ -180,27 +206,61 @@ async function loadPdfjs(workerSrc: string | undefined): Promise<PdfJsModule> {
   return pdfjs
 }
 
+const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]
+
+/** The pdf.js asset loader, reporting an image decoder it could not load. */
+function assetFactory(onMissingDecoder: (detail: string) => void): PdfAssetFactory {
+  return class {
+    constructor(private readonly urls: PdfAssetUrls) {}
+
+    async fetch({ kind, filename }: { kind: keyof PdfAssetUrls; filename: string }): Promise<Uint8Array> {
+      try {
+        const base = this.urls[kind]
+        if (!base) throw new Error(`no \`${kind}\` was given`)
+        const response = await fetch(`${base}${filename}`)
+        if (!response.ok) throw new Error(`${base}${filename} answered ${response.status}`)
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        if (kind === 'wasmUrl' && WASM_MAGIC.some((byte, index) => bytes[index] !== byte)) {
+          throw new Error(`${base}${filename} is not WebAssembly`)
+        }
+        return bytes
+      } catch (error) {
+        if (kind === 'wasmUrl') {
+          onMissingDecoder(`${filename} did not load: ${error instanceof Error ? error.message : String(error)}`)
+        }
+        throw error
+      }
+    }
+  }
+}
+
 /** Every page of the document, painted. */
 async function paint(bytes: Uint8Array, options: PaintPdfOptions): Promise<PaintedPdfPage[]> {
   const scale = options.scale ?? CSS_PIXELS_PER_POINT
   const resolution = options.resolution ?? 2
   const pdfjs = await loadPdfjs(options.workerSrc)
 
-  let document: PdfJsDocument
-  try {
-    // pdf.js takes ownership of the buffer it is given, so it gets a copy: the
-    // caller's bytes are the packet's and are hashed and sealed elsewhere.
-    document = await pdfjs.getDocument({
-      data: new Uint8Array(bytes),
-      isEvalSupported: false,
-      ...(options.standardFontDataUrl !== undefined && { standardFontDataUrl: options.standardFontDataUrl }),
-      ...(options.cMapUrl !== undefined && { cMapUrl: options.cMapUrl, cMapPacked: true }),
-    }).promise
-  } catch (error) {
-    throw new UnpaintablePdfError(error instanceof Error ? error.message : String(error), error)
-  }
+  // pdf.js takes ownership of the buffer it is given, so it gets a copy: the
+  // caller's bytes are the packet's and are hashed and sealed elsewhere.
+  let missingDecoder: string | undefined
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(bytes),
+    useWorkerFetch: false,
+    BinaryDataFactory: assetFactory((detail) => {
+      missingDecoder = detail
+    }),
+    ...(options.standardFontDataUrl !== undefined && { standardFontDataUrl: options.standardFontDataUrl }),
+    ...(options.cMapUrl !== undefined && { cMapUrl: options.cMapUrl, cMapPacked: true }),
+    ...(options.wasmUrl !== undefined && { wasmUrl: options.wasmUrl }),
+  })
 
   try {
+    let document: PdfJsDocument
+    try {
+      document = await task.promise
+    } catch (error) {
+      throw new UnpaintablePdfError(error instanceof Error ? error.message : String(error), error)
+    }
     const painted: PaintedPdfPage[] = []
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
       const page = await document.getPage(pageNumber)
@@ -211,6 +271,11 @@ async function paint(bytes: Uint8Array, options: PaintPdfOptions): Promise<Paint
       const context = canvas.getContext('2d')
       if (!context) throw new UnpaintablePdfError('this browser gave no 2D canvas context')
       await page.render({ canvas, canvasContext: context, viewport }).promise
+      if (missingDecoder !== undefined) {
+        throw new UnpaintablePdfError(
+          `page ${pageNumber} has an image whose decoder is missing. ${missingDecoder}. Serve \`pdfjs-dist/wasm/\` as \`wasmUrl\`.`,
+        )
+      }
       painted.push({
         pageNumber,
         widthPx: viewport.width / resolution,
@@ -220,7 +285,7 @@ async function paint(bytes: Uint8Array, options: PaintPdfOptions): Promise<Paint
     }
     return painted
   } finally {
-    await document.destroy()
+    await task.destroy()
   }
 }
 
@@ -243,7 +308,7 @@ export async function paintPdfPages(bytes: Uint8Array, options: PaintPdfOptions 
             reject(
               new UnpaintablePdfError(
                 `painting did not finish within ${timeoutMs}ms. Two things stall a paint: ` +
-                  '`standardFontDataUrl` or `cMapUrl` pointing at nothing, so pdf.js waits on an asset it ' +
+                  '`standardFontDataUrl`, `cMapUrl`, or `wasmUrl` pointing at nothing, so pdf.js waits on an asset it ' +
                   'does not bundle, and a browser with no working raster path, where nothing draws at all.',
               ),
             ),

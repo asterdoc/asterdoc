@@ -87,12 +87,11 @@ interface PdfjsDocument {
       promise: Promise<void>
     }
   }>
-  destroy: () => Promise<void>
 }
 
 /** The little of pdf.js's module shape the blob-loaded `import()` returns. */
 interface PdfjsModule {
-  getDocument: (options: { data: Uint8Array; isEvalSupported: boolean }) => { promise: Promise<PdfjsDocument> }
+  getDocument: (options: { data: Uint8Array }) => { promise: Promise<PdfjsDocument>; destroy: () => Promise<void> }
   GlobalWorkerOptions: { workerSrc: string }
 }
 
@@ -119,10 +118,10 @@ async function rasterizeInPage(
   const pdfjs = await load(script(librarySource))
   pdfjs.GlobalWorkerOptions.workerSrc = script(workerSource)
 
-  const document_ = await pdfjs.getDocument({
+  const task = pdfjs.getDocument({
     data: Uint8Array.from(atob(pdfBase64), (c) => c.charCodeAt(0)),
-    isEvalSupported: false,
-  }).promise
+  })
+  const document_ = await task.promise
   try {
     const pdfPage = await document_.getPage(number)
     const viewport = pdfPage.getViewport({ scale: deviceScale })
@@ -147,6 +146,6 @@ async function rasterizeInPage(
     }
     return { width: canvas.width, height: canvas.height, pixels: btoa(binary) }
   } finally {
-    await document_.destroy()
+    await task.destroy()
   }
 }

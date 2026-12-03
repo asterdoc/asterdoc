@@ -65,6 +65,8 @@ export interface VendorPacketDocumentProps {
   standardFontDataUrl?: string;
   /** Where pdf.js loads its CMaps from. See `paintPdfPages`. */
   cMapUrl?: string;
+  /** Where pdf.js loads its image decoders from. See `paintPdfPages`. */
+  wasmUrl?: string;
   /** How long each PDF part may take to paint before it becomes an attachment. */
   timeoutMs?: number;
   /** Called as each PDF part settles, painted or attached. */
@@ -83,6 +85,7 @@ export function VendorPacketDocument({
   workerSrc,
   standardFontDataUrl,
   cMapUrl,
+  wasmUrl,
   timeoutMs,
   onPaint,
   onPaginate,
@@ -122,6 +125,7 @@ export function VendorPacketDocument({
           workerSrc={workerSrc}
           standardFontDataUrl={standardFontDataUrl}
           cMapUrl={cMapUrl}
+          wasmUrl={wasmUrl}
           timeoutMs={timeoutMs}
           onPaint={(report) => onPaint?.(VENDOR_PACKET_KEYS.taxpayer, report)}
         />
@@ -139,6 +143,7 @@ export function VendorPacketDocument({
           workerSrc={workerSrc}
           standardFontDataUrl={standardFontDataUrl}
           cMapUrl={cMapUrl}
+          wasmUrl={wasmUrl}
           timeoutMs={timeoutMs}
           onPaint={(report) => onPaint?.(VENDOR_PACKET_KEYS.insurance, report)}
         />

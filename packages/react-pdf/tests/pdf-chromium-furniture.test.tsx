@@ -74,7 +74,8 @@ function runStart(page: ReadPage, text: string): ReadItem | undefined {
  * can.
  */
 async function whiteFillsAfter(bytes: Uint8Array, text: string): Promise<number> {
-  const document = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise
+  const task = pdfjs.getDocument({ data: bytes.slice() })
+  const document = await task.promise
   try {
     const { fnArray, argsArray } = await (await document.getPage(1)).getOperatorList()
     let seen = false
@@ -91,7 +92,7 @@ async function whiteFillsAfter(bytes: Uint8Array, text: string): Promise<number>
     })
     return fills
   } finally {
-    await document.destroy()
+    await task.destroy()
   }
 }
 

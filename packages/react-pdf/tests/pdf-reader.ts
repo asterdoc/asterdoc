@@ -93,12 +93,12 @@ function paintedImages(operators: { fnArray: number[]; argsArray: unknown[] }): 
 
 /** Every page of `bytes`, in order. */
 export async function readPdf(bytes: Uint8Array): Promise<ReadPage[]> {
-  const document = await pdfjs.getDocument({
+  const task = pdfjs.getDocument({
     data: bytes.slice(),
     useSystemFonts: true,
     disableFontFace: true,
-    isEvalSupported: false,
-  }).promise
+  })
+  const document = await task.promise
 
   try {
     const pages: ReadPage[] = []
@@ -133,7 +133,7 @@ export async function readPdf(bytes: Uint8Array): Promise<ReadPage[]> {
     }
     return pages
   } finally {
-    await document.destroy()
+    await task.destroy()
   }
 }
 

@@ -64,13 +64,14 @@ function documentWithCode(url: string) {
  * which is the one half of this file's job that needs no Chrome at all.
  */
 async function hasFilledVectorInk(bytes: Uint8Array): Promise<boolean> {
-  const document_ = await getDocument({ data: bytes.slice(), isEvalSupported: false }).promise
+  const task = getDocument({ data: bytes.slice() })
+  const document_ = await task.promise
   try {
     const page = await document_.getPage(1)
     const { fnArray } = await page.getOperatorList()
     return fnArray.includes(OPS.constructPath) && fnArray.includes(OPS.setFillRGBColor)
   } finally {
-    await document_.destroy()
+    await task.destroy()
   }
 }
 

@@ -57,6 +57,7 @@ export function usePdfPages({
   workerSrc,
   standardFontDataUrl,
   cMapUrl,
+  wasmUrl,
   scale,
   resolution,
   timeoutMs,
@@ -71,6 +72,7 @@ export function usePdfPages({
       ...(workerSrc !== undefined && { workerSrc }),
       ...(standardFontDataUrl !== undefined && { standardFontDataUrl }),
       ...(cMapUrl !== undefined && { cMapUrl }),
+      ...(wasmUrl !== undefined && { wasmUrl }),
       ...(scale !== undefined && { scale }),
       ...(resolution !== undefined && { resolution }),
       ...(timeoutMs !== undefined && { timeoutMs }),
@@ -94,6 +96,6 @@ export function usePdfPages({
     return () => {
       live = false
     }
-  }, [bytes, workerSrc, standardFontDataUrl, cMapUrl, scale, resolution, timeoutMs])
+  }, [bytes, workerSrc, standardFontDataUrl, cMapUrl, wasmUrl, scale, resolution, timeoutMs])
   return state
 }

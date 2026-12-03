@@ -7,4 +7,4 @@
  * `framework/.gitignore` treats every `.d.ts` under a package's `src` as a build
  * artifact, and this one is source.
  */
-declare module 'pdfjs-dist/build/pdf.worker.mjs'
+declare module 'pdfjs-dist/legacy/build/pdf.worker.mjs'

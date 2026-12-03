@@ -85,7 +85,7 @@ describe('page furniture on the default engine', () => {
     const { heightPx } = PAGE_SIZES.letter
     for (const page of furnished) {
       const header = page.items.find((item) => item.text.includes(HEADER))
-      const footer = page.items.find((item) => item.text.trim() === 'Page')
+      const footer = page.items.find((item) => item.text.trim() === `Page ${page.number} of ${furnished.length}`)
       const bareFirst = bare[page.number - 1]!.items[0]!
       const firstLine = page.items.find((item) => item.text === bareFirst.text)
       expect(header?.topPx).toBeGreaterThanOrEqual(FURNITURE_EDGE_INSET_PX)

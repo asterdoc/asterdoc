@@ -98,7 +98,7 @@
     "@types/node": "catalog:",
     "bun": "catalog:",
     "esbuild": "catalog:",
-    "pdfjs-dist": "4.10.38",
+    "pdfjs-dist": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"

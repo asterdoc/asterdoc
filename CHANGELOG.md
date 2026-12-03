@@ -10,6 +10,9 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 - `Pages` refuses to paginate text set in a generic family such as `sans-serif` or `system-ui`, because each computer draws it in its own font and the PDF would break onto other pages. Load a font file, for example from an `@fontsource` package, and set the document in its family. The captured plan now also carries the faces of fallback families in each font stack.
 
+- The optional `pdfjs-dist` peer moves from 5.4.296 to 6.5.438, and the painter loads pdf.js's legacy build. Serve the matching worker, `pdfjs-dist/legacy/build/pdf.worker.min.mjs`, as `workerSrc`. A worker URL set on the `GlobalWorkerOptions` of `pdfjs-dist` itself no longer reaches the painter, so pass `workerSrc`.
+- pdf.js 6 decodes JBIG2 and CCITT fax images in WebAssembly, as it already did JPEG 2000. Serve `pdfjs-dist/wasm/` and pass the new `wasmUrl` to `PdfPages`, `usePdfPages`, or `paintPdfPages`, or a PDF with such an image is refused and shows as an attachment. It is never painted with the image missing.
+
 #### React PDF
 
 - The Chromium adapter throws `HostFontError` when it would draw any text, including a header or footer band, in a font installed on the rendering computer. That covers a generic family and a character no supplied face covers.

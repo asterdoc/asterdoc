@@ -92,6 +92,8 @@ export interface PdfPagesProps {
   standardFontDataUrl?: string;
   /** Where pdf.js loads its CMaps from. See `paintPdfPages`. */
   cMapUrl?: string;
+  /** Where pdf.js loads its image decoders from. See `paintPdfPages`. */
+  wasmUrl?: string;
   /**
    * CSS pixels per PDF point. See `paintPdfPages`.
    * @default 96 / 72
@@ -122,6 +124,7 @@ export function PdfPages({
   workerSrc,
   standardFontDataUrl,
   cMapUrl,
+  wasmUrl,
   scale,
   timeoutMs,
   onPaint,
@@ -130,7 +133,17 @@ export function PdfPages({
   const frameRef = useRef<HTMLDivElement>(null);
   const { typography } = useDocumentTokens();
   const stackRef = useRef<HTMLDivElement>(null);
-  const binding = usePdfPages({ bytes, filename, onPaint, workerSrc, standardFontDataUrl, cMapUrl, scale, timeoutMs });
+  const binding = usePdfPages({
+    bytes,
+    filename,
+    onPaint,
+    workerSrc,
+    standardFontDataUrl,
+    cMapUrl,
+    wasmUrl,
+    scale,
+    timeoutMs,
+  });
   const pages = binding.pages;
 
   const naturalWidth = pages?.reduce((widest, page) => Math.max(widest, page.widthPx), 0) ?? 0;

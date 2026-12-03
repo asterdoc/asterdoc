@@ -276,10 +276,10 @@ async function measureInPage(pdfBase64: string, previews: string[], settings: Me
       image.src = `data:image/png;base64,${png}`
     })
 
-  const document_ = await pdfjs.getDocument({
+  const task = pdfjs.getDocument({
     data: Uint8Array.from(atob(pdfBase64), (c) => c.charCodeAt(0)),
-    isEvalSupported: false,
-  }).promise
+  })
+  const document_ = await task.promise
 
   const pages: PageDifference[] = []
   const missing: MissingPage[] = []
@@ -512,7 +512,7 @@ async function measureInPage(pdfBase64: string, previews: string[], settings: Me
       })
     }
   } finally {
-    await document_.destroy()
+    await task.destroy()
   }
 
   return { pdfPageCount, previewPageCount: previews.length, pages, missing }
@@ -520,7 +520,7 @@ async function measureInPage(pdfBase64: string, previews: string[], settings: Me
 
 /** The little of pdf.js the in-page pass uses. */
 interface PdfjsLike {
-  getDocument: (options: { data: Uint8Array; isEvalSupported: boolean }) => {
+  getDocument: (options: { data: Uint8Array }) => {
     promise: Promise<{
       numPages: number
       getPage: (n: number) => Promise<{
@@ -529,7 +529,7 @@ interface PdfjsLike {
           promise: Promise<void>
         }
       }>
-      destroy: () => Promise<void>
     }>
+    destroy: () => Promise<void>
   }
 }

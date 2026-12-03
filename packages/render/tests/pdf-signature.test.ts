@@ -24,8 +24,8 @@ async function sign(pdf: Uint8Array, options: Partial<Parameters<typeof prepareP
 
 async function pdfjsSignatureFields(bytes: Uint8Array): Promise<string[]> {
   const document = await pdfjs.getDocument({ data: new Uint8Array(bytes), useWorkerFetch: false }).promise
-  const fields = (await document.getFieldObjects()) ?? {}
-  return Object.entries(fields)
+  const fields = (await document.getFieldObjects()) ?? new Map<string, object[]>()
+  return [...fields]
     .filter(([, entries]) => entries.some((entry) => (entry as { type?: string }).type === 'signature'))
     .map(([name]) => name)
 }

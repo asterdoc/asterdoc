@@ -64,12 +64,12 @@ export async function anchorPositionWithPdfjs(
   pdf: Uint8Array,
   text: string,
 ): Promise<{ page: number; x: number; y: number } | null> {
-  const document = await pdfjs.getDocument({
+  const task = pdfjs.getDocument({
     data: pdf.slice(),
     useSystemFonts: true,
     disableFontFace: true,
-    isEvalSupported: false,
-  }).promise
+  })
+  const document = await task.promise
   try {
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
       const page = await document.getPage(pageNumber)
@@ -90,17 +90,17 @@ export async function anchorPositionWithPdfjs(
     }
     return null
   } finally {
-    await document.destroy()
+    await task.destroy()
   }
 }
 
 export async function extractFieldsWithPdfjs(pdf: Uint8Array): Promise<ExtractedField[]> {
-  const document = await pdfjs.getDocument({
+  const task = pdfjs.getDocument({
     data: pdf.slice(),
     useSystemFonts: true,
     disableFontFace: true,
-    isEvalSupported: false,
-  }).promise
+  })
+  const document = await task.promise
 
   const fields: ExtractedField[] = []
   try {
@@ -144,7 +144,7 @@ export async function extractFieldsWithPdfjs(pdf: Uint8Array): Promise<Extracted
       }
     }
   } finally {
-    await document.destroy()
+    await task.destroy()
   }
   return fields
 }
@@ -162,12 +162,12 @@ export interface PdfjsTextItem {
 
 /** Every text run pdf.js reads from the page content, page by page. */
 export async function textItemsWithPdfjs(pdf: Uint8Array): Promise<PdfjsTextItem[]> {
-  const document = await pdfjs.getDocument({
+  const task = pdfjs.getDocument({
     data: pdf.slice(),
     useSystemFonts: true,
     disableFontFace: true,
-    isEvalSupported: false,
-  }).promise
+  })
+  const document = await task.promise
   const items: PdfjsTextItem[] = []
   try {
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
@@ -187,7 +187,7 @@ export async function textItemsWithPdfjs(pdf: Uint8Array): Promise<PdfjsTextItem
       }
     }
   } finally {
-    await document.destroy()
+    await task.destroy()
   }
   return items
 }
@@ -202,13 +202,14 @@ export interface PdfjsFont {
 
 /** Every font pdf.js sets while drawing each page, flattened form XObjects included. */
 export async function fontsWithPdfjs(pdf: Uint8Array): Promise<PdfjsFont[]> {
-  const document = await pdfjs.getDocument({
+  const task = pdfjs.getDocument({
     data: pdf.slice(),
     useSystemFonts: false,
     disableFontFace: true,
-    isEvalSupported: false,
+    fontExtraProperties: true,
     standardFontDataUrl: `${join(require.resolve('pdfjs-dist/package.json'), '../standard_fonts')}/`,
-  }).promise
+  })
+  const document = await task.promise
   const fonts = new Map<string, PdfjsFont>()
   try {
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
@@ -222,20 +223,19 @@ export async function fontsWithPdfjs(pdf: Uint8Array): Promise<PdfjsFont[]> {
       })
     }
   } finally {
-    await document.destroy()
+    await task.destroy()
   }
   return [...fonts.values()]
 }
 
 /** Each form field's value as pdf.js reads it from the unflattened form. */
 export async function fieldValuesWithPdfjs(pdf: Uint8Array): Promise<Record<string, unknown>> {
-  const document = await pdfjs.getDocument({ data: pdf.slice(), isEvalSupported: false }).promise
+  const task = pdfjs.getDocument({ data: pdf.slice() })
+  const document = await task.promise
   try {
-    const fields = (await document.getFieldObjects()) ?? {}
-    return Object.fromEntries(
-      Object.entries(fields).map(([name, [first]]) => [name, (first as { value?: unknown }).value]),
-    )
+    const fields = (await document.getFieldObjects()) ?? new Map<string, object[]>()
+    return Object.fromEntries([...fields].map(([name, [first]]) => [name, (first as { value?: unknown }).value]))
   } finally {
-    await document.destroy()
+    await task.destroy()
   }
 }

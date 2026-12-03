@@ -32,12 +32,12 @@ if (impl === 'ours') {
   // measures the PDF-reading engines, which is the part being replaced.
   const { decodeAll } = await import('../../dist/pdf.js')
   extract = async (bytes) => {
-    const document = await pdfjs.getDocument({
+    const task = pdfjs.getDocument({
       data: bytes.slice(),
       useSystemFonts: true,
       disableFontFace: true,
-      isEvalSupported: false,
-    }).promise
+    })
+    const document = await task.promise
     const fields = []
     try {
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
@@ -48,7 +48,7 @@ if (impl === 'ours') {
         for (const encoding of decodeAll(accumulated)) fields.push({ page: pageNumber, ...encoding })
       }
     } finally {
-      await document.destroy()
+      await task.destroy()
     }
     return fields
   }
