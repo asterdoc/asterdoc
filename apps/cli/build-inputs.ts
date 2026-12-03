@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { readTsconfigChain } from './src/utils/tsconfig'
+import { readTsconfigChain } from './src/utils/tsconfig.ts'
 
 export const BUILD_INPUTS_FILE = 'dist/build-inputs.json'
 
@@ -48,13 +48,13 @@ export function frameworkLockfile(root: string): string {
 
 export function toolchainInputs(root: string): string[] {
   const require = createRequire(path.join(root, 'package.json'))
-  const tsup = realpathSync(require.resolve('tsup/package.json'))
-  const esbuild = createRequire(tsup).resolve('esbuild/package.json')
-  return [...readTsconfigChain(path.join(root, 'tsconfig.json')).files, frameworkLockfile(root), tsup, esbuild]
+  const tsdown = realpathSync(require.resolve('tsdown/package.json'))
+  const rolldown = createRequire(tsdown).resolve('rolldown/package.json')
+  return [...readTsconfigChain(path.join(root, 'tsconfig.json')).files, frameworkLockfile(root), tsdown, rolldown]
 }
 
-export function buildInputsFromMetafile(root: string, metafileInputs: string[], configInputs: string[]): BuildInputs {
-  const files = metafileInputs.filter((input) => existsSync(path.resolve(root, input)))
+export function buildInputsFromModules(root: string, modules: string[], configInputs: string[]): BuildInputs {
+  const files = modules.filter((input) => existsSync(path.resolve(root, input)))
   const packages = new Set(
     files.map((file) => workspacePackageRoot(path.resolve(root, file))).filter((dir) => dir !== undefined),
   )

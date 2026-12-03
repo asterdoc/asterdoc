@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import manifest from '../../package.json' with { type: 'json' }
 import {
   BUILD_INPUTS_FILE,
-  buildInputsFromMetafile,
+  buildInputsFromModules,
   frameworkLockfile,
   readBuildInputs,
   toolchainInputs,
@@ -21,7 +21,7 @@ let root: string
 async function build(): Promise<void> {
   await mkdir(path.join(root, 'dist'), { recursive: true })
   await writeFile(path.join(root, 'dist/index.js'), 'export {}\n')
-  const recorded = buildInputsFromMetafile(
+  const recorded = buildInputsFromModules(
     root,
     ['src/index.ts', '../shared/lib.ts', '../render/dist/index.js'],
     ['package.json'],
@@ -126,8 +126,8 @@ describe('built CLI check before the run', () => {
     expect(inputs.filter((input) => /bun\.lock$/.test(input))).toEqual([
       path.relative(packageRoot, frameworkLockfile(packageRoot)),
     ])
-    expect(inputs.some((input) => /[/]tsup[/]package\.json$/.test(input))).toBe(true)
-    expect(inputs.some((input) => /[/]esbuild[/]package\.json$/.test(input))).toBe(true)
+    expect(inputs.some((input) => /[/]tsdown[/]package\.json$/.test(input))).toBe(true)
+    expect(inputs.some((input) => /[/]rolldown[/]package\.json$/.test(input))).toBe(true)
   })
 
   describe('with the framework lockfile inside a larger workspace', () => {
@@ -143,7 +143,7 @@ describe('built CLI check before the run', () => {
       await writeFile(path.join(cli, 'dist/index.js'), 'export {}\n')
       await writeFile(
         path.join(cli, BUILD_INPUTS_FILE),
-        JSON.stringify(buildInputsFromMetafile(cli, [], [frameworkLockfile(cli)])),
+        JSON.stringify(buildInputsFromModules(cli, [], [frameworkLockfile(cli)])),
       )
     })
 
@@ -157,7 +157,7 @@ describe('built CLI check before the run', () => {
     it('refuses the build when the framework lockfile changes', async () => {
       await writeFile(
         path.join(monorepo, 'framework/bun.lock'),
-        'importers:\n  apps/cli:\n    dependencies: { tsup: 8.6.0 }\n',
+        'importers:\n  apps/cli:\n    dependencies: { tsdown: 0.24.0 }\n',
       )
       expect(builtCliProblem(cli)).toContain('was built from other sources than the ones here')
     })

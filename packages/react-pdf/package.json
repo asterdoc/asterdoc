@@ -54,7 +54,7 @@
     "directory": "packages/react-pdf"
   },
   "scripts": {
-    "build": "tsup && build-types",
+    "build": "tsdown && build-types",
     "clean": "rm -rf dist",
     "prebuild": "bun --no-env-file run clean",
     "lint": "bun --no-env-file lint --no-script --threads=1",
@@ -104,7 +104,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "tailwindcss": "catalog:",
-    "tsup": "catalog:",
+    "tsdown": "catalog:",
     "@typescript/typescript6": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"

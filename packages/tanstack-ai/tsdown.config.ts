@@ -1,4 +1,4 @@
-import { defineConfig } from 'tsup'
+import { defineConfig } from 'tsdown'
 
 export default defineConfig({
   entry: [
@@ -14,9 +14,8 @@ export default defineConfig({
     'src/render.ts',
     'src/extract.ts',
   ],
-  format: ['esm'],
-  splitting: true,
-  sourcemap: false,
-  clean: true,
-  external: ['@asterdoc/ai-tools', 'ai', 'zod'],
+  fixedExtension: false,
+  dts: false,
+  target: 'es2022',
+  outputOptions: { comments: { jsdoc: false } },
 })

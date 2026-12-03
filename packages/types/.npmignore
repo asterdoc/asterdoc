@@ -8,7 +8,7 @@ coverage/
 
 # Build config
 tsconfig.json
-tsup.config.ts
+tsdown.config.ts
 
 # Turbo
 .turbo/

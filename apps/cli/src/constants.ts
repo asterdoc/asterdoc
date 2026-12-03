@@ -1,6 +1,6 @@
 /**
  * CLI constants
- * Values are injected at build time via tsup's define option
+ * Values are injected at build time via tsdown's define option
  */
 
 declare const __VERSION__: string | undefined

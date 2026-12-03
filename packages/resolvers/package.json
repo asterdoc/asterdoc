@@ -55,8 +55,8 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup && build-types",
-    "dev": "tsup --watch --onSuccess build-types",
+    "build": "tsdown && build-types",
+    "dev": "tsdown --watch --on-success build-types",
     "clean": "rm -rf dist",
     "prebuild": "bun --no-env-file run clean",
     "lint": "bun --no-env-file lint --no-script --threads=1",
@@ -74,7 +74,7 @@
     "@asterdoc/test-config": "workspace:*",
     "@types/node": "catalog:",
     "bun": "catalog:",
-    "tsup": "catalog:",
+    "tsdown": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"
   }

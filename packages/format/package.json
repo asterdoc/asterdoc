@@ -58,8 +58,8 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup && build-types",
-    "dev": "tsup --watch --onSuccess build-types",
+    "build": "tsdown && build-types",
+    "dev": "tsdown --watch --on-success build-types",
     "clean": "rm -rf dist",
     "prebuild": "bun --no-env-file run clean",
     "pack:dry": "bun --no-env-file run build && npm pack --dry-run",
@@ -83,7 +83,7 @@
     "bun": "catalog:",
     "cldr-core": "catalog:",
     "cldr-subdivisions-full": "catalog:",
-    "tsup": "catalog:",
+    "tsdown": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"
   }

@@ -30,12 +30,8 @@ function entryMap(entry) {
   return entry.map((file) => [path.posix.relative('src', file).replace(sourceExtension, ''), file])
 }
 
-function externalPackages(manifest, config) {
-  const names = new Set([
-    ...Object.keys(manifest.dependencies ?? {}),
-    ...Object.keys(manifest.peerDependencies ?? {}),
-    ...(config.external ?? []),
-  ])
+function externalPackages(manifest) {
+  const names = new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})])
   return (id) => isBuiltin(id) || [...names].some((name) => id === name || id.startsWith(`${name}/`))
 }
 
@@ -63,7 +59,7 @@ function resolveAliases(cwd, out) {
 
 export async function buildTypes(cwd) {
   const manifest = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8'))
-  const { default: config } = await import(pathToFileURL(path.join(cwd, 'tsup.config.ts')).href)
+  const { default: config } = await import(pathToFileURL(path.join(cwd, 'tsdown.config.ts')).href)
   mkdirSync(path.join(cwd, 'node_modules'), { recursive: true })
   const work = mkdtempSync(path.join(cwd, 'node_modules', '.build-types-'))
   const out = path.join(work, 'out')
@@ -91,7 +87,7 @@ export async function buildTypes(cwd) {
       ),
       cwd,
       platform: 'node',
-      external: externalPackages(manifest, config),
+      external: externalPackages(manifest),
       plugins: [
         resolveAliases(cwd, out),
         dts({ cwd, dtsOnly: true, generator: 'oxc', sourcemap: false, tsconfig: false }),

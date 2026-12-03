@@ -50,8 +50,8 @@
     "access": "public"
   },
   "scripts": {
-    "build": "bun --no-env-file scripts/prepare-schema-output.ts && tsup && build-types && bun --no-env-file run export:all",
-    "dev": "tsup --watch --onSuccess build-types",
+    "build": "bun --no-env-file scripts/prepare-schema-output.ts && tsdown && build-types && bun --no-env-file run export:all",
+    "dev": "tsdown --watch --on-success build-types",
     "clean": "rm -rf dist schemas",
     "pack:dry": "npm pack --dry-run",
     "prepublishOnly": "bun --no-env-file run build",
@@ -78,7 +78,7 @@
     "@types/node": "catalog:",
     "@types/safe-regex": "^1.1.6",
     "bun": "catalog:",
-    "tsup": "catalog:",
+    "tsdown": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"
   }
