@@ -1,0 +1,11 @@
+{
+  "extends": "../typescript-config/base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "types": ["node", "bun-types/vitest"]
+  },
+  "include": ["tests"],
+  "exclude": ["node_modules", "tests/fixtures"]
+}

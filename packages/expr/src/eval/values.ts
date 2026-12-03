@@ -8,6 +8,7 @@
 import { Decimal } from '../decimal/decimal'
 import { datetimeEpoch } from './temporal'
 
+/** A runtime value of the language, tagged with its kind. */
 export type Value =
   | { readonly kind: 'number'; readonly value: Decimal }
   | { readonly kind: 'string'; readonly value: string }

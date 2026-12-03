@@ -1,0 +1,50 @@
+{
+  "name": "@asterdoc/build-types",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Builds a package's published type declarations: the TypeScript compiler writes them, rolldown-plugin-dts bundles them",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Asterdoc",
+    "url": "https://asterdoc.com"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asterdoc/asterdoc.git",
+    "directory": "packages/build-types"
+  },
+  "homepage": "https://asterdoc.com",
+  "bugs": {
+    "url": "https://github.com/asterdoc/asterdoc/issues"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "bin": {
+    "build-types": "./bin.js"
+  },
+  "scripts": {
+    "test": "bun-test-budget ./tests",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
+    "check-types": "bun --no-env-file check --no-script --threads=1"
+  },
+  "dependencies": {
+    "rolldown": "catalog:",
+    "rolldown-plugin-dts": "catalog:"
+  },
+  "devDependencies": {
+    "@asterdoc/test-config": "workspace:*",
+    "@asterdoc/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "bun": "catalog:",
+    "bun-types": "catalog:",
+    "typescript": "catalog:"
+  }
+}

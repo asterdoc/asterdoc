@@ -95,8 +95,8 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
+    "build": "tsup && build-types",
+    "dev": "tsup --watch --onSuccess build-types",
     "clean": "rm -rf dist",
     "prebuild": "bun --no-env-file run clean",
     "pack:dry": "bun --no-env-file run build && npm pack --dry-run",
@@ -115,6 +115,7 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@asterdoc/build-types": "workspace:*",
     "@mastra/core": "catalog:",
     "@asterdoc/core": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",

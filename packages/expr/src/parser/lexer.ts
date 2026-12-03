@@ -8,6 +8,7 @@
 import type { Position, Span } from '../types'
 import { KEYWORD_SET } from '../grammar/grammar'
 
+/** The kind of a token. */
 export type TokenType =
   | 'number'
   | 'string'

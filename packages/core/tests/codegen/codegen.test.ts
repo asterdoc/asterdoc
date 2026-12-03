@@ -377,7 +377,7 @@ describe('codegen', () => {
       })
 
       test('the generated module has no TypeScript syntax errors', async () => {
-        const ts = await import('typescript')
+        const { default: ts } = await import('@typescript/typescript6')
         const result = jsonToTsModule(
           { kind: 'form', name: '1099-nec' },
           { artifactKind: 'form', exportName: '1099Nec' },

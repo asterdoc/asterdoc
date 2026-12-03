@@ -15,9 +15,6 @@ export default defineConfig({
     'src/extract.ts',
   ],
   format: ['esm'],
-  dts: {
-    resolve: true,
-  },
   splitting: false,
   sourcemap: false,
   clean: true,

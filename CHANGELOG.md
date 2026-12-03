@@ -6,6 +6,10 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ### Breaking changes
 
+#### All packages
+
+- TypeScript projects need TypeScript 6 or newer. TypeScript 5 is no longer tested. The JavaScript and the exported types did not change for this.
+
 #### React
 
 - `Pages` refuses to paginate text set in a generic family such as `sans-serif` or `system-ui`, because each computer draws it in its own font and the PDF would break onto other pages. Load a font file, for example from an `@fontsource` package, and set the document in its family. The captured plan now also carries the faces of fallback families in each font stack.

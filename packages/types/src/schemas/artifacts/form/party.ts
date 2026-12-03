@@ -7,6 +7,7 @@ import type { CondExpr } from '../shared/expressions/cond-expr'
 import type { MoneyExpression } from '../shared/expressions/expression'
 import type { FilledBy } from './field'
 
+/** The signature a party role must give. */
 export interface FormSignature {
   /** Whether signature is required. Defaults to false. */
   required?: boolean

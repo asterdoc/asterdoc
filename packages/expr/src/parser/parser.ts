@@ -10,6 +10,7 @@ import type { Expr, BinaryOp, ComparisonOp, ArithmeticOp } from '../ast/nodes'
 import { BINARY_OPERATORS, FORBIDDEN_OPERATORS, type OperatorInfo } from '../grammar/grammar'
 import { tokenize, LexError, type Token } from './lexer'
 
+/** The typed AST of an expression, or the syntax errors that prevented it. */
 export interface ParseResult {
   readonly ast: Expr | null
   readonly errors: readonly Diagnostic[]

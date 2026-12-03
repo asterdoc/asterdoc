@@ -177,6 +177,7 @@
         "@asterdoc/ai-tools": "workspace:*"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -203,12 +204,32 @@
         "zod": "catalog:"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
         "bun": "catalog:",
         "bun-types": "catalog:",
         "tsup": "catalog:",
+        "typescript": "catalog:"
+      }
+    },
+    "packages/build-types": {
+      "name": "@asterdoc/build-types",
+      "version": "0.1.0",
+      "bin": {
+        "build-types": "./bin.js"
+      },
+      "dependencies": {
+        "rolldown": "catalog:",
+        "rolldown-plugin-dts": "catalog:"
+      },
+      "devDependencies": {
+        "@asterdoc/test-config": "workspace:*",
+        "@asterdoc/typescript-config": "workspace:*",
+        "@types/node": "catalog:",
+        "bun": "catalog:",
+        "bun-types": "catalog:",
         "typescript": "catalog:"
       }
     },
@@ -234,6 +255,7 @@
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "@typescript/typescript6": "catalog:",
         "bun": "catalog:",
         "bun-types": "catalog:",
         "jsdom": "catalog:",
@@ -243,7 +265,38 @@
         "react-dom": "catalog:",
         "shadcn": "catalog:",
         "tailwindcss": "catalog:",
-        "typescript": "5.9.2"
+        "typescript": "catalog:"
+      }
+    },
+    "packages/consumer-types": {
+      "name": "@asterdoc/consumer-types",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@asterdoc/ai-sdk": "workspace:*",
+        "@asterdoc/ai-tools": "workspace:*",
+        "@asterdoc/core": "workspace:*",
+        "@asterdoc/essentials": "workspace:*",
+        "@asterdoc/expr": "workspace:*",
+        "@asterdoc/format": "workspace:*",
+        "@asterdoc/mastra": "workspace:*",
+        "@asterdoc/react": "workspace:*",
+        "@asterdoc/react-pdf": "workspace:*",
+        "@asterdoc/render": "workspace:*",
+        "@asterdoc/resolvers": "workspace:*",
+        "@asterdoc/schemas": "workspace:*",
+        "@asterdoc/sdk": "workspace:*",
+        "@asterdoc/sessions": "workspace:*",
+        "@asterdoc/tanstack-ai": "workspace:*",
+        "@asterdoc/test-config": "workspace:*",
+        "@asterdoc/types": "workspace:*",
+        "@asterdoc/typescript-config": "workspace:*",
+        "@types/node": "catalog:",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@typescript/typescript6": "catalog:",
+        "bun": "catalog:",
+        "bun-types": "catalog:",
+        "typescript": "catalog:"
       }
     },
     "packages/core": {
@@ -260,10 +313,12 @@
         "zod": "catalog:"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/resolvers": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
+        "@typescript/typescript6": "catalog:",
         "bun": "catalog:",
         "bun-types": "catalog:",
         "fflate": "catalog:",
@@ -280,6 +335,7 @@
         "@asterdoc/types": "workspace:^"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/render": "workspace:*",
         "@asterdoc/sdk": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
@@ -295,6 +351,7 @@
       "name": "@asterdoc/expr",
       "version": "0.15.0",
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -312,6 +369,7 @@
         "libphonenumber-js": "catalog:"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -330,6 +388,7 @@
         "@asterdoc/ai-tools": "workspace:*"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/core": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
@@ -357,12 +416,14 @@
         "@asterdoc/types": "workspace:^"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/sessions": "workspace:^",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "@typescript/typescript6": "catalog:",
         "bun": "catalog:",
         "bun-types": "catalog:",
         "esbuild": "catalog:",
@@ -394,6 +455,7 @@
         "takumi-pdf": "catalog:"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/core": "workspace:^",
         "@asterdoc/format": "workspace:^",
         "@asterdoc/resolvers": "workspace:^",
@@ -405,6 +467,7 @@
         "@types/node": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
+        "@typescript/typescript6": "catalog:",
         "bun": "catalog:",
         "bun-types": "catalog:",
         "pdfjs-dist": "catalog:",
@@ -435,6 +498,7 @@
         "fflate": "catalog:"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/types": "workspace:^",
         "@asterdoc/typescript-config": "workspace:*",
@@ -457,6 +521,7 @@
         "@asterdoc/types": "workspace:^"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -475,6 +540,7 @@
         "zod": "catalog:"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -495,6 +561,7 @@
         "@asterdoc/sessions": "workspace:*"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -511,6 +578,7 @@
         "@asterdoc/core": "workspace:^"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -527,6 +595,7 @@
         "@asterdoc/ai-tools": "workspace:*"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@tanstack/ai": "0.53.0",
@@ -562,6 +631,7 @@
       "name": "@asterdoc/types",
       "version": "0.15.0",
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -584,6 +654,7 @@
         "zod": "catalog:"
       },
       "devDependencies": {
+        "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
         "@asterdoc/typescript-config": "workspace:*",
         "@types/node": "catalog:",
@@ -626,7 +697,7 @@
     "tailwindcss": "^4.1.5",
     "tsup": "^8.4.0",
     "tsx": "4.23.0",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vite": "8.3.3",
     "zod": "^4.6.6",
     "@types/node": "22.20.7",
@@ -652,6 +723,8 @@
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
     "ai": "^7.0.94",
+    "rolldown": "1.2.19",
+    "rolldown-plugin-dts": "0.30.4",
     "qrcode.react": "4.2.0",
     "@takumi-rs/helpers": "2.5.11",
     "jsdom": "^25.0.1",
@@ -851,11 +924,60 @@
     "@asterdoc/ai-tools": [
       "@asterdoc/ai-tools@workspace:packages/ai-tools"
     ],
+    "@asterdoc/build-types": [
+      "@asterdoc/build-types@workspace:packages/build-types",
+      {
+        "dependencies": {
+          "rolldown": "catalog:",
+          "rolldown-plugin-dts": "catalog:"
+        },
+        "devDependencies": {
+          "@asterdoc/test-config": "workspace:*",
+          "@asterdoc/typescript-config": "workspace:*",
+          "@types/node": "catalog:",
+          "bun": "catalog:",
+          "bun-types": "catalog:",
+          "typescript": "catalog:"
+        }
+      }
+    ],
     "@asterdoc/cli": [
       "@asterdoc/cli@workspace:apps/cli"
     ],
     "@asterdoc/components": [
       "@asterdoc/components@workspace:packages/components"
+    ],
+    "@asterdoc/consumer-types": [
+      "@asterdoc/consumer-types@workspace:packages/consumer-types",
+      {
+        "devDependencies": {
+          "@asterdoc/ai-sdk": "workspace:*",
+          "@asterdoc/ai-tools": "workspace:*",
+          "@asterdoc/core": "workspace:*",
+          "@asterdoc/essentials": "workspace:*",
+          "@asterdoc/expr": "workspace:*",
+          "@asterdoc/format": "workspace:*",
+          "@asterdoc/mastra": "workspace:*",
+          "@asterdoc/react": "workspace:*",
+          "@asterdoc/react-pdf": "workspace:*",
+          "@asterdoc/render": "workspace:*",
+          "@asterdoc/resolvers": "workspace:*",
+          "@asterdoc/schemas": "workspace:*",
+          "@asterdoc/sdk": "workspace:*",
+          "@asterdoc/sessions": "workspace:*",
+          "@asterdoc/tanstack-ai": "workspace:*",
+          "@asterdoc/test-config": "workspace:*",
+          "@asterdoc/types": "workspace:*",
+          "@asterdoc/typescript-config": "workspace:*",
+          "@types/node": "catalog:",
+          "@types/react": "catalog:",
+          "@types/react-dom": "catalog:",
+          "@typescript/typescript6": "catalog:",
+          "bun": "catalog:",
+          "bun-types": "catalog:",
+          "typescript": "catalog:"
+        }
+      }
     ],
     "@asterdoc/core": [
       "@asterdoc/core@workspace:packages/core"
@@ -4450,11 +4572,65 @@
       },
       "sha512-sKHkmLK8BsindMfyIThoN0bWC5uqSJEVNaLRD/ifA99mtb0UDin1ZCg4WYSVQAmM4k2iOTl4UZx/p3zcBiBgYw=="
     ],
+    "@yuku-toolchain/darwin-arm64": [
+      "@yuku-toolchain/darwin-arm64@0.30.0",
+      "",
+      {
+        "os": "darwin",
+        "cpu": "arm64"
+      },
+      "sha512-JTS4zLO21uiVRmGIsCyZsD/w63CvCtnVTCvgdThnN/ZZzO0JjLGbpUMkx7yyJY0W2tJi9n/wl0ZPkP26qcoyZg=="
+    ],
+    "@yuku-toolchain/darwin-x64": [
+      "@yuku-toolchain/darwin-x64@0.30.0",
+      "",
+      {
+        "os": "darwin",
+        "cpu": "x64"
+      },
+      "sha512-0Uz0y/5mylULTp7bGUv0nerFwjcZ1vMkysxe25+CfBIjURCdApZN7Df5lZRDCu1NDVGW41eroOWBvIp0uOapdw=="
+    ],
+    "@yuku-toolchain/linux-arm64": [
+      "@yuku-toolchain/linux-arm64@0.30.0",
+      "",
+      {
+        "os": "linux",
+        "cpu": "arm64"
+      },
+      "sha512-pbkuJ4EJGvkJlN7hqNVgl1f8k339/9DaZ3yNHQYpikUmRIz3Op9dkvQr3vAW6o4KrZdVuIb7boKxkKNgPh8PIw=="
+    ],
+    "@yuku-toolchain/linux-x64": [
+      "@yuku-toolchain/linux-x64@0.30.0",
+      "",
+      {
+        "os": "linux",
+        "cpu": "x64"
+      },
+      "sha512-RqjURUyCVOBQpz1TGCrzc6jTQAkKW8ZvF9pMA1X6Nv2IzAw3ROvDjEg8q8UVNYYvmsXBRjYpE/i4PPAuPbytsQ=="
+    ],
     "@yuku-toolchain/types": [
       "@yuku-toolchain/types@0.10.2",
       "",
       {},
       "sha512-sSeo4SSSToiS+sSD+bwn/s94EEcaLJ7tG5LCp8gFYC1G5VzxzX7fqB6m9RU1yMD8KTpu6zdU/I1NlQf8hVBJ9Q=="
+    ],
+    "@yuku-toolchain/win32-arm64": [
+      "@yuku-toolchain/win32-arm64@0.30.0",
+      "",
+      {
+        "os": "win32",
+        "cpu": "arm64"
+      },
+      "sha512-VO3Cmfzisj0yoKohszmVTg5sDlD+1wDNfxk/wifWpsNAE38vbpW6hioF8bMBAEI/I3rha0gdO5cbgkm1yokElg=="
+    ],
+    "@yuku-toolchain/win32-x64": [
+      "@yuku-toolchain/win32-x64@0.30.0",
+      "",
+      {
+        "os": "win32",
+        "cpu": "x64"
+      },
+      "sha512-ANT/PI4HfRYk6P9fJRTkfdBJwuW4xi2QCuSN+gwGpKJQuVMdgGfgN7A1kpB8HbYDUlPhHBUojjTUep1Japu3KA=="
     ],
     "accepts": [
       "accepts@2.0.0",
@@ -5458,6 +5634,19 @@
       {},
       "sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw=="
     ],
+    "dts-resolver": [
+      "dts-resolver@3.0.0",
+      "",
+      {
+        "peerDependencies": {
+          "oxc-resolver": ">=11.0.0"
+        },
+        "optionalPeers": [
+          "oxc-resolver"
+        ]
+      },
+      "sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q=="
+    ],
     "dunder-proto": [
       "dunder-proto@1.0.1",
       "",
@@ -6391,6 +6580,16 @@
         }
       },
       "sha512-kVCxPF3vQM/N0B1PmoqVUqgHP+EeVjmZSQn+1oCRPxd2P21P2F19lIgbR3HBosbB1PUhOAoctJnfEn2GbN2eZA=="
+    ],
+    "get-tsconfig": [
+      "get-tsconfig@5.0.0-beta.6",
+      "",
+      {
+        "dependencies": {
+          "resolve-pkg-maps": "1.0.0"
+        }
+      },
+      "sha512-X6fBC0pmImC70gvX2zm56go9hx0MyoGVdG0tUCkg/D+Xnh5TJsOZ7iDbOdI3PvmtrDxnu1YdDufpK2QJX1Meqw=="
     ],
     "get-uri": [
       "get-uri@6.0.5",
@@ -8417,6 +8616,12 @@
       {},
       "sha512-EFVjAYfzWqWsBMRHPMAXLCDIJnpMhdWAqR7xG6M6a2cs6PMFpl/+Z20w9zDW4vkxOFfddegBKq9Rehd0bxWE7A=="
     ],
+    "obug": [
+      "obug@3.0.0",
+      "",
+      {},
+      "sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw=="
+    ],
     "on-finished": [
       "on-finished@2.4.1",
       "",
@@ -9287,6 +9492,12 @@
       {},
       "sha512-qYg9KP24dD5qka9J47d0aVky0N+b4fTU89LN9iDnjB5waksiC49rvMB0PrUJQGoTmH50XPiqOvAjDfaijGxYZw=="
     ],
+    "resolve-pkg-maps": [
+      "resolve-pkg-maps@1.0.0",
+      "",
+      {},
+      "sha512-seS2Tj26TBVOC2NIc2rOe2y2ZO7efxITtLZcGSOnHHNOQ7CkiUBfw0Iw2ck6xkIhPwLhKNLS8BO+hEpngQlqzw=="
+    ],
     "restore-cursor": [
       "restore-cursor@5.1.0",
       "",
@@ -9335,6 +9546,34 @@
         }
       },
       "sha512-QIiV1J9d0pzN4jeeTH4sjPy0AZ6cAy2cG0ExeoE1+U8Rvj+hR3gYkokx0YbeUNGlZqiQJJ2utcETe0oKXwzsuA=="
+    ],
+    "rolldown-plugin-dts": [
+      "rolldown-plugin-dts@0.30.4",
+      "",
+      {
+        "dependencies": {
+          "dts-resolver": "^3.0.0",
+          "get-tsconfig": "5.0.0-beta.6",
+          "obug": "^3.0.0",
+          "yuku": "^0.30.0"
+        },
+        "peerDependencies": {
+          "@volar/typescript": "~2.4.0",
+          "@vue/language-core": "~3.2.0 || ~3.3.0",
+          "rolldown": "^1.2.0",
+          "tsrs": "*",
+          "typescript": "^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0-0",
+          "vue-tsc": "~3.2.0 || ~3.3.0"
+        },
+        "optionalPeers": [
+          "@volar/typescript",
+          "@vue/language-core",
+          "tsrs",
+          "typescript",
+          "vue-tsc"
+        ]
+      },
+      "sha512-JCZj34O8DiDeudF/S+XQsXYW0/02CFR7FpEu12i6tezDZY/6/Nog6XiZp8zKWl+Ux7Z6CtR0Aw6bBAUoTRYURw=="
     ],
     "rollup": [
       "rollup@4.60.3",
@@ -11031,6 +11270,27 @@
       },
       "sha512-ho7XuGjLaJ2hWHoK8yFnsUGy2Y5uDpqSTq1FkHLK4/oqKtyUU1AFbOOxY4IpC9f0fTLjwYbslUz0Po5BpD1wrA=="
     ],
+    "yuku": [
+      "yuku@0.30.0",
+      "",
+      {
+        "optionalDependencies": {
+          "@yuku-toolchain/darwin-arm64": "0.30.0",
+          "@yuku-toolchain/darwin-x64": "0.30.0",
+          "@yuku-toolchain/linux-arm64": "0.30.0",
+          "@yuku-toolchain/linux-x64": "0.30.0",
+          "@yuku-toolchain/win32-arm64": "0.30.0",
+          "@yuku-toolchain/win32-x64": "0.30.0"
+        },
+        "peerDependencies": {
+          "@yuku-toolchain/wasm": "0.30.0"
+        },
+        "optionalPeers": [
+          "@yuku-toolchain/wasm"
+        ]
+      },
+      "sha512-Ju0YO76JwjXPLh2/EQVjnavs3cAzJk2MkB71D+KPw51yRuqLJioczIAW9cnrjjq8Th7BEGgNeF4hATI5j0m4+w=="
+    ],
     "yuku-analyzer": [
       "yuku-analyzer@0.10.2",
       "",
@@ -11115,215 +11375,6 @@
       "",
       {},
       "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ=="
-    ],
-    "@asterdoc/ai-sdk/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/ai-tools/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/cli/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/components/typescript": [
-      "typescript@5.9.2",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
-    ],
-    "@asterdoc/core/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/essentials/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/expr/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/format/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/mastra/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/react-pdf/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/react/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/render/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/resolvers/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/schemas/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/sdk/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/sessions/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/tanstack-ai/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/types/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
-    ],
-    "@asterdoc/ui-spec/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@babel/core/semver": [
       "semver@6.3.1",
@@ -11508,17 +11559,6 @@
       "",
       {},
       "sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w=="
-    ],
-    "asterdoc/typescript": [
-      "typescript@6.0.3",
-      "",
-      {
-        "bin": {
-          "tsc": "bin/tsc",
-          "tsserver": "bin/tsserver"
-        }
-      },
-      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "babel-dead-code-elimination/@babel/core": [
       "@babel/core@7.29.7",

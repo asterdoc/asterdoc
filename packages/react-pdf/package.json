@@ -54,7 +54,7 @@
     "directory": "packages/react-pdf"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && build-types",
     "clean": "rm -rf dist",
     "prebuild": "bun --no-env-file run clean",
     "lint": "bun --no-env-file lint --no-script --threads=1",
@@ -86,6 +86,7 @@
     }
   },
   "devDependencies": {
+    "@asterdoc/build-types": "workspace:*",
     "@fontsource-variable/inter": "catalog:",
     "@fontsource-variable/noto-sans-arabic": "catalog:",
     "@fontsource-variable/source-serif-4": "catalog:",
@@ -104,6 +105,7 @@
     "react-dom": "catalog:",
     "tailwindcss": "catalog:",
     "tsup": "catalog:",
+    "@typescript/typescript6": "catalog:",
     "typescript": "catalog:",
     "bun-types": "catalog:"
   }

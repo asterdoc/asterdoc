@@ -158,6 +158,8 @@ packages/
 ├── schemas/           # JSON Schema definitions
 ├── sdk/               # Umbrella SDK package
 ├── render/            # Text, PDF, and DOCX rendering
+├── build-types/       # Builds the published type declarations (internal)
+├── consumer-types/    # Type-checks the packed packages as a user would (internal)
 └── typescript-config/ # Shared TypeScript config (internal)
 ```
 

@@ -1,0 +1,56 @@
+{
+  "name": "@asterdoc/consumer-types",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Type-checks the packed framework packages as a user's project would",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "Asterdoc",
+    "url": "https://asterdoc.com"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asterdoc/asterdoc.git",
+    "directory": "packages/consumer-types"
+  },
+  "homepage": "https://asterdoc.com",
+  "bugs": {
+    "url": "https://github.com/asterdoc/asterdoc/issues"
+  },
+  "scripts": {
+    "test": "bun-test-budget ./tests --timeout=300000",
+    "lint": "bun --no-env-file lint --no-script --threads=1",
+    "check-types": "bun --no-env-file check --no-script --threads=1"
+  },
+  "devDependencies": {
+    "@asterdoc/ai-sdk": "workspace:*",
+    "@asterdoc/ai-tools": "workspace:*",
+    "@asterdoc/core": "workspace:*",
+    "@asterdoc/essentials": "workspace:*",
+    "@asterdoc/expr": "workspace:*",
+    "@asterdoc/format": "workspace:*",
+    "@asterdoc/mastra": "workspace:*",
+    "@asterdoc/react": "workspace:*",
+    "@asterdoc/react-pdf": "workspace:*",
+    "@asterdoc/render": "workspace:*",
+    "@asterdoc/resolvers": "workspace:*",
+    "@asterdoc/schemas": "workspace:*",
+    "@asterdoc/sdk": "workspace:*",
+    "@asterdoc/sessions": "workspace:*",
+    "@asterdoc/tanstack-ai": "workspace:*",
+    "@asterdoc/test-config": "workspace:*",
+    "@asterdoc/types": "workspace:*",
+    "@asterdoc/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@typescript/typescript6": "catalog:",
+    "bun": "catalog:",
+    "bun-types": "catalog:",
+    "typescript": "catalog:"
+  }
+}

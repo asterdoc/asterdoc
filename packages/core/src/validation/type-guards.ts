@@ -55,6 +55,7 @@ import { checkParty } from '@/primitives/party'
 // Artifact Type Guards
 // =============================================================================
 
+/** Whether `value` is a valid form: `validateForm` reports no issues. */
 export function isForm(value: unknown): value is Form {
   return !validateForm(value).issues
 }

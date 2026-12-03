@@ -7,7 +7,6 @@ export default defineConfig({
     memory: 'src/memory/index.ts',
   },
   format: ['esm'],
-  dts: true,
   splitting: false,
   sourcemap: false,
   clean: true,

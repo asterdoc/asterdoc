@@ -18,6 +18,7 @@ import { EvaluationError } from './errors'
 import { NULL, Values, truthy, type Value } from './values'
 import { datetimeEpoch } from './temporal'
 
+/** The list aggregates: functions over a path into a list, with an optional filter over the same rows. */
 export const AGGREGATE_NAMES = ['sum', 'count', 'min', 'max', 'avg', 'any', 'all'] as const
 export type AggregateName = (typeof AGGREGATE_NAMES)[number]
 

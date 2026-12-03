@@ -86,6 +86,7 @@ import type { PdfAdapterName } from './adapter'
 /** Data a check runs with when the caller has no sample to hand over. */
 const EMPTY_DATA: DocumentData = { fields: {}, parties: {} }
 
+/** What to check a composition against, without rendering a PDF. */
 export interface CheckCompositionOptions {
   /**
    * The artifact `Field`/`Table` paths are resolved against. Required: this

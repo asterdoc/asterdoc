@@ -36,6 +36,8 @@ The Asterdoc SDK plus the unified renderer and filesystem resolver used below.
 npm install @asterdoc/sdk @asterdoc/resolvers
 ```
 
+TypeScript projects need TypeScript 6 or newer.
+
 ## Usage
 
 Define forms with parties, fields, and output layers:

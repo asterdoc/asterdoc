@@ -40,7 +40,8 @@
     "react-dom": "catalog:",
     "shadcn": "catalog:",
     "tailwindcss": "catalog:",
-    "typescript": "5.9.2"
+    "@typescript/typescript6": "catalog:",
+    "typescript": "catalog:"
   },
   "exports": {
     ".": "./src/index.ts",

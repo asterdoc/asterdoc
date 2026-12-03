@@ -17,6 +17,7 @@ import { arityMismatch, DEFAULT_REGISTRY, type FnSignature, type Registry, type 
 import { formatChoices, formatType, typesEqual, T, type Diagnostic, type ExprType, type Span } from '../types'
 import { validateDate, validateDateDuration, validateDatetime } from '../eval/temporal'
 
+/** The types an expression is checked against: those of reference paths, and the function registry. */
 export interface TypeEnv {
   /** Type of a reference path (`fields.age`, `isAdult`), or undefined if unknown. */
   resolve(path: string): ExprType | undefined

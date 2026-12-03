@@ -14,6 +14,7 @@ import { addDays, addDuration, dateDiff, validateDatetime, yearsBetween } from '
 import { NULL, Values, valueEquals, valueToString, type Value } from './values'
 import type { EvaluationContext } from './context'
 
+/** The implementation of a built-in function. */
 export type Impl = (args: readonly Value[], ctx: EvaluationContext) => Value
 
 function arg(args: readonly Value[], i: number): Value {

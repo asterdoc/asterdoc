@@ -9,7 +9,7 @@
  * only installing it does. So this suite serves the generated registry over a
  * loopback port, scaffolds a project in a temporary directory the way `npm
  * create vite` leaves one, runs the real CLI against it, and type-checks what
- * lands.
+ * lands with TypeScript 6 and 7.
  *
  * The scratch project is outside the repository, and its dependencies are
  * symlinked from this package's own `node_modules` rather than installed from
@@ -128,7 +128,7 @@ function scaffold(directory: string, registryOrigin: string, alias = '@'): void 
         devDependencies: {
           '@types/react': '^19',
           '@types/react-dom': '^19',
-          typescript: '^5',
+          typescript: '^7',
         },
       },
       null,
@@ -151,7 +151,6 @@ function scaffold(directory: string, registryOrigin: string, alias = '@'): void 
           skipLibCheck: true,
           isolatedModules: true,
           verbatimModuleSyntax: true,
-          baseUrl: '.',
           paths: { [`${alias}/*`]: ['./src/*'] },
         },
         include: ['src'],
@@ -214,6 +213,23 @@ function node(script: string, args: string[], cwd = project) {
     encoding: 'utf8',
     env: { ...process.env, CI: 'true', PATH: `${stubBin}${path.delimiter}${process.env.PATH ?? ''}` },
   })
+}
+
+/** The compilers a consumer can have, oldest first. */
+const COMPILERS = [
+  ['TypeScript 6', 'node_modules/@typescript/typescript6/bin/tsc6'],
+  ['TypeScript 7', 'node_modules/typescript/bin/tsc'],
+] as const
+
+/** Type-checks a scratch project and returns what the compiler printed. */
+async function typeCheck(compiler: string, cwd = project): Promise<string> {
+  const check = await node(path.join(packageRoot, compiler), ['--noEmit'], cwd).catch(
+    (error: { stdout?: string; stderr?: string; message: string }) => ({
+      stdout: error.stdout || error.message,
+      stderr: error.stderr ?? '',
+    }),
+  )
+  return `${check.stdout}${check.stderr}`.trim()
 }
 
 /** Runs the stock shadcn CLI the way a consumer does. */
@@ -307,21 +323,25 @@ describe('the registry installs into a fresh project', () => {
     expect(packet).toContain('purchaseOrderData as defaultPurchaseOrderData')
   })
 
-  it('type-checks what it installed', async () => {
+  it.each(COMPILERS)('type-checks what it installed on %s', async (_name, compiler) => {
     // Something has to use the components, or an unreferenced file could carry
     // a broken import and `include` alone would still pass.
     cpSync(path.join(packageRoot, 'tests/registry/fixtures/consumer.tsx'), path.join(project, 'src/consumer.tsx'))
 
-    const check = await node(path.join(project, 'node_modules/typescript/bin/tsc'), ['--noEmit']).catch(
-      (error: { stdout?: string; stderr?: string }) => ({
-        stdout: error.stdout ?? '',
-        stderr: error.stderr ?? '',
-        failed: true as const,
-      }),
-    )
+    expect(await typeCheck(compiler)).toBe('')
+  })
 
-    expect(`${check.stdout}${check.stderr}`.trim()).toBe('')
-    expect('failed' in check).toBe(false)
+  it.each(COMPILERS)('reports a wrong use of what it installed on %s', async (_name, compiler) => {
+    const wrong = path.join(project, 'src/wrong.tsx')
+    writeFileSync(
+      wrong,
+      'import { Field } from "@/components/asterdoc/field";\nexport const example = <Field path={5} />;\n',
+    )
+    try {
+      expect(await typeCheck(compiler)).toContain('src/wrong.tsx')
+    } finally {
+      rmSync(wrong)
+    }
   })
 
   it('asks the package manager for the substrate at the version the item declares', () => {
@@ -361,8 +381,7 @@ describe('the registry installs into a fresh project', () => {
 
     const field = readFileSync(path.join(alternate, 'src', INSTALL_DIR, 'field.tsx'), 'utf8')
     expect(field).toContain('from "~/components/asterdoc/keep-together"')
-    const check = await node(path.join(packageRoot, 'node_modules/typescript/bin/tsc'), ['--noEmit'], alternate)
-    expect(`${check.stdout}${check.stderr}`.trim()).toBe('')
+    for (const [, compiler] of COMPILERS) expect(await typeCheck(compiler, alternate)).toBe('')
   })
 
   it('type-checks the canonical source when copied manually', async () => {
@@ -377,8 +396,7 @@ describe('the registry installs into a fresh project', () => {
       'import { Field } from "@/components/asterdoc/field";\nexport const example = <Field path="name" />;\n',
     )
 
-    const check = await node(path.join(packageRoot, 'node_modules/typescript/bin/tsc'), ['--noEmit'], manual)
-    expect(`${check.stdout}${check.stderr}`.trim()).toBe('')
+    for (const [, compiler] of COMPILERS) expect(await typeCheck(compiler, manual)).toBe('')
   })
 
   it('type-checks installed components against the packed React runtime', async () => {
@@ -398,7 +416,6 @@ describe('the registry installs into a fresh project', () => {
     rmSync(installedRuntime, { recursive: true, force: true })
     cpSync(extracted, installedRuntime, { recursive: true })
 
-    const check = await node(path.join(packageRoot, 'node_modules/typescript/bin/tsc'), ['--noEmit'])
-    expect(`${check.stdout}${check.stderr}`.trim()).toBe('')
+    for (const [, compiler] of COMPILERS) expect(await typeCheck(compiler)).toBe('')
   })
 })

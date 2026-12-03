@@ -50,8 +50,8 @@
     "access": "public"
   },
   "scripts": {
-    "build": "bun --no-env-file scripts/prepare-schema-output.ts && tsup && bun --no-env-file run export:all",
-    "dev": "tsup --watch",
+    "build": "bun --no-env-file scripts/prepare-schema-output.ts && tsup && build-types && bun --no-env-file run export:all",
+    "dev": "tsup --watch --onSuccess build-types",
     "clean": "rm -rf dist schemas",
     "pack:dry": "npm pack --dry-run",
     "prepublishOnly": "bun --no-env-file run build",
@@ -72,6 +72,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@asterdoc/build-types": "workspace:*",
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/test-config": "workspace:*",
     "@types/node": "catalog:",

@@ -6,7 +6,6 @@ const providerCarryingModules = ['src/default-formatter.ts']
 export default defineConfig({
   entry: [...publicEntries, ...providerCarryingModules],
   format: ['esm'],
-  dts: { resolve: true },
   splitting: true,
   sourcemap: false,
   clean: true,

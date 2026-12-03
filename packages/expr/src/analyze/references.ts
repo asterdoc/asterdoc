@@ -13,6 +13,7 @@
 import type { Expr } from '../ast/nodes'
 import { staticPath } from '../ast/paths'
 
+/** The value references an expression depends on. */
 export interface References {
   /** Dotted paths rooted at an identifier, sorted and de-duplicated. */
   readonly paths: readonly string[]

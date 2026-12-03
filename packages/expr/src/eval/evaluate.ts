@@ -63,6 +63,7 @@ function resolvedReturnType(
   return first && nonNull.every((arg) => arg.kind === first.kind) ? typeOfValue(first) : undefined
 }
 
+/** Evaluates a parsed expression against a context. Throws an `EvaluationError` when evaluation fails. */
 export function evaluate(node: Expr, ctx: EvaluationContext): Value {
   try {
     return evaluateNode(node, ctx)

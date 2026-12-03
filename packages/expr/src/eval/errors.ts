@@ -2,6 +2,7 @@
 import type { Expr } from '../ast/nodes'
 import type { Span } from '../types'
 
+/** Why an evaluation failed. */
 export type EvalErrorCode =
   | 'division-by-zero'
   | 'type-error'
