@@ -57,7 +57,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import ts from 'typescript'
+import ts from '@typescript/typescript6'
 
 // `@asterdoc/components` is a declared workspace dependency of this app (see
 // package.json), so Bun and Turbo already know this build depends on it and
