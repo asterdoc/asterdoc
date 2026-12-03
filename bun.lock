@@ -243,7 +243,7 @@
         "react-dom": "catalog:",
         "shadcn": "catalog:",
         "tailwindcss": "catalog:",
-        "typescript": "catalog:"
+        "typescript": "5.9.2"
       }
     },
     "packages/core": {
@@ -622,7 +622,7 @@
     "tailwindcss": "^4.1.5",
     "tsup": "^8.4.0",
     "tsx": "^4.20.6",
-    "typescript": "5.9.2",
+    "typescript": "6.0.3",
     "vite": "8.3.3",
     "zod": "^4.6.6",
     "@types/node": "^22.15.3",
@@ -11167,7 +11167,7 @@
       "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ=="
     ],
     "@asterdoc/ai-sdk/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11175,10 +11175,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/ai-tools/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11186,10 +11186,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/cli/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11197,7 +11197,7 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/components/typescript": [
       "typescript@5.9.2",
@@ -11211,7 +11211,7 @@
       "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
     ],
     "@asterdoc/core/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11219,7 +11219,7 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/docs/yaml": [
       "yaml@2.9.1",
@@ -11232,7 +11232,7 @@
       "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="
     ],
     "@asterdoc/essentials/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11240,10 +11240,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/expr/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11251,10 +11251,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/format/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11262,10 +11262,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/mastra/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11273,10 +11273,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/react-pdf/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11284,10 +11284,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/react/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11295,7 +11295,7 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/render/pdfjs-dist": [
       "pdfjs-dist@4.10.38",
@@ -11308,7 +11308,7 @@
       "sha512-/Y3fcFrXEAsMjJXeL9J8+ZG9U01LbuWaYypvDW2ycW1jL269L3js3DVBjDJ0Up9Np1uqDXsDrRihHANhZOlwdQ=="
     ],
     "@asterdoc/render/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11316,10 +11316,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/resolvers/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11327,10 +11327,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/schemas/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11338,10 +11338,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/sdk/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11349,10 +11349,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/sessions/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11360,10 +11360,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/tanstack-ai/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11371,10 +11371,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/types/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11382,10 +11382,10 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@asterdoc/ui-spec/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11393,7 +11393,7 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "@babel/core/semver": [
       "semver@6.3.1",
@@ -11590,7 +11590,7 @@
       "sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w=="
     ],
     "asterdoc/typescript": [
-      "typescript@5.9.2",
+      "typescript@6.0.3",
       "",
       {
         "bin": {
@@ -11598,7 +11598,7 @@
           "tsserver": "bin/tsserver"
         }
       },
-      "sha512-CWBzXQrc/qOkhidw1OzBTQuYRbfyxDXJMVJ1XNwUHGROVmuaeiEm3OslpZ1RV96d7SKKjZKrSJu3+t/xlw3R9A=="
+      "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="
     ],
     "babel-dead-code-elimination/@babel/core": [
       "@babel/core@7.29.7",
