@@ -5,10 +5,18 @@ import { ORGANIZATION_MEMBERS } from '@/primitives/party'
 import { fieldInputGuidance } from '@/validation/input-guidance'
 import { formOwnership } from '@/validation/ownership'
 import { fitWarningProblems } from './boxes'
-import { notApplicableProblems } from './engine'
+import { notApplicableProblems, underNoProblems } from './engine'
+import { referencedIds } from './dependency-graph'
 import { printedPartyMembers, unprintedNameProblems } from './printed-names'
 import { unprintedPartProblems } from './printed-parts'
-import type { FillBatch, FillBatchOption, FillBatchTarget, FillItemState, FillState } from './types'
+import type {
+  FillBatch,
+  FillBatchOption,
+  FillBatchTarget,
+  FillBatchWaitingTarget,
+  FillItemState,
+  FillState,
+} from './types'
 
 function segmentsOf(key: string): string[] {
   return key
@@ -184,13 +192,62 @@ function targetOf(form: Form, item: FillItemState): FillBatchTarget {
   return owners === undefined || owners === null ? target : { ...target, filledBy: [...owners] }
 }
 
+function definitionsAround(form: Form, item: FillItemState): Array<{ visible?: unknown; required?: unknown }> {
+  if (item.kind === 'annex') {
+    const annex = form.annexes?.[item.key]
+    return annex ? [annex] : []
+  }
+  const segments = segmentsOf(item.key)
+  return segments.flatMap((_, index) => fieldAtSegments(form.fields ?? {}, segments.slice(0, index + 1)) ?? [])
+}
+
+function defsRead(form: Form, when: readonly string[]): Record<string, string> {
+  const read: Record<string, string> = {}
+  const visit = (expression: string): void => {
+    for (const ref of referencedIds(expression)) {
+      const name = ref.replace(/^defs\./, '').split('.')[0]!
+      const value = (form.defs?.[name] as { value?: unknown } | undefined)?.value
+      if (typeof value !== 'string' || Object.hasOwn(read, name)) continue
+      read[name] = value
+      visit(value)
+    }
+  }
+  when.forEach(visit)
+  return read
+}
+
+function waitingTarget(
+  form: Form,
+  item: FillItemState,
+  openKeys: ReadonlySet<string>,
+): FillBatchWaitingTarget | undefined {
+  const waitsOn = item.blockedBy.filter((key) => openKeys.has(key))
+  if (waitsOn.length === 0 || item.key.includes('[')) return undefined
+  const definitions = definitionsAround(form, item)
+  const own = definitions.at(-1)
+  if ((own as { type?: unknown } | undefined)?.type === 'fieldset') return undefined
+  const when = [...new Set(definitions.flatMap(({ visible }) => (typeof visible === 'string' ? [visible] : [])))]
+  const defs = defsRead(form, when)
+  const parties = waitsOn.filter((key) => form.parties !== undefined && Object.hasOwn(form.parties, key))
+  return {
+    ...targetOf(form, item),
+    required: own?.required === true || (typeof own?.required === 'string' && when.includes(own.required)),
+    opens: {
+      ...(when.length > 0 && { when }),
+      ...(Object.keys(defs).length > 0 && { defs }),
+      ...(parties.length > 0 && { parties }),
+    },
+  }
+}
+
 /**
  * Describes every target that is open now, so a filler can supply them in one
  * batch: the visible, unfilled fields, parties and annexes, required first in
  * dependency order, each with its label, type, value shape, input note and
  * options. Targets hidden behind an unfilled answer are counted in `waiting`;
- * they open in the batch after that answer. A value given for a target that
- * does not apply is listed in `notApplicable`, and a party whose name a PDF
+ * each one that an open target can open is described in `waiting.targets` with
+ * what opens it, so that one batch can give the answer and the values it opens.
+ * A value given for a target that does not apply is listed in `notApplicable`, and a party whose name a PDF
  * layer does not print in `unprintedNames`, and a value whose part a PDF
  * layer binds and cannot print in `unprintedParts`. A value that does not fit
  * its PDF text box even at the minimum size is listed in `fitWarnings`: the
@@ -231,10 +288,15 @@ export function fillBatch(form: Form, state: FillState): FillBatch {
       fitWarnings.length === 0,
     summary: { ...state.summary },
     open,
-    waiting: { count: waiting.length, on: blockers },
+    waiting: {
+      count: waiting.length,
+      on: blockers,
+      targets: waiting.flatMap((item) => waitingTarget(form, item, openKeys) ?? []),
+    },
     rules: { errors, warnings, ...(state.rules.notChecked && { notChecked: state.rules.notChecked }) },
     issues,
     notApplicable,
+    underNo: underNoProblems(state),
     unprintedNames,
     unprintedParts,
     fitWarnings,

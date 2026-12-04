@@ -92,7 +92,7 @@ interface NextJson {
     conditional?: boolean
     input?: string
   }>
-  waiting?: { count: number; on: string[] }
+  waiting?: { count: number; on: string[]; targets: Array<{ key: string; opens: unknown }> }
   warnings?: Array<{ ruleId: string; message: string }>
   pagesFrom?: { layer: string; path: string }
 }
@@ -157,7 +157,13 @@ describe('asterdoc data next', () => {
       'name',
       'status',
     ])
-    expect(output.waiting).toEqual({ count: 4, on: ['isAttorney', 'status'] })
+    expect(output.waiting).toMatchObject({ count: 4, on: ['isAttorney', 'status'] })
+    expect(output.waiting!.targets.map(({ key, opens }) => [key, opens])).toEqual([
+      ['barNumber', { when: ['fields.isAttorney == true'] }],
+      ['licensingState', { when: ['fields.isAttorney == true'] }],
+      ['orderDetails', { when: ['fields.status == "am"'] }],
+      ['stateBarSection', { when: ['fields.licensingState == "CA"'] }],
+    ])
     expect(output.complete).toBe(false)
   })
 
@@ -186,7 +192,7 @@ describe('asterdoc data next', () => {
       'yearsInPractice',
       'admittedOn',
     ])
-    expect(output.waiting).toEqual({ count: 1, on: ['licensingState'] })
+    expect(output.waiting).toMatchObject({ count: 1, on: ['licensingState'], targets: [{ key: 'stateBarSection' }] })
     expect(output.summary).toMatchObject({ requiredDone: 4 })
   })
 
@@ -818,12 +824,12 @@ describe('asterdoc data next', () => {
           '      every field of the row prints on: workers[1] page 3',
           '        [required] familyName (text, workers[0] page 1): Family name',
           '            limits: maxLength 40',
-          '            box: each row: about 59 characters at 10 pt, 100 at 6 pt',
+          '            box: each row: room for about 75 characters, at most 100 in very small type (6 pt)',
           '        dateOfBirth (date, workers[0] page 2): Date of birth',
         ].join('\n'),
       )
       expect(result.stdout).toContain(
-        '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      box: each row: about 59 characters at 10 pt, 100 at 6 pt\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
+        '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      box: each row: room for about 75 characters, at most 100 in very small type (6 pt)\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
       )
     })
 
@@ -831,7 +837,7 @@ describe('asterdoc data next', () => {
       const result = await runCli(['data', 'next', formFile])
       expect(result.stdout).toContain('      rows: text (extras[0] to [1] page 1, extras[2] page 3)\n')
       expect(result.stdout).toContain(
-        '  remarks (list, page 2): Remarks\n      limits: maxItems 2\n      box: each row: about 59 characters at 10 pt, 100 at 6 pt\n      rows: text\n',
+        '  remarks (list, page 2): Remarks\n      limits: maxItems 2\n      box: each row: room for about 75 characters, at most 100 in very small type (6 pt)\n      rows: text\n',
       )
     })
 

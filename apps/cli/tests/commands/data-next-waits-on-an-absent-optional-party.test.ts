@@ -62,7 +62,14 @@ describe('data next on a form with a role that may not exist', () => {
       const output = await listing([])
       expect(keys(output)).toEqual(['applicant', 'dob', 'officeNumber', 'preparer'])
       expect(output.open.find((target) => target.key === 'preparer')).toMatchObject({ kind: 'party', required: false })
-      expect(output.waiting).toEqual({ count: 2, on: ['preparer'] })
+      expect(output.waiting).toMatchObject({
+        count: 2,
+        on: ['preparer'],
+        targets: [
+          { key: 'firm', opens: { parties: ['preparer'] } },
+          { key: 'firmNote', opens: { parties: ['preparer'] } },
+        ],
+      })
     })
 
     it('tells the filler to add the party to open its items', async () => {
@@ -70,7 +77,7 @@ describe('data next on a form with a role that may not exist', () => {
       expect(result.exitCode, result.stderr).toBe(0)
       expect(result.stdout).toContain(PARTY_WAIT)
       expect(result.stdout).not.toContain('after answers to')
-      expect(result.stdout).not.toContain('Firm')
+      expect(result.stdout).toContain('Opens when the data has the party preparer:\n  [required] firm (text): Firm\n')
     })
   })
 
@@ -78,14 +85,21 @@ describe('data next on a form with a role that may not exist', () => {
     it('offers the party and holds its fields until the party is in the data', async () => {
       const output = await listing(['--as', 'preparer'])
       expect(keys(output)).toEqual(['officeNumber', 'preparer'])
-      expect(output.waiting).toEqual({ count: 2, on: ['preparer'] })
+      expect(output.waiting).toMatchObject({
+        count: 2,
+        on: ['preparer'],
+        targets: [
+          { key: 'firm', opens: { parties: ['preparer'] } },
+          { key: 'firmNote', opens: { parties: ['preparer'] } },
+        ],
+      })
       expect(output.complete).toBe(true)
     })
 
     it('tells the filler to add the party to open its items', async () => {
       const result = await run(['data', 'next', form, '--as', 'preparer'], dir)
       expect(result.stdout).toContain(PARTY_WAIT)
-      expect(result.stdout).not.toContain('Firm')
+      expect(result.stdout).toContain('Opens when the data has the party preparer:\n  [required] firm (text): Firm\n')
     })
   })
 
@@ -93,7 +107,7 @@ describe('data next on a form with a role that may not exist', () => {
     it('does not offer the party or its fields and counts none as waiting', async () => {
       const output = await listing(['--as', 'applicant'])
       expect(keys(output)).toEqual(['applicant', 'dob', 'officeNumber'])
-      expect(output.waiting).toEqual({ count: 0, on: [] })
+      expect(output.waiting).toEqual({ count: 0, on: [], targets: [] })
     })
 
     it('prints no waiting line', async () => {
@@ -110,7 +124,7 @@ describe('data next on a form with a role that may not exist', () => {
       const output = await listing([...roles, '--data', data])
       expect(output.open.find((target) => target.key === 'firm')).toMatchObject({ required: true })
       expect(keys(output)).toContain('firmNote')
-      expect(output.waiting).toEqual({ count: 0, on: [] })
+      expect(output.waiting).toEqual({ count: 0, on: [], targets: [] })
       expect(output.complete).toBe(false)
     }
     const text = await run(['data', 'next', form, '--data', data], dir)

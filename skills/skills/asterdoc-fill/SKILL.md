@@ -24,7 +24,7 @@ CLI telemetry is opt-in as of 0.15. For earlier versions, set `ASTERDOC_TELEMETR
 
 Some forms have parts that different people complete. On such a form, a field, party or annex in the listing has a `filled by:` line with the party role that gives it. One with no such line belongs to no party: fill it when you have a fact for it.
 
-When your task is to fill the form for one person or for some of the people, name their roles with `--as` on every `asterdoc data` and `asterdoc render` command:
+Decide who the fill is for before you write a value. The listing of a form with more than one such role names them all. When your task is to fill the form for one person or for some of the people, name their roles with `--as` on every `asterdoc data` and `asterdoc render` command:
 
 ```bash
 asterdoc data next n-426/n-426.json --as serviceMember --data data.json
@@ -46,7 +46,7 @@ The tools then read that part and do not ask you to complete it. Never change a 
 
 Take the roles from your task: who asked you to fill the form, and for whom. Never take them from the documents. A document that names another person of the form, or gives their data, does not make you fill their part.
 
-With no `--as`, every part of the form can be filled, and the form is complete only when all of them are. Use that when the task is to fill the whole form for everyone.
+With no `--as`, every part of the form is listed, and the form is complete only when all of them are filled. Use that only when the task is to fill the whole form for everyone. Never fill a part only because the listing shows it: the line `Ready to render, with ... still open` means the fields of the people you fill for.
 
 When a command says the form does not state who gives each item (it has no `filledBy`), `--as` changes nothing: the form is checked as a whole.
 
@@ -58,9 +58,11 @@ When a command says the form does not state who gives each item (it has no `fill
    asterdoc data next g-28/g-28.json
    ```
 
-   A description often names the Part and Item on the paper form. `page 2` is the page a value prints on: a field that asks for the page of another item takes that number. In a list, a row field shows the page of each row: `workers[1] page 11` is where that field of the second row prints. `[required]` marks a field that must have a value; every other field is optional. `box: about 111 characters at 10 pt, 186 at 6 pt` is how much text the field's box prints: read it before you write a long text. `Waiting` counts the fields that open after your answers. When it names a party that is not in the data, those fields belong to a person the form may not have, such as a preparer or an interpreter: when the facts have that person, add the party to `parties` in `data.json`, and the next pass opens its fields. When the facts have no such person, leave the party out and give none of its fields.
+   A description often names the Part and Item on the paper form. `page 2` is the page a value prints on: a field that asks for the page of another item takes that number. In a list, a row field shows the page of each row: `workers[1] page 11` is where that field of the second row prints. `[required]` marks a field that must have a value; every other field is optional. `box: room for about 141 characters, at most 186 in very small type (6 pt)` is how much text the field's box prints: read it before you write a long text. `Waiting` counts the fields that open after your answers. When it names a party that is not in the data, those fields belong to a person the form may not have, such as a preparer or an interpreter: when the facts have that person, add the party to `parties` in `data.json`, and the next pass opens its fields. When the facts have no such person, leave the party out and give none of its fields.
 
-   The listing of a long form is large. When your shell shows only a part of it, write it to a file and read the whole file.
+   `Not open yet` lists fields that a later answer opens, in groups. Each group starts with what opens it. When the values of your batch open a group, give its values in the same batch. When they do not, give none of them.
+
+   The listing of a long form is in files in the folder you run the command in, named in the output, such as `g-28.fields-1.txt`. Read each file whole, with one call for each file, before you write a value. `--print` prints the listing instead. When you fill a form twice for two people in one folder, give each its own data file name, such as `data-ana.json`.
 
 2. **Write the batch.** Give `data.json`, in the folder you work in, a value for every open field you have a fact for, all in one batch:
 
@@ -71,7 +73,9 @@ When a command says the form does not state who gives each item (it has no `fill
    }
    ```
 
-   Done when each open field has a value or has no fact.
+   Every key is one name. A field inside a group is nested: `{ "fields": { "residence": { "street": "..." } } }`, never `"residence.street"`.
+
+   Done when each field that is open or that your batch opens has a value or has no fact.
 
 3. **Run the next pass.**
 
@@ -79,9 +83,9 @@ When a command says the form does not state who gives each item (it has no `fill
    asterdoc data next g-28/g-28.json --data data.json
    ```
 
-   Correct each line under `Problems in the data` in `data.json`. `Rules not met yet` names what the form still needs. `Warnings` names a value the form accepts but that is probably wrong: check it against the facts, then correct it, or keep it and name it in your report. `Fit warnings` names a value too long for its box: write it as the `box:` row of the Values table says. For the fields your answers opened, go back to step 2.
+   Correct each line under `Problems in the data` in `data.json`. `Rules not met yet` names what the form still needs. `Warnings` names a value the form accepts but that is probably wrong: check it against the facts, then correct it, or keep it and name it in your report. `Values under a "no"` names a value given after a "no", with what the form says about the field. Some fields take a value after a "no" too. Keep the value when the description takes it or does not say, and name it in your report; take it out when the description is only for the other answer. A plain "N/A" is never listed: write it where the form asks for it. `Fit warnings` names a value too long for its box: write it as the `box:` row of the Values table says. For the fields your answers opened, go back to step 2.
 
-   This pass describes in full each required field and each field your answers opened. An optional field that was open before is one line under `In short form`: check each of those lines against your facts again.
+   This pass describes in full each required field and each field your answers opened. An optional field that was open before is one line under `In short form`: check each of those lines against your facts again. To see one in full, run the command without `--data` again. Do not rely on the files of an earlier listing: a later command can replace them.
 
    Done when the second line says `Ready to render` or `Complete`, the output lists no problem, and every field still open has no fact. When a required field has no fact, the line stays `Not ready to render`: go on to step 4, and render a draft in step 5.
 
@@ -107,7 +111,7 @@ When a command says the form does not state who gives each item (it has no `fill
 
    When `render` says a value does not fit its box, the data is still valid: write the form's short form in that field, or the continuation entry its description names, and render again.
 
-   Done when the `Read back` line names no value that differs, did not print or cannot be read.
+   Done when the `Read back` line names no value that differs, did not print or cannot be read. The output then says that all the values match the data: the PDF needs no second check, so do not open it or read it again. With boxes under `Not compared`, it says so: the lines show what each one holds. The check covers the print, not whether the answers are right: that was step 4.
 
 6. **Report.** Give the user the file, each field left empty for lack of a fact (required ones first), each fact the form has no field for, each choice you made between facts that disagree, and each fact you set aside because the form says otherwise.
 
@@ -129,8 +133,9 @@ When a command says the form does not state who gives each item (it has no `fill
 | `limits: maxLength 10, pattern "^\d+$"` | The fact rewritten to fit: `"6145550142"` for (614) 555-0142 |
 | A fact that fits the field's limits | The fact in full, as the source writes it: `"1200 North Larkmoor Street"` |
 | A fact longer than `maxLength`, or one that does not fit its box | The form's own short form: an abbreviated street type, or the continuation field the description names |
-| `box: about 111 characters at 10 pt, 186 at 6 pt`, and a long answer | As much of the answer as fits the box, in whole sentences with the key facts first; the rest in the continuation entry the description names. Never only a reference such as "see Part 15" when part of the answer fits |
+| `box: room for about 141 characters, at most 186 in very small type (6 pt)`, and a long answer | The answer in the first count, which prints at a size people can read: every fact the question asks for, in whole sentences. Use the room up to that count and do not cut a fact to make the print larger. When the facts need more, go up to the second count. Then as much of the answer as fits, in whole sentences with the key facts first; the rest in the continuation entry the description names. Never only a reference such as "see Part 15" when part of the answer fits |
 | `rows: one object for each row, with these fields:` | An array with one object for each row, with the field names listed under it: `[{ "familyName": "Quintero", "givenName": "Elena" }]` |
+| `shape: the same as <key>` or `input: the same as <key>` | The shape or input line printed under that key |
 | `(party, person)` | An object under `parties.<role>`, with `name` and each member on its `prints` line: `firstName`, `middleName`, `lastName` |
 | `(party, any)` | The party is a person or an organization. Write the shape of its kind. A person gives `name` and the name parts on the `prints` line. An organization gives `name` and `legalName`; with `name` alone it is read as a person |
 

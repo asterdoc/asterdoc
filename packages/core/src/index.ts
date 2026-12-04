@@ -417,6 +417,8 @@ export type {
   FillBatchProblem,
   FillBatchRule,
   FillBatchTarget,
+  FillBatchWaitingTarget,
+  ConditionedFillItem,
   BoxCapacity,
   FillBox,
   FitWarning,

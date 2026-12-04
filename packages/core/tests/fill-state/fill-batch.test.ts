@@ -135,7 +135,15 @@ describe('fillBatch', () => {
       'admittedOn',
       'initials',
     ])
-    expect(batch.waiting).toEqual({ count: 1, on: ['licensingState'] })
+    expect(batch.waiting).toMatchObject({ count: 1, on: ['licensingState'] })
+    expect(batch.waiting.targets).toEqual([
+      expect.objectContaining({
+        key: 'stateBarSection',
+        type: 'text',
+        label: 'State bar section',
+        opens: { when: ['fields.licensingState == "CA"'] },
+      }),
+    ])
   })
 
   test('a target two levels down opens only after the answer it depends on', async () => {
@@ -159,6 +167,7 @@ describe('fillBatch', () => {
     expect(keys(batch)).toEqual(['officeAddress', 'yearsInPractice', 'admittedOn', 'initials'])
     expect(batch.waiting.count).toBe(4)
     expect(batch.waiting.on).toEqual([])
+    expect(batch.waiting.targets).toEqual([])
     expect(batch.complete).toBe(true)
   })
 

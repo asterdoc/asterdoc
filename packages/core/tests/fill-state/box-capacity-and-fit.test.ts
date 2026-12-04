@@ -78,7 +78,14 @@ describe('the box capacity of a fill target', () => {
         path: 'relationship',
         layer: 'pdf',
         field: 'Relationship',
-        capacity: { size: 10, characters: expect.any(Number), minimumSize: 6, charactersAtMinimum: expect.any(Number) },
+        capacity: {
+          size: 10,
+          characters: expect.any(Number),
+          readableSize: 8,
+          charactersReadable: expect.any(Number),
+          minimumSize: 6,
+          charactersAtMinimum: expect.any(Number),
+        },
       },
     ])
     expect(boxes![0]!.capacity.charactersAtMinimum).toBeGreaterThan(boxes![0]!.capacity.characters)

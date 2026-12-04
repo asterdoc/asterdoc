@@ -111,7 +111,7 @@ while (true) {
 }
 ```
 
-`batch.waiting.count` is the number of hidden targets that can still open, and `batch.waiting.on` lists the open targets they wait on.
+`batch.waiting.targets` describes each target that an open one can open, with what `opens` it: the conditions (`when`), the computed values they read (`defs`), and the party roles of which one must be in the data (`parties`). `batch.waiting.count` is the number of hidden targets that can still open, and `batch.waiting.on` lists the open targets they wait on.
 
 ## API
 
@@ -146,10 +146,11 @@ Returned by `draft.getFillBatch()` and `fillBatch(form, state)`.
   { name: 'complete', type: 'boolean', description: 'No required target is open, every rule passes, every value given applies, every party\'s name prints, every part a layer binds prints and every value fits its box' },
   { name: 'summary', type: 'FillStateSummary', description: 'Progress summary, as in FillState' },
   { name: 'open', type: 'FillBatchTarget[]', description: 'Visible, unfilled targets: required first, in dependency order' },
-  { name: 'waiting', type: '{ count: number; on: string[] }', description: 'Hidden targets that can still open, and the open targets they wait on' },
+  { name: 'waiting', type: '{ count: number; on: string[]; targets: FillBatchWaitingTarget[] }', description: 'Hidden targets that can still open, and the open targets they wait on' },
   { name: 'rules', type: '{ errors: FillBatchRule[]; warnings: FillBatchRule[]; notChecked?: RuleNotChecked[] }', description: 'Failed rules by severity, each with its `ruleId`, `message` and `paths`. `notChecked` lists the rules a fill for named party roles did not check, when there are any' },
   { name: 'issues', type: 'FillBatchProblem[]', description: 'Conditions or computed values that could not be evaluated' },
   { name: 'notApplicable', type: 'FillBatchProblem[]', description: 'Values given for targets that do not apply, each with the condition that hides it, or with the party role the value belongs to when the fill is not for that role' },
+  { name: 'underNo', type: 'FillBatchProblem[]', description: 'Values given in an item that a "no" leaves out: its `required` condition is not met because of that answer, and no `visible` condition hides it. The data stays valid' },
   { name: 'unprintedNames', type: 'FillBatchProblem[]', description: 'Parties and person or organization field values whose name a PDF layer does not print, each with the members the layer prints' },
   { name: 'unprintedParts', type: 'FillBatchProblem[]', description: 'Values whose part a PDF layer prints and cannot print from the value, each with the layer, the PDF field and what to give' },
   { name: 'fitWarnings', type: 'FillBatchProblem[]', description: 'Values that do not fit their PDF text box even at the minimum size, in the words of the render check. The data stays valid; a render refuses each one' },
@@ -196,6 +197,8 @@ Measured with the code a render draws with, in usual English text. A longer valu
 <PropertiesTable properties={[
   { name: 'size', type: 'number', description: 'The font size in points a short value prints at: the box\'s own size, or the size automatic sizing gives it' },
   { name: 'characters', type: 'number', description: 'Characters of usual text that print at `size`' },
+  { name: 'readableSize', type: 'number', description: 'The smallest size in points people read with ease: 8, or `size` when that is smaller' },
+  { name: 'charactersReadable', type: 'number', description: 'Characters of usual text that print at `readableSize`' },
   { name: 'minimumSize', type: 'number', description: 'The smallest size in points a value shrinks to: 6' },
   { name: 'charactersAtMinimum', type: 'number', description: 'Characters of usual text that print at `minimumSize`' },
   { name: 'lines', type: 'number', description: 'For a multi-line box, the lines it holds at `size`', isOptional: true },

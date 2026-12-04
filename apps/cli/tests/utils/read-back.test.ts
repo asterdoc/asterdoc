@@ -13,6 +13,34 @@ const extraction = (
   report: { entries: entries.map((entry) => ({ sources: [], ...entry })), unbound: [] },
 })
 
+describe('the last line of a read back', () => {
+  const clean = { equal: 2, differ: [], notPrinted: [], unreadable: [], notCompared: [] }
+  const last = (result: Parameters<typeof readBackLines>[1]) => readBackLines('filled.pdf', result).at(-1)
+
+  it('says that the values match, that no second check is needed, and that the answers are not checked', () => {
+    expect(last(clean)).toBe(
+      'All 2 values match the data: the PDF needs no second check. This does not check that the answers are right.',
+    )
+    expect(last({ ...clean, equal: 1 })).toContain('The value matches the data')
+  })
+
+  it('counts only the values that can be compared when some cannot', () => {
+    expect(last({ ...clean, notCompared: [{ path: 'phone', holds: ['3015550142'] }] })).toContain(
+      'All 2 values that can be compared match the data: the PDF needs no second check of what was compared. Read what each box under "Not compared" holds',
+    )
+  })
+
+  it('says none of it when a value differs, did not print or cannot be read, or when there is none to compare', () => {
+    for (const result of [
+      { ...clean, differ: [{ path: 'city', given: 'a', read: 'b' }] },
+      { ...clean, notPrinted: ['city'] },
+      { ...clean, unreadable: [{ path: 'city', reason: 'r' }] },
+      { ...clean, equal: 0 },
+    ])
+      expect(readBackLines('filled.pdf', result).join('\n')).not.toContain('second check')
+  })
+})
+
 describe('readBack', () => {
   it('counts a value the PDF holds that equals the data, in fields, list rows and parties', () => {
     const result = readBack(
@@ -35,7 +63,10 @@ describe('readBack', () => {
     )
     expect(result).toEqual({ equal: 3, differ: [], notPrinted: [], unreadable: [], notCompared: [] })
     expect(readBackPasses(result)).toBe(true)
-    expect(readBackLines('filled.pdf', result)).toEqual(['Read back from filled.pdf: 3 values equal the data.'])
+    expect(readBackLines('filled.pdf', result)).toEqual([
+      'Read back from filled.pdf: 3 values equal the data.',
+      'All 3 values match the data: the PDF needs no second check. This does not check that the answers are right.',
+    ])
   })
 
   it('compares a value completed from the artifact when a box holds part of it, and passes over one no box prints', () => {

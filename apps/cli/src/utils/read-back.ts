@@ -160,5 +160,10 @@ export function readBackLines(file: string, result: ReadBack): string[] {
         `    - ${item.path}: ${item.holds.length === 0 ? 'the box is empty' : `the PDF holds ${item.holds.map((text) => JSON.stringify(text)).join(' and ')}`}`,
       )
   }
+  if (readBackPasses(result) && result.equal > 0) {
+    lines.push(
+      `${result.equal === 1 ? 'The value' : `All ${result.equal} values`}${result.notCompared.length === 0 ? '' : ' that can be compared'} ${result.equal === 1 ? 'matches' : 'match'} the data: the PDF needs no second check${result.notCompared.length === 0 ? '' : ' of what was compared. Read what each box under "Not compared" holds, in the lines above'}. This does not check that the answers are right.`,
+    )
+  }
   return lines
 }

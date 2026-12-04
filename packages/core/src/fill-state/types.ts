@@ -58,6 +58,10 @@ export interface BoxCapacity {
   size: number
   /** Characters of usual text that print at `size`. */
   characters: number
+  /** The smallest size in points that is easy to read in this box: 8, or `size` when that is smaller. */
+  readableSize: number
+  /** Characters of usual text that print at `readableSize` or larger: the room to write in. */
+  charactersReadable: number
   /** The smallest size in points a value shrinks to. */
   minimumSize: number
   /** Characters of usual text that print at `minimumSize`. */
@@ -119,6 +123,14 @@ export interface InapplicableFillItem extends FillItemState {
   reason?: string
   /** With `reason`: `scope` when no owner of the item is a role of the fill or a given role, `absent` when an owner may not exist and has no party in the data */
   cause?: OwnershipCause
+}
+
+/** A filled item that another answer says is not asked for, with the condition under which it is. */
+export interface ConditionedFillItem extends FillItemState {
+  /** The condition in the item's `required` */
+  condition: string
+  /** The answers that say "no", each as the fill state keys it */
+  answers: string[]
 }
 
 /**
@@ -231,6 +243,13 @@ export interface FillState {
    */
   notApplicable: InapplicableFillItem[]
   /**
+   * Values given under a "no": the item is asked for only when a condition in
+   * its `required` is met, that condition would be met with a "yes" in place of
+   * a `false` or `no` it reads, and no `visible` condition hides the item. A value that only says the
+   * question does not apply ("N/A") is not listed.
+   */
+  underNo: ConditionedFillItem[]
+  /**
    * Parties whose name a PDF layer of the form does not print. A layer that
    * binds `firstName` and `lastName` prints nothing for a party that gives only
    * `name`.
@@ -301,6 +320,18 @@ export interface FillBatchTarget {
   filledBy?: string[]
 }
 
+/** A target that is not open yet, described like an open one, with what opens it. */
+export interface FillBatchWaitingTarget extends FillBatchTarget {
+  opens: {
+    /** The conditions on answers that must all hold, as the form states them */
+    when?: string[]
+    /** The form's computed values the conditions read, each with its expression */
+    defs?: Record<string, string>
+    /** The party roles of which one must be in the data */
+    parties?: string[]
+  }
+}
+
 /** A problem in the data given, at the path of the value. */
 export interface FillBatchProblem {
   path: string
@@ -326,8 +357,12 @@ export interface FillBatch {
   summary: FillState['summary']
   /** Visible, unfilled targets: required first, in dependency order */
   open: FillBatchTarget[]
-  /** Hidden targets that can still open, and the open targets they wait on */
-  waiting: { count: number; on: string[] }
+  /**
+   * Hidden targets that can still open, and the open targets they wait on.
+   * `targets` describes each one that an open target can open, so that one
+   * batch can give the answer and the values it opens.
+   */
+  waiting: { count: number; on: string[]; targets: FillBatchWaitingTarget[] }
   rules: {
     errors: FillBatchRule[]
     warnings: FillBatchRule[]
@@ -338,6 +373,8 @@ export interface FillBatch {
   issues: FillBatchProblem[]
   /** Values given for targets that do not apply, each with the condition that hides it */
   notApplicable: FillBatchProblem[]
+  /** Values given under a "no": the data is valid, and the form may take the value there */
+  underNo: FillBatchProblem[]
   /** Parties whose name a PDF layer does not print, each with the members the layer prints */
   unprintedNames: FillBatchProblem[]
   /** Values whose part a PDF layer prints and cannot print from the value, each with what to give */

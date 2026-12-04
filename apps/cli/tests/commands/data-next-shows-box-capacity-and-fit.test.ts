@@ -83,6 +83,7 @@ interface Capacity {
   size: number
   characters: number
   minimumSize: number
+  charactersReadable: number
   charactersAtMinimum: number
   lines?: number
   maxLength?: number
@@ -138,17 +139,18 @@ describe('asterdoc data next, with a PDF layer whose boxes hold different amount
   })
 
   it('prints the capacity of a one-line box at its own size and at the minimum size', async () => {
-    const { characters, charactersAtMinimum } = await capacity()
-    expect(charactersAtMinimum).toBeGreaterThan(characters)
+    const { characters, charactersReadable, charactersAtMinimum } = await capacity()
+    expect(charactersReadable).toBeGreaterThan(characters)
+    expect(charactersAtMinimum).toBeGreaterThan(charactersReadable)
     expect(linesOf(await text(), 'relationship')).toContain(
-      `      box: about ${characters} characters at 10 pt, ${charactersAtMinimum} at 6 pt`,
+      `      box: room for about ${charactersReadable} characters, at most ${charactersAtMinimum} in very small type (6 pt)`,
     )
   })
 
   it('prints the lines of a multi-line box, and the count of a box with a MaxLen', async () => {
     const output = await text()
     expect(linesOf(output, 'duties').find((line) => line.includes('box:'))).toMatch(
-      /^ {6}box: 4 lines, about \d+ characters at 10 pt, \d+ at 6 pt$/,
+      /^ {6}box: room for about \d+ characters, at most \d+ in very small type \(6 pt\)$/,
     )
     expect(linesOf(output, 'code')).toContain("      box: at most 9 characters (the box's MaxLen)")
   })
@@ -165,7 +167,7 @@ describe('asterdoc data next, with a PDF layer whose boxes hold different amount
     const [first, second] = boxes.map((box) => box.capacity)
     expect(second!.characters).toBeLessThan(first!.characters)
     expect(linesOf(await text(), 'children')).toContain(
-      `            box: [0]: about ${first!.characters} characters at 10 pt, ${first!.charactersAtMinimum} at 6 pt; [1]: about ${second!.characters} characters at 10 pt, ${second!.charactersAtMinimum} at 6 pt`,
+      `            box: [0]: room for about ${first!.charactersReadable} characters, at most ${first!.charactersAtMinimum} in very small type (6 pt); [1]: room for about ${second!.charactersReadable} characters, at most ${second!.charactersAtMinimum} in very small type (6 pt)`,
     )
   })
 

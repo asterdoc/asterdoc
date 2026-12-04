@@ -206,9 +206,9 @@ describe('a role that may not exist, named in the fill, with no party in the dat
     const batch = instance
       .fill({ parties: { member } } as never, { context: { as: ['member', 'helper'] } })
       .getFillBatch()
-    expect(batch.waiting).toEqual({ count: 1, on: ['helper'] })
+    expect(batch.waiting).toMatchObject({ count: 1, on: ['helper'], targets: [{ opens: { parties: ['helper'] } }] })
     const alone = instance.fill({ parties: { member } } as never, { context: { as: ['member'] } }).getFillBatch()
-    expect(alone.waiting).toEqual({ count: 0, on: [] })
+    expect(alone.waiting).toEqual({ count: 0, on: [], targets: [] })
   })
 
   test('marks a value given for it as waiting on the party, not as out of the fill', async () => {

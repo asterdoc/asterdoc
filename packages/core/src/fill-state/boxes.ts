@@ -23,6 +23,8 @@ export function fillBoxes(layer: string, capacities: readonly PdfBoxCapacity[]):
       capacity: {
         size: box.size,
         characters: box.characters,
+        readableSize: box.readableSize,
+        charactersReadable: box.charactersReadable,
         minimumSize: box.minimumSize,
         charactersAtMinimum: box.charactersAtMinimum,
         ...(box.lines !== undefined && { lines: box.lines }),

@@ -14,6 +14,7 @@ import {
   progressiveForm,
   type CanonicalizeResult,
 } from './canonicalize'
+import { unknownFieldsMessage } from './unknown-fields'
 import type { MaskInputForm } from '@asterdoc/format'
 import { jsonSchemaToZod, mapZodIssueToValidationError } from './data'
 import { validatePartyForRole, validatePartyId } from './party'
@@ -244,11 +245,12 @@ function makeSchemaOptionalRecursively(schema: JsonSchemaObject): JsonSchemaObje
 function collectUnknownKeysForObjectSchema(
   schema: JsonSchemaObject,
   value: unknown,
+  roles: readonly string[],
   pathPrefix: string[] = [],
 ): ValidationError[] {
   if (schema.type === 'array' && Array.isArray(value) && isRecord(schema.items)) {
     return value.flatMap((item, index) =>
-      collectUnknownKeysForObjectSchema(schema.items as JsonSchemaObject, item, [...pathPrefix, String(index)]),
+      collectUnknownKeysForObjectSchema(schema.items as JsonSchemaObject, item, roles, [...pathPrefix, String(index)]),
     )
   }
   if (!isRecord(value)) return []
@@ -262,10 +264,10 @@ function collectUnknownKeysForObjectSchema(
     const nestedSchema = Object.hasOwn(properties, key) ? properties[key] : undefined
     if (!isRecord(nestedSchema)) {
       const fieldPath = ['fields', ...pathPrefix].join('.')
-      errors.push(createValidationError(fieldPath, `Unknown field(s): ${key}`))
+      errors.push(createValidationError(fieldPath, unknownFieldsMessage([key], schema, pathPrefix.length === 0, roles)))
       continue
     }
-    errors.push(...collectUnknownKeysForObjectSchema(nestedSchema, nestedValue, [...pathPrefix, key]))
+    errors.push(...collectUnknownKeysForObjectSchema(nestedSchema, nestedValue, roles, [...pathPrefix, key]))
   }
 
   return errors
@@ -437,7 +439,7 @@ export function validateFieldsPatch(
     return failure([createValidationError('fields', 'Form has no fields schema to validate against.')])
   }
 
-  const unknownFieldErrors = collectUnknownKeysForObjectSchema(fieldsSchema, fields)
+  const unknownFieldErrors = collectUnknownKeysForObjectSchema(fieldsSchema, fields, Object.keys(form.parties ?? {}))
   if (unknownFieldErrors.length > 0) {
     return failure(unknownFieldErrors)
   }

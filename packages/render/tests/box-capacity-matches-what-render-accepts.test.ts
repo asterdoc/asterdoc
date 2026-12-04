@@ -89,11 +89,25 @@ describe('the capacity of a free-text box', () => {
       template: false,
       size: 10,
       characters: expect.any(Number),
+      readableSize: 8,
+      charactersReadable: expect.any(Number),
       minimumSize: 6,
       charactersAtMinimum: expect.any(Number),
     })
+    expect(capacity!.charactersReadable).toBeGreaterThan(capacity!.characters)
+    expect(capacity!.charactersReadable).toBeLessThan(capacity!.charactersAtMinimum)
     expect(capacity!.characters).toBeGreaterThan(40)
     expect(capacity!.charactersAtMinimum).toBeGreaterThan(capacity!.characters)
+  })
+
+  it('reads a box whose own size is under 8 pt at that size', async () => {
+    const small = acroFieldsPdf([{ name: 'Tiny', rect: [20, 700, 260, 714], da: '/Helv 7 Tf 0 g' }])
+    const [capacity] = pdfBoxCapacities(
+      await readPdfPrintProfile({ template: small, form, bindings: { Tiny: 'relationship' } }),
+    )
+    expect(capacity!.size).toBe(7)
+    expect(capacity!.readableSize).toBe(7)
+    expect(capacity!.charactersReadable).toBe(capacity!.characters)
   })
 
   it('gives a multi-line box its lines at its own size', async () => {

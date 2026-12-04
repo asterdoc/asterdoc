@@ -85,14 +85,14 @@ function placeIssue(path: string, outcome: PlaceFailure, sensitive: boolean): Ca
 /**
  * Whether a field, or a field nested in it, stores a canonical form (place
  * codes, or a masked value without its literals) or is checked against a
- * constraint the schema cannot state: a phone's country calling code.
+ * constraint the schema cannot state: a phone's country calling code, or takes
+ * a phone number given with no country calling code.
  */
 export function hasCanonicalValues(field: FormField): boolean {
   switch (field.type) {
     case 'text':
       return field.mask !== undefined
     case 'phone':
-      return field.countryCode !== undefined
     case 'country':
     case 'region':
       return true
@@ -140,6 +140,16 @@ function canonicalAddress(
   if (outcome.ok) next.region = outcome.value
   else issues.push(placeIssue(join(path, 'region'), outcome, sensitive))
   return next
+}
+
+const NATIONAL_NUMBER = /^\d{4,15}$/
+
+function internationalPhone(value: Record<string, unknown>, callingCode: string | undefined): Record<string, unknown> {
+  if (typeof value.number !== 'string' || callingCode === undefined) return value
+  const digits = value.number.replace(/[\s().-]/g, '')
+  if (!NATIONAL_NUMBER.test(digits)) return value
+  const parsed = phoneProvider.parse(`+${callingCode}${digits}`)
+  return parsed?.countryCallingCode === callingCode ? { ...value, number: parsed.number } : value
 }
 
 function checkedPhone(
@@ -223,10 +233,12 @@ function canonicalize(
       return storedOption(field.enum, value)
     case 'multiselect':
       return Array.isArray(value) ? value.map((item) => storedOption(field.enum, item)) : value
-    case 'phone':
-      if (isRecord(value) && field.countryCode !== undefined)
-        checkedPhone(field.countryCode, value, path, issues, sensitive)
-      return value
+    case 'phone': {
+      if (!isRecord(value)) return value
+      const phone = internationalPhone(value, field.countryCode)
+      if (field.countryCode !== undefined) checkedPhone(field.countryCode, phone, path, issues, sensitive)
+      return phone
+    }
     case 'address':
       return isRecord(value) ? canonicalAddress(mergedOver(current, value), options, path, issues, sensitive) : value
     case 'fieldset': {
@@ -254,8 +266,9 @@ function canonicalize(
  * address's country and region codes, a masked `text` field's token
  * characters without the mask's literals, and the stored option of an `enum`
  * or `multiselect` value that equals exactly one option after trimming the
- * spaces at its ends (`"TX"` for the option `" TX"`), through `list` items and
- * `fieldset` members. Every other value passes through untouched. An input
+ * spaces at its ends (`"TX"` for the option `" TX"`), and a `phone` number
+ * given with no country calling code under the field's `countryCode`,
+ * when it is a valid number there, through `list` items and `fieldset` members. Every other value passes through untouched. An input
  * that does not name exactly one place fails with the outcome and its
  * candidates; a masked value that does not fit fails with `mask_mismatch`
  * and a message that names the expected shape. Canonicalizing a canonical

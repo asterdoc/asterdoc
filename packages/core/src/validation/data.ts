@@ -19,6 +19,7 @@ import {
   progressiveForm,
   type CanonicalizationMode,
 } from './canonicalize'
+import { unknownFieldsAt } from './unknown-fields'
 
 /**
  * Build a Zod schema from a compiled JSON Schema
@@ -319,7 +320,7 @@ export function mapZodIssuesToValidationErrors(
 export function validateFormData<F extends Form>(
   form: F,
   data: Record<string, unknown>,
-  options: { locale?: string; mode?: CanonicalizationMode } = {},
+  options: { locale?: string; mode?: CanonicalizationMode; roles?: readonly string[] } = {},
 ): ValidationResult<InferFormPayload<F>> {
   const schemaForm = options.mode === 'progressive' ? progressiveForm(form) : form
 
@@ -339,7 +340,12 @@ export function validateFormData<F extends Form>(
     dataCopy = { ...dataCopy, fields: canonical.value }
   }
 
-  const zodSchema = cachedForDefinition(schemaForm, 'data-schema', () => jsonSchemaToZod(compile(schemaForm)))
+  const jsonSchema = cachedForDefinition(
+    schemaForm,
+    'data-json-schema',
+    () => compile(schemaForm) as Record<string, unknown>,
+  )
+  const zodSchema = cachedForDefinition(schemaForm, 'data-schema', () => jsonSchemaToZod(jsonSchema))
 
   // Validate the data
   const result = zodSchema.safeParse(dataCopy)
@@ -352,7 +358,20 @@ export function validateFormData<F extends Form>(
     }
   }
 
-  const errors = mapZodIssuesToValidationErrors(result.error.issues)
+  const errors = result.error.issues.map((issue) => {
+    const error = mapZodIssueToValidationError(issue)
+    return issue.code === 'unrecognized_keys'
+      ? {
+          ...error,
+          message: unknownFieldsAt(
+            jsonSchema,
+            issue.path as Array<string | number>,
+            issue.keys,
+            options.roles ?? Object.keys(form.parties ?? {}),
+          ),
+        }
+      : error
+  })
 
   return {
     success: false,

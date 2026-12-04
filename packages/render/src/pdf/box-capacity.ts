@@ -27,6 +27,10 @@ export interface PdfBoxCapacity {
   size: number
   /** Characters of usual text that print at `size`. */
   characters: number
+  /** The smallest size in points that is easy to read in this box: 8, or the size a short value draws at when that is smaller. */
+  readableSize: number
+  /** Characters of usual text that print at `readableSize` or larger. */
+  charactersReadable: number
   /** The size in points a value shrinks to before it does not fit. */
   minimumSize: number
   /** Characters of usual text that print at `minimumSize`. */
@@ -40,6 +44,7 @@ export interface PdfBoxCapacity {
 }
 
 const CEILING = 20000
+const READABLE_SIZE = 8
 const TEXT_TYPES = new Set(['text', 'email', 'uri'])
 const MEMBER_OWNERS = new Set(['address', 'person', 'organization', 'party', 'identification'])
 
@@ -96,6 +101,8 @@ function layoutCapacity(
     return {
       size: tenths(size),
       characters: layout.comb,
+      readableSize: tenths(Math.max(minimumSize, Math.min(READABLE_SIZE, size))),
+      charactersReadable: layout.comb,
       minimumSize,
       charactersAtMinimum: layout.comb,
       comb: layout.comb,
@@ -103,10 +110,14 @@ function layoutCapacity(
   }
   const cap = field.maxLength ?? Number.POSITIVE_INFINITY
   const atSize = largest((length) => fitsAtSize(layout, typical(length), font, size))
-  const atMinimum = largest((length) => fitsAtSize(layout, typical(length), font, minimumSize), atSize)
+  const readableSize = Math.max(minimumSize, Math.min(READABLE_SIZE, size))
+  const atReadable = largest((length) => fitsAtSize(layout, typical(length), font, readableSize), atSize)
+  const atMinimum = largest((length) => fitsAtSize(layout, typical(length), font, minimumSize), atReadable)
   return {
     size: tenths(size),
     characters: Math.min(atSize, cap),
+    readableSize: tenths(readableSize),
+    charactersReadable: Math.min(atReadable, cap),
     minimumSize,
     charactersAtMinimum: Math.min(atMinimum, cap),
     ...(layout.multiline && { lines: boxLines(layout, font, size) }),

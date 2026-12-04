@@ -12,9 +12,11 @@ import type {
   FillItemStatus,
   FillState,
   InapplicableFillItem,
+  ConditionedFillItem,
 } from './types'
 import type { EvaluationIssue, FormRuntimeState } from '@/logic/runtime/evaluation/types'
 import type { RuntimeContext } from '@/artifacts/shared/runtime-context'
+import { evaluateFormDefs } from '@/logic/runtime/evaluation/form-evaluator'
 import { buildFormBaseContext } from '@/logic/runtime/evaluation/context-builder'
 import { evaluateFormRules } from '@/logic/runtime/evaluation/rule-evaluator'
 import { evaluatePartyRequiredness } from '@/validation/party'
@@ -146,6 +148,169 @@ function inapplicableItems(
     return condition === undefined ? [] : [{ ...item, condition }]
   })
   return found.filter((item) => !found.some((outer) => inside(item, outer)))
+}
+
+function answersOfRow(key: string, ref: string): string {
+  const row = /^(.*\])\./.exec(key)?.[1]
+  return row !== undefined && ref.startsWith('item.') ? `${row}.${ref.slice('item.'.length)}` : ref
+}
+
+function saysNo(value: unknown): boolean {
+  return value === false || (typeof value === 'string' && value.trim().toLowerCase() === 'no')
+}
+
+function answersRead(form: Form, expression: string, seen: Set<string> = new Set()): string[] {
+  return referencedIds(expression).flatMap((ref) => {
+    const name = ref.replace(/^defs\./, '')
+    const value =
+      form.defs !== undefined && Object.hasOwn(form.defs, name)
+        ? (form.defs[name] as { value?: unknown }).value
+        : undefined
+    if (typeof value !== 'string') return [ref]
+    if (seen.has(name)) return []
+    seen.add(name)
+    return answersRead(form, value, seen)
+  })
+}
+
+function yesFor(form: Form, key: string, no: unknown): unknown {
+  const field = fieldAtSegments(form.fields ?? {}, keyTokens(key))
+  if (typeof no === 'boolean' || field?.type === 'boolean') return true
+  const options = field?.type === 'enum' ? field.enum.map((option) => option.value) : []
+  return options.find((value) => String(value).trim().toLowerCase() === 'yes') ?? 'yes'
+}
+
+function withValueAtKey(values: Record<string, unknown>, key: string, value: unknown): Record<string, unknown> {
+  const changed = structuredClone(values)
+  const tokens = keyTokens(key)
+  const parent = tokens.length === 1 ? changed : valueAtKey(changed, tokens.slice(0, -1).join('.'))
+  if (parent !== null && typeof parent === 'object') (parent as Record<string, unknown>)[tokens.at(-1)!] = value
+  return changed
+}
+
+const NOT_APPLICABLE = new Set(['n/a', 'not applicable'])
+
+function saysNotApplicable(field: FormField, value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  const text = value.trim().toLowerCase().replace(/\.$/, '')
+  return NOT_APPLICABLE.has(text) || (text === 'none' && /"none"/i.test(field.description ?? ''))
+}
+
+const YES_EVALUATIONS = 100
+
+/** An answer that says no, and the questions between it and an item that are not asked because of it. */
+interface EarlierNo {
+  readonly answer: string
+  /** From the question next to the answer to the one the item's condition reads */
+  readonly unasked: readonly string[]
+}
+
+function conditionsAround(form: Form, key: string): string[] {
+  const segments = keyTokens(key)
+  return segments.flatMap((_, index) => {
+    const field = fieldAtSegments(form.fields ?? {}, segments.slice(0, index + 1))
+    const own = index === segments.length - 1 ? [field?.visible, field?.required] : [field?.visible]
+    return own.filter((condition) => typeof condition === 'string')
+  })
+}
+
+function earlierNoes(
+  form: Form,
+  state: FormRuntimeState,
+  fieldValues: Record<string, unknown>,
+  key: string,
+  seen: Set<string> = new Set(),
+): EarlierNo[] {
+  if (seen.has(key) || fieldAtSegments(form.fields ?? {}, keyTokens(key)) === undefined) return []
+  seen.add(key)
+  const read = conditionsAround(form, key).flatMap((condition) => answersRead(form, condition))
+  const refs = [...new Set(read.map((ref) => answersOfRow(key, ref)))]
+  const open = refs.filter((ref) => !carriesValue(valueAtKey(fieldValues, ref)) && isAsked(form, state, ref))
+  if (open.some((ref) => state.fields.get(ref)?.required === true)) return []
+  return refs.flatMap((ref): EarlierNo[] => {
+    const value = valueAtKey(fieldValues, ref)
+    if (saysNo(value)) return [{ answer: ref, unasked: [key] }]
+    if (carriesValue(value) || open.includes(ref)) return []
+    return earlierNoes(form, state, fieldValues, ref, seen).map(({ answer, unasked }) => ({
+      answer,
+      unasked: [...unasked, key],
+    }))
+  })
+}
+
+function possibleAnswers(form: Form, key: string): unknown[] | undefined {
+  const field = fieldAtSegments(form.fields ?? {}, keyTokens(key))
+  if (field?.type === 'boolean') return [true, false]
+  if (field?.type === 'enum') return field.enum.map((option) => option.value)
+  return undefined
+}
+
+function isAsked(form: Form, state: FormRuntimeState | undefined, key: string): boolean {
+  const field = state?.fields.get(key)
+  if (field?.visible !== true) return false
+  return field.required || typeof fieldAtSegments(form.fields ?? {}, keyTokens(key))?.required !== 'string'
+}
+
+function underNoItems(
+  form: Form,
+  runtimeState: FormRuntimeState,
+  done: readonly FillItemState[],
+  fieldValues: Record<string, unknown>,
+  evaluateWith: (fields: Record<string, unknown>) => FormRuntimeState | undefined,
+): ConditionedFillItem[] {
+  const states = new Map<string, FormRuntimeState | undefined>()
+  const stateWith = (answers: ReadonlyArray<readonly [string, unknown]>): FormRuntimeState | undefined => {
+    const id = JSON.stringify(answers)
+    if (!states.has(id)) {
+      if (states.size >= YES_EVALUATIONS) return undefined
+      states.set(
+        id,
+        evaluateWith(answers.reduce((values, [key, value]) => withValueAtKey(values, key, value), fieldValues)),
+      )
+    }
+    return states.get(id)
+  }
+  const yes = (key: string): readonly [string, unknown] => [key, yesFor(form, key, valueAtKey(fieldValues, key))]
+  const requires = (itemKey: string, answers: ReadonlyArray<readonly [string, unknown]>): boolean =>
+    stateWith(answers)?.fields.get(itemKey)?.required === true
+  const opensThrough = (
+    itemKey: string,
+    unasked: readonly string[],
+    answers: ReadonlyArray<readonly [string, unknown]>,
+  ): boolean => {
+    const [key, ...rest] = unasked
+    if (key === undefined) return requires(itemKey, answers)
+    if (!isAsked(form, stateWith(answers), key)) return false
+    const values = possibleAnswers(form, key)
+    if (values === undefined) return true
+    return values.some((value) => opensThrough(itemKey, rest, [...answers, [key, value]]))
+  }
+  return done.flatMap((item): ConditionedFillItem[] => {
+    if (item.kind !== 'field' || !item.visible || runtimeState.fields.get(item.key)?.required !== false) return []
+    const field = fieldAtSegments(form.fields ?? {}, keyTokens(item.key))
+    if (typeof field?.required !== 'string' || field.visible !== undefined) return []
+    const value = valueAtKey(fieldValues, item.key)
+    if (!carriesValue(value) || saysNotApplicable(field, value)) return []
+    const read = [...new Set(answersRead(form, field.required).map((ref) => answersOfRow(item.key, ref)))]
+    const noes = read.filter((key) => saysNo(valueAtKey(fieldValues, key)))
+    const each = noes.filter((key) => requires(item.key, [yes(key)]))
+    const direct = each.length === 0 && noes.length > 1 && requires(item.key, noes.map(yes)) ? noes : each
+    const earlier = read
+      .filter((key) => !carriesValue(valueAtKey(fieldValues, key)) && !isAsked(form, runtimeState, key))
+      .flatMap((key) => earlierNoes(form, runtimeState, fieldValues, key))
+      .filter(({ answer, unasked }) => opensThrough(item.key, unasked, [yes(answer)]))
+      .map(({ answer }) => answer)
+    const answers = [...new Set([...direct, ...earlier])]
+    return answers.length === 0 ? [] : [{ ...item, condition: field.required, answers }]
+  })
+}
+
+/** The values a fill state lists as given under a "no", as problems at the path of each value. */
+export function underNoProblems(state: Pick<FillState, 'underNo'>): FillBatchProblem[] {
+  return state.underNo.map((item) => ({
+    path: `fields.${item.key}`,
+    message: `A value is given, but ${item.answers.join(' and ')} ${item.answers.length === 1 ? 'is' : 'are'} answered no. The form asks for this value when: ${item.condition}`,
+  }))
 }
 
 /**
@@ -297,6 +462,7 @@ export function computeFillState(
       blocked: [],
       done: [],
       notApplicable: refusedItems([]),
+      underNo: [],
       unprintedNames: [],
       unprintedFieldNames: [],
       unprintedParts: [],
@@ -624,6 +790,15 @@ export function computeFillState(
     blocked,
     done,
     notApplicable: [...inapplicableItems(form, runtimeState, done, fieldValues, annexValues), ...refusedItems(done)],
+    underNo: underNoItems(form, runtimeState, done, fieldValues, (fields) => {
+      const changed = evaluateFormDefs(form, {
+        fields,
+        parties: partyValues as Record<string, Party | Party[]>,
+        witnesses: witnessValues,
+        context: contextValue,
+      })
+      return 'value' in changed ? changed.value : undefined
+    }),
     unprintedNames: unprintedPartyNames(form, partyValues),
     unprintedFieldNames: unprintedFieldNames(form, fieldValues),
     unprintedParts: unprintedValueParts(form, { fields: fieldValues, parties: partyValues }),

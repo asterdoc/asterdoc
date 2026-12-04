@@ -15,8 +15,13 @@ const countryRegionInput = (country: string) =>
 
 const ADDRESS_CODES_INPUT = `\`country\` and \`region\` take the names or codes the person gave (Canada or CA, Ontario or ON); they are stored as codes. A name that matches no place or more than one is refused with candidates: ${CHOOSE} If the person picks a subdivision candidate for \`country\` (US-GA), answer \`country\` with the part before the dash (US) and \`region\` with the part after it (GA).`
 
-const PHONE_INPUT =
-  "`number` is the full international number with no spaces or marks: +, the country code, the national number (+12154852665). A number given with no country code takes the code of the form's country (+1 for the United States and Canada)."
+const PHONE_NUMBER =
+  '`number` is the full international number with no spaces or marks: +, the country code, the national number (+12154852665).'
+
+const PHONE_INPUT = `${PHONE_NUMBER} A number given with no country code is refused: this field takes numbers of every country.`
+
+const countryPhoneInput = (countryCode: string) =>
+  `${PHONE_NUMBER} A number given with no country code takes +${countryCode}, the only code this field accepts.`
 
 /**
  * What an agent passes for a field whose input the engine converts before it
@@ -31,13 +36,20 @@ const PHONE_INPUT =
  */
 export function fieldInputGuidance(field: unknown): string | undefined {
   if (field === null || typeof field !== 'object' || Array.isArray(field)) return undefined
-  const definition = field as { type?: unknown; country?: unknown; codes?: unknown; mask?: unknown }
+  const definition = field as {
+    type?: unknown
+    country?: unknown
+    countryCode?: unknown
+    codes?: unknown
+    mask?: unknown
+  }
   if (definition.type === 'country') return COUNTRY_INPUT
   if (definition.type === 'region') {
     return typeof definition.country === 'string' ? countryRegionInput(definition.country) : REGION_INPUT
   }
   if (definition.type === 'address' && definition.codes === true) return ADDRESS_CODES_INPUT
-  if (definition.type === 'phone') return PHONE_INPUT
+  if (definition.type === 'phone')
+    return typeof definition.countryCode === 'string' ? countryPhoneInput(definition.countryCode) : PHONE_INPUT
   if (definition.type === 'text' && typeof definition.mask === 'string' && isValidMask(definition.mask)) {
     return `Accepts the value with or without its separators (${describeMask(definition.mask)}); it is stored without them`
   }

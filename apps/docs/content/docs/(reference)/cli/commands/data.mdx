@@ -312,6 +312,7 @@ asterdoc data next <form-file> [options]
 | `--data <data>` | Data filled so far: file path, `-` for stdin, or inline JSON |
 | `--full` | With `--data`: describe every open target in full |
 | `--layer <key>` | PDF layer whose page numbers, box sizes and fit to show. Defaults to the form's only PDF layer, or its default layer. |
+| `--print` | Print a long listing. Without it, a listing over 28 KB that does not go to a terminal is written to files |
 | `--json` | Output machine-readable JSON |
 | `--as <roles>` | Party roles this fill is for, separated by commas with no space (`applicant,preparer`), or one role for each `--as`. See [Fill for named roles](#fill-for-named-roles) |
 | `--given <roles>` | Party roles whose parts the data holds as given. Needs `--as` |
@@ -328,22 +329,34 @@ The second line gives the state of the data:
 
 Without `--data`, every open target is described in full. With `--data`, a required target and a target that an answer opened are described in full. An optional target that no answer opened is one line under `In short form`, because the first listing described it. `--full` describes each of those in full again.
 
-Only a required target is marked, with `[required]`; every other target is optional. An option whose label repeats its value prints the value only. A long option list prints in full for the first target that has it; a later target with the same list prints `options: the same as <key>`.
+When the output is over 28,000 bytes and does not go to a terminal, the listing is written to files in the current folder, `<form>.fields-1.txt` and on, each no more than 28,000 bytes (a single longer target has a file of its own). With `--data`, `--as` or `--given`, the file name also holds the roles, the name of the data file and a short code for the roles and the path of the data file (`i-129.applicant.data.4f1c09ab.fields-1.txt`), so two fills with different data files keep apart, also when the files have the same name in two folders. A group that continues in the next file repeats its heading there. The output then names the files and holds the rest: the state of the data, the problems and the next command. A later listing with the same name replaces the files, also when it is short enough to print. When the folder cannot be written, or holds another file of that name, the listing is printed, and `--print` always prints it. `--json` never writes files.
+
+The first listing, and one with `--full`, also describes the targets that are not open yet, under `Not open yet`. Each group starts with what opens it, so that one batch can give the answer and the values it opens.
+
+```text
+Not open yet (1): each group says what opens it. When the values of your batch open a group, give its values in the same batch. Give none of them when your values do not open it.
+Opens when fields.licensingState != '':
+  [required] barNumber (text): Bar number
+```
+
+On a form whose parts belong to more than one party role, a listing with no `--as` names the roles and says to name the ones the fill is for.
+
+Only a required target is marked, with `[required]`; every other target is optional. An option whose label repeats its value prints the value only. A long option list prints in full for the first target that has it; a later target with the same list prints `options: the same as <key>`. A long `shape` or `input` line works the same way.
 
 A list whose rows are objects prints the fields of a row under `rows`, each with its type, options and limits. In `--json`, they are in the `rows` of the list.
 
-A field that a PDF text box prints as free text has a `box` line: how much usual text the box prints at its own font size, and at the minimum size of 6 pt. A longer value prints smaller than the box's own size; a value longer than the second count does not fit, and a render refuses it.
+A field that a PDF text box prints as free text has a `box` line: how much usual text the box prints at a readable size (8 pt, or the box's own size when that is smaller), and at the minimum size of 6 pt. A longer value prints in very small type; a value longer than the second count does not fit, and a render refuses it.
 
 ```text
   organizationRelationship (text, page 10): Part 9, 5. Relationship ...
-      box: about 111 characters at 10 pt, 186 at 6 pt
+      box: room for about 141 characters, at most 186 in very small type (6 pt)
 ```
 
-A multi-line box gives its lines first (`box: 3 lines, about 331 characters at 10 pt, 930 at 6 pt`). A box with its own `MaxLen` gives that count (`box: at most 34 characters (the box's MaxLen)`), and a comb box its cells. A list gives the box of each row where the rows' boxes differ (`box: [0], [1]: 6 lines, about 636 characters at 10 pt, 1768 at 6 pt; [2], [3]: 7 lines, about 744 characters at 10 pt, 2120 at 6 pt`), and an address or a party the box of each member. A box that a template fills with several values names the other values it prints. An enum, a checkbox, a date or a masked value has no `box` line.
+A box with its own `MaxLen` gives that count (`box: at most 34 characters (the box's MaxLen)`), and a comb box its cells. A list gives the box of each row where the rows' boxes differ (`box: [0], [1]: room for about 980 characters, at most 1768 in very small type (6 pt); [2], [3]: room for about 1150 characters, at most 2120 in very small type (6 pt)`), and an address or a party the box of each member. A box that a template fills with several values names the other values it prints. An enum, a checkbox, a date or a masked value has no `box` line.
 
 A party that can be a person or an organization prints both shapes, and an `input` line that says how the kind is read: an organization gives `legalName` next to `name`, and a party with no organization member is read as a person.
 
-On a form that states [`filledBy`](/schemas/artifacts/form#filledby), a target described in full has a `filled by` line with the party role that gives it, or the roles of which one gives it. A target that no party gives has no such line. In `--json`, the roles are in the `filledBy` of the target, and a target that no party gives has `filledBy: null`. On a form with no `filledBy`, no target has the key.
+On a form that states [`filledBy`](/schemas/artifacts/form#filledby), a target described in full has a `filled by` line with the party role that gives it, or the roles of which one gives it. A target that no party gives has no such line. In a listing for named roles, or of a form with one role, the owner that most targets have is named once at the top instead, and a target that no party gives then says `filled by: no one role`. In `--json`, the roles are in the `filledBy` of the target, and a target that no party gives has `filledBy: null`. On a form with no `filledBy`, no target has the key.
 
 ```text
   [required] decision.approved (boolean): Approved
@@ -352,7 +365,7 @@ On a form that states [`filledBy`](/schemas/artifacts/form#filledby), a target d
 
 With `--as`, the listing holds only the targets of those roles and the targets that no party gives, the counts cover only them, and a value in the part of another role is under `Problems in the data`. When the data is ready to render, `Not checked in this fill` names each rule the fill did not check; with `--json`, they are in `rulesNotChecked` on every pass. The commands the output suggests carry the same `--as` and `--given`. See [Fill for named roles](#fill-for-named-roles).
 
-`Problems in the data` lists each value the form refuses. `Fit warnings` lists each value given that does not fit its box even at the minimum size, in the words of [`data validate --render-check`](#data-validate): the data stays valid, and a render refuses the value. `Rules not met yet` lists the rules that fail. `Warnings` lists values the form accepts but that are probably wrong. `Waiting` counts the targets that can open after more answers, and names the open targets they wait on.
+`Problems in the data` lists each value the form refuses. `Fit warnings` lists each value given that does not fit its box even at the minimum size, in the words of [`data validate --render-check`](#data-validate): the data stays valid, and a render refuses the value. `Rules not met yet` lists the rules that fail. `Warnings` lists values the form accepts but that are probably wrong. `Values under a "no"` lists each value given in a field that a "no" in the data leaves out: a "yes" there would meet its `required` condition, and no `visible` condition hides it. Some fields take a value after a "no" too, so each line is followed by what the form says about the field: keep the value or take it out by that. A plain "N/A" or "not applicable" is not listed. `Waiting` counts the targets that can open after more answers, and names the open targets they wait on.
 
 A party role with `min: 0` is a party that may not exist. While the data has no party of that role, the party is an open optional target, and the fields and annexes that the role gives are not open: they are counted under `Waiting`, which names the role. Add the party to the data to open them. A value in one of them with no such party in the data is under `Problems in the data`.
 
@@ -362,7 +375,7 @@ Waiting: 2 more belong to a party that is not in the data: preparer. Add the par
 
 In a fill for other roles (`--as applicant`), the party and its items are not in the listing and are not counted.
 
-`--json` gives the same data as one object: `complete`, `problems`, `rules`, `summary`, `open`, `waiting` (`count`, and `on`: the keys of the open targets that the others wait on, which can be a field or a party role), `warnings` and `fitWarnings`, and `rulesNotChecked` when a fill for named roles did not check a rule. Each entry of `open` is in full, and has `conditional: true` when an answer opened it, and `boxes` when a PDF text box prints it: each with the `path` it prints, the `layer`, the PDF `field` and the `capacity` (`size`, `characters`, `minimumSize`, `charactersAtMinimum`, and `lines`, `maxLength` or `comb` where the box has them).
+`--json` gives the same data as one object: `complete`, `problems`, `rules`, `summary`, `open`, `waiting` (`count`; `on`: the keys of the open targets that the others wait on, which can be a field or a party role; and `targets`: each waiting target in full, with what `opens` it), `warnings`, `underNo` and `fitWarnings`, and `rulesNotChecked` when a fill for named roles did not check a rule. Each entry of `open` is in full, and has `conditional: true` when an answer opened it, and `boxes` when a PDF text box prints it: each with the `path` it prints, the `layer`, the PDF `field` and the `capacity` (`size`, `characters`, `readableSize`, `charactersReadable`, `minimumSize`, `charactersAtMinimum`, and `lines`, `maxLength` or `comb` where the box has them).
 
 ### Examples
 

@@ -10,6 +10,19 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 - TypeScript projects need TypeScript 6 or newer. TypeScript 5 is no longer tested. The JavaScript and the exported types did not change for this.
 
+#### Core
+
+- `FillState` has a new required member, `underNo`; `FillBatch` has `underNo` and `waiting.targets`; `BoxCapacity` and `PdfBoxCapacity` have `readableSize` and `charactersReadable`. Code that builds one of these objects must add them.
+- A telephone number with no country code, which was refused, is accepted in a field with a `countryCode` and stored as the full international number, when it is a valid number there. A field with no `countryCode` still refuses it. Code that relies on the refusal must change.
+- `fieldInputGuidance` gives new text for a `phone` field, one for a field with a `countryCode` and one for a field without. Code that compares the text must change.
+- The message for a key with a dot, such as `residence.street`, names the right shape. Code that compares the whole message must change.
+
+#### CLI
+
+- When the output of `data next` is over 28,000 bytes and does not go to a terminal, its listing is written to files of at most 28,000 bytes in the current folder (a single longer target has a file of its own), named `<form>.fields-N.txt`, with the roles, the data file and a short code between when they are given. `--print` prints it as before.
+- The `box` line of `data next` reads `room for about 141 characters, at most 186 in very small type (6 pt)`. The first count is at 8 pt, or the box's own size when that is smaller.
+- With `--as`, or on a form with one role, `data next` names the most common owner once and leaves its `filled by` line out.
+
 #### React
 
 - `Pages` refuses to paginate text set in a generic family such as `sans-serif` or `system-ui`, because each computer draws it in its own font and the PDF would break onto other pages. Load a font file, for example from an `@fontsource` package, and set the document in its family. The captured plan now also carries the faces of fallback families in each font stack.
@@ -24,8 +37,16 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ### Other changes
 
+#### Core
+
+- `FillState.underNo` lists each value given in an item that a "no" leaves out.
+
 #### CLI
 
+- On a form that several roles fill, `data next` without `--as` names the roles and says to name the ones the fill is for, and no longer says to fill every open target.
+- `data next` lists the targets that are not open yet with what opens each, so that one batch can give both.
+- `data next` lists a value given under a "no" with what the form says about the field, so the filler can check it. A plain "N/A" or "not applicable" is not listed.
+- `render --check` ends a clean read back with the number of values that match and says that the PDF needs no second check. It does not say that the answers are right.
 - `asterdoc dev` also accepts `@vitejs/plugin-react` 6, next to 4 and 5. Version 6 needs Vite 8.
 
 ### Fixes

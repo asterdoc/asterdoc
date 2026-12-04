@@ -3406,7 +3406,11 @@ function createFormInstance<F extends Form>(
       }
       const empties = emptyFieldKeys(formDef, fields)
       const presentFields = isMergeRecord(fields) ? withoutEmpties(fields) : fields
-      const fieldResult = validateFormData(fieldsOnlyForm, { fields: presentFields }, { mode: 'progressive' })
+      const fieldResult = validateFormData(
+        fieldsOnlyForm,
+        { fields: presentFields },
+        { mode: 'progressive', roles: Object.keys(formDef.parties ?? {}) },
+      )
       if (!fieldResult.success) throw valueStepError(formDef, { fields, parties, annexes }, context, fieldResult.errors)
       const validatedFields = withEmpties(
         (fieldResult.data as { fields?: Record<string, unknown> }).fields ?? {},

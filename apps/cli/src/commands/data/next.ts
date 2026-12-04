@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { Command } from 'commander'
 import kleur from 'kleur'
 import {
@@ -8,8 +11,10 @@ import {
   type BoxCapacity,
   type FillBatch,
   type FillBatchTarget,
+  type FillBatchWaitingTarget,
   type FillBox,
   type Form,
+  type FormField,
   type FormInstance,
   type RuleNotChecked,
 } from '@asterdoc/core'
@@ -38,6 +43,7 @@ interface NextOptions {
   json?: boolean
   layer?: string
   full?: boolean
+  print?: boolean
   as?: string[]
   given?: string[]
 }
@@ -179,13 +185,13 @@ function capacityText(capacity: BoxCapacity): string {
   if (capacity.comb !== undefined) return `${capacity.comb} comb cells, one character in each`
   if (capacity.maxLength !== undefined && capacity.characters >= capacity.maxLength)
     return `at most ${capacity.maxLength} characters (the box's MaxLen)`
-  const lines = capacity.lines === undefined ? '' : `${count(capacity.lines, 'line', 'lines')}, `
+  const room = `room for about ${count(capacity.charactersReadable, 'character', 'characters')}`
   const smaller =
-    capacity.charactersAtMinimum > capacity.characters
-      ? `, ${capacity.charactersAtMinimum} at ${points(capacity.minimumSize)} pt`
+    capacity.charactersAtMinimum > capacity.charactersReadable
+      ? `, at most ${capacity.charactersAtMinimum} in very small type (${points(capacity.minimumSize)} pt)`
       : ''
-  const most = capacity.maxLength === undefined ? '' : `, at most ${capacity.maxLength} (the box's MaxLen)`
-  return `${lines}about ${capacity.characters} characters at ${points(capacity.size)} pt${smaller}${most}`
+  const most = capacity.maxLength === undefined ? '' : `, never more than ${capacity.maxLength} (the box's MaxLen)`
+  return `${room}${smaller}${most}`
 }
 
 function boxText(box: FillBox): string {
@@ -236,7 +242,7 @@ function targetRoot(target: FillBatchTarget): string {
 const OPTIONS_LINE_LIMIT = 400
 const OPTIONS_REPEAT_LIMIT = 100
 
-type OptionSets = Map<string, string>
+type PrintedTexts = Map<string, string>
 
 function optionText(option: NonNullable<FillBatchTarget['options']>[number]): string {
   const value = JSON.stringify(option.value)
@@ -245,13 +251,13 @@ function optionText(option: NonNullable<FillBatchTarget['options']>[number]): st
     : `${value} = ${option.label}`
 }
 
-function optionLines(target: FillBatchTarget, printed: OptionSets): string[] {
+function optionLines(target: FillBatchTarget, printed: PrintedTexts): string[] {
   if (target.options === undefined) return []
   const options = target.options.map(optionText)
   const line = options.join('; ')
   if (line.length > OPTIONS_REPEAT_LIMIT) {
     const first = printed.get(line)
-    if (first !== undefined) return [`      options: the same as ${first}`]
+    if (first !== undefined && first !== target.key) return [`      options: the same as ${first}`]
     printed.set(line, target.key)
   }
   return line.length <= OPTIONS_LINE_LIMIT
@@ -313,7 +319,7 @@ function sharedRowText(rowPages: RowPages[] | undefined): string | undefined {
     .join(', ')
 }
 
-function rowLines(target: FillBatchTarget, printed: OptionSets, rowPages: RowPages[] | undefined): string[] {
+function rowLines(target: FillBatchTarget, printed: PrintedTexts, rowPages: RowPages[] | undefined): string[] {
   if (target.kind === 'party' || target.item === undefined) return []
   const shared = sharedRowText(rowPages)
   if (target.rows === undefined) return [`      rows: ${target.item}${shared === undefined ? '' : ` (${shared})`}`]
@@ -333,14 +339,31 @@ function rowLines(target: FillBatchTarget, printed: OptionSets, rowPages: RowPag
   ]
 }
 
+const REPEATED_DETAILS = new Set(['shape', 'input'])
+
+function onceText(label: string, text: string, key: string, printed: PrintedTexts): string {
+  if (!REPEATED_DETAILS.has(label) || text.length <= OPTIONS_REPEAT_LIMIT) return text
+  const known = `${label}: ${text}`
+  const first = printed.get(known)
+  if (first !== undefined && first !== key) return `the same as ${first}`
+  printed.set(known, key)
+  return text
+}
+
+function ownerText(target: FillBatchTarget): string | undefined {
+  return target.filledBy?.join(' or ')
+}
+
 function targetLines(
   target: FillBatchTarget,
   pages: number[] | undefined,
-  printed: OptionSets,
+  printed: PrintedTexts,
   pageNote?: string,
   rowPages?: RowPages[],
   box = target.rows === undefined ? boxesText(target.boxes ?? [], targetRoot(target)) : undefined,
+  commonOwner?: string,
 ): string[] {
+  const owner = ownerText(target)
   const details: Array<[string, string | undefined]> = [
     ['shape', target.shape],
     [
@@ -359,12 +382,17 @@ function targetLines(
         : undefined,
     ],
     ['input', target.input],
-    ['filled by', target.filledBy?.join(' or ')],
+    [
+      'filled by',
+      owner === commonOwner ? undefined : (owner ?? (commonOwner === undefined ? undefined : 'no one role')),
+    ],
   ]
   return [
     headLine(target, pages, [target.label ?? '', target.description ?? ''], pageNote),
     ...optionLines(target, printed),
-    ...details.flatMap(([label, text]) => (text === undefined ? [] : [`      ${label}: ${text}`])),
+    ...details.flatMap(([label, text]) =>
+      text === undefined ? [] : [`      ${label}: ${onceText(label, text, target.key, printed)}`],
+    ),
     ...rowLines(target, printed, rowPages),
   ]
 }
@@ -373,10 +401,13 @@ function count(total: number, one: string, many: string): string {
   return `${total} ${total === 1 ? one : many}`
 }
 
-function statusLine(result: NextResult, batch: FillBatch): string {
+function statusLine(result: NextResult, batch: FillBatch, roles: readonly string[]): string {
   if (batch.complete) {
     if (batch.open.length === 0) return kleur.green('Complete: no target is open and every rule passes.')
-    return `Ready to render, with ${count(batch.open.length, 'optional target', 'optional targets')} still open: fill each one you have a fact for first.`
+    const open = `Ready to render, with ${count(batch.open.length, 'optional target', 'optional targets')} still open`
+    return roles.length > 0
+      ? `${open}: first fill each one that belongs to a person you fill for and that you have a fact for.`
+      : `${open}: fill each one you have a fact for first.`
   }
   const reasons = [
     ...(batch.summary.requiredRemaining > 0
@@ -423,8 +454,52 @@ function ownerOf(form: Form, target: FillBatchTarget): { filledBy?: null } {
   return owners === null ? { filledBy: null } : {}
 }
 
+const LISTING_LIMIT = 28_000
+
+function bytes(lines: readonly string[]): number {
+  return lines.reduce((total, line) => total + Buffer.byteLength(line) + 1, 0)
+}
+
+function formRoles(form: Form): string[] {
+  const ownership = formOwnership(form)
+  if (ownership === undefined) return []
+  const roles = new Set<string>()
+  const add = (owners: readonly string[] | null | undefined): void => owners?.forEach((role) => roles.add(role))
+  const visit = (field: FormField, key: string): void => {
+    add(ownership.fieldOwners(key))
+    if (field.type === 'fieldset')
+      for (const [name, child] of Object.entries(field.fields)) visit(child, `${key}.${name}`)
+  }
+  for (const key of Object.keys(form.parties ?? {})) add(ownership.partyOwners(key))
+  for (const key of Object.keys(form.annexes ?? {})) add(ownership.annexOwners(key))
+  for (const [key, field] of Object.entries(form.fields ?? {})) visit(field, key)
+  return Object.keys(form.parties ?? {}).filter((role) => roles.has(role))
+}
+
+function ownerHeld(targets: readonly FillBatchTarget[]): string | undefined {
+  const totals = new Map<string, number>()
+  for (const target of targets) {
+    const owner = ownerText(target)
+    if (owner !== undefined) totals.set(owner, (totals.get(owner) ?? 0) + 1)
+  }
+  const [owner, total] = [...totals].sort((left, right) => right[1] - left[1])[0] ?? []
+  return total !== undefined && total > 2 ? owner : undefined
+}
+
+function opensText(opens: FillBatchWaitingTarget['opens']): string {
+  const parties = opens.parties ?? []
+  const causes = [
+    ...(parties.length > 0
+      ? [`the data has ${parties.length === 1 ? 'the party' : 'a party of'} ${parties.join(' or ')}`]
+      : []),
+    ...(opens.when ?? []),
+  ]
+  const defs = Object.entries(opens.defs ?? {}).map(([name, expression]) => `${name} is ${expression}`)
+  return `Opens when ${causes.join(', and ') || 'the answers above it are given'}${defs.length > 0 ? ` (${defs.join('; ')})` : ''}:`
+}
+
 interface PrintInput {
-  formName: string
+  form: Form
   formTarget: string
   dataTarget: string | undefined
   full: boolean
@@ -433,51 +508,175 @@ interface PrintInput {
   roles: string
 }
 
-function printText({ formName, formTarget, dataTarget, full, result, source, roles }: PrintInput): void {
+interface ListedTarget {
+  heading?: string
+  lines: string[]
+}
+
+interface Listing {
+  title: string[]
+  targets: ListedTarget[]
+}
+
+function openListing({ dataTarget, full, source }: PrintInput, batch: FillBatch, ownerInTitle: boolean): Listing {
+  const first = dataTarget === undefined || full
+  const seen = first ? [] : batch.open.filter((target) => !target.required && target.conditional !== true)
+  const detailed = batch.open.filter((target) => !seen.includes(target))
+  const waiting = first ? batch.waiting.targets : []
+  const owner = ownerInTitle ? ownerHeld([...detailed, ...waiting]) : undefined
+  const printed: PrintedTexts = new Map()
+  const described = (target: FillBatchTarget): string[] =>
+    targetLines(target, targetPages(target, source), printed, undefined, listRowPages(target, source), undefined, owner)
+  const groups = new Map<string, FillBatchWaitingTarget[]>()
+  for (const target of waiting) {
+    const opens = opensText(target.opens)
+    groups.set(opens, [...(groups.get(opens) ?? []), target])
+  }
+  const targets: ListedTarget[] = detailed.map((target) => ({ lines: described(target) }))
+  if (groups.size > 0)
+    targets.push({
+      lines: [
+        '',
+        `Not open yet (${waiting.length}): each group says what opens it. When the values of your batch open a group, give its values in the same batch. Give none of them when your values do not open it.`,
+      ],
+    })
+  for (const [opens, members] of groups)
+    targets.push(...members.map((target) => ({ heading: opens, lines: described(target) })))
+  if (seen.length > 0) {
+    const lines = seen.map((target) => {
+      const holder = ownerText(target)
+      const other = owner === undefined || holder === owner ? '' : ` (filled by: ${holder ?? 'no one role'})`
+      return `${headLine(target, targetPages(target, source), [target.label ?? ''])}${other}`
+    })
+    const heading = `In short form (${seen.length}): the optional targets that no answer opened. The listing without --data has each one in full, and so does --full.`
+    targets.push(...lines.map((line) => ({ heading, lines: [line] })))
+  }
+  return {
+    title: [
+      'A target marked [required] must have a value. Every other target is optional.',
+      ...(source ? [`A page is where the value prints in ${source.path}.`] : []),
+      ...(owner === undefined ? [] : [`A target with no "filled by:" line is filled by ${owner}.`]),
+    ],
+    targets,
+  }
+}
+
+const LISTING_HEADER = 'A part of the listing of asterdoc data next.'
+
+function listedLines(targets: readonly ListedTarget[]): string[] {
+  return targets.flatMap(({ heading, lines }, index) =>
+    heading === undefined || heading === targets[index - 1]?.heading ? lines : [heading, ...lines],
+  )
+}
+
+function filesOf({ title, targets }: Listing): string[][] {
+  const files: ListedTarget[][] = []
+  for (const target of targets) {
+    const last = files.at(-1)
+    const fits = last && bytes([LISTING_HEADER, ...title, ...listedLines([...last, target])]) <= LISTING_LIMIT
+    if (fits) last.push(target)
+    else files.push([target])
+  }
+  return files.map((group) => [LISTING_HEADER, ...title, ...listedLines(group)])
+}
+
+function listingName({ form, dataTarget, roles }: PrintInput): string {
+  if (dataTarget === undefined && roles === '') return form.name
+  const inline = dataTarget === '-' || dataTarget?.trimStart().startsWith('{') === true
+  const data = dataTarget === undefined ? [] : [inline ? 'data' : path.parse(dataTarget).name]
+  const target = dataTarget === undefined || inline ? (dataTarget === undefined ? '' : '-') : path.resolve(dataTarget)
+  const parts = [...roles.split(/[^\w]+/).filter((part) => part !== '' && part !== 'as' && part !== 'given'), ...data]
+  const id = createHash('sha256').update(`${roles}\n${target}`).digest('hex').slice(0, 8)
+  return [form.name, ...parts.map((part) => part.replace(/[^\w-]+/g, '-').slice(0, 40)), id].join('.')
+}
+
+function fieldText(form: Form, fieldPath: string): string {
+  const segments = (fieldPath.match(/[^.[\]]+/g) ?? []).slice(1)
+  let fields: Record<string, FormField> | undefined = form.fields
+  let field: FormField | undefined
+  for (const segment of segments) {
+    if (/^\d+$/.test(segment)) {
+      field = field?.type === 'list' ? field.item : undefined
+    } else field = fields !== undefined && Object.hasOwn(fields, segment) ? fields[segment] : undefined
+    fields = field?.type === 'fieldset' ? field.fields : undefined
+  }
+  return [field?.label, field?.description].filter((part) => part !== undefined).join(' — ')
+}
+
+async function writtenListings(name: string): Promise<string[]> {
+  const names = (await readdir('.')).filter(
+    (entry) => entry.startsWith(`${name}.fields-`) && /^\d+\.txt$/.test(entry.slice(`${name}.fields-`.length)),
+  )
+  const ours = await Promise.all(
+    names.map(async (entry) => (await readFile(entry, 'utf8').catch(() => '')).startsWith(LISTING_HEADER)),
+  )
+  return names.filter((_, index) => ours[index])
+}
+
+async function removeListings(name: string): Promise<void> {
+  for (const path of await writtenListings(name)) await rm(path)
+}
+
+async function writeListing(name: string, listing: Listing): Promise<string[]> {
+  const files = filesOf(listing).map((lines, index) => ({
+    path: `${name}.fields-${index + 1}.txt`,
+    lines,
+  }))
+  await removeListings(name)
+  const present = new Set((await readdir('.')).map((entry) => entry.toLowerCase()))
+  const taken = files.find(({ path }) => present.has(path.toLowerCase()))
+  if (taken) throw new Error(`${taken.path} is here already and is not a listing`)
+  for (const { path, lines } of files) {
+    const partial = `.${path}.${process.pid}`
+    await writeFile(partial, `${lines.join('\n')}\n`, { flag: 'wx' })
+    await rename(partial, path)
+  }
+  return files.map(({ path, lines }) => `  ${path} (${Math.ceil(bytes(lines) / 1000)} KB)`)
+}
+
+async function printText(input: PrintInput, toFiles: boolean): Promise<void> {
+  const { form, formTarget, dataTarget, result, roles } = input
   const dataArg = dataTarget ?? '<data.json>'
+  const before: string[] = []
   if (result.problems.length > 0) {
-    console.log(kleur.red(`Problems in the data (fix these first):`))
-    for (const problem of result.problems) console.log(`  - ${problem.path}: ${problem.message}`)
-    console.log('')
+    before.push(kleur.red(`Problems in the data (fix these first):`))
+    for (const problem of result.problems) before.push(`  - ${problem.path}: ${problem.message}`)
+    before.push('')
   }
   const batch = result.batch
   if (batch === null) {
+    for (const line of before) console.log(line)
     console.log(`Fix the data, then run: asterdoc data next ${formTarget}${roles} --data ${dataArg}`)
     return
   }
   const { requiredDone, requiredTotal } = batch.summary
-  console.log(`Form ${formName}: ${requiredDone} of ${requiredTotal} required targets done.`)
-  console.log(statusLine(result, batch))
-  if (batch.open.length > 0) {
-    const seen =
-      dataTarget === undefined || full
-        ? []
-        : batch.open.filter((target) => !target.required && target.conditional !== true)
-    const detailed = batch.open.filter((target) => !seen.includes(target))
-    console.log('')
-    console.log(`Open now (${batch.open.length}): fill every one you have a fact for, in one batch.`)
-    console.log('A target marked [required] must have a value. Every other target is optional.')
-    if (source) console.log(`A page is where the value prints in ${source.path}.`)
-    const printed: OptionSets = new Map()
-    for (const target of detailed)
-      for (const line of targetLines(
-        target,
-        targetPages(target, source),
-        printed,
-        undefined,
-        listRowPages(target, source),
-      ))
-        console.log(line)
-    if (seen.length > 0) {
-      console.log(
-        `In short form (${seen.length}): the optional targets that no answer opened. The listing without --data has each one in full, and so does --full.`,
-      )
-      for (const target of seen) console.log(headLine(target, targetPages(target, source), [target.label ?? '']))
-    }
+  const parts = roles === '' ? formRoles(form) : []
+  const partRoles = parts.length > 1 ? parts : []
+  before.push(`Form ${form.name}: ${requiredDone} of ${requiredTotal} required targets done.`)
+  before.push(statusLine(result, batch, partRoles))
+  if (partRoles.length > 0) {
+    before.push('')
+    before.push(`Different people complete parts of this form: ${partRoles.join(', ')}.`)
+    before.push(
+      `First decide who this fill is for, from your task and not from the documents. For one or some of these roles, name them and run this again: asterdoc data next ${formTarget} --as <role>,<role>${dataTarget === undefined ? '' : ` --data ${dataTarget}`}`,
+    )
+    before.push(
+      'With no --as, every part is listed: fill the whole form only when your task is to fill it for all of them.',
+    )
   }
+  const listing = batch.open.length > 0 ? openListing(input, batch, partRoles.length === 0) : undefined
+  if (listing) {
+    before.push('')
+    before.push(
+      partRoles.length > 0
+        ? `Open now (${batch.open.length}): fill each one that belongs to a person you fill for and that you have a fact for, in one batch.`
+        : `Open now (${batch.open.length}): fill every one you have a fact for, in one batch.`,
+    )
+  }
+  const after: string[] = []
   if (batch.fitWarnings.length > 0) {
-    console.log('')
-    console.log(
+    after.push('')
+    after.push(
       kleur.yellow(
         'Fit warnings (the data is valid, but render refuses each value: it is too long for its box even at the minimum size; put what fits in the box, and the rest where the field description says):',
       ),
@@ -485,42 +684,78 @@ function printText({ formName, formTarget, dataTarget, full, result, source, rol
     for (const line of formatRenderProblems(
       batch.fitWarnings.map((warning) => ({ field: warning.path, message: warning.message })),
     ))
-      console.log(`  - ${line}`)
+      after.push(`  - ${line}`)
   }
   if (result.rules.length > 0) {
-    console.log('')
-    console.log('Rules not met yet (they say what else the form needs):')
-    for (const rule of result.rules) console.log(`  - ${rule.path}: ${rule.message}`)
+    after.push('')
+    after.push('Rules not met yet (they say what else the form needs):')
+    for (const rule of result.rules) after.push(`  - ${rule.path}: ${rule.message}`)
   }
   if (batch.rules.warnings.length > 0) {
-    console.log('')
+    after.push('')
     printRuleWarnings(
       batch.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' })),
-      (line) => console.log(line),
+      (line) => after.push(line),
     )
   }
-  if (batch.waiting.on.length > 0) {
-    console.log('')
-    console.log(waitingLine(batch))
+  if (batch.underNo.length > 0) {
+    after.push('')
+    after.push(
+      kleur.yellow(
+        'Values under a "no" (check each one: the form always asks for it after another answer, and may also take it after a "no". Keep it when its description takes it or does not say; take it out when the description is only for the other answer):',
+      ),
+    )
+    for (const problem of batch.underNo) {
+      after.push(`  - ${problem.path}: ${problem.message}`)
+      const about = fieldText(form, problem.path)
+      if (about !== '') after.push(`      The form says: ${about}`)
+    }
   }
-  console.log('')
+  if (batch.waiting.on.length > 0) {
+    after.push('')
+    after.push(waitingLine(batch))
+  }
+  after.push('')
   const renderCommand = `asterdoc render ${formTarget}${roles} --data ${dataArg} --out filled.pdf`
   if (batch.complete) {
     if (result.notChecked.length > 0) {
-      printRulesNotChecked(result.notChecked, (line) => console.log(line))
-      console.log('')
+      printRulesNotChecked(result.notChecked, (line) => after.push(line))
+      after.push('')
     }
     if (batch.rules.warnings.length > 0)
-      console.log('Correct each value under Warnings, or keep it and name it in your report.')
-    console.log(`Render: ${renderCommand}`)
-    return
+      after.push('Correct each value under Warnings, or keep it and name it in your report.')
+    if (batch.underNo.length > 0)
+      after.push('Check each value under a "no" against its description, and name each one you keep in your report.')
+    after.push(`Render: ${renderCommand}`)
+  } else {
+    after.push(`Next: add the values to ${dataArg} and run: asterdoc data next ${formTarget}${roles} --data ${dataArg}`)
+    if (dataTarget !== undefined && result.problems.length === 0 && batch.fitWarnings.length === 0)
+      after.push(
+        `With no fact for what is still open, render a draft and name each open item in your report: ${renderCommand} --draft`,
+      )
   }
-  console.log(`Next: add the values to ${dataArg} and run: asterdoc data next ${formTarget}${roles} --data ${dataArg}`)
-  if (dataTarget !== undefined && result.problems.length === 0 && batch.fitWarnings.length === 0) {
-    console.log(
-      `With no fact for what is still open, render a draft and name each open item in your report: ${renderCommand} --draft`,
-    )
-  }
+  const inline = listing ? [...listing.title, ...listedLines(listing.targets)] : []
+  const lines = [...before, ...inline, ...after]
+  const written =
+    listing && toFiles && bytes(lines) > LISTING_LIMIT
+      ? await writeListing(listingName(input), listing).catch((error: unknown) => {
+          console.error(
+            kleur.yellow(
+              `The listing could not be written to a file here (${error instanceof Error ? error.message : String(error)}), so it is printed.`,
+            ),
+          )
+          return undefined
+        })
+      : undefined
+  if (written === undefined && toFiles) await removeListings(listingName(input)).catch(() => undefined)
+  const listed =
+    written === undefined
+      ? inline
+      : [
+          `The listing is long, so it is in ${count(written.length, 'file', 'files')} in this folder. Read each one whole, with one call for each file, before you write a value:`,
+          ...written,
+        ]
+  for (const line of [...before, ...listed, ...after]) console.log(line)
 }
 
 /**
@@ -543,6 +778,10 @@ export function createNextCommand(): Command {
       "PDF layer whose page numbers, box sizes and fit to show (defaults to the form's only PDF layer, or its default layer)",
     )
     .option('--full', 'With --data: describe every open target in full, not the optional ones in short form')
+    .option(
+      '--print',
+      'Print a long listing. Without it, a listing over 28 KB that does not go to a terminal is written to files in the current folder',
+    )
     .action(async (formTarget: string, options: NextOptions) => {
       try {
         if (!formTarget || formTarget === '-') throw new Error('Form file path required. Use stdin only for --data.')
@@ -576,6 +815,7 @@ export function createNextCommand(): Command {
               }),
               waiting: result.batch.waiting,
               warnings: result.batch.rules.warnings,
+              underNo: result.batch.underNo,
               fitWarnings: result.batch.fitWarnings,
             }),
             ...(result.notChecked.length > 0 && { rulesNotChecked: result.notChecked }),
@@ -583,15 +823,18 @@ export function createNextCommand(): Command {
           }
           console.log(JSON.stringify(output, null, 2))
         } else {
-          printText({
-            formName: form.name,
-            formTarget,
-            dataTarget: options.data,
-            full: options.full === true,
-            result,
-            source,
-            roles: fillRolesFlag(options.as, options.given),
-          })
+          await printText(
+            {
+              form,
+              formTarget,
+              dataTarget: options.data,
+              full: options.full === true,
+              result,
+              source,
+              roles: fillRolesFlag(options.as, options.given),
+            },
+            options.print !== true && process.stdout.isTTY !== true,
+          )
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
