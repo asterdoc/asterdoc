@@ -6,7 +6,7 @@ description: >
   Authoring or changing an artifact is the asterdoc skill.
 metadata:
   author: asterdoc
-  version: "0.15.0"
+  version: "0.16.0"
   tags: asterdoc, cli, forms, fill, pdf
   license: MIT
 allowed-tools: "Bash Read Write Edit"

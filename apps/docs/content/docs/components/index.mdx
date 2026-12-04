@@ -152,7 +152,7 @@ tree renders to PDF through `@asterdoc/react-pdf`.
 
 ## How the registry is built
 
-The items are generated from the component sources by `pnpm registry:build` in
+The items are generated from the component sources by `bun run registry:build` in
 the private `@asterdoc/components` workspace, never written by hand. The generator rewrites every import so
 the file compiles where it is installed: a sibling item becomes
 `@/components/asterdoc/<name>`, and anything else in the package becomes

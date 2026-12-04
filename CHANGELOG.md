@@ -4,6 +4,19 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-04
+
+Asterdoc 0.16 makes forms easier to fill in one pass and makes PDFs break onto the same pages on every computer. It also moves to TypeScript 6 and pdf.js 6.
+
+### Highlights
+
+- `data next` lists fields that are not open yet with what opens each, so one batch can give an answer and the values it opens.
+- Long `data next` listings go to files, so agents can read them whole.
+- Fill state flags values given under a "no" and shows how much text prints at a readable size.
+- A national phone number is accepted in a field with a `countryCode` and stored as the full international number.
+- The Chromium adapter draws text only in supplied fonts and ships Geist as its default.
+- PDF previews run on pdf.js 6 and refuse a scanned PDF they cannot decode, instead of leaving out the image.
+
 ### Breaking changes
 
 #### All packages
@@ -12,44 +25,54 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 #### Core
 
-- `FillState` has a new required member, `underNo`; `FillBatch` has `underNo` and `waiting.targets`; `BoxCapacity` and `PdfBoxCapacity` have `readableSize` and `charactersReadable`. Code that builds one of these objects must add them.
-- A telephone number with no country code, which was refused, is accepted in a field with a `countryCode` and stored as the full international number, when it is a valid number there. A field with no `countryCode` still refuses it. Code that relies on the refusal must change.
-- `fieldInputGuidance` gives new text for a `phone` field, one for a field with a `countryCode` and one for a field without. Code that compares the text must change.
-- The message for a key with a dot, such as `residence.street`, names the right shape. Code that compares the whole message must change.
+- `FillState` requires `underNo`; `FillBatch` requires `underNo` and `waiting.targets`; `BoxCapacity` requires `readableSize` and `charactersReadable`. Add them in code that builds these objects.
+- A phone number with no country code is accepted in a field with a `countryCode`, when it is a valid number there, and stored as the full international number. A field with no `countryCode` still refuses it. Change code that relies on the refusal.
+- `fieldInputGuidance` gives new text for a `phone` field, one for a field with a `countryCode` and one for a field without. Change code that compares the text.
+- The message for a key with a dot, such as `residence.street`, names the right shape. Change code that compares the whole message.
+
+#### Render
+
+- `PdfBoxCapacity` requires `readableSize` and `charactersReadable`. Add them in code that builds this object.
 
 #### CLI
 
-- When the output of `data next` is over 28,000 bytes and does not go to a terminal, its listing is written to files of at most 28,000 bytes in the current folder (a single longer target has a file of its own), named `<form>.fields-N.txt`, with the roles, the data file and a short code between when they are given. `--print` prints it as before.
-- The `box` line of `data next` reads `room for about 141 characters, at most 186 in very small type (6 pt)`. The first count is at 8 pt, or the box's own size when that is smaller.
-- With `--as`, or on a form with one role, `data next` names the most common owner once and leaves its `filled by` line out.
+- When the output of `data next` is over 28,000 bytes and does not go to a terminal, its listing is written to files of at most 28,000 bytes in the current folder (a single longer target has a file of its own), named `<form>.fields-N.txt`. With roles or a data file, the name also holds them and a short code. Read the files, or pass `--print` for the old output.
+- The `box` line of `data next` reads `room for about 141 characters, at most 186 in very small type (6 pt)`. The first count is at 8 pt, or the box's own size when that is smaller. Update code that reads the line.
+- With `--as`, or on a form with one role, `data next` names the most common owner once and leaves its `filled by` line out. Update code that reads the line.
 
 #### React
 
-- `Pages` refuses to paginate text set in a generic family such as `sans-serif` or `system-ui`, because each computer draws it in its own font and the PDF would break onto other pages. Load a font file, for example from an `@fontsource` package, and set the document in its family. The captured plan now also carries the faces of fallback families in each font stack.
-
-- The optional `pdfjs-dist` peer moves from 5.4.296 to 6.5.438, and the painter loads pdf.js's legacy build. Serve the matching worker, `pdfjs-dist/legacy/build/pdf.worker.min.mjs`, as `workerSrc`. A worker URL set on the `GlobalWorkerOptions` of `pdfjs-dist` itself no longer reaches the painter, so pass `workerSrc`.
-- pdf.js 6 decodes JBIG2 and CCITT fax images in WebAssembly, as it already did JPEG 2000. Serve `pdfjs-dist/wasm/` and pass the new `wasmUrl` to `PdfPages`, `usePdfPages`, or `paintPdfPages`, or a PDF with such an image is refused and shows as an attachment. It is never painted with the image missing.
+- `Pages` refuses to paginate text set in a generic family such as `sans-serif` or `system-ui`, because each computer draws it in its own font. Load a font file, for example from an `@fontsource` package, and set the document in its family. The captured plan also carries the faces of fallback families.
+- The optional `pdfjs-dist` peer moves from 5.4.296 to 6.5.438, and the painter loads pdf.js's legacy build. Serve `pdfjs-dist/legacy/build/pdf.worker.min.mjs` as `workerSrc`. A worker URL set on the `GlobalWorkerOptions` of `pdfjs-dist` itself no longer reaches the painter, so pass `workerSrc`.
+- pdf.js 6 decodes JBIG2 and CCITT fax images in WebAssembly, as it already did JPEG 2000. Serve `pdfjs-dist/wasm/` and pass the new `wasmUrl` to `PdfPages`, `usePdfPages`, or `paintPdfPages`. Without it, a PDF with such an image is refused and shows as an attachment.
 
 #### React PDF
 
-- The Chromium adapter throws `HostFontError` when it would draw any text, including a header or footer band, in a font installed on the rendering computer. That covers a generic family and a character no supplied face covers.
-- With no faces from `fonts` or the plan, the Chromium adapter sets the document in Geist, shipped in the package as `DEFAULT_FONT_FAMILY` (about 46 KB). Supplied faces set the document in their family when no stylesheet names one, as Takumi already does.
+- The Chromium adapter throws `HostFontError` when it would draw any text, including a header or footer band, in a font installed on the rendering computer. That covers a generic family and a character no supplied face covers. Supply a face that covers the text.
+- With no faces from `fonts` or the plan, the Chromium adapter sets the document in Geist, shipped as `DEFAULT_FONT_FAMILY` (about 46 KB). Supplied faces set the document in their family when no stylesheet names one, as Takumi already does. Check the page breaks of documents that relied on an installed font.
 
-### Other changes
+### Upgrading from 0.15
 
-#### Core
+1. Move TypeScript projects to TypeScript 6 or newer.
+2. If you preview PDFs, install `pdfjs-dist` 6.5.438, serve its legacy worker and its `wasm` folder, and pass `workerSrc` and `wasmUrl`.
+3. If you lay out pages with `Pages` or Chromium, load a font file for your document and for every script it uses.
+4. Add the new members in code that builds fill state, fill batch, or box capacity objects.
+5. Update scripts that read `data next` text: read the listing files or pass `--print`.
+6. Update code that expects a national phone number to be refused, or that compares phone guidance or unknown-field messages.
+
+### Core
 
 - `FillState.underNo` lists each value given in an item that a "no" leaves out.
+- `FillBatch.waiting.targets` describes each target that an open one can open, with what opens it.
 
-#### CLI
+### CLI
 
 - On a form that several roles fill, `data next` without `--as` names the roles and says to name the ones the fill is for, and no longer says to fill every open target.
-- `data next` lists the targets that are not open yet with what opens each, so that one batch can give both.
 - `data next` lists a value given under a "no" with what the form says about the field, so the filler can check it. A plain "N/A" or "not applicable" is not listed.
 - `render --check` ends a clean read back with the number of values that match and says that the PDF needs no second check. It does not say that the answers are right.
 - `asterdoc dev` also accepts `@vitejs/plugin-react` 6, next to 4 and 5. Version 6 needs Vite 8.
 
-### Fixes
+### React PDF
 
 - With signing markers on, the Chromium adapter no longer hides a variable-weight face behind the braille marker face, which made its text fall back to a host font.
 
