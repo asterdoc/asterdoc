@@ -1,3 +1,4 @@
+import { parse as parseExpr, type Expr } from '@asterdoc/expr'
 import { defaultFormatter } from '../default-formatter'
 import {
   canonicalizeMasked,
@@ -111,6 +112,11 @@ export interface PdfExtractionEntry {
    * person's answer but may not be exactly the one filled.
    */
   lossy?: boolean
+  /**
+   * Set when a `recovered` value came from a computed box that prints only a
+   * projection of the underlying string (such as a `charAt(path, 0)` initial).
+   */
+  projection?: 'initial'
 }
 
 /** A PDF field that holds a value no binding covers. */
@@ -123,6 +129,8 @@ export interface PdfUnboundField {
 export interface PdfExtractionReport {
   entries: PdfExtractionEntry[]
   unbound: PdfUnboundField[]
+  /** Binding keys absent from the PDF when extracted with `allowMissingFields`. */
+  missingFields?: string[]
 }
 
 /**
@@ -157,6 +165,12 @@ export interface ExtractPdfDataOptions {
    * field declares.
    */
   format?: LayerFormat
+  /**
+   * Extract the matching bindings even when the PDF lacks some bound AcroForm
+   * fields (such as an official issuer PDF missing fields repaired in the
+   * artifact's template). Still throws `not_matching` when none match.
+   */
+  allowMissingFields?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -1630,6 +1644,199 @@ function rebuildNamedFields(
   }
 }
 
+interface DefFallback {
+  kind: 'exact' | 'initial'
+  path: string
+}
+
+interface DefBox {
+  defName: string
+  pdfName: string
+  state: FieldState
+  bindingReader: Reader
+}
+
+function isEmptyLiteral(node: Expr): boolean {
+  return node.kind === 'NullLiteral' || (node.kind === 'StringLiteral' && node.value === '')
+}
+
+function unwrapEmptyGuard(node: Expr): Expr {
+  let current = node
+  while (current.kind === 'Conditional') {
+    if (isEmptyLiteral(current.consequent)) {
+      current = current.alternate
+    } else if (isEmptyLiteral(current.alternate)) {
+      current = current.consequent
+    } else {
+      break
+    }
+  }
+  return current
+}
+
+function exprPath(node: Expr): string | undefined {
+  if (node.kind === 'Identifier') return node.name
+  if (node.kind === 'Member') {
+    const base = exprPath(node.object)
+    return base === undefined ? undefined : `${base}.${node.property}`
+  }
+  if (node.kind === 'Index' && node.index.kind === 'NumberLiteral' && /^\d+$/.test(node.index.value)) {
+    const base = exprPath(node.object)
+    return base === undefined ? undefined : `${base}[${node.index.value}]`
+  }
+  return undefined
+}
+
+function normalizeSourcePath(form: Form, rawPath: string, seen: Set<string>): DefFallback | undefined {
+  if (rawPath.startsWith('fields.')) {
+    const path = rawPath.slice('fields.'.length)
+    return path ? { kind: 'exact', path } : undefined
+  }
+  if (rawPath.startsWith('parties.')) {
+    return rawPath.length > 'parties.'.length ? { kind: 'exact', path: rawPath } : undefined
+  }
+  const refDef = rawPath.startsWith('defs.') ? rawPath.slice('defs.'.length) : rawPath
+  if (form.defs?.[refDef]) return defSourceFallback(form, refDef, seen)
+  return undefined
+}
+
+function defSourceFallback(form: Form, defName: string, seen = new Set<string>()): DefFallback | undefined {
+  if (seen.has(defName)) return undefined
+  seen.add(defName)
+  const def = form.defs?.[defName]
+  if (!def || typeof def.value !== 'string') return undefined
+  const parsed = parseExpr(def.value)
+  if (!parsed.ast) return undefined
+  const inner = unwrapEmptyGuard(parsed.ast)
+  if (
+    inner.kind === 'Call' &&
+    inner.callee === 'charAt' &&
+    inner.args.length === 2 &&
+    inner.args[1]!.kind === 'NumberLiteral' &&
+    inner.args[1]!.value === '0'
+  ) {
+    const rawPath = exprPath(inner.args[0]!)
+    if (!rawPath) return undefined
+    const target = normalizeSourcePath(form, rawPath, seen)
+    return target?.kind === 'exact' ? { kind: 'initial', path: target.path } : undefined
+  }
+  const rawPath = exprPath(inner)
+  if (!rawPath) return undefined
+  return normalizeSourcePath(form, rawPath, seen)
+}
+
+function isPlainStringTarget(target: Target): boolean {
+  if (target.kind === 'member') return target.type === 'text' && target.place === undefined
+  if (target.kind === 'field') return target.field.type === 'text' && target.field.mask === undefined
+  return false
+}
+
+function recoverDefFallbacks(
+  form: Form,
+  defBoxes: readonly DefBox[],
+  work: ReadonlyMap<string, PathWork>,
+  data: PdfExtractedData,
+  entries: PdfExtractionEntry[],
+): void {
+  type ExactCandidate = {
+    reading: Extract<Reading, { kind: 'value' }>
+    source: PdfExtractionSource
+  }
+  type InitialCandidate = {
+    value: string
+    source: PdfExtractionSource
+  }
+  const grouped = new Map<string, { exact: ExactCandidate[]; initial: InitialCandidate[] }>()
+
+  for (const box of defBoxes) {
+    const fallback = defSourceFallback(form, box.defName)
+    if (!fallback || work.has(fallback.path)) continue
+    const target = targetFor(form, fallback.path)
+    if (target.kind === 'fixed') continue
+
+    if (fallback.kind === 'initial') {
+      if (!isPlainStringTarget(target) || box.state.field.type !== 'text' || box.state.raw === undefined) continue
+      const trimmed = box.state.raw.trim()
+      if (trimmed.length !== 1) continue
+      const bucket = grouped.get(fallback.path) ?? { exact: [], initial: [] }
+      bucket.initial.push({ value: trimmed, source: source(box.state, box.pdfName) })
+      grouped.set(fallback.path, bucket)
+      continue
+    }
+
+    const hasValue =
+      box.state.field.type === 'checkbox' || box.state.field.type === 'radio'
+        ? Boolean(box.state.on)
+        : box.state.raw !== undefined
+    if (!hasValue) continue
+    const reading = readDirect(box.state, target, box.bindingReader)
+    if (reading.kind !== 'value') continue
+    const bucket = grouped.get(fallback.path) ?? { exact: [], initial: [] }
+    bucket.exact.push({ reading, source: source(box.state, box.pdfName) })
+    grouped.set(fallback.path, bucket)
+  }
+
+  for (const [path, { exact, initial }] of grouped) {
+    if (exact.length > 0) {
+      const sources = exact.map((candidate) => candidate.source)
+      const first = exact[0]!.reading
+      if (!exact.every((candidate) => sameValue(candidate.reading.value, first.value))) {
+        entries.push({
+          path,
+          status: 'unparseable',
+          sources,
+          reason: 'The PDF fields that carry this path hold different values.',
+        })
+        continue
+      }
+      placeValue(data, path, first.value)
+      const direct = exact.filter((candidate) => candidate.reading.fromArtifact === undefined)
+      const note = direct.find((candidate) => candidate.reading.note !== undefined)?.reading.note
+      if (direct.length > 0) {
+        entries.push({
+          path,
+          status: 'recovered',
+          sources,
+          lossy: direct.some((candidate) => candidate.reading.lossy),
+          ...(note && { reason: note }),
+        })
+      } else {
+        entries.push({
+          path,
+          status: 'from_artifact',
+          sources,
+          lossy: exact.some((candidate) => candidate.reading.lossy),
+          ...(first.fromArtifact && { reason: first.fromArtifact }),
+        })
+      }
+      continue
+    }
+
+    if (initial.length > 0) {
+      const sources = initial.map((candidate) => candidate.source)
+      const first = initial[0]!.value
+      if (!initial.every((candidate) => sameValue(candidate.value, first))) {
+        entries.push({
+          path,
+          status: 'unparseable',
+          sources,
+          reason: 'The PDF fields that carry this path hold different values.',
+        })
+        continue
+      }
+      placeValue(data, path, first)
+      entries.push({
+        path,
+        status: 'recovered',
+        sources,
+        lossy: true,
+        projection: 'initial',
+        reason: 'Only the first character was printed by a computed box, so only the initial was recovered.',
+      })
+    }
+  }
+}
+
 /**
  * Read a filled PDF back into artifact data through the layer's bindings.
  *
@@ -1649,6 +1856,7 @@ export async function extractPdfData({
   bindings,
   formatter: filledWith = defaultFormatter,
   format,
+  allowMissingFields = false,
 }: ExtractPdfDataOptions): Promise<PdfExtraction> {
   const readers = new Map<string, Reader>()
   const readerFor = (bindingFormat?: ValueFormat): Reader => {
@@ -1695,7 +1903,7 @@ export async function extractPdfData({
       `None of the PDF's ${fields.length} form fields match the layer's ${bindingNames.length} bindings. Check that the PDF is this artifact's form.`,
     )
   }
-  if (missing.length > 0) {
+  if (missing.length > 0 && !allowMissingFields) {
     throw new PdfExtractionError(
       'not_matching',
       `The PDF has no field for ${missing.length} of the layer's ${bindingNames.length} bindings: ${missing.join(', ')}. Check that the PDF is this artifact's form.`,
@@ -1703,6 +1911,7 @@ export async function extractPdfData({
   }
 
   const work = new Map<string, PathWork>()
+  const defBoxes: DefBox[] = []
   const workFor = (path: string): PathWork => {
     let entry = work.get(path)
     if (!entry) {
@@ -1736,6 +1945,7 @@ export async function extractPdfData({
   }
 
   for (const { field: pdfName, parts, format: bindingFormat, part: valuePart, template } of parsed) {
+    if (allowMissingFields && !names.has(pdfName)) continue
     const state = states.get(pdfName)
     const bindingReader = readerFor(bindingFormat)
 
@@ -1815,6 +2025,9 @@ export async function extractPdfData({
     }
 
     if (qualifier === undefined) {
+      if (path.startsWith('defs.')) {
+        defBoxes.push({ defName: path.slice(5), pdfName, state, bindingReader })
+      }
       entry.readings.push(readDirect(state, target, bindingReader))
       continue
     }
@@ -1874,6 +2087,8 @@ export async function extractPdfData({
     })
   }
 
+  recoverDefFallbacks(form, defBoxes, work, data, entries)
+
   rebuildParties(form, data, entries, filledWith)
   rebuildNamedFields(form.fields, data.fields, '', entries, filledWith)
 
@@ -1887,7 +2102,7 @@ export async function extractPdfData({
     if (hasValue && state.raw !== undefined) unbound.push({ field: state.field.name, type, value: state.raw })
   }
 
-  return { data, report: { entries, unbound } }
+  return { data, report: { entries, unbound, ...(missing.length > 0 && { missingFields: missing }) } }
 }
 
 /** A PDF layer as the artifact declares it. */

@@ -399,6 +399,27 @@ describe('extractPdfData', () => {
       expect(error.code).toBe('not_matching')
     })
 
+    it('extracts matching bindings and reports missingFields when allowMissingFields is set', async () => {
+      const extracted = await extractPdfData({
+        pdf: acroFormPdf([{ kind: 'text', name: 'full_name', value: 'Ada' }]),
+        form,
+        bindings: { full_name: 'fullName', count: 'count' },
+        allowMissingFields: true,
+      })
+      expect(extracted.data.fields.fullName).toBe('Ada')
+      expect(extracted.report.missingFields).toEqual(['count'])
+    })
+
+    it('still refuses a PDF matching zero bindings even when allowMissingFields is set', async () => {
+      const error = await extractPdfData({
+        pdf: acroFormPdf([{ kind: 'text', name: 'other', value: 'x' }]),
+        form,
+        bindings: { full_name: 'fullName', count: 'count' },
+        allowMissingFields: true,
+      }).catch((caught: unknown) => caught)
+      expect(error).toMatchObject({ code: 'not_matching' })
+    })
+
     it('refuses a truncated PDF with a bounded error', async () => {
       const whole = await filled(data)
       const error = await codeOf(whole.slice(0, Math.floor(whole.length / 2)))
@@ -480,5 +501,126 @@ describe('selectPdfExtractionLayer', () => {
     const layers = { md: { mimeType: 'text/markdown' }, pdf: pdfLayer({ a: 'b' }) }
     expect(() => selectPdfExtractionLayer(layers, 'nope')).toThrow(expect.objectContaining({ code: 'layer_not_found' }))
     expect(() => selectPdfExtractionLayer(layers, 'md')).toThrow(expect.objectContaining({ code: 'not_pdf_layer' }))
+  })
+})
+
+describe('extractPdfData defs fallback recovery', () => {
+  const formWithDefs = {
+    kind: 'form',
+    name: 'defs-fallback',
+    version: '1.0.0',
+    title: 'Defs fallback',
+    parties: {
+      employee: { label: 'Employee', partyType: 'person' },
+      preparer: { label: 'Preparer', partyType: 'person', max: 2 },
+    },
+    fields: {
+      sectionKind: { type: 'text', label: 'Section Kind' },
+      referenceCode: { type: 'text', label: 'Reference Code' },
+    },
+    defs: {
+      employeeMiddleInitial: {
+        type: 'string',
+        value: 'isEmpty(parties.employee.middleName) ? null : charAt(parties.employee.middleName, 0)',
+      },
+      echoMiddleInitial: {
+        type: 'string',
+        value:
+          "fields.sectionKind == 'A' ? (isEmpty(parties.employee.middleName) ? null : charAt(parties.employee.middleName, 0)) : null",
+      },
+      preparer1MiddleInitial: {
+        type: 'string',
+        value: 'isEmpty(parties.preparer[0].middleName) ? null : charAt(parties.preparer[0].middleName, 0)',
+      },
+      conditionalRefCode: {
+        type: 'string',
+        value: "fields.sectionKind == 'A' ? fields.referenceCode : null",
+      },
+    },
+  } as unknown as Form
+
+  it('recovers single-character initial projections and guarded exact defs when no direct binding exists', async () => {
+    const bindings: Bindings = {
+      emp_first: 'parties.employee.firstName',
+      emp_last: 'parties.employee.lastName',
+      emp_mi: 'defs.employeeMiddleInitial',
+      echo_mi: 'defs.echoMiddleInitial',
+      prep_first: 'parties.preparer[0].firstName',
+      prep_mi: 'defs.preparer1MiddleInitial',
+      section_kind: 'sectionKind',
+      ref_code: 'defs.conditionalRefCode',
+    }
+    const pdf = acroFormPdf([
+      { kind: 'text', name: 'emp_first', value: 'Daria' },
+      { kind: 'text', name: 'emp_last', value: 'Petrescu' },
+      { kind: 'text', name: 'emp_mi', value: 'E' },
+      { kind: 'text', name: 'echo_mi' },
+      { kind: 'text', name: 'prep_first', value: 'Sorin' },
+      { kind: 'text', name: 'prep_mi', value: 'M' },
+      { kind: 'text', name: 'section_kind', value: 'A' },
+      { kind: 'text', name: 'ref_code', value: 'REF-42' },
+    ])
+
+    const result = await extractPdfData({ pdf, form: formWithDefs, bindings })
+
+    expect(result.data.parties).toMatchObject({
+      employee: { firstName: 'Daria', middleName: 'E', lastName: 'Petrescu', name: 'Daria E Petrescu' },
+      preparer: [{ firstName: 'Sorin', middleName: 'M', name: 'Sorin M' }],
+    })
+    expect(result.data.fields).toMatchObject({ sectionKind: 'A', referenceCode: 'REF-42' })
+    expect(result.report.entries.find((e) => e.path === 'defs.employeeMiddleInitial')).toMatchObject({
+      status: 'not_recoverable',
+    })
+    expect(result.report.entries.find((e) => e.path === 'parties.employee.middleName')).toMatchObject({
+      status: 'recovered',
+      lossy: true,
+      projection: 'initial',
+    })
+    expect(result.report.entries.find((e) => e.path === 'referenceCode')).toMatchObject({
+      status: 'recovered',
+      lossy: false,
+    })
+  })
+
+  it('ignores multi-character sentinel values in charAt(path, 0) boxes and skips fallback when directly bound', async () => {
+    const bindings: Bindings = {
+      emp_first: 'parties.employee.firstName',
+      emp_mi: 'defs.employeeMiddleInitial',
+      prep_first: 'parties.preparer[0].firstName',
+      prep_middle_direct: 'parties.preparer[0].middleName',
+      prep_mi: 'defs.preparer1MiddleInitial',
+    }
+    const pdf = acroFormPdf([
+      { kind: 'text', name: 'emp_first', value: 'Daria' },
+      { kind: 'text', name: 'emp_mi', value: 'N/A' },
+      { kind: 'text', name: 'prep_first', value: 'Sorin' },
+      { kind: 'text', name: 'prep_middle_direct' },
+      { kind: 'text', name: 'prep_mi', value: 'M' },
+    ])
+
+    const result = await extractPdfData({ pdf, form: formWithDefs, bindings })
+
+    expect((result.data.parties?.employee as Record<string, unknown>).middleName).toBeUndefined()
+    expect(((result.data.parties?.preparer as Array<Record<string, unknown>>)[0] ?? {}).middleName).toBeUndefined()
+  })
+
+  it('reports unparseable when two filled defs boxes for the same fallback path disagree', async () => {
+    const bindings: Bindings = {
+      emp_first: 'parties.employee.firstName',
+      emp_mi: 'defs.employeeMiddleInitial',
+      echo_mi: 'defs.echoMiddleInitial',
+    }
+    const pdf = acroFormPdf([
+      { kind: 'text', name: 'emp_first', value: 'Daria' },
+      { kind: 'text', name: 'emp_mi', value: 'E' },
+      { kind: 'text', name: 'echo_mi', value: 'X' },
+    ])
+
+    const result = await extractPdfData({ pdf, form: formWithDefs, bindings })
+
+    expect((result.data.parties?.employee as Record<string, unknown>).middleName).toBeUndefined()
+    expect(result.report.entries.find((e) => e.path === 'parties.employee.middleName')).toMatchObject({
+      status: 'unparseable',
+    })
   })
 })

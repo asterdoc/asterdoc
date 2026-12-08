@@ -68,6 +68,11 @@ function isGiven(value: unknown): boolean {
   return !(Array.isArray(value) && value.length === 0)
 }
 
+function matchesInitial(given: unknown, read: unknown): boolean {
+  if (typeof given !== 'string' || typeof read !== 'string' || read.length === 0) return false
+  return given.slice(0, read.length).toLocaleLowerCase() === read.toLocaleLowerCase()
+}
+
 function same(given: unknown, read: unknown, lossy: boolean): boolean {
   if (typeof given === 'string' && typeof read === 'string')
     return lossy ? given.toLocaleLowerCase() === read.toLocaleLowerCase() : given === read
@@ -116,8 +121,15 @@ export function readBack(
     } else if (entry.status === 'recovered' || entry.status === 'from_artifact') {
       if (given === undefined || given === null) continue
       const read = valueAt(extraction.data, entry.path)
-      const compare = fieldAt(fields, entry.path)?.type === 'multiselect' ? sameMembers : same
-      if (compare(given, read, entry.lossy === true)) result.equal += 1
+      const matched =
+        entry.projection === 'initial'
+          ? matchesInitial(given, read)
+          : (fieldAt(fields, entry.path)?.type === 'multiselect' ? sameMembers : same)(
+              given,
+              read,
+              entry.lossy === true,
+            )
+      if (matched) result.equal += 1
       else result.differ.push({ path: entry.path, given, read })
     } else if (isGiven(given)) {
       if (entry.status === 'empty') result.notPrinted.push(entry.path)

@@ -1,6 +1,6 @@
 import { Command } from 'commander'
 import kleur from 'kleur'
-import { isForm, type Form, type FormInstance, type FormExtraction } from '@asterdoc/core'
+import { defReads, isForm, type Form, type FormInstance, type FormExtraction } from '@asterdoc/core'
 import { LocalFileSystem } from '../../utils/local-fs.js'
 import { readTextInput, resolveArtifactTarget } from '../../utils/io.js'
 import { loadFormFile } from '../../utils/load-form.js'
@@ -23,14 +23,46 @@ function errorOf(error: unknown): { code: string; message: string } {
   return { code, message }
 }
 
-async function loadForm(target: string): Promise<FormInstance<Form>> {
+async function loadForm(target: string): Promise<{ form: Form; instance: FormInstance<Form> }> {
   const { raw, baseDir } = await readTextInput(await resolveArtifactTarget(target))
   const { artifact } = loadValidatedArtifact(raw)
   if (!isForm(artifact)) {
     const kind = artifact.kind
     throw new Error(`Expected form artifact, but received kind "${kind}".`)
   }
-  return loadFormFile(artifact as Form, baseDir)
+  const form = artifact as Form
+  return { form, instance: await loadFormFile(form, baseDir) }
+}
+
+function normalizedEntryPath(path: string): string {
+  return path.startsWith('parties.') || path.startsWith('defs.') || path.startsWith('fields.') ? path : `fields.${path}`
+}
+
+function formatUnrecoveredEntry(
+  form: Form,
+  entry: FormExtraction['report']['entries'][number],
+  recoveredByPath: ReadonlyMap<string, FormExtraction['report']['entries'][number]>,
+): string {
+  const details: string[] = []
+  const filledSources = entry.sources.filter((source) => source.value !== undefined)
+  if (filledSources.length > 0) {
+    details.push(filledSources.map((source) => `"${source.field}" = ${JSON.stringify(source.value)}`).join(', '))
+  }
+  if (entry.path.startsWith('defs.')) {
+    const sourcePaths = defReads(form, entry.path.slice(5)).paths
+    if (sourcePaths.length > 0) {
+      const matched = sourcePaths.map((path) => recoveredByPath.get(path))
+      if (matched.every((item) => item !== undefined)) {
+        const label = matched.every((item) => item?.projection === 'initial')
+          ? 'initial recovered into'
+          : 'recovered into'
+        details.push(`${label} ${sourcePaths.join(', ')}`)
+      } else {
+        details.push(`derived from ${sourcePaths.join(', ')}`)
+      }
+    }
+  }
+  return details.length > 0 ? `${entry.path} (${details.join('; ')})` : entry.path
 }
 
 /**
@@ -50,7 +82,7 @@ export function createExtractCommand(): Command {
       try {
         if (!formTarget || formTarget === '-') throw new Error('Form file path required.')
         const storage = new LocalFileSystem()
-        const instance = await loadForm(formTarget)
+        const { form, instance } = await loadForm(formTarget)
 
         const pdfPath = storage.getAbsolutePath(pdfTarget)
         if (!(await storage.exists(pdfPath))) throw new Error(`File not found: ${pdfTarget}`)
@@ -62,7 +94,10 @@ export function createExtractCommand(): Command {
         const extractFile = async (file: string, label: string): Promise<FileResult> => {
           try {
             const pdf = new Uint8Array(await storage.readFile(file, 'binary'))
-            return { file: label, ...(await instance.extract(pdf, { layer: options.layer })) }
+            return {
+              file: label,
+              ...(await instance.extract(pdf, { layer: options.layer, allowMissingFields: true })),
+            }
           } catch (error) {
             return { file: label, error: errorOf(error) }
           }
@@ -80,11 +115,23 @@ export function createExtractCommand(): Command {
         } else {
           const result = await extractFile(pdfPath, pdfTarget)
           if ('error' in result) throw Object.assign(new Error(result.error.message), { code: result.error.code })
+          const missing = result.report.missingFields ?? []
+          if (missing.length > 0) {
+            console.error(
+              kleur.yellow(
+                `Note: ${pdfTarget} is missing ${missing.length} bound PDF ${missing.length === 1 ? 'field' : 'fields'} (${missing.join(', ')}); extracted the remaining fields.`,
+              ),
+            )
+          }
           if (options.dataOnly) {
             output = result.data
-            const recoveredCount = result.report.entries.filter(
+            const recoveredEntries = result.report.entries.filter(
               (entry) => entry.status === 'recovered' || entry.status === 'from_artifact',
-            ).length
+            )
+            const recoveredByPath = new Map(
+              recoveredEntries.map((entry) => [normalizedEntryPath(entry.path), entry] as const),
+            )
+            const recoveredCount = recoveredEntries.length
             const unrecovered = result.report.entries.filter(
               (entry) => entry.status === 'not_recoverable' || entry.status === 'unparseable',
             )
@@ -92,9 +139,13 @@ export function createExtractCommand(): Command {
               kleur.gray(`Recovered ${recoveredCount} ${recoveredCount === 1 ? 'path' : 'paths'} from ${pdfTarget}.`),
             )
             if (unrecovered.length > 0) {
+              console.error(kleur.yellow(`Not recovered (${unrecovered.length}):`))
+              for (const entry of unrecovered) {
+                console.error(kleur.yellow(`  - ${formatUnrecoveredEntry(form, entry, recoveredByPath)}`))
+              }
               console.error(
                 kleur.yellow(
-                  `Not recovered (${unrecovered.length}): ${unrecovered.map((entry) => entry.path).join(', ')}. Pass --base ${pdfTarget} to asterdoc render to preserve those boxes.`,
+                  `Pass --base ${pdfTarget} to asterdoc render to preserve those boxes. If another section repeats an unrecovered derived value, set its source path in your data.`,
                 ),
               )
             }

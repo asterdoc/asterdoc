@@ -166,7 +166,7 @@ import { unprintedPartProblems } from '@/fill-state/printed-parts'
 import { fillBatch } from '@/fill-state/batch'
 import { fillBoxes, withFillBoxes } from '@/fill-state/boxes'
 import { dataFillScope, ownershipRefusals } from '@/fill-state/ownership-refusals'
-import { fillScope, formOwnership, type FormOwnership } from '@/validation/ownership'
+import { defReads, fillScope, formOwnership, type FormOwnership } from '@/validation/ownership'
 import { evaluateFormContext } from '@/logic/runtime/evaluation/context-builder'
 import { effectiveFieldValues, emptyKeys, givenFieldValues, withEmpties, withoutEmpties } from './effective-values'
 import { captureRuntimeContext, restoreRuntimeContext, type RuntimeContext } from '../shared/runtime-context'
@@ -763,7 +763,25 @@ function pathOwners(form: Form, ownership: FormOwnership, source: string): reado
   const [head, ...rest] = segments
   if (head === 'parties') return rest[0] !== undefined ? ownership.partyOwners(rest[0]) : undefined
   if (head === 'annexes') return rest[0] !== undefined ? ownership.annexOwners(rest[0]) : undefined
-  if (head === 'defs' || head === '_signers' || head === '_captures') return undefined
+  if (head === 'defs') {
+    const defName = rest[0]
+    if (defName === undefined) return undefined
+    const reads = defReads(form, defName)
+    if ((reads.fields.length === 0 && reads.parties.length === 0) || reads.parties.includes('*')) return undefined
+    const owners: string[] = []
+    for (const key of reads.fields) {
+      const fieldOwners = ownership.fieldOwners(key)
+      if (!Array.isArray(fieldOwners) || fieldOwners.length === 0) return undefined
+      owners.push(...fieldOwners)
+    }
+    for (const role of reads.parties) {
+      const partyOwners = ownership.partyOwners(role)
+      if (!Array.isArray(partyOwners) || partyOwners.length === 0) return undefined
+      owners.push(...partyOwners)
+    }
+    return [...new Set(owners)]
+  }
+  if (head === '_signers' || head === '_captures') return undefined
   const fieldSegments = head === 'fields' ? rest : segments
   const key = fieldOwnershipKey(form, fieldSegments)
   return key !== undefined ? ownership.fieldOwners(key) : undefined
@@ -930,6 +948,12 @@ export interface ExtractOptions {
   layer?: string
   /** The formatter the PDF was filled with. Defaults to the default formatter. */
   formatter?: Formatter
+  /**
+   * Extract matching bindings even when the PDF lacks some bound AcroForm
+   * fields (such as an official issuer PDF missing fields repaired in the
+   * artifact's template). Still throws `not_matching` when none match.
+   */
+  allowMissingFields?: boolean
 }
 
 /**
@@ -3207,6 +3231,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
             ...(formatter && { formatter }),
             ...(progressive && { progressive }),
             ...(preserveWhenFilled && { preserveWhenFilled }),
+            ...(basePdf !== undefined && { allowUnusedMissingFields: true }),
           },
         })) as Output
       } catch (error) {
@@ -3623,6 +3648,7 @@ function createFormInstance<F extends Form>(
             ...(formatter && { formatter }),
             ...(progressive && { progressive }),
             ...(preserveWhenFilled && { preserveWhenFilled }),
+            ...(basePdf !== undefined && { allowUnusedMissingFields: true }),
           },
         })) as Output
       } catch (error) {
@@ -3633,7 +3659,14 @@ function createFormInstance<F extends Form>(
     async extract(pdf: Uint8Array, extractOptions: ExtractOptions = {}): Promise<FormExtraction> {
       assertValidArtifactDefinition(formDef)
       const { key, bindings, format } = selectPdfExtractionLayer(formDef.layers, extractOptions.layer)
-      const result = await extractPdfData({ pdf, form: formDef, bindings, formatter: extractOptions.formatter, format })
+      const result = await extractPdfData({
+        pdf,
+        form: formDef,
+        bindings,
+        formatter: extractOptions.formatter,
+        format,
+        allowMissingFields: extractOptions.allowMissingFields,
+      })
       return { layer: key, ...result }
     },
 

@@ -391,10 +391,21 @@ function fieldKeysAt(form: Form, path: string, readsItems: boolean): string[] {
   return keys
 }
 
-function readsOf(form: Form, expression: string): RuleReads {
+/** The field keys, party roles, and source paths a `defs` entry transitively reads. */
+export interface DefReads {
+  fields: string[]
+  parties: string[]
+  paths: string[]
+}
+
+function collectExpressionReads(
+  form: Form,
+  expressions: readonly string[],
+  seen: Set<string>,
+): { fields: string[]; parties: string[]; paths: string[] } {
   const fields = new Set<string>()
   const parties = new Set<string>()
-  const seen = new Set<string>()
+  const rawPaths = new Set<string>()
   const readField = (path: string, readsItems: boolean): void => {
     for (const key of fieldKeysAt(form, path, readsItems)) fields.add(key)
   }
@@ -402,7 +413,12 @@ function readsOf(form: Form, expression: string): RuleReads {
     const ast = parse(source).ast
     if (!ast) return
     const reads: PathRead[] = []
-    calledRoles(ast, parties)
+    const called = new Set<string>()
+    calledRoles(ast, called)
+    for (const role of called) {
+      parties.add(role)
+      if (role !== ANY_ROLE) rawPaths.add(`parties.${role}`)
+    }
     pathReads(ast, reads)
     for (const { path, readsItems } of reads) {
       const [head, ...rest] = path.split('.')
@@ -411,18 +427,46 @@ function readsOf(form: Form, expression: string): RuleReads {
       if (root === 'parties') {
         if (rest[0] === undefined) continue
         parties.add(rest[0].replace(/(\[\])+$/, ''))
+        rawPaths.add(path)
       } else if (root === 'fields') {
-        if (rest.length > 0) readField(rest.join('.'), readsItems)
+        if (rest.length > 0) {
+          readField(rest.join('.'), readsItems)
+          rawPaths.add(path)
+        }
       } else if (Object.prototype.hasOwnProperty.call(form.fields ?? {}, root)) {
         readField(path, readsItems)
+        rawPaths.add(`fields.${path}`)
       } else if (Object.prototype.hasOwnProperty.call(form.defs ?? {}, root) && !seen.has(root)) {
         seen.add(root)
         for (const inner of defExpressions((form.defs as Record<string, unknown>)[root])) visit(inner)
       }
     }
   }
-  visit(expression)
-  return { fields: [...fields], parties: [...parties] }
+  for (const expression of expressions) visit(expression)
+  const paths = [...rawPaths].filter(
+    (candidate) =>
+      ![...rawPaths].some(
+        (other) => other !== candidate && (candidate.startsWith(`${other}.`) || candidate.startsWith(`${other}[`)),
+      ),
+  )
+  return { fields: [...fields], parties: [...parties], paths }
+}
+
+function readsOf(form: Form, expression: string): RuleReads {
+  const { fields, parties } = collectExpressionReads(form, [expression], new Set())
+  return { fields, parties }
+}
+
+/**
+ * Resolve every field key, party role, and readable source path that a
+ * declared `defs` entry transitively depends on.
+ */
+export function defReads(form: Form, defName: string): DefReads {
+  if (!form.defs || !Object.prototype.hasOwnProperty.call(form.defs, defName)) {
+    return { fields: [], parties: [], paths: [] }
+  }
+  const expressions = defExpressions((form.defs as Record<string, unknown>)[defName])
+  return collectExpressionReads(form, expressions, new Set([defName]))
 }
 
 function ruleReads(form: Form): Map<string, RuleReads> {

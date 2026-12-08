@@ -28,6 +28,7 @@ export function requestPdfOptions(request: RenderRequest<PdfLayer>, options: Pdf
     ...(template.standardFont && { standardFont: template.standardFont }),
     ...(template.format && { format: template.format }),
     ...(request.ctx?.preserveWhenFilled && { preserveWhenFilled: request.ctx.preserveWhenFilled }),
+    ...(request.ctx?.allowUnusedMissingFields && { allowUnusedMissingFields: request.ctx.allowUnusedMissingFields }),
   }
 }
 

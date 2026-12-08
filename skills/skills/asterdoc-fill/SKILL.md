@@ -52,7 +52,7 @@ asterdoc data next i-693/i-693.json --as civilSurgeon --given applicant --data d
 asterdoc render i-693/i-693.json --as civilSurgeon --given applicant --base start.pdf --data data.json --out filled.pdf --check
 ```
 
-Pass `--base start.pdf` so prior-party boxes (including values extraction could not recover) stay intact while your boxes and empty cross-role boxes fill normally. Never merge PDFs with external scripts (`pypdf` or similar).
+Keep the extracted given-party data in `data.json` when adding your own fields: empty boxes that repeat given-party details read from it. Pass `--base start.pdf` so prior-party boxes (including values extraction could not recover) stay intact while your boxes and empty cross-role boxes fill normally. Never merge PDFs with external scripts (`pypdf` or similar).
 
 `Not checked in this fill` lists the rules that read a part your fill does not complete. It is not a fault: name those rules in your report.
 
@@ -144,6 +144,7 @@ When a command says the form does not state who gives each item (it has no `fill
 | `options: the same as mailingState` | One of the options listed under `mailingState` |
 | `limits: maxLength 10, pattern "^\d+$"` | The fact rewritten to fit: `"6145550142"` for (614) 555-0142 |
 | A fact that fits the field's limits | The fact in full, as the source writes it: `"1200 North Larkmoor Street"` |
+| A state, province, or region field | The matching regional division the facts give (state, province, republic, region, canton, prefecture, or territory), rather than leaving the box empty |
 | A fact longer than `maxLength`, or one that does not fit its box | Follow the field's description when it gives overflow instructions; otherwise shorten cleanly without changing meaning (trim whole words or use an established short form, never invent an acronym for a proper name) and note the full value in your report |
 | `box: room for about 141 characters, at most 186 in very small type (6 pt)`, and a long answer | The answer in the first count, which prints at a size people can read: every fact the question asks for, in whole sentences. Use the room up to that count and do not cut a fact to make the print larger. When the facts need more, go up to the second count. Then as much of the answer as fits, in whole sentences with the key facts first; put the rest where the description says, or note it in your report when none is named. Never only a reference such as "see Part 15" when part of the answer fits |
 | `rows: one object for each row, with these fields:` | An array with one object for each row, with the field names listed under it: `[{ "familyName": "Quintero", "givenName": "Elena" }]` |

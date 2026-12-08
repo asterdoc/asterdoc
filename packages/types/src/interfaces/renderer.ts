@@ -220,6 +220,12 @@ export interface AsterdocRendererContext {
    * be left untouched when rendering incrementally.
    */
   preserveWhenFilled?: ReadonlySet<string>
+  /**
+   * When rendering incrementally onto an external base PDF, skip bindings whose
+   * AcroForm field is absent from the base PDF as long as no non-empty value
+   * needs to be written to them and at least one binding matches.
+   */
+  allowUnusedMissingFields?: boolean
 }
 
 /**

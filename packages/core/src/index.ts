@@ -326,11 +326,12 @@ export {
   // Artifact validation
   validateArtifact,
   parseArtifact,
+  defReads,
   fieldChildren,
   formOwnership,
   rulesNotChecked,
 } from './validation'
-export type { FieldChild, FormOwnership, RuleNotChecked } from './validation'
+export type { DefReads, FieldChild, FormOwnership, RuleNotChecked } from './validation'
 
 export type {
   OwnershipCause,

@@ -70,6 +70,11 @@ export interface RenderPdfOptions {
   format?: LayerFormat
   /** AcroForm field names whose existing non-empty value in `template` is left untouched. */
   preserveWhenFilled?: ReadonlySet<string>
+  /**
+   * Skip bindings absent from `template` when none of those bindings have a
+   * value to write and at least one binding matches the PDF.
+   */
+  allowUnusedMissingFields?: boolean
 }
 
 export function assignedValue(type: AcroField['type'], value: unknown): unknown {
@@ -259,6 +264,7 @@ async function renderPdfWithValues({
   standardFont,
   format,
   preserveWhenFilled,
+  allowUnusedMissingFields,
 }: RenderPdfOptions): Promise<BinaryContent> {
   const layer = layerValues({ form, bindings, formatter, overlays, format })
   const values = layer.of(data, expressions)
@@ -277,7 +283,20 @@ async function renderPdfWithValues({
     const byName = new Map((acroFormData?.fields ?? []).map((field) => [field.name, field]))
     const unmatched = layer.parsed.map(({ field }) => field).filter((pdfName) => !byName.has(pdfName))
     if (unmatched.length > 0) {
-      throw new PdfBindingKeyError(unmatched, [...byName.keys()])
+      if (!allowUnusedMissingFields || (layer.parsed.length > 0 && unmatched.length === layer.parsed.length)) {
+        throw new PdfBindingKeyError(unmatched, [...byName.keys()])
+      }
+      const unmatchedSet = new Set(unmatched)
+      const needed = layer.bound
+        .filter((bound) => {
+          if (!unmatchedSet.has(bound.field)) return false
+          const value = bound.value(values)
+          return value !== null && value !== undefined
+        })
+        .map((bound) => bound.field)
+      if (needed.length > 0) {
+        throw new PdfBindingKeyError(needed, [...byName.keys()])
+      }
     }
 
     if (acroFormData) {

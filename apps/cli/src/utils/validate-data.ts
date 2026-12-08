@@ -50,6 +50,43 @@ export function fillRolesNote(form: Form, as: RoleList, given?: RoleList): strin
   return 'Note: this form does not state who gives each item (it has no filledBy), so --as and --given change nothing: every part of the form is checked.'
 }
 
+function hasPopulatedValue(value: unknown): boolean {
+  if (value === undefined || value === null || value === '') return false
+  if (Array.isArray(value)) return value.some(hasPopulatedValue)
+  if (typeof value === 'object') return Object.values(value as Record<string, unknown>).some(hasPopulatedValue)
+  return true
+}
+
+/** True when `data` holds at least one party or field value belonging to any role in `givenRoles`. */
+export function hasGivenRoleData(form: Form, data: FilledPayload, givenRoles: readonly string[]): boolean {
+  const ownership = formOwnership(form)
+  if (ownership === undefined || givenRoles.length === 0) return true
+  const given = new Set(givenRoles)
+  const ownedByGiven = (owners: readonly string[] | null | undefined): boolean =>
+    Array.isArray(owners) && owners.some((role) => given.has(role))
+  for (const roleId of givenRoles) {
+    if (hasPopulatedValue(data.parties?.[roleId])) return true
+  }
+  const hasGivenField = (
+    defs: Record<string, FormField> | undefined,
+    values: Record<string, unknown> | undefined,
+    prefix: string,
+  ): boolean => {
+    if (!defs || !values) return false
+    for (const [id, field] of Object.entries(defs)) {
+      const value = values[id]
+      if (!hasPopulatedValue(value)) continue
+      const key = prefix === '' ? id : `${prefix}.${id}`
+      if (ownedByGiven(ownership.fieldOwners(key))) return true
+      if (field.type === 'fieldset' && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+        if (hasGivenField(field.fields, value as Record<string, unknown>, key)) return true
+      }
+    }
+    return false
+  }
+  return hasGivenField(form.fields, data.fields, '')
+}
+
 type FillContext = { context: { as: string[]; given?: string[] } }
 
 function roleList(value: RoleList, flag: string): string[] | undefined {

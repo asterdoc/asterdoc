@@ -29,6 +29,7 @@ import {
   GIVEN_ROLES_OPTION,
   fillRolesNote,
   formFillRoles,
+  hasGivenRoleData,
   printRulesNotChecked,
   refuseRolesOffForm,
 } from '../utils/validate-data.js'
@@ -170,6 +171,18 @@ export function createRenderCommand(): Command {
 
           const basePdf = basePdfPath ? new Uint8Array(await storage.readFile(basePdfPath, 'binary')) : undefined
           const preserveRoles = basePdf && roles?.context.given?.length ? roles.context.given : undefined
+          if (
+            basePdf &&
+            preserveRoles &&
+            normalizedData &&
+            !hasGivenRoleData(artifact as Form, normalizedData, preserveRoles)
+          ) {
+            console.error(
+              kleur.yellow(
+                `Warning: --base and --given (${preserveRoles.join(', ')}) were passed, but --data contains no values for ${preserveRoles.join(', ')}. Include the extracted data in --data so empty boxes repeating given-party details populate.`,
+              ),
+            )
+          }
 
           content = await formInstance.render({
             ...(layer.mimeType !== 'text/tsx' && layer.mimeType !== 'text/jsx'
@@ -183,7 +196,10 @@ export function createRenderCommand(): Command {
 
           if (options.check && normalizedData && typeof content !== 'string') {
             checked = readBack(
-              await formInstance.extract(content, { layer: layerKey }),
+              await formInstance.extract(content, {
+                layer: layerKey,
+                ...(basePdf && { allowMissingFields: true }),
+              }),
               normalizedData,
               formInstance.fields,
               basePdf ? { hasBase: true } : undefined,

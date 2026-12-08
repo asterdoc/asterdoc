@@ -246,4 +246,105 @@ describe('incremental PDF continuation with basePdf and preserveRoles', () => {
     ).rejects.toThrow(/fonts\/custom\.ttf/)
     expect(readPaths).toEqual(['fonts/custom.ttf'])
   })
+
+  it('preserves single-role defs boxes, fills cross-role defs boxes, and tolerates unused missing fields in basePdf', async () => {
+    const fullBlank = buildAcroPdf([
+      'applicant_first_name',
+      'applicant_middle_initial',
+      'surgeon_header_middle_initial',
+      'surgeon_finding',
+      'unused_repaired_field',
+    ])
+    const officialPartial = buildAcroPdf([
+      'applicant_first_name',
+      'applicant_middle_initial',
+      'surgeon_header_middle_initial',
+      'surgeon_finding',
+    ])
+
+    const defForm = {
+      kind: 'form' as const,
+      name: 'defs-and-partial-base',
+      version: '1.0.0',
+      filledBy: 'applicant',
+      parties: {
+        applicant: { label: 'Applicant', partyType: 'person' as const, filledBy: 'applicant' },
+        civilSurgeon: { label: 'Civil Surgeon', partyType: 'person' as const, filledBy: 'civilSurgeon' },
+      },
+      fields: {
+        surgeonFinding: { type: 'text' as const, label: 'Finding', filledBy: 'civilSurgeon', required: true },
+        optionalExtra: { type: 'text' as const, label: 'Optional Extra', filledBy: 'civilSurgeon' },
+      },
+      defs: {
+        applicantMiddleInitial: {
+          type: 'string' as const,
+          value: 'isEmpty(parties.applicant.middleName) ? null : charAt(parties.applicant.middleName, 0)',
+        },
+        surgeonHeaderMiddleInitial: {
+          type: 'string' as const,
+          value:
+            'isNotEmpty(fields.surgeonFinding) ? (isEmpty(parties.applicant.middleName) ? null : charAt(parties.applicant.middleName, 0)) : null',
+        },
+      },
+      defaultLayer: 'pdf',
+      layers: {
+        pdf: {
+          kind: 'file' as const,
+          mimeType: 'application/pdf',
+          path: 'full.pdf',
+          bindings: {
+            applicant_first_name: 'parties.applicant.firstName',
+            applicant_middle_initial: 'defs.applicantMiddleInitial',
+            surgeon_header_middle_initial: 'defs.surgeonHeaderMiddleInitial',
+            surgeon_finding: 'fields.surgeonFinding',
+            unused_repaired_field: 'fields.optionalExtra',
+          },
+        },
+      },
+    }
+
+    const basePdf = await renderPdf({
+      template: officialPartial,
+      data: { firstName: 'Daria', middleInitial: 'Z' },
+      bindings: {
+        applicant_first_name: 'firstName',
+        applicant_middle_initial: 'middleInitial',
+      },
+    })
+
+    const resolver = createMemoryResolver({ contents: { 'full.pdf': fullBlank } })
+    const loaded = await a.form.load(defForm, { resolver })
+
+    const extracted = await loaded.extract(basePdf, { allowMissingFields: true })
+    expect(extracted.data.parties).toMatchObject({ applicant: { firstName: 'Daria' } })
+    expect(extracted.report.missingFields).toEqual(['unused_repaired_field'])
+
+    const rendered = (await loaded.render({
+      basePdf,
+      preserveRoles: ['applicant'],
+      data: {
+        parties: {
+          applicant: { id: 'applicant-0', name: 'Daria Elena', firstName: 'Daria', middleName: 'Elena' },
+          civilSurgeon: { id: 'civilSurgeon-0', name: 'Dr. Costin' },
+        },
+        fields: { surgeonFinding: 'Cleared' },
+      },
+    })) as Uint8Array
+
+    const values = await fieldValues(rendered)
+    expect(values.applicant_first_name).toBe('Daria')
+    expect(values.applicant_middle_initial).toBe('Z')
+    expect(values.surgeon_header_middle_initial).toBe('E')
+    expect(values.surgeon_finding).toBe('Cleared')
+
+    await expect(
+      loaded.render({
+        basePdf,
+        preserveRoles: ['applicant'],
+        data: {
+          fields: { surgeonFinding: 'Cleared', optionalExtra: 'Needs Missing Field' },
+        },
+      }),
+    ).rejects.toThrow(/unused_repaired_field/)
+  })
 })

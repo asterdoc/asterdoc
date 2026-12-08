@@ -72,8 +72,8 @@ export { LAYER_ISSUE_CODES } from './artifact'
 
 // Data validation
 export { validateFormData } from './data'
-export { fieldChildren, formOwnership, rulesNotChecked } from './ownership'
-export type { FieldChild, RuleNotChecked } from './ownership'
+export { defReads, fieldChildren, formOwnership, rulesNotChecked } from './ownership'
+export type { DefReads, FieldChild, RuleNotChecked } from './ownership'
 export type { FormOwnership } from './ownership'
 
 export { canonicalizeFieldValue, completePhoneNumber, placeDisplayNames } from './canonicalize'

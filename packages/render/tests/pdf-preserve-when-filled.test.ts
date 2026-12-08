@@ -255,4 +255,33 @@ describe('renderPdf preserveWhenFilled and incremental rendering', () => {
       }),
     ).rejects.toThrow(PdfBindingKeyError)
   })
+
+  it('skips unused missing fields with allowUnusedMissingFields while refusing needed missing fields or zero matches', async () => {
+    const partial = textFieldsPdf(['a'])
+    const ok = await renderPdf({
+      template: partial,
+      data: { a: 'Filled' },
+      bindings: { a: 'a', missing_unused: 'b' },
+      allowUnusedMissingFields: true,
+    })
+    expect((await fieldMap(ok)).get('a')).toBe('Filled')
+
+    await expect(
+      renderPdf({
+        template: partial,
+        data: { a: 'Filled', b: 'Needs Missing Field' },
+        bindings: { a: 'a', missing_unused: 'b' },
+        allowUnusedMissingFields: true,
+      }),
+    ).rejects.toThrow(PdfBindingKeyError)
+
+    await expect(
+      renderPdf({
+        template: textFieldsPdf(['unrelated']),
+        data: { a: 'Filled' },
+        bindings: { a: 'a', missing_unused: 'b' },
+        allowUnusedMissingFields: true,
+      }),
+    ).rejects.toThrow(PdfBindingKeyError)
+  })
 })

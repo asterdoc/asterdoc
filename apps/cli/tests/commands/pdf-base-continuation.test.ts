@@ -289,4 +289,180 @@ describe('CLI incremental PDF continuation (extract --data-only + render --base)
     expect(nonPdf.stderr).toContain('--base')
     expect(nonPdf.stderr).toContain('PDF layer')
   })
+
+  it('extracts and renders partial official PDFs, shows raw values and def sources in --data-only, and warns when --given data is omitted', async () => {
+    const partialFormFile = path.join(dir, 'partial-form.json')
+    const fullBlankFile = path.join(dir, 'full-blank.pdf')
+    const officialStartFile = path.join(dir, 'official-start.pdf')
+    const dataFile = path.join(dir, 'partial-data.json')
+    const outPdfFile = path.join(dir, 'partial-filled.pdf')
+
+    const fullBlank = buildAcroPdf([
+      'applicant_first',
+      'applicant_middle_initial',
+      'surgeon_header_middle_initial',
+      'exam_finding',
+      'repaired_extra',
+    ])
+    const officialBlank = buildAcroPdf([
+      'applicant_first',
+      'applicant_middle_initial',
+      'surgeon_header_middle_initial',
+      'exam_finding',
+    ])
+    await writeFile(fullBlankFile, fullBlank)
+
+    const officialStart = await renderPdf({
+      template: officialBlank,
+      data: { first: 'Daria', mi: 'E' },
+      bindings: { applicant_first: 'first', applicant_middle_initial: 'mi' },
+    })
+    await writeFile(officialStartFile, officialStart)
+
+    const partialForm = {
+      $schema: `https://schema.asterdoc.com/${SCHEMA_VERSION}.json`,
+      kind: 'form',
+      name: 'partial-official-continuation',
+      version: '1.0.0',
+      filledBy: 'applicant',
+      parties: {
+        applicant: { label: 'Applicant', partyType: 'person', filledBy: 'applicant' },
+        civilSurgeon: { label: 'Civil Surgeon', partyType: 'person', filledBy: 'civilSurgeon' },
+      },
+      fields: {
+        examFinding: { type: 'text', label: 'Exam Finding', filledBy: 'civilSurgeon', required: true },
+        repairedExtra: { type: 'text', label: 'Extra', filledBy: 'civilSurgeon' },
+      },
+      defs: {
+        applicantMiddleInitial: {
+          type: 'string',
+          value: 'isEmpty(parties.applicant.middleName) ? null : charAt(parties.applicant.middleName, 0)',
+        },
+        surgeonHeaderMiddleInitial: {
+          type: 'string',
+          value:
+            'isNotEmpty(fields.examFinding) ? (isEmpty(parties.applicant.middleName) ? null : charAt(parties.applicant.middleName, 0)) : null',
+        },
+      },
+      defaultLayer: 'pdf',
+      layers: {
+        pdf: {
+          kind: 'file',
+          mimeType: 'application/pdf',
+          path: 'full-blank.pdf',
+          bindings: {
+            applicant_first: 'parties.applicant.firstName',
+            applicant_middle_initial: 'defs.applicantMiddleInitial',
+            surgeon_header_middle_initial: 'defs.surgeonHeaderMiddleInitial',
+            exam_finding: 'fields.examFinding',
+            repaired_extra: 'fields.repairedExtra',
+          },
+        },
+      },
+    }
+    await writeFile(partialFormFile, JSON.stringify(partialForm, null, 2))
+
+    const extracted = await run(
+      ['data', 'extract', partialFormFile, officialStartFile, '--data-only', '--out', dataFile],
+      dir,
+    )
+    expect(extracted.exitCode, extracted.stderr).toBe(0)
+    expect(extracted.stderr).toContain('repaired_extra')
+    expect(extracted.stderr).toContain('defs.applicantMiddleInitial')
+    expect(extracted.stderr).toContain('"applicant_middle_initial" = "E"')
+    expect(extracted.stderr).toContain('initial recovered into parties.applicant.middleName')
+
+    const warnOnlySurgeon = await run(
+      [
+        'render',
+        partialFormFile,
+        '--as',
+        'civilSurgeon',
+        '--given',
+        'applicant',
+        '--base',
+        officialStartFile,
+        '--data',
+        JSON.stringify({
+          parties: { civilSurgeon: { name: 'Dr. Sam' } },
+          fields: { examFinding: 'Cleared' },
+        }),
+        '--out',
+        outPdfFile,
+      ],
+      dir,
+    )
+    expect(warnOnlySurgeon.exitCode, warnOnlySurgeon.stderr).toBe(0)
+    expect(warnOnlySurgeon.stderr).toContain('contains no values for applicant')
+
+    const extractedPayload = JSON.parse(await readFile(dataFile, 'utf8')) as {
+      fields: Record<string, unknown>
+      parties?: { applicant?: Record<string, unknown> }
+    }
+    expect(extractedPayload.parties?.applicant).toMatchObject({
+      firstName: 'Daria',
+      middleName: 'E',
+    })
+    await writeFile(
+      dataFile,
+      JSON.stringify(
+        {
+          ...extractedPayload,
+          parties: {
+            ...extractedPayload.parties,
+            civilSurgeon: { name: 'Dr. Sam' },
+          },
+          fields: { ...extractedPayload.fields, examFinding: 'Cleared' },
+        },
+        null,
+        2,
+      ),
+    )
+
+    const rendered = await run(
+      [
+        'render',
+        partialFormFile,
+        '--as',
+        'civilSurgeon',
+        '--given',
+        'applicant',
+        '--base',
+        officialStartFile,
+        '--data',
+        dataFile,
+        '--out',
+        outPdfFile,
+        '--check',
+      ],
+      dir,
+    )
+    expect(rendered.exitCode, `${rendered.stdout}\n${rendered.stderr}`).toBe(0)
+    expect(rendered.stderr).not.toContain('contains no values for applicant')
+
+    const values = await fieldValues(new Uint8Array(await readFile(outPdfFile)))
+    expect(values.applicant_first).toBe('Daria')
+    expect(values.applicant_middle_initial).toBe('E')
+    expect(values.surgeon_header_middle_initial).toBe('E')
+    expect(values.exam_finding).toBe('Cleared')
+
+    const fullMiddleRender = await run(
+      [
+        'render',
+        partialFormFile,
+        '--as',
+        'applicant',
+        '--data',
+        JSON.stringify({
+          parties: { applicant: { name: 'Daria Elena', firstName: 'Daria', middleName: 'Elena' } },
+          fields: {},
+        }),
+        '--out',
+        path.join(dir, 'applicant-only.pdf'),
+        '--check',
+      ],
+      dir,
+    )
+    expect(fullMiddleRender.exitCode, `${fullMiddleRender.stdout}\n${fullMiddleRender.stderr}`).toBe(0)
+  })
 })
