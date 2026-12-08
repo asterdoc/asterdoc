@@ -28,12 +28,15 @@ import { parseDataInput, toFormPayload } from '../../utils/data-input.js'
 import { loadValidatedArtifact } from '../../utils/artifact-file.js'
 import {
   batchProblems,
+  fieldDescriptionText,
+  fieldText,
   FILL_ROLES_OPTION,
+  FIT_WARNING_GUIDANCE,
   GIVEN_ROLES_OPTION,
   fillRolesNote,
   formFillRoles,
   fillRolesFlag,
-  formatRenderProblems,
+  formatRenderProblem,
   printRuleWarnings,
   printRulesNotChecked,
 } from '../../utils/validate-data.js'
@@ -590,19 +593,6 @@ function listingName({ form, dataTarget, roles }: PrintInput): string {
   return [form.name, ...parts.map((part) => part.replace(/[^\w-]+/g, '-').slice(0, 40)), id].join('.')
 }
 
-function fieldText(form: Form, fieldPath: string): string {
-  const segments = (fieldPath.match(/[^.[\]]+/g) ?? []).slice(1)
-  let fields: Record<string, FormField> | undefined = form.fields
-  let field: FormField | undefined
-  for (const segment of segments) {
-    if (/^\d+$/.test(segment)) {
-      field = field?.type === 'list' ? field.item : undefined
-    } else field = fields !== undefined && Object.hasOwn(fields, segment) ? fields[segment] : undefined
-    fields = field?.type === 'fieldset' ? field.fields : undefined
-  }
-  return [field?.label, field?.description].filter((part) => part !== undefined).join(' — ')
-}
-
 async function writtenListings(name: string): Promise<string[]> {
   const names = (await readdir('.')).filter(
     (entry) => entry.startsWith(`${name}.fields-`) && /^\d+\.txt$/.test(entry.slice(`${name}.fields-`.length)),
@@ -658,10 +648,10 @@ async function printText(input: PrintInput, toFiles: boolean): Promise<void> {
     before.push('')
     before.push(`Different people complete parts of this form: ${partRoles.join(', ')}.`)
     before.push(
-      `First decide who this fill is for, from your task and not from the documents. For one or some of these roles, name them and run this again: asterdoc data next ${formTarget} --as <role>,<role>${dataTarget === undefined ? '' : ` --data ${dataTarget}`}`,
+      `Decide who this fill is for from your task, never from the documents. When your task names one or some of these roles, pass them and run this again: asterdoc data next ${formTarget} --as <role>,<role>${dataTarget === undefined ? '' : ` --data ${dataTarget}`}`,
     )
     before.push(
-      'With no --as, every part is listed: fill the whole form only when your task is to fill it for all of them.',
+      'When your task names no specific person, stay with no --as and fill each role the facts have, leaving out optional roles the facts do not have. Never fill a part just because the listing shows it.',
     )
   }
   const listing = batch.open.length > 0 ? openListing(input, batch, partRoles.length === 0) : undefined
@@ -678,13 +668,14 @@ async function printText(input: PrintInput, toFiles: boolean): Promise<void> {
     after.push('')
     after.push(
       kleur.yellow(
-        'Fit warnings (the data is valid, but render refuses each value: it is too long for its box even at the minimum size; put what fits in the box, and the rest where the field description says):',
+        `Fit warnings (the data is valid, but render refuses each value: it is too long for its box even at the minimum size. ${FIT_WARNING_GUIDANCE}):`,
       ),
     )
-    for (const line of formatRenderProblems(
-      batch.fitWarnings.map((warning) => ({ field: warning.path, message: warning.message })),
-    ))
-      after.push(`  - ${line}`)
+    for (const warning of batch.fitWarnings) {
+      after.push(`  - ${formatRenderProblem({ field: warning.path, message: warning.message })}`)
+      const about = fieldDescriptionText(form, warning.path)
+      if (about !== '') after.push(`      The form says: ${about}`)
+    }
   }
   if (result.rules.length > 0) {
     after.push('')

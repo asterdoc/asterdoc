@@ -12,6 +12,7 @@ import {
   type FillBatch,
   type FillBatchProblem,
   type Form,
+  type FormField,
   type FormInstance,
   type FormValidationResult,
   type RuleNotChecked,
@@ -278,10 +279,47 @@ export function printPayloadErrors(errors: ValidationError[], ruleErrors: RuleVa
   for (const line of formatPayloadErrors(errors, ruleErrors)) console.error(`  - ${line}`)
 }
 
-/** Format validation errors for command error messages. */
-/** One line per value a layer cannot render: the path, then what fails, as the render check reports it. */
+export const FIT_WARNING_GUIDANCE =
+  "Shorten each value to fit without changing its meaning, follow the field's instructions when shown, never invent an acronym for a proper name, and note the full value in your report."
+
+export function formatRenderProblem(problem: Pick<ValidationError, 'field' | 'message'>): string {
+  return `${problem.field}: ${problem.message.replace(/^Layer "[^"]*": /, '')}`
+}
+
 export function formatRenderProblems(problems: readonly ValidationError[]): string[] {
-  return problems.map((problem) => `${problem.field}: ${problem.message.replace(/^Layer "[^"]*": /, '')}`)
+  return problems.map(formatRenderProblem)
+}
+
+function pathMeta(form: Form, dataPath: string): { label?: string; description?: string } | undefined {
+  const [root, ...segments] = dataPath.match(/[^.[\]]+/g) ?? []
+  if (root === 'parties') {
+    const role = segments[0]
+    if (role === undefined || form.parties === undefined || !Object.hasOwn(form.parties, role)) return undefined
+    const party = form.parties[role]
+    return party === undefined ? undefined : { label: party.label, description: party.description }
+  }
+  if (root !== 'fields') return undefined
+  let fields: Record<string, FormField> | undefined = form.fields
+  let field: FormField | undefined
+  for (const segment of segments) {
+    if (/^\d+$/.test(segment)) {
+      field = field?.type === 'list' ? field.item : undefined
+    } else field = fields !== undefined && Object.hasOwn(fields, segment) ? fields[segment] : undefined
+    fields = field?.type === 'fieldset' ? field.fields : undefined
+  }
+  return field === undefined ? undefined : { label: field.label, description: field.description }
+}
+
+export function fieldText(form: Form, dataPath: string): string {
+  const meta = pathMeta(form, dataPath)
+  if (meta === undefined) return ''
+  return [meta.label, meta.description].filter((part) => part !== undefined && part !== '').join(' — ')
+}
+
+export function fieldDescriptionText(form: Form, dataPath: string): string {
+  const meta = pathMeta(form, dataPath)
+  if (meta?.description === undefined || meta.description.trim() === '') return ''
+  return [meta.label, meta.description].filter((part) => part !== undefined && part !== '').join(' — ')
 }
 
 export function formatPayloadErrors(errors: ValidationError[], ruleErrors: RuleValidationResult[]): string[] {

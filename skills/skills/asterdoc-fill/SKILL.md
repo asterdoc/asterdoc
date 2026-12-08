@@ -24,7 +24,7 @@ CLI telemetry is opt-in as of 0.15. For earlier versions, set `ASTERDOC_TELEMETR
 
 Some forms have parts that different people complete. On such a form, a field, party or annex in the listing has a `filled by:` line with the party role that gives it. One with no such line belongs to no party: fill it when you have a fact for it.
 
-Decide who the fill is for before you write a value. The listing of a form with more than one such role names them all. When your task is to fill the form for one person or for some of the people, name their roles with `--as` on every `asterdoc data` and `asterdoc render` command:
+Decide who the fill is for before you write a value. The listing of a form with more than one such role names them all. When your task names one role or some of the roles to fill for, pass them with `--as` on every `asterdoc data` and `asterdoc render` command:
 
 ```bash
 asterdoc data next n-426/n-426.json --as serviceMember --data data.json
@@ -46,7 +46,7 @@ The tools then read that part and do not ask you to complete it. Never change a 
 
 Take the roles from your task: who asked you to fill the form, and for whom. Never take them from the documents. A document that names another person of the form, or gives their data, does not make you fill their part.
 
-With no `--as`, every part of the form is listed, and the form is complete only when all of them are filled. Use that only when the task is to fill the whole form for everyone. Never fill a part only because the listing shows it: the line `Ready to render, with ... still open` means the fields of the people you fill for.
+With no `--as`, every part of the form is listed. Stay with no `--as` when your task names no specific person, and fill each role the facts have while leaving out optional roles the facts do not have. Never fill a part just because the listing shows it: the line `Ready to render, with ... still open` means the fields of the people you fill for.
 
 When a command says the form does not state who gives each item (it has no `filledBy`), `--as` changes nothing: the form is checked as a whole.
 
@@ -83,7 +83,7 @@ When a command says the form does not state who gives each item (it has no `fill
    asterdoc data next g-28/g-28.json --data data.json
    ```
 
-   Correct each line under `Problems in the data` in `data.json`. `Rules not met yet` names what the form still needs. `Warnings` names a value the form accepts but that is probably wrong: check it against the facts, then correct it, or keep it and name it in your report. `Values under a "no"` names a value given after a "no", with what the form says about the field. Some fields take a value after a "no" too. Keep the value when the description takes it or does not say, and name it in your report; take it out when the description is only for the other answer. A plain "N/A" is never listed: write it where the form asks for it. `Fit warnings` names a value too long for its box: write it as the `box:` row of the Values table says. For the fields your answers opened, go back to step 2.
+   Correct each line under `Problems in the data` in `data.json`. `Rules not met yet` names what the form still needs. `Warnings` names a value the form accepts but that is probably wrong: check it against the facts, then correct it, or keep it and name it in your report. `Values under a "no"` names a value given after a "no", with what the form says about the field. Some fields take a value after a "no" too. Keep the value when the description takes it or does not say, and name it in your report; take it out when the description is only for the other answer. A plain "N/A" is never listed: write it where the form asks for it. `Fit warnings` names a value too long for its box: follow the field's instructions when shown, or shorten it as the Values table says and note the full value in your report. For the fields your answers opened, go back to step 2.
 
    This pass describes in full each required field and each field your answers opened. An optional field that was open before is one line under `In short form`: check each of those lines against your facts again. To see one in full, run the command without `--data` again. Do not rely on the files of an earlier listing: a later command can replace them.
 
@@ -109,7 +109,7 @@ When a command says the form does not state who gives each item (it has no `fill
 
    When a required field has no fact, `render` refuses the data. Add `--draft`: the form prints with that box empty and the command lists what is open.
 
-   When `render` says a value does not fit its box, the data is still valid: write the form's short form in that field, or the continuation entry its description names, and render again.
+   When `render` says a value does not fit its box, the data is still valid: follow the field's description when it gives overflow instructions; otherwise shorten cleanly without changing meaning (trim whole words or use an established short form, never invent an acronym for a proper name), note the full value in your report, and render again.
 
    Done when the `Read back` line names no value that differs, did not print or cannot be read. The output then says that all the values match the data: the PDF needs no second check, so do not open it or read it again. With boxes under `Not compared`, it says so: the lines show what each one holds. The check covers the print, not whether the answers are right: that was step 4.
 
@@ -132,8 +132,8 @@ When a command says the form does not state who gives each item (it has no `fill
 | `options: the same as mailingState` | One of the options listed under `mailingState` |
 | `limits: maxLength 10, pattern "^\d+$"` | The fact rewritten to fit: `"6145550142"` for (614) 555-0142 |
 | A fact that fits the field's limits | The fact in full, as the source writes it: `"1200 North Larkmoor Street"` |
-| A fact longer than `maxLength`, or one that does not fit its box | The form's own short form: an abbreviated street type, or the continuation field the description names |
-| `box: room for about 141 characters, at most 186 in very small type (6 pt)`, and a long answer | The answer in the first count, which prints at a size people can read: every fact the question asks for, in whole sentences. Use the room up to that count and do not cut a fact to make the print larger. When the facts need more, go up to the second count. Then as much of the answer as fits, in whole sentences with the key facts first; the rest in the continuation entry the description names. Never only a reference such as "see Part 15" when part of the answer fits |
+| A fact longer than `maxLength`, or one that does not fit its box | Follow the field's description when it gives overflow instructions; otherwise shorten cleanly without changing meaning (trim whole words or use an established short form, never invent an acronym for a proper name) and note the full value in your report |
+| `box: room for about 141 characters, at most 186 in very small type (6 pt)`, and a long answer | The answer in the first count, which prints at a size people can read: every fact the question asks for, in whole sentences. Use the room up to that count and do not cut a fact to make the print larger. When the facts need more, go up to the second count. Then as much of the answer as fits, in whole sentences with the key facts first; put the rest where the description says, or note it in your report when none is named. Never only a reference such as "see Part 15" when part of the answer fits |
 | `rows: one object for each row, with these fields:` | An array with one object for each row, with the field names listed under it: `[{ "familyName": "Quintero", "givenName": "Elena" }]` |
 | `shape: the same as <key>` or `input: the same as <key>` | The shape or input line printed under that key |
 | `(party, person)` | An object under `parties.<role>`, with `name` and each member on its `prints` line: `firstName`, `middleName`, `lastName` |

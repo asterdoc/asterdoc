@@ -75,6 +75,16 @@ describe('the first listing of data next', () => {
       expect(stdout).toContain('      filled by: manager\n')
     })
 
+    it('with no --as, distinguishes named-role fills from whole-form fills with absent optional roles', async () => {
+      const { stdout } = await next(await file('request.json', request))
+      expect(stdout).toContain('Decide who this fill is for from your task, never from the documents.')
+      expect(stdout).toContain(
+        'When your task names no specific person, stay with no --as and fill each role the facts have, leaving out optional roles the facts do not have.',
+      )
+      expect(stdout).toContain('Never fill a part just because the listing shows it.')
+      expect(stdout).not.toContain('fill the whole form only when your task is to fill it for all of them')
+    })
+
     it('with no --as, the ready line asks only for the targets of the people of this fill', async () => {
       const data = await file('data.json', {
         fields: { start: '2026-05-01' },

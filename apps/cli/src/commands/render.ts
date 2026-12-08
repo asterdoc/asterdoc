@@ -18,8 +18,10 @@ import { parseDataInput, toFormPayload } from '../utils/data-input.js'
 import { loadValidatedArtifact } from '../utils/artifact-file.js'
 import { createLayerRenderer } from '@asterdoc/render'
 import {
+  fieldDescriptionText,
+  FIT_WARNING_GUIDANCE,
   formatPayloadErrors,
-  formatRenderProblems,
+  formatRenderProblem,
   validateDraftPayload,
   validateFormPayload,
   type FilledPayload,
@@ -74,11 +76,13 @@ export function createRenderCommand(): Command {
       'After a PDF render with --data and --out: read the PDF back and compare each value with the data',
     )
     .action(async (artifactTarget: string, options: RenderOptions) => {
+      let formArtifact: Form | undefined
       try {
         const format = normalizeFormatOption(options.format ?? 'pretty')
         const resolvedTarget = await resolveArtifactTarget(artifactTarget)
         const { raw, sourcePath, baseDir } = await readTextInput(resolvedTarget, '<artifact>')
         const { artifact } = loadValidatedArtifact(raw)
+        if (isForm(artifact)) formArtifact = artifact as Form
 
         // Check if artifact has layers
         if (!('layers' in artifact) || !artifact.layers || Object.keys(artifact.layers).length === 0) {
@@ -237,7 +241,12 @@ export function createRenderCommand(): Command {
             console.log(JSON.stringify({ success: false, layer: error.layer, renderProblems: error.problems }, null, 2))
           } else {
             console.error(kleur.red(`Error: the data is valid, but layer "${error.layer}" cannot render it:`))
-            for (const line of formatRenderProblems(error.problems)) console.error(`  - ${line}`)
+            for (const problem of error.problems) {
+              console.error(`  - ${formatRenderProblem(problem)}`)
+              const about = formArtifact ? fieldDescriptionText(formArtifact, problem.field) : ''
+              if (about !== '') console.error(`      The form says: ${about}`)
+            }
+            if (formArtifact) console.error(kleur.yellow(FIT_WARNING_GUIDANCE))
           }
           return
         }

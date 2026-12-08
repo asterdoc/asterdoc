@@ -122,10 +122,31 @@ describe('data validation and the render check of a layer', () => {
     expect(JSON.parse(fits.stdout)).toMatchObject({ success: true, check: { passed: true, equal: 1 } })
   })
 
-  it('says, in the pretty report, which value does not render and why', async () => {
+  it('says, in the pretty report, which value does not render and why, with shortening guidance when the field has no description', async () => {
     const rendered = await runCli(['render', formFile, '--data', LONG, '--out', path.join(dir, 'out.pdf')])
     expect(rendered.exitCode).toBe(1)
     expect(rendered.stderr).toContain('the data is valid, but layer "pdf" cannot render it')
     expect(rendered.stderr).toContain('fields.name: Cannot fill PDF field "name" with fields.name')
+    expect(rendered.stderr).not.toContain('The form says:')
+    expect(rendered.stderr).toContain('Shorten each value to fit without changing its meaning')
+    expect(rendered.stderr).toContain('never invent an acronym for a proper name')
+    expect(rendered.stderr).toContain('note the full value in your report')
+  })
+
+  it('prints what the form says under a render refusal when the field has a description', async () => {
+    const described = {
+      ...artifact,
+      fields: {
+        name: {
+          ...artifact.fields.name,
+          description: 'Put the full legal name in Part 14 if it overflows.',
+        },
+      },
+    }
+    await fs.writeFile(formFile, JSON.stringify(described))
+    const rendered = await runCli(['render', formFile, '--data', LONG, '--out', path.join(dir, 'out.pdf')])
+    expect(rendered.exitCode).toBe(1)
+    expect(rendered.stderr).toContain('      The form says: Name — Put the full legal name in Part 14 if it overflows.')
+    expect(rendered.stderr).toContain('Shorten each value to fit without changing its meaning')
   })
 })

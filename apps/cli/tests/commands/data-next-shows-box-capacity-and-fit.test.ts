@@ -192,6 +192,11 @@ describe('asterdoc data next, with a PDF layer whose boxes hold different amount
     const printed = await text({ relationship: value })
     expect(printed.split('\n')[1]).toBe('Not ready to render: 1 value does not fit its box.')
     expect(printed).toContain(`\n  - fields.relationship: ${message}\n`)
+    expect(printed).not.toContain('where the field description says')
+    expect(printed).toContain('Shorten each value to fit without changing its meaning')
+    expect(printed).toContain('never invent an acronym for a proper name')
+    expect(printed).toContain('note the full value in your report')
+    expect(printed).not.toContain('The form says:')
 
     const data = path.join(dir, 'data.json')
     const validated = await runCli(['data', 'validate', formFile, data])
@@ -199,6 +204,26 @@ describe('asterdoc data next, with a PDF layer whose boxes hold different amount
     const checked = await runCli(['data', 'validate', formFile, data, '--render-check', 'pdf'])
     expect(checked.exitCode).toBe(1)
     expect(checked.stderr).toContain(`  - fields.relationship: ${message}`)
+  })
+
+  it('prints what the form says under a fit warning when the field has a description', async () => {
+    const described = {
+      ...petition,
+      fields: {
+        ...petition.fields,
+        relationship: {
+          ...petition.fields.relationship,
+          description: 'If the name does not fit, put the rest in Part 14.',
+        },
+      },
+    }
+    await fs.writeFile(formFile, JSON.stringify(described))
+    const value = typical((await capacity()).charactersAtMinimum + 40)
+    const printed = await text({ relationship: value })
+    expect(printed).toContain(
+      '      The form says: Relationship — If the name does not fit, put the rest in Part 14.\n',
+    )
+    expect(printed).not.toContain('where the field description says')
   })
 
   it('gives no fit warning for a value that fits its box at the minimum size', async () => {
