@@ -612,7 +612,7 @@ export const ExtractionEntrySchema = z.object({
   status: z
     .enum(['recovered', 'from_artifact', 'empty', 'not_recoverable', 'unparseable'])
     .describe(
-      "from_artifact: a value the PDF does not hold in full, completed from the artifact's declarations, such as a phone's countryCode or a party's id; reason says what was taken",
+      "from_artifact: a value the PDF does not hold in full, completed from the artifact's declarations, such as a phone's calling code from the field's countryCode or assumed from the layer's phone.region, or a party's id; reason says what was taken",
     ),
   sources: z.array(
     z.object({
@@ -625,7 +625,7 @@ export const ExtractionEntrySchema = z.object({
     .boolean()
     .optional()
     .describe(
-      "Set on every recovered and from_artifact entry: true when the format the PDF printed the value with drops detail, so the value is the person's answer but may differ from the one filled",
+      "Set on every recovered and from_artifact entry: true when the format the PDF printed the value with drops detail, or a part of it was assumed, such as a phone's calling code from phone.region, so the value is the person's answer but may differ from the one filled",
     ),
 })
 

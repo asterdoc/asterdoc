@@ -120,7 +120,7 @@ describe('Formatting values guide', () => {
 
   describe('template modifier check', () => {
     const definition = {
-      $schema: 'https://schema.asterdoc.com/2026-11-26.json',
+      $schema: 'https://schema.asterdoc.com/2026-12-04.json',
       kind: 'form',
       name: 'modifiers',
       version: '1.0.0',
@@ -191,6 +191,65 @@ describe('Formatting values guide', () => {
     })
   })
 
+  describe('a box written in one plan', async () => {
+    const box = 'topmostSubform[0].Page1[0].f1_01[0]'
+    const contact = await a.form.load(
+      {
+        name: 'one-plan-box',
+        fields: { applicantMobilePhone: { type: 'phone', label: 'Mobile phone' } },
+        layers: {
+          pdf: {
+            kind: 'file',
+            mimeType: 'application/pdf',
+            path: 'w9.pdf',
+            format: { phone: { region: 'US' } },
+            bindings: { [box]: { path: 'fields.applicantMobilePhone', part: 'nationalNumber' } },
+          },
+        },
+      },
+      { resolver: createFsResolver({ root: pdfs }) },
+    )
+    const readBack = async (number: string) => {
+      const pdf = await contact.fill({ fields: { applicantMobilePhone: { number } } }).render({ layer: 'pdf' })
+      if (typeof pdf === 'string') throw new Error('a PDF layer renders bytes')
+      const printed = (await inspectAcroFormFields(new Uint8Array(pdf))).find((field) => field.name === box)?.value
+      const { data, report } = await contact.extract(pdf)
+      return {
+        printed,
+        data: data.fields,
+        entry: report.entries.find((entry) => entry.path === 'applicantMobilePhone'),
+      }
+    }
+
+    test('a phone field without countryCode takes a foreign number under phone.region', () => {
+      expect(validate(contact.toJSON()).issues).toBeUndefined()
+      expect(contact.safeFill({ fields: { applicantMobilePhone: { number: '+256772123456' } } }).success).toBe(true)
+    })
+
+    test('a number of the region reads back with the assumed code, from_artifact and lossy', async () => {
+      expect(await readBack('+12025550143')).toMatchObject({
+        printed: '2025550143',
+        data: { applicantMobilePhone: { number: '+12025550143' } },
+        entry: { status: 'from_artifact', lossy: true, reason: expect.stringContaining('assumed') },
+      })
+    })
+
+    test('a number of another plan prints its own digits and is not_recoverable', async () => {
+      expect(await readBack('+256772123456')).toMatchObject({
+        printed: '772123456',
+        data: {},
+        entry: { status: 'not_recoverable' },
+      })
+    })
+
+    test('a foreign number whose digits are also a valid number of the region reads back as one, marked lossy', async () => {
+      expect(await readBack('+442079460958')).toMatchObject({
+        data: { applicantMobilePhone: { number: '+12079460958' } },
+        entry: { status: 'from_artifact', lossy: true },
+      })
+    })
+  })
+
   describe('a PDF binding template', async () => {
     const P = 'topmostSubform[0].Page1[0].'
     const w9 = await a.form.load(
@@ -234,7 +293,7 @@ describe('Formatting values guide', () => {
 
     test('a binding with both a path and a template does not validate', () => {
       const result = validate({
-        $schema: 'https://schema.asterdoc.com/2026-11-26.json',
+        $schema: 'https://schema.asterdoc.com/2026-12-04.json',
         kind: 'form',
         name: 'both',
         version: '1.0.0',

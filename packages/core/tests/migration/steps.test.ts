@@ -317,3 +317,32 @@ describe('the step to 2026-11-26', () => {
     expect(step?.summary).toContain('Nothing is added for you')
   })
 })
+
+describe('the step to 2026-12-04', () => {
+  const step = MIGRATION_STEPS.find((candidate) => candidate.to === '2026-12-04')
+
+  it('comes from 2026-11-26 and changes nothing in the artifact', () => {
+    expect(step?.from).toBe('2026-11-26')
+    const artifact = {
+      kind: 'form',
+      name: 'x',
+      fields: { phone: { type: 'phone', countryCode: '1' } },
+      layers: {
+        pdf: {
+          kind: 'file',
+          mimeType: 'application/pdf',
+          path: 'x.pdf',
+          format: { phone: { style: 'national', region: 'US' } },
+          bindings: { nn: { path: 'phone', part: 'nationalNumber', format: { phone: { region: 'US' } } } },
+        },
+      },
+    }
+    expect(step?.apply(structuredClone(artifact) as never)).toEqual(artifact)
+  })
+
+  it('says in its summary that phone.region refuses no number and that the field alone says which numbers are allowed', () => {
+    expect(step?.summary).toContain('phone.region')
+    expect(step?.summary).toContain('refuses no number')
+    expect(step?.summary).toContain("The field's countryCode alone says which numbers are allowed")
+  })
+})

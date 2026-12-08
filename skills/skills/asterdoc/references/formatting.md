@@ -90,7 +90,7 @@ Every key is optional:
 | `case` | `"upper"`, `"none"` | `upper` prints in upper case, last. On a layer it skips email, uri and uuid fields. On a PDF binding it changes the whole box, a template's own text included. `none` turns off an `upper` set below |
 | `money` | `{ currencyDisplay?: "none", fractionDigits?: 0 \| 2, useGrouping?: boolean }` | No symbol, for a box that pre-prints it. Exactly 0 or 2 digits, rounding half away from zero (`1.999` prints `2`). No grouping separators |
 | `date` | `{ pattern: "MM/DD/YYYY" \| "DD/MM/YYYY" \| "YYYY-MM-DD" }` | Dates in that numeric order |
-| `phone` | `{ style?: "e164" \| "international" \| "national" \| "digits", region?: "US" }` | `+12125551234`, `+1 212 555 1234`, `(212) 555-1234`, `2125551234`. `region` names the plan a national box expects: under `national` and `digits` a number from another plan is refused |
+| `phone` | `{ style?: "e164" \| "international" \| "national" \| "digits", region?: "US" }` | `+12125551234`, `+1 212 555 1234`, `(212) 555-1234`, `2125551234`. `region` names the plan the box is written in. It refuses no number: a number of another plan prints in its own layout. Read-back assumes its calling code on a field without `countryCode` ([pdf.md § Binding objects](./pdf.md#binding-objects)) |
 | `choice` | `{ display?: "label" \| "value" }` | What `enum` and `multiselect` print in text |
 | `boolean` | `{ trueLabel?, falseLabel? }` | The words for true and false in text |
 | `country` | `{ display: "code" \| "name" }` | `CA` or `Canada`, for a `country` field and an address `country` |

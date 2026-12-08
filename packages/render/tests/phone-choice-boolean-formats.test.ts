@@ -116,37 +116,30 @@ describe('a phone style on a PDF layer', () => {
     expect(await fill(bindings)).toEqual({ number: '+442079460958', ext: '42' })
   })
 
-  it('refuses a phone field that accepts every plan under a national phone.region, before any value', async () => {
+  it('prints a number of another plan than a national phone.region names in its own layout, on a field of every plan', async () => {
+    expect(await fill({ uk: 'uk' }, { phone: { style: 'national', region: 'US' } })).toEqual({
+      uk: '020 7946 0958 ext. 42',
+    })
+    expect(await fill({ uk: 'uk' }, { phone: { style: 'international', region: 'US' } })).toEqual({
+      uk: '+44 20 7946 0958 ext. 42',
+    })
+  })
+
+  it("refuses a phone.region of another plan than the field's countryCode, before any value", async () => {
     const error = await renderPdf({
-      template: acroFormPdf(textBoxes('uk')),
+      template: acroFormPdf(textBoxes('us')),
       form,
       data: { fields: {} },
-      bindings: { uk: 'uk' },
-      format: { phone: { style: 'national', region: 'US' } },
+      bindings: { us: 'us' },
+      format: { phone: { style: 'national', region: 'GB' } },
     }).then(
       () => undefined,
       (caught: unknown) => caught,
     )
     expect(error).toBeInstanceOf(PdfPrintRuleError)
     expect((error as Error).message).toBe(
-      'PDF field "uk" prints uk, but it prints as national under phone.region "US", which refuses a number of another plan, and fields.uk accepts numbers of every plan; give the field "countryCode": "1".',
+      'PDF field "us" prints us, but the box is written in the +44 plan of phone.region "GB", and fields.us takes only +1 numbers; make phone.region a region of the +1 plan, or remove it.',
     )
-  })
-
-  it('refuses a national number of another plan than phone.region names that bypassed validation', async () => {
-    const error = await renderError(() =>
-      renderPdf({
-        template: acroFormPdf(textBoxes('us')),
-        form,
-        data: { fields: { us: data.fields.uk } },
-        bindings: { us: 'us' },
-        format: { phone: { style: 'national', region: 'US' } },
-      }),
-    )
-    expect(error.issues[0]).toMatchObject({ code: 'phone_region_mismatch', path: 'fields.us.number' })
-    expect(await fill({ uk: 'uk' }, { phone: { style: 'international', region: 'US' } })).toEqual({
-      uk: '+44 20 7946 0958 ext. 42',
-    })
   })
 
   it('refuses a number no plan accepts, and only when a binding reads it', async () => {

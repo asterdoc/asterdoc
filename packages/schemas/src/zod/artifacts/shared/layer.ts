@@ -271,7 +271,7 @@ const LayerPhoneFormatSchema = z
       .string()
       .regex(/^[A-Z]{2}$/)
       .describe(
-        'ISO 3166-1 alpha-2 region whose numbering plan a national box expects, such as US. Under `national` and `digits`, a number with another country calling code is refused; reading those styles back needs it',
+        "ISO 3166-1 alpha-2 region whose numbering plan the box is written in, such as US. It refuses no number: a number of another plan prints in its own layout. Reading back a number printed as national, digits or a nationalNumber part takes the calling code from the phone field's countryCode, else assumes this region's and marks the value lossy. A phone field with a countryCode of another plan conflicts with it",
       )
       .optional(),
   })
@@ -490,7 +490,7 @@ export const PdfPathBindingSchema = z
       "How this binding's value prints, merged over the layer's format. Not on an option test such as status:married",
     ).optional(),
     part: ValuePartSchema.describe(
-      "The piece of the value the field prints, as plain digits: a date's year, month or day; a phone's countryCode, nationalNumber or extension, and for +1 numbers areaCode and subscriberNumber; a money amount's units or cents. Not on a qualified path such as ssn:2",
+      "The piece of the value the field prints, as plain digits: a date's year, month or day; a phone's countryCode, nationalNumber or extension, and for +1 numbers areaCode and subscriberNumber, which need a phone field with countryCode 1; a money amount's units or cents. Not on a qualified path such as ssn:2",
     ).optional(),
     font: StandardPdfFontSchema.describe(
       "The standard font the field draws in, over the layer's font and the field's own",

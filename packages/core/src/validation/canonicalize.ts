@@ -144,12 +144,29 @@ function canonicalAddress(
 
 const NATIONAL_NUMBER = /^\d{4,15}$/
 
+/**
+ * A phone number given with no country calling code, as the E.164 number of
+ * the plan of `callingCode` (without `+`, such as `1`). Spaces, dots, dashes
+ * and brackets are dropped. Returns `undefined` unless the result is a valid
+ * number of that plan.
+ *
+ * @example
+ * ```ts
+ * completePhoneNumber('(503) 555-0162', '1') // '+15035550162'
+ * completePhoneNumber('555-0162', '1') // undefined
+ * ```
+ */
+export function completePhoneNumber(number: string, callingCode: string): string | undefined {
+  const digits = number.replace(/[\s().-]/g, '')
+  if (!NATIONAL_NUMBER.test(digits)) return undefined
+  const parsed = phoneProvider.parse(`+${callingCode}${digits}`)
+  return parsed?.countryCallingCode === callingCode ? parsed.number : undefined
+}
+
 function internationalPhone(value: Record<string, unknown>, callingCode: string | undefined): Record<string, unknown> {
   if (typeof value.number !== 'string' || callingCode === undefined) return value
-  const digits = value.number.replace(/[\s().-]/g, '')
-  if (!NATIONAL_NUMBER.test(digits)) return value
-  const parsed = phoneProvider.parse(`+${callingCode}${digits}`)
-  return parsed?.countryCallingCode === callingCode ? { ...value, number: parsed.number } : value
+  const number = completePhoneNumber(value.number, callingCode)
+  return number === undefined ? value : { ...value, number }
 }
 
 function checkedPhone(

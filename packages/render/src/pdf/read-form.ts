@@ -75,9 +75,11 @@ export class PdfExtractionError extends Error {
  * from the PDF alone. `from_artifact` is a value the PDF does not hold in
  * full, completed from what the artifact declares, and its `reason` says what
  * was taken: a phone printed as its national number, with the field's
- * `countryCode`, keeps its box as a source; a member no box prints, such as a
- * party's `id`, a `name` composed from its name parts or a `legalName` that
- * copies the name, has a source only when its box is bound but empty.
+ * `countryCode` or the calling code assumed from the binding's
+ * `phone.region` (then `lossy`), keeps its box as a source; a member no box
+ * prints, such as a party's `id`, a `name` composed from its name parts or a
+ * `legalName` that copies the name, has a source only when its box is bound
+ * but empty.
  */
 export type PdfExtractionStatus = 'recovered' | 'from_artifact' | 'empty' | 'not_recoverable' | 'unparseable'
 
@@ -96,12 +98,17 @@ export interface PdfExtractionEntry {
   status: PdfExtractionStatus
   /** Every PDF field that carries this path. */
   sources: PdfExtractionSource[]
-  /** Why the value is not recoverable or could not be parsed, or what was taken from the artifact. */
+  /**
+   * Why the value is not recoverable or could not be parsed, what was taken
+   * from the artifact, or how a `recovered` value was read, such as a box
+   * meant for a national number that states a full number with `+`.
+   */
   reason?: string
   /**
    * Set on every `recovered` and `from_artifact` entry: true when the format
-   * the value was printed with drops detail, so the value is the person's
-   * answer but may not be exactly the one filled.
+   * the value was printed with drops detail, or a part of it was assumed,
+   * such as a phone's calling code from `phone.region`, so the value is the
+   * person's answer but may not be exactly the one filled.
    */
   lossy?: boolean
 }
@@ -254,7 +261,7 @@ type Target =
   /** A declared field, written with the formatter's text. */
   | { kind: 'field'; field: FormField }
   /** A member of a structured value or a party, written as its raw value; a phone's `number` as its phone style prints it. */
-  | { kind: 'member'; type: 'number' | 'text' | 'phoneNumber'; place?: AddressPlace }
+  | { kind: 'member'; type: 'number' | 'text' | 'phoneNumber'; place?: AddressPlace; countryCode?: string }
   /** Something extraction cannot write back: a computed value, an annex, a whole party. */
   | { kind: 'fixed'; reason: string }
 
@@ -285,7 +292,12 @@ function targetFor(form: Form, path: string): Target {
     else if (field.type === 'fieldset' && field.fields[segment]) field = field.fields[segment]!
     else {
       const member = rest.slice(index).join('.')
-      if (field.type === 'phone' && member === 'number') return { kind: 'member', type: 'phoneNumber' }
+      if (field.type === 'phone' && member === 'number')
+        return {
+          kind: 'member',
+          type: 'phoneNumber',
+          ...(field.countryCode !== undefined && { countryCode: field.countryCode }),
+        }
       const place: AddressPlace | undefined =
         field.type !== 'address'
           ? undefined
@@ -308,7 +320,9 @@ function targetFor(form: Form, path: string): Target {
 // Parsing values
 // ---------------------------------------------------------------------------
 
-type Parsed = { ok: true; value: unknown; lossy: boolean } | { ok: false; reason: string; lost?: true }
+type Parsed =
+  | { ok: true; value: unknown; lossy: boolean; assumed?: string; note?: string }
+  | { ok: false; reason: string; lost?: true }
 
 const ok = (value: unknown, lossy = false): Parsed => ({ ok: true, value, lossy })
 const fail = (reason: string): Parsed => ({ ok: false, reason })
@@ -701,35 +715,66 @@ function extensionLabel(formatter: Formatter): string | undefined {
 
 const E164 = /^\+[1-9]\d{1,14}$/
 
-/** Read a phone number printed in a phone style back into E.164. */
-function parsePhoneNumber(text: string, phone: LayerPhoneFormat): Parsed {
+/** The marks a national number is commonly written with, which a box may hold around its digits. */
+const PHONE_MARKS = /[\s().-]/g
+
+/** Why a box meant for a national number is read as the full number it states. */
+function statedInFull(number: string): string {
+  return `The box holds ${number}, a full number with its country calling code, so it is read as written.`
+}
+
+/** Why a number the PDF holds without its calling code reads as a number of the layer's `phone.region`. */
+function assumedFromRegion(region: string, code: string): string {
+  return `The PDF holds the national number only; the country calling code +${code} is assumed from the layer's phone.region ${region}, so a number of another plan written without its code reads as a +${code} number.`
+}
+
+/**
+ * Read a phone number printed in a phone style back into E.164. A number
+ * printed `national` or `digits` is read in `phone.region`'s plan; on a field
+ * without a `countryCode` that plan is assumed, so the value is marked so, and
+ * text that is not a number of that plan is not recoverable.
+ */
+function parsePhoneNumber(text: string, phone: LayerPhoneFormat, countryCode: string | undefined): Parsed {
   const style = phone.style ?? 'e164'
-  if ((style === 'national' || style === 'digits') && phone.region === undefined) {
-    return lost(
-      `A number printed as ${style} carries no country calling code; declare format.phone.region to read it back.`,
-    )
-  }
   if (style === 'e164') {
     const number = text.replace(/[\s().-]/g, '')
     return E164.test(number) ? ok(number) : fail('The text is not an international phone number.')
   }
-  const parsed =
-    style === 'national' || style === 'digits'
-      ? phoneProvider.parse(text, phone.region)
-      : text.startsWith('+')
-        ? phoneProvider.parse(text)
-        : undefined
-  return parsed ? ok(parsed.number) : fail(`The text is not a valid phone number written ${style}.`)
+  if (style === 'international') {
+    const parsed = text.startsWith('+') ? phoneProvider.parse(text) : undefined
+    return parsed ? ok(parsed.number) : fail(`The text is not a valid phone number written ${style}.`)
+  }
+  if (text.startsWith('+')) {
+    const full = phoneProvider.parse(text.replace(PHONE_MARKS, ''))
+    return full
+      ? { ok: true, value: full.number, lossy: false, note: statedInFull(full.number) }
+      : fail(`The text is not a valid phone number written ${style}.`)
+  }
+  const { region } = phone
+  const code = region === undefined ? undefined : phoneProvider.callingCode(region)
+  if (region === undefined || code === undefined) {
+    return lost(
+      `A number printed as ${style} carries no country calling code; declare format.phone.region to read it back.`,
+    )
+  }
+  const parsed = phoneProvider.parse(text, region)
+  if (countryCode !== undefined)
+    return parsed ? ok(parsed.number) : fail(`The text is not a valid phone number written ${style}.`)
+  if (!parsed)
+    return lost(
+      `The text is not a valid ${style} number of the +${code} plan of phone.region ${region}, and the box prints no country calling code, so a number of another plan cannot be read back.`,
+    )
+  return { ok: true, value: parsed.number, lossy: true, assumed: assumedFromRegion(region, code) }
 }
 
-function parsePhone(raw: string, reader: Reader): Parsed {
+function parsePhone(raw: string, reader: Reader, countryCode: string | undefined): Parsed {
   const phone = reader.phone!
   const text = raw.trim()
   const label = extensionLabel(reader.formatter)
   const extension = label ? text.match(new RegExp(`^(.*\\S)\\s+${escapeRegExp(label)}\\s+(\\S.*)$`, 'u')) : null
-  const number = parsePhoneNumber(extension ? extension[1]! : text, phone)
+  const number = parsePhoneNumber(extension ? extension[1]! : text, phone, countryCode)
   if (!number.ok) return number
-  return ok({ number: number.value, ...(extension && { extension: extension[2] }) })
+  return { ...number, value: { number: number.value, ...(extension && { extension: extension[2] }) } }
 }
 
 const CASE_KEEPING_TYPES = new Set(['email', 'uri', 'uuid'])
@@ -881,7 +926,7 @@ function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed 
         }),
       )
     case 'phone': {
-      if (reader.phone?.style !== undefined) return parsePhone(raw, reader)
+      if (reader.phone?.style !== undefined) return parsePhone(raw, reader, field.countryCode)
       const text = raw.trim().replace(/[\s().-]/g, '')
       return E164.test(text) ? ok({ number: text }) : fail('The text is not an international phone number.')
     }
@@ -897,7 +942,7 @@ function parseTarget(raw: string, target: Target, reader: Reader): Parsed {
     return value === undefined ? fail('The text is not a number.') : ok(value)
   }
   if (target.type === 'phoneNumber' && reader.phone?.style !== undefined)
-    return parsePhoneNumber(raw.trim(), reader.phone)
+    return parsePhoneNumber(raw.trim(), reader.phone, target.countryCode)
   if (target.place?.member === 'country' && reader.country) return readCountry(raw, reader.formatter)
   return ok(raw, caseLost(reader, 'member', raw))
 }
@@ -907,7 +952,7 @@ function parseTarget(raw: string, target: Target, reader: Reader): Parsed {
 // ---------------------------------------------------------------------------
 
 type Reading =
-  | { kind: 'value'; value: unknown; lossy: boolean; fromArtifact?: string }
+  | { kind: 'value'; value: unknown; lossy: boolean; fromArtifact?: string; note?: string }
   | { kind: 'region'; raw: string; countryPath: string; formatter: Formatter }
   | { kind: 'empty' }
   | { kind: 'unparseable'; reason: string }
@@ -927,10 +972,15 @@ interface PathWork {
   valueParts: Map<ValuePart, string | undefined>
   /** The kind of value the parts are pieces of. */
   partKind?: string
+  /** The `phone.region` of each binding that prints a phone part other than `extension`. */
+  partRegions: Set<string>
 }
 
 function readingOf(parsed: Parsed): Reading {
-  if (parsed.ok) return { kind: 'value', value: parsed.value, lossy: parsed.lossy }
+  if (parsed.ok)
+    return parsed.assumed === undefined
+      ? { kind: 'value', value: parsed.value, lossy: parsed.lossy, ...(parsed.note && { note: parsed.note }) }
+      : { kind: 'value', value: parsed.value, lossy: true, fromArtifact: parsed.assumed }
   return parsed.lost
     ? { kind: 'not_recoverable', reason: parsed.reason }
     : { kind: 'unparseable', reason: parsed.reason }
@@ -1044,20 +1094,45 @@ function readMoneyParts(parts: ReadonlyMap<ValuePart, string | undefined>, targe
   return recovered({ amount: Number(`${units}.${cents}`), currency })
 }
 
-/** The country calling code the field declares, which a number printed as its national number keeps. */
-function declaredCallingCode(target: Target): { code: string; reason: string } | undefined {
+type CallingCodeSource = { code: string; reason: string; region?: string }
+
+/**
+ * The country calling code a number printed as its national number is joined
+ * with: the field's `countryCode`, else the code of the `phone.region` its
+ * bindings are written in, which is assumed.
+ */
+function callingCodeSource(target: Target, regions: ReadonlySet<string>): CallingCodeSource | Reading | undefined {
   const declared = target.kind === 'field' && target.field.type === 'phone' ? target.field.countryCode : undefined
-  return declared === undefined
+  if (declared !== undefined)
+    return {
+      code: declared,
+      reason: `The PDF holds the national number only; the country calling code +${declared} is the field's declared countryCode.`,
+    }
+  const plans = new Map<string, string>()
+  for (const region of regions) {
+    const code = phoneProvider.callingCode(region)
+    if (code !== undefined && !plans.has(code)) plans.set(code, region)
+  }
+  if (plans.size > 1)
+    return notRecoverable(
+      `The bindings of this number are written in different numbering plans (${[...plans.values()].join(', ')}), so its country calling code cannot be assumed.`,
+    )
+  const [plan] = plans
+  return plan === undefined
     ? undefined
-    : {
-        code: declared,
-        reason: `The PDF holds the national number only; the country calling code +${declared} is the field's declared countryCode.`,
-      }
+    : { code: plan[0], reason: assumedFromRegion(plan[1], plan[0]), region: plan[1] }
 }
 
+/**
+ * Join a phone back from its parts. A part may hold the marks a national
+ * number is written with (spaces, brackets, hyphens, dots), and a
+ * `countryCode` part a leading `+`; they are read as their digits. A
+ * `nationalNumber` part that states a full number, starting with `+`, is
+ * read as written, and no calling code is taken from the field or assumed.
+ */
 function readPhoneParts(
   parts: ReadonlyMap<ValuePart, string | undefined>,
-  declared: { code: string; reason: string } | undefined,
+  source: CallingCodeSource | Reading | undefined,
 ): Reading {
   const split = parts.has('areaCode') && parts.has('subscriberNumber')
   if (!parts.has('nationalNumber') && !split) {
@@ -1065,24 +1140,34 @@ function readPhoneParts(
       "A phone number is joined back only from its nationalNumber, or a +1 number's areaCode and subscriberNumber, and neither is bound.",
     )
   }
-  const supplied = !parts.has('countryCode') && !split ? declared : undefined
-  if (!parts.has('countryCode') && !split && supplied === undefined)
+  const text = (part: ValuePart) => {
+    const written = (parts.get(part) ?? '').replace(PHONE_MARKS, '')
+    return part === 'countryCode' ? written.replace(/^\+/, '') : written
+  }
+  const stated =
+    parts.has('nationalNumber') && text('nationalNumber').startsWith('+') ? text('nationalNumber') : undefined
+  const supplied = stated === undefined && !parts.has('countryCode') && !split ? source : undefined
+  if (supplied !== undefined && 'kind' in supplied) return supplied
+  if (stated === undefined && !parts.has('countryCode') && !split && supplied === undefined)
     return notRecoverable(
-      'A phone number is joined back only with its countryCode, which is not bound, and the field declares none.',
+      "A phone number is joined back only with its countryCode, which is not bound, and neither the field's countryCode nor the binding's phone.region names one.",
     )
-  const text = (part: ValuePart) => parts.get(part)?.trim() ?? ''
   const national = parts.has('nationalNumber')
     ? text('nationalNumber')
     : `${text('areaCode')}${text('subscriberNumber')}`
   const countryCode = parts.has('countryCode') ? text('countryCode') : (supplied?.code ?? '1')
-  if (!/^\d{1,3}$/.test(countryCode) || !/^\d+$/.test(national))
+  if (stated === undefined && (!/^\d{1,3}$/.test(countryCode) || !/^\d+$/.test(national)))
     return unparseable('The phone parts are not a country calling code and a national number in digits.')
-  const parsed = phoneProvider.parse(`+${countryCode}${national}`)
-  if (!parsed) return unparseable(`+${countryCode}${national} is not a valid phone number.`)
+  const parsed = phoneProvider.parse(stated ?? `+${countryCode}${national}`)
+  if (!parsed && supplied?.region !== undefined)
+    return notRecoverable(
+      `${national} is not a valid number of the +${countryCode} plan of phone.region ${supplied.region}, and the PDF holds no country calling code, so a number of another plan cannot be read back.`,
+    )
+  if (!parsed) return unparseable(`${stated ?? `+${countryCode}${national}`} is not a valid phone number.`)
   const northAmerican = parsed.countryCallingCode === '1' && parsed.nationalNumber.length === 10
   const printed: Partial<Record<ValuePart, string | undefined>> = {
     countryCode: parsed.countryCallingCode,
-    nationalNumber: parsed.nationalNumber,
+    nationalNumber: stated === undefined ? parsed.nationalNumber : parsed.number,
     areaCode: northAmerican ? parsed.nationalNumber.slice(0, 3) : undefined,
     subscriberNumber: northAmerican ? parsed.nationalNumber.slice(3) : undefined,
   }
@@ -1094,9 +1179,12 @@ function readPhoneParts(
       `The phone parts do not agree: ${conflicts.join(' and ')} ${conflicts.length === 1 ? 'is' : 'are'} not what ${parsed.number} prints${!northAmerican && conflicts.some((part) => part === 'areaCode' || part === 'subscriberNumber') ? ', and areaCode and subscriberNumber exist only for +1 numbers' : ''}.`,
     )
   }
-  const extension = text('extension')
+  const extension = parts.get('extension')?.trim() ?? ''
   const value = { number: parsed.number, ...(extension && { extension }) }
-  return supplied ? { kind: 'value', value, lossy: false, fromArtifact: supplied.reason } : recovered(value)
+  if (stated !== undefined) return { kind: 'value', value, lossy: false, note: statedInFull(parsed.number) }
+  return supplied
+    ? { kind: 'value', value, lossy: supplied.region !== undefined, fromArtifact: supplied.reason }
+    : recovered(value)
 }
 
 /**
@@ -1113,7 +1201,7 @@ function readValueParts(work: PathWork, target: Target): Reading | undefined {
   if (target.kind === 'fixed') return notRecoverable(target.reason)
   if (work.partKind === 'date') return readDateParts(parts)
   if (work.partKind === 'money') return readMoneyParts(parts, target)
-  if (work.partKind === 'phone') return readPhoneParts(parts, declaredCallingCode(target))
+  if (work.partKind === 'phone') return readPhoneParts(parts, callingCodeSource(target, work.partRegions))
   return notRecoverable(`A ${work.partKind ?? 'value'} has no parts to join back.`)
 }
 
@@ -1179,10 +1267,21 @@ function resolvePath(
   if (values.length > 0) {
     const [first] = values
     if (values.every((reading) => sameValue(reading.value, first!.value))) {
-      const lossy = values.some((reading) => reading.lossy)
-      const read = values.find((reading) => reading.fromArtifact === undefined)
-      if (read) return { status: 'recovered', value: first!.value, lossy }
-      return { status: 'from_artifact', value: first!.value, reason: values[0]!.fromArtifact, lossy }
+      const read = values.filter((reading) => reading.fromArtifact === undefined)
+      const note = read.find((reading) => reading.note !== undefined)?.note
+      if (read.length > 0)
+        return {
+          status: 'recovered',
+          value: first!.value,
+          lossy: read.some((reading) => reading.lossy),
+          ...(note && { reason: note }),
+        }
+      return {
+        status: 'from_artifact',
+        value: first!.value,
+        reason: values[0]!.fromArtifact,
+        lossy: values.some((reading) => reading.lossy),
+      }
     }
     return { status: 'unparseable', reason: 'The PDF fields that carry this path hold different values.' }
   }
@@ -1607,13 +1706,27 @@ export async function extractPdfData({
   const workFor = (path: string): PathWork => {
     let entry = work.get(path)
     if (!entry) {
-      entry = { sources: [], readings: [], parts: new Map(), options: new Map(), valueParts: new Map() }
+      entry = {
+        sources: [],
+        readings: [],
+        parts: new Map(),
+        options: new Map(),
+        valueParts: new Map(),
+        partRegions: new Set(),
+      }
       work.set(path, entry)
     }
     return entry
   }
 
-  const addValuePart = (entry: PathWork, path: string, valuePart: ValuePart, text: string | undefined): void => {
+  const addValuePart = (
+    entry: PathWork,
+    path: string,
+    valuePart: ValuePart,
+    text: string | undefined,
+    region: string | undefined,
+  ): void => {
+    if (region !== undefined && valuePart !== 'extension') entry.partRegions.add(region)
     const earlier = entry.valueParts.get(valuePart)
     if (earlier !== undefined && text !== undefined && earlier !== text) {
       entry.readings.push(unparseable(`The PDF fields that carry the part ${valuePart} hold different values.`))
@@ -1663,7 +1776,7 @@ export async function extractPdfData({
         const entry = entries.get(path)!
         read.add(path)
         if (slot.part !== undefined) {
-          addValuePart(entry, path, slot.part, text)
+          addValuePart(entry, path, slot.part, text, readerFor(mergeFormats(bindingFormat, slot.format)).phone?.region)
           continue
         }
         entry.readings.push(
@@ -1682,7 +1795,7 @@ export async function extractPdfData({
     const entry = workFor(path)
     entry.sources.push(source(state, pdfName))
     if (valuePart !== undefined) {
-      addValuePart(entry, path, valuePart, state?.raw)
+      addValuePart(entry, path, valuePart, state?.raw, bindingReader.phone?.region)
       continue
     }
     const target = targetFor(form, path)

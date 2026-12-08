@@ -153,7 +153,7 @@ const PhoneFieldSchema = BaseFieldSchema.extend({
     .string()
     .regex(/^[1-9]\d{0,2}$/)
     .describe(
-      "Country calling code a number must have, without + (e.g., 1 for the North American plan). A PDF binding to areaCode or subscriberNumber needs 1; a phone.region format that refuses numbers of other plans needs its region's code. Omit to accept any plan",
+      'Country calling code a number must have, without + (e.g., 1 for the North American plan). Omit to accept any plan',
     )
     .optional(),
   default: PhoneSchema.optional(),

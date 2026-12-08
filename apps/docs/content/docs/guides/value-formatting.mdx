@@ -37,7 +37,7 @@ Every key is optional. A key you leave out keeps the printing of the level below
 | `money` | `currencyDisplay: "none"` drops the symbol; `fractionDigits` (`0` or `2`) rounds half away from zero; `useGrouping: false` drops separators such as the comma in `1,235` |
 | `country.display` | `code` (`CA`) or `name` (`Canada`) |
 | `region.display` | `code` (`ON`), `full` (`CA-ON`) or `name` (`Ontario`) |
-| `phone` | `style`: `e164` (`+12025550143`), `international` (`+1 202 555 0143`), `national` (`(202) 555-0143`) or `digits` (`2025550143`). `region` names the numbering plan a national box expects |
+| `phone` | `style`: `e164` (`+12025550143`), `international` (`+1 202 555 0143`), `national` (`(202) 555-0143`) or `digits` (`2025550143`). `region` names the numbering plan the box is written in; it refuses no number (see [A box written in one plan](#a-box-written-in-one-plan)) |
 | `choice.display` | `label` or `value` for `enum` and `multiselect` values in text |
 | `boolean` | The words for true and false in text |
 | `person.order` | `family-first` prints "Doe, Jane Q." |
@@ -95,7 +95,7 @@ A binding object can also take `part`, to print one piece of a value as plain di
 
 An option test (`fields.status:married`) prints nothing, and a split part (`fields.ssn:2`) prints a piece of the raw value, so neither takes a `format` or a `part`. See [Bindings](/schemas/artifacts/shared/layer#bindings).
 
-A part exists only for some values, so the field must hold no other. `areaCode` and `subscriberNumber` need a phone field with `"countryCode": "1"`, and fill then refuses a number of another plan. `units` and `cents` need a money field with a two-decimal `currency` and `"min": 0`. A `phone.region` under `national` or `digits`, or with a part, needs the field's `countryCode` to be the region's. `validate()` names the field and what to add:
+A part exists only for some values, so the field must hold no other. `areaCode` and `subscriberNumber` need a phone field with `"countryCode": "1"`, and fill then refuses a number of another plan. `units` and `cents` need a money field with a two-decimal `currency` and `"min": 0`. A `phone.region` must name a numbering plan, and conflicts with a field `countryCode` of another plan. `validate()` names the field and what to add:
 
 ```json
 "fields": {
@@ -116,6 +116,23 @@ A binding that prints several values in one box is a template, and it takes a `f
 ```
 
 The second box prints `C/O HARBOR LEDGER, BOSTON`. See [PDF layers](/guides/pdf-layers#several-values-in-one-field).
+
+### A box written in one plan
+
+Some forms print only the national digits of a phone number, as if every number were of one country. `phone.region` names that plan. It never refuses a number, and the field alone says which numbers are allowed. So a form that takes a foreign number keeps its phone fields without `countryCode` and puts the region on the layer or the binding:
+
+```json
+"format": { "phone": { "region": "US" } },
+"bindings": {
+  "form1[0].#subform[1].Pt2Line4_Mobilephone[0]": { "path": "fields.applicantMobilePhone", "part": "nationalNumber" }
+}
+```
+
+A number of another plan still prints, as its own national digits. Reading the PDF back joins the digits with the region's calling code when the result is a valid number of that plan. The entry is `from_artifact` and `lossy`, and its `reason` says the code was assumed from the region. Digits that are no valid number of that plan are `not_recoverable`. A field with `countryCode` keeps its own code, and a region of another plan than that code fails validation.
+
+A box typed by hand may hold the number with spaces, brackets, hyphens or dots, such as `(503) 555-0139`. Reading it back takes the digits and joins them as above; the marks alone do not make it `lossy`. A box that holds a full number with `+`, such as `+44 20 7946 0958`, is read as the number it states, `recovered` and not `lossy`, and its `reason` says so.
+
+The assumption has a limit. A foreign number whose national digits also make a valid number of the region's plan reads back as a number of that plan, so check a `lossy` value before you rely on it.
 
 ### On a template placeholder
 
@@ -240,7 +257,6 @@ A value prints through its effective format when a binding, an overlay, a field-
 | Code | When |
 |------|------|
 | `invalid_phone` | A phone that does not parse, under a style other than `e164` |
-| `phone_region_mismatch` | A number from another numbering plan under `national` or `digits` with `phone.region` set. A layer of a valid form never meets it: the field's `countryCode` keeps such numbers out |
 | `unsupported_part` | A negative amount or a currency without two minor digits as money parts, or `areaCode` and `subscriberNumber` outside +1. A layer of a valid form never meets it: the field's constraints keep such values out |
 | `mask_mismatch` | A stored value that does not fit its field's mask |
 | `missing_format_provider` | A format that needs a lookup provider the formatter does not have (see [Lookup providers](#lookup-providers)) |
@@ -258,7 +274,7 @@ A value prints through its effective format when a binding, an overlay, a field-
 | `money.useGrouping: false` | Recovered |
 | `country` and `region` names | Recovered as codes; a name that matches more than one place is `not_recoverable` |
 | `phone.style` `e164` or `international` | Recovered from the printed calling code |
-| `phone.style` `national` or `digits` | Recovered only with `format.phone.region`; otherwise `not_recoverable` |
+| `phone.style` `national` or `digits` | Recovered with `format.phone.region`, and on a field without `countryCode` marked `from_artifact` and lossy (see [A box written in one plan](#a-box-written-in-one-plan)); without a region, `not_recoverable` |
 | `choice.display: label` | The option value; two options with one label are `not_recoverable` |
 | `boolean` labels | The boolean |
 | `text.mask` | The canonical value, with or without the mask's literals |

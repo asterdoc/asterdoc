@@ -468,9 +468,6 @@ export const MISSING_FORMAT_PROVIDER = 'missing_format_provider'
 /** The code a phone style other than `e164` fails with for a number that is not valid in any numbering plan. */
 export const INVALID_PHONE = 'invalid_phone'
 
-/** The code `national` and `digits` fail with for a number outside the numbering plan `phone.region` names. */
-export const PHONE_REGION_MISMATCH = 'phone_region_mismatch'
-
 /** The entry point of the phone provider, which every phone style but `e164` needs. */
 export const PHONE_PROVIDER_ENTRY_POINT = '@asterdoc/format/phone'
 
@@ -498,20 +495,6 @@ function styledNumber(number: string, options: PhoneFormatOptions, provider: Pho
     throw new FormatError('invalid', 'phone', [
       issue('phone', INVALID_PHONE, about.message, 'number', undefined, about.redactedMessage),
     ])
-  }
-  if (options.region !== undefined && (style === 'national' || style === 'digits')) {
-    const expected = provider.callingCode(options.region)
-    if (expected !== parsed.countryCallingCode) {
-      const about = aboutInput(
-        number,
-        (shown) =>
-          `${shown} has country calling code +${parsed.countryCallingCode}, but the box expects a number of region ${options.region}${expected === undefined ? '' : ` (+${expected})`}; printed as ${style} it would lose its calling code.`,
-        false,
-      )
-      throw new FormatError('invalid', 'phone', [
-        issue('phone', PHONE_REGION_MISMATCH, about.message, 'number', undefined, about.redactedMessage),
-      ])
-    }
   }
   if (style === 'international') return parsed.international
   if (style === 'national') return parsed.national

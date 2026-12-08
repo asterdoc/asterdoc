@@ -142,9 +142,12 @@ export interface LayerPhoneFormat {
   /** `e164` as stored, `international`, `national`, or `digits` (the national significant number). */
   style?: LayerPhoneStyle
   /**
-   * ISO 3166-1 alpha-2 region whose numbering plan a national box expects.
-   * Under `national` and `digits` a number with another calling code is
-   * refused, and read-back of those styles needs it.
+   * ISO 3166-1 alpha-2 region whose numbering plan the box is written in,
+   * such as `US`. It refuses no number: a number of another plan prints in
+   * its own layout. Reading back a number printed `national`, `digits` or as
+   * a `nationalNumber` part takes the calling code from the phone field's
+   * `countryCode`, else assumes this region's and marks the value lossy. A
+   * phone field with a `countryCode` of another plan conflicts with it.
    */
   region?: string
 }
@@ -334,8 +337,9 @@ export interface PathBinding {
   /**
    * The piece of the value the field prints, as plain digits: a date's
    * `year`, `month` or `day`; a phone's `countryCode`, `nationalNumber` or
-   * `extension`, and for +1 numbers `areaCode` and `subscriberNumber`; a money
-   * amount's `units` or `cents`. Not on a `:` qualifier.
+   * `extension`, and for +1 numbers `areaCode` and `subscriberNumber`, which
+   * need a phone field with `countryCode` `1`; a money amount's `units` or
+   * `cents`. Not on a `:` qualifier.
    */
   part?: ValuePart
   /** The standard font the field draws in, over the layer's font and the field's own. */

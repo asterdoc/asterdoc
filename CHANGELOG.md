@@ -4,6 +4,54 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+### Highlights
+
+- Schema `2026-12-04` changes what `phone.region` means: the numbering plan a box is written in. It refuses no number, so a PDF that prints only national digits can sit on a phone field that accepts every country, and reading it back assumes the region's calling code.
+
+### Breaking changes
+
+#### Schemas
+
+- Schema `2026-12-04` keeps the shape of `2026-11-26` and changes the meaning of a layer's or binding's `phone.region`. It no longer refuses a number of another plan, so validation no longer needs the field's `countryCode` to be the region's. A field `countryCode` of another plan than the region, and a region with no numbering plan, still fail. An artifact on `2026-11-26` or earlier loads and migrates with nothing changed. Version 0.16 refuses an artifact that puts `phone.region` on a phone field without `countryCode`, so give such an artifact the new date.
+
+#### Format
+
+- `PHONE_REGION_MISMATCH` is removed. `formatPhone` under `national` or `digits` prints a number of another plan than `region` names in that number's own layout. A region the phone provider does not know is still refused as an option.
+
+#### Render
+
+- A phone part or a `national` or `digits` phone under `phone.region` prints a number of another plan instead of failing with `phone_region_mismatch`.
+- `printValuePart` takes no options argument.
+- PDF extraction can report a phone as `from_artifact` with `lossy: true`: its calling code was assumed from `phone.region`. Read `lossy` before you rely on the number.
+- PDF extraction reads phone parts typed with spaces, brackets, hyphens or dots, such as `(503) 555-0139`, and a country code part with `+`, as their digits. A national number box that holds a full number with `+` is read as that number: `recovered`, with a `reason` that says so. A `recovered` entry can now carry a `reason`.
+
+#### Sessions
+
+- `defaultCallingCode` completes a phone number only when the result is a valid number of that plan, as core does under a field `countryCode`. Other digits are refused as a number with no country code is. A national number with a trunk `0`, such as `020 7946 0958` under `+44`, is now accepted. Change code that relies on the old completion.
+
+### Upgrading from 0.16
+
+1. For a PDF box that prints only national digits on a form that takes foreign numbers, keep the phone field without `countryCode` and set `"format": { "phone": { "region": "US" } }` on the layer or the binding. Set `$schema` to `2026-12-04`.
+2. Handle `from_artifact` entries with `lossy: true` in extraction consumers.
+
+### Core
+
+- A phone field states which numbers are allowed in one of two ways. With `countryCode`, only numbers of that plan are allowed, and a number given with no country code is completed in that plan. Without it, every plan is allowed, and a number given with no country code is refused. A layer's `phone.region` never changes which numbers are allowed.
+- `completePhoneNumber(number, callingCode)` gives the E.164 number of a phone number written with no country code, when it is a valid number of that plan.
+
+### Render
+
+- Reading a PDF back joins a national number with the field's `countryCode`, as before. On a field without `countryCode`, it joins the digits with the calling code of the binding's `phone.region` when they make a valid number of that plan, reports the entry `from_artifact` and `lossy`, and gives a reason that names the assumed code. Other digits are `not_recoverable`. A whole phone printed `national` or `digits` on such a field gets the same mark. A foreign number whose national digits also form a valid number of the region's plan reads back as a number of that plan; the `lossy` mark is there for this case.
+- The fit check measures a `nationalNumber` part, a `countryCode` part, and a `national` or `digits` phone in `phone.region`'s plan only when the field's `countryCode` is the region's. On a field without `countryCode` it measures at any plan, as before.
+
+### AI tools
+
+- The `extract` output describes a calling code assumed from `phone.region` under `from_artifact` and `lossy`.
+
+### Skills
+
+- The asterdoc skill describes the three cases of a box that prints a phone's national number alone: a field `countryCode`, a layer `phone.region` on a field that takes every country, and neither. It uses schema `2026-12-04`.
+
 ## [0.16.0] - 2026-12-04
 
 Asterdoc 0.16 makes forms easier to fill in one pass and makes PDFs break onto the same pages on every computer. It also moves to TypeScript 6 and pdf.js 6.

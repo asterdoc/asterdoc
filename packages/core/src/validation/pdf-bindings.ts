@@ -135,9 +135,10 @@ export function validatePdfBindingPaths(form: Form): StandardSchemaV1.Issue[] {
 }
 
 /**
- * Each print of each PDF layer that fails for some value the form accepts: a
- * phone part or a `phone.region` style on a phone field whose `countryCode`
- * does not hold it, or a money part on a money field that accepts another
+ * Each print of each PDF layer that fails for some value the form accepts: an
+ * `areaCode` or `subscriberNumber` on a phone field without `countryCode`
+ * `1`, a `phone.region` that names no plan or another plan than the field's
+ * `countryCode`, or a money part on a money field that accepts another
  * currency or an amount below zero. Rendering refuses such a layer, so
  * `validate()` reports each one first, naming the field and what to add.
  */

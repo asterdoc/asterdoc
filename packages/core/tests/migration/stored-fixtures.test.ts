@@ -106,6 +106,64 @@ describe('a stored 2026-11-12 form that binds the area code of a phone of every 
   })
 })
 
+describe('a stored 2026-11-26 form that prints a national number under phone.region', () => {
+  const lease = new Map(stored('2026-11-26')).get('lease.json') as string
+  const withRegion = (phone: Record<string, unknown>) => {
+    const artifact = JSON.parse(lease)
+    artifact.fields.phone = phone
+    artifact.layers.pdf.bindings = {
+      name: { path: 'phone', part: 'nationalNumber', format: { phone: { region: 'US' } } },
+    }
+    return artifact
+  }
+  const readBack = async (artifact: unknown, number: string) => {
+    const instance = await load<'form'>(JSON.stringify(artifact), { resolver })
+    const draft = instance.fill({ fields: { tenant: 'Ada Lovelace', phone: { number } } })
+    const pdf = (await draft.render({ layer: 'pdf' })) as Uint8Array
+    const printed = (await inspectAcroFormFields(pdf)).find((field) => field.name === 'name')?.value
+    const extracted = await instance.extract(pdf)
+    return {
+      printed,
+      phone: extracted.data.fields.phone,
+      entry: extracted.report.entries.find((item) => item.path === 'phone'),
+    }
+  }
+
+  test("validates, prints and reads back as before when the field's countryCode is the region's", async () => {
+    const artifact = withRegion({ type: 'phone', label: 'Phone', countryCode: '1' })
+    expect(validate(artifact).issues).toBeUndefined()
+    expect((await validateLayers(artifact, { resolver })).issues).toBeUndefined()
+    expect(migrateArtifact(artifact).status).toBe('migrated')
+    expect(await readBack(artifact, '+12125551234')).toEqual({
+      printed: '2125551234',
+      phone: { number: '+12125551234' },
+      entry: {
+        path: 'phone',
+        status: 'from_artifact',
+        sources: [{ field: 'name', value: '2125551234' }],
+        reason:
+          "The PDF holds the national number only; the country calling code +1 is the field's declared countryCode.",
+        lossy: false,
+      },
+    })
+  })
+
+  test('validates on a phone field of every plan, and reads a +1 number back marked assumed and a number of another plan not at all', async () => {
+    const artifact = withRegion({ type: 'phone', label: 'Phone' })
+    expect(validate(artifact).issues).toBeUndefined()
+    expect(await readBack(artifact, '+12125551234')).toMatchObject({
+      printed: '2125551234',
+      phone: { number: '+12125551234' },
+      entry: { status: 'from_artifact', lossy: true, reason: expect.stringContaining('phone.region US') },
+    })
+    expect(await readBack(artifact, '+256772123456')).toMatchObject({
+      printed: '772123456',
+      phone: undefined,
+      entry: { status: 'not_recoverable' },
+    })
+  })
+})
+
 describe('stored artifacts from every earlier schema date', () => {
   test('every earlier published date has stored fixtures of every kind', () => {
     for (const version of EARLIER_VERSIONS) {
@@ -170,6 +228,7 @@ describe('stored artifacts from every earlier schema date', () => {
           '2026-11-10': 'Ada Lovelace, 03/04/2026',
           '2026-11-12': 'Ada Lovelace, signed 03/04/2026',
           '2026-11-17': 'Ada Lovelace, signed 03/04/2026',
+          '2026-11-26': 'Ada Lovelace, signed 03/04/2026',
         }[version as string],
       )
     })

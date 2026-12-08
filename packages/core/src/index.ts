@@ -284,6 +284,7 @@ export {
   // Validators
   validateForm,
   canonicalizeFieldValue,
+  completePhoneNumber,
   placeDisplayNames,
   fieldInputGuidance,
   validateFieldInput,

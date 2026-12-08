@@ -544,9 +544,10 @@ function boundListProblems(form: Form, bindings: Bindings): string[] {
 
 /**
  * Each print of a PDF layer that fails for some value the artifact accepts,
- * so no data can be relied on to print: a phone part or a `phone.region`
- * style on a phone field whose `countryCode` does not hold it, or a money
- * part on a money field that accepts other currencies or amounts below zero.
+ * so no data can be relied on to print: an `areaCode` or `subscriberNumber`
+ * on a phone field without `countryCode` `1`, a `phone.region` that names no
+ * plan or another plan than the field's `countryCode`, or a money part on a
+ * money field that accepts other currencies or amounts below zero.
  * `bindings` are the layer's resolved bindings; without them each top-level
  * field the layer fills by its id is checked under `format`.
  */

@@ -110,9 +110,10 @@ export interface PhoneFormatOptions {
    */
   style?: PhoneStyle
   /**
-   * The ISO 3166-1 alpha-2 region whose numbering plan a national box
-   * expects. Under `national` and `digits`, a number with another country
-   * calling code is refused rather than printed without it.
+   * The ISO 3166-1 alpha-2 region whose numbering plan the output is written
+   * in, such as `US`. It never refuses a number and does not change what
+   * prints: a number of another plan prints in its own layout. A region the
+   * phone provider does not know is refused as an option.
    */
   region?: string
 }

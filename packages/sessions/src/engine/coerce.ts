@@ -1,4 +1,4 @@
-import { CANONICAL_SHAPES, isCompositeType, type FormField } from '@asterdoc/core'
+import { CANONICAL_SHAPES, completePhoneNumber, isCompositeType, type FormField } from '@asterdoc/core'
 
 /** The field a value is coerced for: its full definition, as the artifact declares it. */
 export type CoercionTarget = FormField
@@ -6,7 +6,8 @@ export type CoercionTarget = FormField
 export type CoercionOptions = {
   /**
    * Calling code, such as `"+1"`, to put before a phone number given without
-   * one. Without it, a phone number must start with `+`.
+   * one, when the result is a valid number of that plan. Without it, or when
+   * the result is not valid there, a phone number must start with `+`.
    */
   defaultCallingCode?: string
   /**
@@ -43,7 +44,8 @@ export function assertCoercionOptions(options: CoercionOptions): void {
  *   The currency is the code given or the field's declared currency, never
  *   an invented one.
  * - phone: E.164 from `+` and digits. A number with no `+` gets a calling
- *   code only from `options.defaultCallingCode`.
+ *   code only from `options.defaultCallingCode`, and only when it is then a
+ *   valid number of that plan, as core completes one under a `countryCode`.
  */
 export function coerceFieldValue(
   target: CoercionTarget | undefined,
@@ -149,9 +151,8 @@ function normalizePhone(input: Record<string, unknown>, options: CoercionOptions
   const digits = trimmed.replace(/[\s().-]/g, '')
   let number: string | undefined
   if (/^\+\d+$/.test(digits)) number = digits
-  else if (/^[1-9]\d*$/.test(digits) && options.defaultCallingCode !== undefined) {
-    number = `${options.defaultCallingCode}${digits}`
-  }
+  else if (options.defaultCallingCode !== undefined)
+    number = completePhoneNumber(trimmed, options.defaultCallingCode.slice(1))
   return number === undefined ? input : { ...input, number }
 }
 

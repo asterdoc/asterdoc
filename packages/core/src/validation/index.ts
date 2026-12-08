@@ -76,7 +76,7 @@ export { fieldChildren, formOwnership, rulesNotChecked } from './ownership'
 export type { FieldChild, RuleNotChecked } from './ownership'
 export type { FormOwnership } from './ownership'
 
-export { canonicalizeFieldValue, placeDisplayNames } from './canonicalize'
+export { canonicalizeFieldValue, completePhoneNumber, placeDisplayNames } from './canonicalize'
 export { fieldInputGuidance } from './input-guidance'
 export type {
   CanonicalizationIssue,

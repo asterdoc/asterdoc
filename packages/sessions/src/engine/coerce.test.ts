@@ -70,6 +70,17 @@ describe('validateField coercion: accepted', () => {
       ok: true,
       value: { number: '+919876543210' },
     })
+    expect((await runtime({ defaultCallingCode: '+1' })).validateField('tel', '(415) 555-2671')).toEqual({
+      ok: true,
+      value: { number: '+14155552671' },
+    })
+  })
+
+  it('reads a national number with a trunk 0 in the plan of the default calling code, as core does', async () => {
+    expect((await runtime({ defaultCallingCode: '+44' })).validateField('tel', '020 7946 0958')).toEqual({
+      ok: true,
+      value: { number: '+442079460958' },
+    })
   })
 })
 
@@ -101,10 +112,10 @@ describe('validateField coercion: left for the validator to reject', () => {
     expect((await runtime()).validateField(path, input)).toMatchObject({ ok: false })
   })
 
-  it('does not put a default calling code before a national number with a trunk 0', async () => {
-    expect((await runtime({ defaultCallingCode: '+44' })).validateField('tel', '020 7946 0958')).toMatchObject({
-      ok: false,
-    })
+  it('does not put a default calling code before digits that are then no valid number of that plan', async () => {
+    const plus1 = await runtime({ defaultCallingCode: '+1' })
+    for (const input of ['555-0142', '123 456 7890', '1555 123 4567'])
+      expect(plus1.validateField('tel', input), input).toMatchObject({ ok: false })
   })
 
   it('refuses a malformed default calling code when the runtime is built', async () => {

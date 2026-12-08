@@ -340,7 +340,7 @@ Form `fill()` and `update()` reject `NaN` and `Infinity` before expressions run.
 import { a } from "@asterdoc/sdk";
 
 const form = await a.form.load({
-  $schema: "https://schema.asterdoc.com/2026-11-26.json",
+  $schema: "https://schema.asterdoc.com/2026-12-04.json",
   name: "age-check",
   kind: "form",
   fields: { birthDate: { type: "date" } },

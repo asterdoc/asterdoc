@@ -108,4 +108,11 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       'Adds filledBy to a form, a field, a party role and an annex: the party role that gives the item, or null for an item that no party gives. Nothing is added for you: a form with no filledBy works as before.',
     apply: (artifact) => artifact,
   },
+  {
+    from: '2026-11-26',
+    to: '2026-12-04',
+    summary:
+      "phone.region on a layer or binding names the numbering plan a box is written in and refuses no number, so it can sit on a phone field that accepts every plan; reading a national number back on such a field assumes the region's calling code and marks the value lossy. The field's countryCode alone says which numbers are allowed. Nothing in the file changes.",
+    apply: (artifact) => artifact,
+  },
 ]

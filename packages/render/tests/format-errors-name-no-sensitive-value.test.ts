@@ -69,25 +69,10 @@ const leaked = (error: ArtifactFieldFormatError, secret: string) =>
 
 describe('a format error over a sensitive value names it only by kind and length', () => {
   const cases: Array<[string, (sensitive: boolean) => Promise<ArtifactFieldFormatError>, string]> = [
-    [
-      'a phone style for another region, in a text layer',
-      (s) => text(s, 'phone', '{{ fields.phone }}', { phone: { style: 'national', region: 'US' } }),
-      '2079460958',
-    ],
-    [
-      'a phone part for another region',
-      (s) => text(s, 'phone', '{{ fields.phone | part="nationalNumber", phone.region="US" }}'),
-      '2079460958',
-    ],
     ['a +1-only phone part', (s) => text(s, 'phone', '{{ fields.phone | part="areaCode" }}'), '2079460958'],
     [
       'a phone part in a PDF binding',
       (s) => pdf(s, 'phone', { box: { path: 'phone', part: 'areaCode' } }),
-      '2079460958',
-    ],
-    [
-      'a phone style for another region in a PDF layer',
-      (s) => pdf(s, 'phone', { box: 'phone' }, { phone: { style: 'national', region: 'US' } }),
       '2079460958',
     ],
     ['an impossible date', (s) => text(s, 'born', '{{ fields.born }}'), '1990-02-31'],

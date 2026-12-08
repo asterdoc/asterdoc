@@ -10,7 +10,7 @@ const employeeInput = {
 }
 
 const definition = {
-  $schema: 'https://schema.asterdoc.com/2026-11-26.json',
+  $schema: 'https://schema.asterdoc.com/2026-12-04.json',
   kind: 'form' as const,
   name: 'leave-request',
   version: '1.0.0',

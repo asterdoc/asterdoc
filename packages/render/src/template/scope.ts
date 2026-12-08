@@ -470,11 +470,7 @@ export class TemplateScope {
       const missing = formatDeclared(formatter, chosen.declared, raw, options)
       return missing === null || missing === undefined ? '' : String(missing)
     }
-    return (
-      printValuePart(formatter, chosen.target!.kind, raw, part, chosen.declared?.path ?? source, {
-        ...(options.phone && { phone: options.phone }),
-      }) ?? ''
-    )
+    return printValuePart(formatter, chosen.target!.kind, raw, part, chosen.declared?.path ?? source) ?? ''
   }
 
   private chosenValue(node: Expr, source: string, position: TemplatePosition): ChosenValue {

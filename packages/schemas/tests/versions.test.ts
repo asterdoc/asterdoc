@@ -18,7 +18,7 @@ describe('schema versions', () => {
     expect(schemaVersionUrl(SCHEMA_VERSION)).toBe(ASTERDOC_SCHEMA_URL)
   })
 
-  it('lists 2026-10-28, 2026-11-06, 2026-11-10, 2026-11-12, 2026-11-17, then the current 2026-11-26 on schema.asterdoc.com', () => {
+  it('lists 2026-10-28, 2026-11-06, 2026-11-10, 2026-11-12, 2026-11-17, 2026-11-26, then the current 2026-12-04 on schema.asterdoc.com', () => {
     expect([...SCHEMA_VERSIONS]).toEqual([
       '2026-10-28',
       '2026-11-06',
@@ -26,8 +26,9 @@ describe('schema versions', () => {
       '2026-11-12',
       '2026-11-17',
       '2026-11-26',
+      '2026-12-04',
     ])
-    expect(ASTERDOC_SCHEMA_URL).toBe('https://schema.asterdoc.com/2026-11-26.json')
+    expect(ASTERDOC_SCHEMA_URL).toBe('https://schema.asterdoc.com/2026-12-04.json')
   })
 
   it('publishes the current dated bundle as an Asterdoc schema', () => {

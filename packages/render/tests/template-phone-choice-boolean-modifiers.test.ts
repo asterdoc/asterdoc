@@ -89,29 +89,28 @@ describe('phone, choice and boolean modifiers on template placeholders', () => {
     expect(check('{{ fields.us | phone.style="national", phone.region="US" }}')).toEqual([])
   })
 
-  it('refuse at check a phone.region style on a phone of every plan', () => {
-    expect(check('{{ fields.uk | phone.style="national", phone.region="US" }}')).toEqual([
-      expect.objectContaining({
-        code: 'print',
-        message: expect.stringContaining('fields.uk accepts numbers of every plan; give the field "countryCode": "1"'),
-      }),
-    ])
-    expect(check('{{ fields.uk }}', { phone: { style: 'digits', region: 'US' } })).toHaveLength(1)
+  it('accept at check a phone.region style on a phone of every plan, since the region refuses no number', () => {
+    expect(check('{{ fields.uk | phone.style="national", phone.region="US" }}')).toEqual([])
+    expect(check('{{ fields.uk }}', { phone: { style: 'digits', region: 'US' } })).toEqual([])
   })
 
-  it('refuse at render a national number of another plan than phone.region names', () => {
-    expect(() => render('{{ fields.uk | phone.style="national", phone.region="US" }}')).toThrowError(
-      /calling code \+44/,
-    )
+  it("refuse at check a phone.region of another plan than the field's countryCode", () => {
+    expect(check('{{ fields.us | phone.style="national", phone.region="GB" }}')).toEqual([
+      expect.objectContaining({
+        code: 'print',
+        message:
+          'the box is written in the +44 plan of phone.region "GB", and fields.us takes only +1 numbers; make phone.region a region of the +1 plan, or remove it.',
+      }),
+    ])
+  })
+
+  it('print at render a national number of another plan than phone.region names in its own layout', () => {
+    expect(render('{{ fields.uk | phone.style="national", phone.region="US" }}')).toBe('020 7946 0958 ext. 42')
   })
 
   it('refuse at check and at render a phone.region the phone provider has no plan for', () => {
     expect(check('{{ fields.us | phone.style="national", phone.region="AQ" }}')).toEqual([
-      expect.objectContaining({
-        code: 'print',
-        message:
-          'it prints as national under phone.region "AQ", which refuses a number of another plan, and that region has no numbering plan, so every number is refused.',
-      }),
+      expect.objectContaining({ code: 'print', message: 'phone.region "AQ" names no numbering plan.' }),
     ])
     expect(() => render('{{ fields.us | phone.style="national", phone.region="AQ" }}')).toThrowError(
       /Phone region "AQ" names no numbering plan/,

@@ -1,11 +1,5 @@
-import {
-  INVALID_PHONE,
-  MISSING_FORMAT_PROVIDER,
-  PHONE_PROVIDER_ENTRY_POINT,
-  PHONE_REGION_MISMATCH,
-  redactedValue,
-} from '@asterdoc/format'
-import type { FormatResult, Formatter, LayerPhoneFormat, ValuePart } from '@asterdoc/types'
+import { INVALID_PHONE, MISSING_FORMAT_PROVIDER, PHONE_PROVIDER_ENTRY_POINT, redactedValue } from '@asterdoc/format'
+import type { FormatResult, Formatter, ValuePart } from '@asterdoc/types'
 import { ArtifactFieldFormatError } from '../text/field-formatter'
 import { UNSUPPORTED_PART } from './rules'
 
@@ -49,13 +43,7 @@ function datePart(formatter: Formatter, value: unknown, part: ValuePart, path: s
   return part === 'year' ? year : part === 'month' ? month : day
 }
 
-function phonePart(
-  formatter: Formatter,
-  value: unknown,
-  part: ValuePart,
-  path: string,
-  phone: LayerPhoneFormat | undefined,
-): string | undefined {
+function phonePart(formatter: Formatter, value: unknown, part: ValuePart, path: string): string | undefined {
   if (!checked(formatter.safeFormatPhone(value as string, { style: 'e164' }), path, 'phone')) return undefined
   const record = typeof value === 'string' ? { number: value } : (value as { number: string; extension?: string })
   if (part === 'extension')
@@ -83,22 +71,6 @@ function phonePart(
           `${shown} is not a valid phone number in any numbering plan, so its part "${part}" cannot be printed.`,
       ),
     )
-  if (phone?.region !== undefined) {
-    const expected = provider.callingCode(phone.region)
-    if (expected !== parsed.countryCallingCode) {
-      refuse(
-        path,
-        'phone',
-        'invalid',
-        PHONE_REGION_MISMATCH,
-        aboutValue(
-          record.number,
-          (shown) =>
-            `${shown} has country calling code +${parsed.countryCallingCode}, but the box expects a number of region ${phone.region}${expected === undefined ? '' : ` (+${expected})`}, so its part "${part}" cannot be printed.`,
-        ),
-      )
-    }
-  }
   if (part === 'countryCode') return parsed.countryCallingCode
   if (part === 'nationalNumber') return parsed.nationalNumber
   if (parsed.countryCallingCode !== '1' || parsed.nationalNumber.length !== 10) {
@@ -175,9 +147,9 @@ function moneyPart(formatter: Formatter, value: unknown, part: ValuePart, path: 
  * @throws {ArtifactFieldFormatError} for an invalid value; with
  * `unsupported_part` for `areaCode` or `subscriberNumber` outside +1, a
  * negative amount, or a currency without two minor digits; with
- * `phone_region_mismatch` for a phone part other than `extension` of a number
- * outside the plan `phone.region` names; with `missing_format_provider` for a
- * phone part the formatter's providers cannot read.
+ * `missing_format_provider` for a phone part the formatter's providers cannot
+ * read. A phone part prints in the number's own plan: `phone.region` never
+ * refuses it.
  */
 export function printValuePart(
   formatter: Formatter,
@@ -185,12 +157,11 @@ export function printValuePart(
   value: unknown,
   part: ValuePart,
   path: string,
-  options: { phone?: LayerPhoneFormat } = {},
 ): string | undefined {
   if (value === null || value === undefined) return undefined
   try {
     if (kind === 'date') return datePart(formatter, value, part, path)
-    if (kind === 'phone') return phonePart(formatter, value, part, path, options.phone)
+    if (kind === 'phone') return phonePart(formatter, value, part, path)
     if (kind === 'money') return moneyPart(formatter, value, part, path)
   } catch (error) {
     if (error instanceof ArtifactFieldFormatError) throw error

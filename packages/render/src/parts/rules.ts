@@ -57,29 +57,9 @@ export function bindingDeclaration(form: Form, source: string): DeclaredValue | 
   return resolver.describe(['fields', ...segments])
 }
 
-interface PlanNeed {
-  code: string | undefined
-  because: string
-}
-
-function phonePlanNeeds(part: ValuePart | undefined, format: ValueFormat | undefined): PlanNeed[] {
-  const phone = format?.phone
-  const needs: PlanNeed[] = []
-  const region = phone?.region
-  const regionRefuses =
-    part === undefined ? phone?.style === 'national' || phone?.style === 'digits' : part !== 'extension'
-  if (region !== undefined && regionRefuses) {
-    needs.push({
-      code: phoneProvider.callingCode(region),
-      because:
-        part === undefined
-          ? `it prints as ${phone!.style} under phone.region "${region}", which refuses a number of another plan`
-          : `phone.region "${region}" refuses the part "${part}" of a number of another plan`,
-    })
-  }
-  if (part === 'areaCode' || part === 'subscriberNumber')
-    needs.push({ code: '1', because: `the part "${part}" exists only for +1 numbers` })
-  return needs
+function regionApplies(part: ValuePart | undefined, format: ValueFormat | undefined): boolean {
+  const style = format?.phone?.style
+  return part === undefined ? style === 'national' || style === 'digits' : part !== 'extension'
 }
 
 function phonePrintProblem(
@@ -88,14 +68,19 @@ function phonePrintProblem(
   format: ValueFormat | undefined,
 ): string | undefined {
   const field = declared.source === 'field' && declared.field.type === 'phone' ? declared.field : undefined
-  for (const need of phonePlanNeeds(part, format)) {
-    if (need.code === undefined)
-      return `${need.because}, and that region has no numbering plan, so every number is refused`
-    if (field?.countryCode === need.code) continue
+  const region = format?.phone?.region
+  if (region !== undefined && regionApplies(part, format)) {
+    const code = phoneProvider.callingCode(region)
+    if (code === undefined) return `phone.region "${region}" names no numbering plan`
+    if (field?.countryCode !== undefined && field.countryCode !== code)
+      return `the box is written in the +${code} plan of phone.region "${region}", and ${declared.path} takes only +${field.countryCode} numbers; make phone.region a region of the +${field.countryCode} plan, or remove it`
+  }
+  if ((part === 'areaCode' || part === 'subscriberNumber') && field?.countryCode !== '1') {
+    const because = `the part "${part}" exists only for +1 numbers`
     if (!field)
-      return `${need.because}, and ${declared.path} cannot state the plan of its numbers; bind a phone field with "countryCode": "${need.code}"`
+      return `${because}, and ${declared.path} cannot state the plan of its numbers; bind a phone field with "countryCode": "1"`
     const accepts = field.countryCode === undefined ? 'numbers of every plan' : `only +${field.countryCode} numbers`
-    return `${need.because}, and ${declared.path} accepts ${accepts}; give the field "countryCode": "${need.code}"`
+    return `${because}, and ${declared.path} accepts ${accepts}; give the field "countryCode": "1"`
   }
   return undefined
 }
@@ -147,12 +132,14 @@ function placeFormatProblem(declared: DeclaredValue, format: ValueFormat | undef
  * Why printing the value `declared` names, as `part` (or whole) under
  * `format`, can fail for a value its declaration accepts, or undefined when
  * every accepted value prints. A phone's `areaCode` and `subscriberNumber`
- * need a field with `countryCode` `1`; `phone.region` under `national` or
- * `digits`, or with a part other than `extension`, needs the field's
- * `countryCode` to be the region's. A money `units` or `cents` part needs a
- * field with a two-decimal `currency` and `min` of zero or more. A
- * `country.display` or `region.display` on an address, or on its `country` or
- * `region` member, needs an address field with `codes: true`.
+ * need a field with `countryCode` `1`. `phone.region` under `national` or
+ * `digits`, or with a part other than `extension`, names the plan the box is
+ * written in and refuses no number: it must name a numbering plan, and a
+ * field with a `countryCode` of another plan conflicts with it. A money
+ * `units` or `cents` part needs a field with a two-decimal `currency` and
+ * `min` of zero or more. A `country.display` or `region.display` on an
+ * address, or on its `country` or `region` member, needs an address field
+ * with `codes: true`.
  */
 export function printProblem(
   declared: DeclaredValue | undefined,

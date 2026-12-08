@@ -127,12 +127,17 @@ For June 15, 1990, `SignedOn` prints `06/15/1990` and `FiledOn` `1990-06-15`. `S
 - A part is never formatted as a whole value. Money rounds half away from zero to two decimals, then splits: `1.999` prints `2` and `00`.
 - The field must hold only values the part can print, so the artifact guarantees every valid value has a part to print:
   - `areaCode` and `subscriberNumber` need a phone field with `"countryCode": "1"`. Fill then refuses a number of another plan.
-  - Under a `phone.region`, every phone part but `extension`, and a whole phone under the `national` or `digits` style, need the field's `countryCode` to be the region's (`"1"` for `US`).
+  - A `phone.region` must name a numbering plan, and a field `countryCode` of another plan conflicts with it. It refuses no number.
   - `units` and `cents` need a money field with a `currency` of two minor digits and `"min": 0`.
   - Validation refuses a binding or a placeholder that breaks one of these, naming the field and what to add. Render refuses the layer too, before any value.
 - Phone parts need the phone provider, which the default formatter has ([formatting.md § Lookup providers](./formatting.md#lookup-providers)).
 - Validation refuses a part the kind does not have (`Binding "dob" prints the part "cents" of fields.dob, a date value, whose parts are "year", "month", "day".`), a `format` or `part` on a split part such as `ssn:2`, a `format` on an option test such as `status:married`, and a `part` on a template (write it on the placeholder).
-- Read-back joins the parts only when every part the value needs is bound: a date's year, month and day; money's units and cents, in the field's `currency`; a phone's country code and national number, or a +1 number's area code and subscriber number. A phone's national number alone joins with the field's `countryCode` and is `from_artifact`. Otherwise the path is `not_recoverable`. Parts that disagree make it `unparseable`. Give a phone bound by its national number a `countryCode`, or read-back cannot complete it.
+- Read-back joins the parts only when every part the value needs is bound: a date's year, month and day; money's units and cents, in the field's `currency`; a phone's country code and national number, or a +1 number's area code and subscriber number. Otherwise the path is `not_recoverable`. Parts that disagree make it `unparseable`.
+- A box that prints a phone's national number alone (a `nationalNumber` part, or a whole phone under `national` or `digits`) has three cases. Choose by what the form allows, never by the box:
+  - The form takes numbers of one country only: give the field `"countryCode": "1"`. Fill refuses other plans, and read-back joins the digits with that code (`from_artifact`, not lossy).
+  - The form takes any country, but the box is written for one (most U.S. forms, such as I-693): keep the field without `countryCode` and set `"format": { "phone": { "region": "US" } }` on the layer or the binding. Read-back joins the digits with the region's code when that makes a valid number of its plan, marked `from_artifact` and `lossy: true`; other digits are `not_recoverable`. A foreign number whose digits also form a valid number of that plan reads back wrong, which is why it is `lossy`.
+  - Neither: the national number is `not_recoverable`.
+- A box typed by hand may hold `(503) 555-0139`, `503-555-0139`, `503.555.0139` or `503 555 0139`: read-back takes the digits and joins them as above, with no `lossy` for the marks. Letters are `unparseable`. A box that holds a full number with `+`, such as `+44 20 7946 0958`, is read as written: `recovered`, not lossy, with a `reason` that says so.
 - A layer that reuses bindings through `bindingsFrom` takes each binding with its `format` and `part`, but not the other layer's own `format`.
 
 ## Template bindings
@@ -278,7 +283,7 @@ A PDF often has a printed "Sign here" label and no signature field. Use `locate(
 
 Free text with no `maxLength` or `pattern`, in a box with no `maxLen`, gets no warning: the box size is not a limit of the data. Give `maxLength` only for a real limit (the box's `maxLen`, a count the form states, comb cells). A given value that does not fit is reported at render.
 
-A number, and money of one `currency`, is measured as it prints, with grouping separators: `max: 99999` prints `99,999`, six characters. Set `step: 1` on a whole number, or the check counts the fraction digits the formatter prints. A phone `nationalNumber` part holds up to 14 digits in any plan; give the phone field a `countryCode` (or the layer a `phone.region`) to bound it to one plan.
+A number, and money of one `currency`, is measured as it prints, with grouping separators: `max: 99999` prints `99,999`, six characters. Set `step: 1` on a whole number, or the check counts the fraction digits the formatter prints. A phone `nationalNumber` part holds up to 14 digits in any plan; only a field `countryCode` bounds it to one plan. A `phone.region` on a field without `countryCode` does not, so a 10-character box stays a `MaxLen` warning (or a comb error).
 
 Real messages name the layer, PDF field, path, and limit:
 
@@ -380,7 +385,7 @@ if (!refilled.success) console.error(refilled.error.message);
 | Status | Meaning |
 |--------|---------|
 | `recovered` | Read back exactly. |
-| `from_artifact` | Completed from what the artifact declares, because the PDF does not hold it in full: a phone's country calling code from the field's `countryCode`; a party's `id` (`<role>-<index>`); a `name` composed from the name parts read, for a party or a person field; a `legalName` with the text of the name, for a role that declares an organization. `reason` says what was taken. A party or field that cannot be named is left out, and its member entries are `not_recoverable`. |
+| `from_artifact` | Completed from what the artifact declares, because the PDF does not hold it in full: a phone's country calling code from the field's `countryCode`, or assumed from the layer's `phone.region` (then `lossy: true`); a party's `id` (`<role>-<index>`); a `name` composed from the name parts read, for a party or a person field; a `legalName` with the text of the name, for a role that declares an organization. `reason` says what was taken. A party or field that cannot be named is left out, and its member entries are `not_recoverable`. |
 | `empty` | The bound PDF fields hold no value. |
 | `not_recoverable` | The binding cannot be reversed: a template whose text splits more than one way (`The field's text splits into the template's values in more than one way, and extraction does not guess.`) or that prints a computed value (`The template prints a computed value, which cannot be read back.`), whole composite, whole party, `defs.*`, `annexes.*`, or an unbound split part. `reason` says which. |
 | `unparseable` | The PDF value does not parse into the field type, does not match the binding's template (`The field's text does not match the binding's template.`), two boxes are checked for one enum, or the fields that carry the path disagree. |

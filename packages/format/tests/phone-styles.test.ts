@@ -5,7 +5,6 @@ import {
   INVALID_PHONE,
   MISSING_FORMAT_PROVIDER,
   PHONE_PROVIDER_ENTRY_POINT,
-  PHONE_REGION_MISMATCH,
   createFormatter,
   defaultFormatter,
 } from '../src/index'
@@ -56,11 +55,10 @@ describe('phone styles', () => {
     expect(formatter.formatPhone('+15555555555', { style: 'e164' })).toBe('+15555555555')
   })
 
-  it('refuses a national or digits number of another calling code than phone.region names', () => {
-    for (const style of ['national', 'digits'] as const) {
-      const result = formatter.safeFormatPhone(UK, { style, region: 'US' })
-      expect(result).toMatchObject({ success: false, status: 'invalid', issues: [{ code: PHONE_REGION_MISMATCH }] })
-    }
+  it('prints a national or digits number of another plan than phone.region names in its own layout, never refusing it', () => {
+    expect(formatter.formatPhone(UK, { style: 'national', region: 'US' })).toBe('020 7946 0958')
+    expect(formatter.formatPhone(UK, { style: 'digits', region: 'US' })).toBe('2079460958')
+    expect(formatter.formatPhone(US, { style: 'national', region: 'US' })).toBe('(212) 555-1234')
   })
 
   it('accepts a number of another region that shares the calling code, since no digit is lost', () => {

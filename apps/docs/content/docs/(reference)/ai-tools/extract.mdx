@@ -39,7 +39,7 @@ Each entry's `sources` lists the PDF fields that carry the path, as `{ field, va
 | Status | Meaning |
 |--------|---------|
 | `recovered` | The value was read back and is in `data`. `lossy` is `true` when the format the PDF printed it with drops detail, so the value may differ from the one filled |
-| `from_artifact` | The PDF does not hold the value in full, so it is completed from what the artifact declares and is in `data`: a phone's country calling code from the field's `countryCode`, or a party's `id`, a `name` composed from its name parts, or an organization's `legalName`. `reason` says what was taken. A member no box prints has no `sources`. |
+| `from_artifact` | The PDF does not hold the value in full, so it is completed from what the artifact declares and is in `data`: a phone's country calling code from the field's `countryCode`, or assumed from the layer's `phone.region` (then `lossy` is `true`), or a party's `id`, a `name` composed from its name parts, or an organization's `legalName`. `reason` says what was taken. A member no box prints has no `sources`. |
 | `empty` | The PDF fields are empty. An unchecked box counts as empty, because it cannot be told apart from an unanswered one. |
 | `not_recoverable` | The PDF holds a value that cannot be mapped back, such as a template box whose text splits more than one way, or any box bound to a computed value (`defs.<name>`). `reason` says why. |
 | `unparseable` | The PDF text does not parse into the field's type, does not match the binding's template, or the fields that carry the path disagree. `reason` says why. |

@@ -121,19 +121,31 @@ describe('validateLayers with phone, choice and boolean formats', () => {
     ])
   })
 
-  it('refuses a national phone.region on a layer that fills a phone field of another or every plan by its id', () => {
-    const layer = (phone: Record<string, unknown>) =>
-      artifact({ phone }, 'phone.pdf', { format: { phone: { style: 'national', region: 'US' } } })
+  it("accepts a national phone.region on a phone field of every plan, and refuses one of another plan than the field's countryCode", () => {
+    const layer = (phone: Record<string, unknown>, region = 'US') =>
+      artifact({ phone }, 'phone.pdf', { format: { phone: { style: 'national', region } } })
     expect(validate(layer({ type: 'phone', label: 'Phone', countryCode: '1' })).issues).toBeUndefined()
-    expect(validate(layer({ type: 'phone', label: 'Phone' })).issues).toEqual([
+    expect(validate(layer({ type: 'phone', label: 'Phone' })).issues).toBeUndefined()
+    expect(validate(layer({ type: 'phone', label: 'Phone', countryCode: '44' })).issues).toEqual([
       expect.objectContaining({
         path: ['layers', 'pdf', 'format'],
         message:
-          'Layer "pdf", fields filled by id: prints fields.phone, but it prints as national under phone.region "US", which refuses a number of another plan, and fields.phone accepts numbers of every plan; give the field "countryCode": "1".',
+          'Layer "pdf", fields filled by id: prints fields.phone, but the box is written in the +1 plan of phone.region "US", and fields.phone takes only +44 numbers; make phone.region a region of the +44 plan, or remove it.',
       }),
     ])
-    expect(validate(layer({ type: 'phone', label: 'Phone', countryCode: '44' })).issues?.[0]?.message).toContain(
-      'fields.phone accepts only +44 numbers; give the field "countryCode": "1"',
+    expect(validate(layer({ type: 'phone', label: 'Phone' }, 'AQ')).issues?.[0]?.message).toBe(
+      'Layer "pdf", fields filled by id: prints fields.phone, but phone.region "AQ" names no numbering plan.',
+    )
+  })
+
+  it('refuses areaCode on a phone field of every plan whatever phone.region the binding names', () => {
+    const bound = (phone: Record<string, unknown>) =>
+      artifact({ phone }, 'phone.pdf', {
+        bindings: { phone: { path: 'phone', part: 'areaCode', format: { phone: { region: 'US' } } } },
+      })
+    expect(validate(bound({ type: 'phone', label: 'Phone', countryCode: '1' })).issues).toBeUndefined()
+    expect(validate(bound({ type: 'phone', label: 'Phone' })).issues?.[0]?.message).toContain(
+      'the part "areaCode" exists only for +1 numbers, and fields.phone accepts numbers of every plan; give the field "countryCode": "1"',
     )
   })
 

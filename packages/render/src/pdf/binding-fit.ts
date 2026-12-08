@@ -35,14 +35,15 @@
  * `choice.display: label` the labels are measured instead, a multiselect's
  * joined as the formatter lists them. A boolean under `boolean` labels is
  * checked exactly at both labels. A phone under a `phone.style` is checked at
- * the longest number the style prints, every digit the widest digit: in
- * `phone.region`'s plan under `national` and `digits`, in any plan under
- * `international` and `e164`; a whole phone adds the extension label and an
- * extension of the longest length the phone value allows. A binding's `part`
- * prints plain digits, checked at the most digits it holds, each the widest
- * digit: a phone's `nationalNumber` and `countryCode` in `phone.region`'s plan,
- * which render enforces, else in the plan of the field's `countryCode`, else in
- * any plan; money `units` by the field's `max`. A number, and money of one
+ * the longest number the style prints, every digit the widest digit: under
+ * `national` and `digits` in `phone.region`'s plan when the field's
+ * `countryCode` is the region's, else in any plan, since `phone.region`
+ * refuses no number; in any plan under `international` and `e164`; a whole
+ * phone adds the extension label and an extension of the longest length the
+ * phone value allows. A binding's `part` prints plain digits, checked at the
+ * most digits it holds, each the widest digit: a phone's `nationalNumber` and
+ * `countryCode` in the plan of the field's `countryCode`, else in any plan;
+ * money `units` by the field's `max`. A number, and money of one
  * `currency`, is checked at the text the formatter prints for the values its
  * `min` and `max` allow, with grouping separators, sign and fraction digits; a
  * number or money without `min` or `max` is a warning.
@@ -415,13 +416,30 @@ function extensionShape(formatter: Formatter): string | undefined {
 }
 
 /**
- * A phone under a style prints at most its plan's longest number: `region`'s
- * plan under `national` and `digits`, which refuse another calling code, and
- * any plan under `international` and `e164`, which print one. A whole phone
- * adds its extension; a `number` member does not.
+ * The `phone.region` whose plan bounds what a box prints: only when the
+ * field's `countryCode` is that region's, so the field holds no number of
+ * another plan. On a field that accepts every plan the region bounds nothing.
+ */
+function heldRegion(
+  countryCode: string | undefined,
+  format: ValueFormat | undefined,
+  formatter: Formatter,
+): string | undefined {
+  const region = format?.phone?.region
+  if (region === undefined || countryCode === undefined) return undefined
+  return formatter.providers.phone?.callingCode(region) === countryCode ? region : undefined
+}
+
+/**
+ * A phone under a style prints at most its plan's longest number: under
+ * `national` and `digits`, `region`'s plan when the field's `countryCode` is
+ * that region's, else any plan; any plan under `international` and `e164`,
+ * which print the calling code. A whole phone adds its extension; a `number`
+ * member does not.
  */
 function phoneSource(
   path: string,
+  countryCode: string | undefined,
   format: ValueFormat | undefined,
   formatter: Formatter,
   withExtension: boolean,
@@ -429,7 +447,7 @@ function phoneSource(
 ): SourceAnalysis {
   const style = format?.phone?.style
   if (style === undefined) return { kind: 'other' }
-  const region = style === 'national' || style === 'digits' ? format?.phone?.region : undefined
+  const region = style === 'national' || style === 'digits' ? heldRegion(countryCode, format, formatter) : undefined
   const number = style === 'e164' ? `+${'0'.repeat(15)}` : formatter.providers.phone?.longest(style, region)
   const extension = withExtension ? extensionShape(formatter) : ''
   if (!number || extension === undefined) return { kind: 'other' }
@@ -516,7 +534,7 @@ function choiceSource(
   shown: Shown,
 ): SourceAnalysis {
   if (field.type === 'boolean') return booleanSource(path, format, formatter, shown)
-  if (field.type === 'phone') return phoneSource(path, format, formatter, true, shown)
+  if (field.type === 'phone') return phoneSource(path, field.countryCode, format, formatter, true, shown)
   if (field.type !== 'enum' && field.type !== 'multiselect') return { kind: 'other' }
   if (format?.choice?.display === 'label') return labelSource(path, field, formatter, shown)
   const values = field.enum.map((option) => String(option.value))
@@ -607,9 +625,10 @@ function unitDigits(field: FormField | undefined): number | undefined {
 
 /**
  * The most digits a part prints: fixed for a date's parts, money `cents`, and
- * a +1 number's `areaCode` and `subscriberNumber`; the longest number of
- * `phone.region`'s plan, else of the field's `countryCode` plan, else of any
- * plan, for `nationalNumber`; the field's `max` for money `units`.
+ * a +1 number's `areaCode` and `subscriberNumber`; for `nationalNumber`, the
+ * longest number of the field's `countryCode` plan (of `phone.region`'s plan
+ * when it is the region's), else of any plan; the field's `max` for money
+ * `units`.
  */
 function partDigits(
   form: Form,
@@ -631,11 +650,10 @@ function partDigits(
     case 'subscriberNumber':
       return { digits: 7, basis: 'its seven-digit subscriber number' }
     case 'countryCode': {
-      const region = format?.phone?.region
-      const code = region === undefined ? undefined : formatter.providers.phone?.callingCode(region)
-      if (code !== undefined)
-        return { digits: code.length, basis: `the country calling code of the ${region} numbering plan` }
       const fieldCode = phoneCountryCode(form, path)
+      const region = heldRegion(fieldCode, format, formatter)
+      if (region !== undefined)
+        return { digits: fieldCode!.length, basis: `the country calling code of the ${region} numbering plan` }
       return fieldCode === undefined
         ? { digits: 3, basis: 'a country calling code of up to three digits' }
         : { digits: fieldCode.length, basis: `its countryCode ${fieldCode}` }
@@ -644,14 +662,14 @@ function partDigits(
       return { digits: EXTENSION_MAX_LENGTH, basis: `an extension of ${EXTENSION_MAX_LENGTH} digits` }
     case 'nationalNumber': {
       const phone = formatter.providers.phone
-      const region = format?.phone?.region
+      const code = phoneCountryCode(form, path)
+      const region = heldRegion(code, format, formatter)
       if (region !== undefined) {
         const longest = phone?.longest('digits', region)
         return longest
           ? { digits: longest.length, basis: `the longest national number of the ${region} numbering plan` }
           : undefined
       }
-      const code = phoneCountryCode(form, path)
       const plan =
         code === undefined
           ? []
@@ -768,8 +786,8 @@ function analyzeSource(
   if (!field) {
     if (qualifier !== undefined) return { kind: 'other' }
     const phone = phoneNumberMember(form, path)
-    return phone
-      ? phoneSource(path, format, formatter, false, shownFor(casing, 'phone'))
+    return phone?.type === 'phone'
+      ? phoneSource(path, phone.countryCode, format, formatter, false, shownFor(casing, 'phone'))
       : addressMemberSource(form, path, format, formatter, shownFor(casing, 'address'))
   }
   const shown = shownFor(casing, field.type)

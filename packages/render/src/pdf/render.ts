@@ -227,7 +227,6 @@ export function layerValues({
             getPath(data, renderDataPath(data, source)),
             part,
             declared.path,
-            { ...(effective?.phone && { phone: effective.phone }) },
           )
         }
         const options = formatFieldOptions(effective, { choices: 'value' })

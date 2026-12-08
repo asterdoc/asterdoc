@@ -177,7 +177,7 @@ describe('asterdoc migrate', () => {
 
     expect(result.exitCode, result.stderr).toBe(0)
     const migrated = JSON.parse(await readFile(file, 'utf8'))
-    expect(migrated.$schema).toBe('https://schema.asterdoc.com/2026-11-26.json')
+    expect(migrated.$schema).toBe('https://schema.asterdoc.com/2026-12-04.json')
     expect(migrated.layers.pdf.font).toEqual(font)
   })
 
@@ -202,7 +202,7 @@ describe('asterdoc migrate', () => {
     const result = await run(['migrate', file], dir)
 
     expect(result.exitCode).toBe(0)
-    expect(JSON.parse(await readFile(file, 'utf8')).$schema).toBe('https://schema.asterdoc.com/2026-11-26.json')
+    expect(JSON.parse(await readFile(file, 'utf8')).$schema).toBe('https://schema.asterdoc.com/2026-12-04.json')
 
     const refused = path.join(dir, 'area.json')
     const before = contact({ area: { path: 'phone', part: 'areaCode' } })
