@@ -32,7 +32,7 @@ asterdoc data next n-426/n-426.json --as serviceMember --data data.json
 
 For several roles, put a comma between them with no space: `--as requestingAgent,hqChief`.
 
-The listing then holds only the parts of those roles, and the form is complete without the other parts. A value in the part of another role is refused: remove it from `data.json`. The commands that the output tells you to run next carry the same `--as` and `--given`.
+The listing then holds only the parts of those roles, and the form is complete without the other parts. Every field listed under `--as` belongs to a role you fill for, even if it sits in a section mostly completed by someone else. A value in the part of another role is refused: remove it from `data.json`. The commands that the output tells you to run next carry the same `--as` and `--given`.
 
 When your task gives you the completed part of another person as data, keep that data in the data file and name that person's role with `--given`:
 
@@ -41,6 +41,18 @@ asterdoc data next i-693/i-693.json --as civilSurgeon --given applicant --data d
 ```
 
 The tools then read that part and do not ask you to complete it. Never change a value in a given part. `--given` works only with `--as`, and a role is in one of the two, not both.
+
+### Continuing from a filled PDF
+
+When another party's part arrives as a filled PDF (`start.pdf`), extract its data, fill your part, and render onto that PDF with `--base`:
+
+```bash
+asterdoc data extract i-693/i-693.json start.pdf --data-only --out data.json
+asterdoc data next i-693/i-693.json --as civilSurgeon --given applicant --data data.json
+asterdoc render i-693/i-693.json --as civilSurgeon --given applicant --base start.pdf --data data.json --out filled.pdf --check
+```
+
+Pass `--base start.pdf` so prior-party boxes (including values extraction could not recover) stay intact while your boxes and empty cross-role boxes fill normally. Never merge PDFs with external scripts (`pypdf` or similar).
 
 `Not checked in this fill` lists the rules that read a part your fill does not complete. It is not a fault: name those rules in your report.
 

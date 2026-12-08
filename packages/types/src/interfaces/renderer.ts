@@ -215,6 +215,11 @@ export interface AsterdocRendererContext {
    * by `@asterdoc/core`. Renderers without templates ignore it.
    */
   expressions?: RendererExpressions
+  /**
+   * AcroForm field names whose existing non-empty value in a base PDF should
+   * be left untouched when rendering incrementally.
+   */
+  preserveWhenFilled?: ReadonlySet<string>
 }
 
 /**

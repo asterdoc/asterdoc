@@ -40,7 +40,7 @@ import { formatFieldOptions, formatterFor, hasNewFormatOptions, mergeFormats } f
 import { bindingDeclaration } from '../parts/rules'
 import type { TemplateExpressionOptions } from '../template/context'
 import { printValuePart } from '../parts/print'
-import { acroFields, setAcroFieldValue, type AcroField } from './acroform'
+import { acroFields, hasAcroFieldValue, setAcroFieldValue, type AcroField } from './acroform'
 import { bindingTemplatePrinter } from './binding-template'
 import { PdfFontSet, type PdfFont } from './drawing-fonts'
 import { PdfFieldFillError } from './field-appearance'
@@ -68,6 +68,8 @@ export interface RenderPdfOptions {
    * pre-printed one.
    */
   format?: LayerFormat
+  /** AcroForm field names whose existing non-empty value in `template` is left untouched. */
+  preserveWhenFilled?: ReadonlySet<string>
 }
 
 export function assignedValue(type: AcroField['type'], value: unknown): unknown {
@@ -257,6 +259,7 @@ async function renderPdfWithValues({
   layerFont,
   standardFont,
   format,
+  preserveWhenFilled,
 }: RenderPdfOptions): Promise<BinaryContent> {
   const layer = layerValues({ form, bindings, formatter, overlays, format })
   const values = layer.of(data, expressions)
@@ -290,6 +293,7 @@ async function renderPdfWithValues({
       for (const bound of layer.bound) {
         const field = byName.get(bound.field)
         if (!field) continue
+        if (preserveWhenFilled?.has(bound.field) && hasAcroFieldValue(model, field)) continue
         const value = bound.value(values)
         if (value === null || value === undefined) continue
         try {

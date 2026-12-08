@@ -400,6 +400,7 @@ export async function buildRendererLayer(
   bindings: Bindings | undefined,
   resolver: Resolver | undefined,
   site: ResolverBindingSite,
+  baseContent?: Uint8Array,
 ): Promise<RendererLayer> {
   if (isReactLayerMimeType(layerSpec.mimeType)) {
     if (layerSpec.kind !== 'file') throw new InlineReactLayerError(layerKey)
@@ -413,9 +414,12 @@ export async function buildRendererLayer(
     }
   }
 
-  const content = await readLayerContent(layerKey, layerSpec, resolver, site)
+  const content = baseContent ?? (await readLayerContent(layerKey, layerSpec, resolver, site))
 
   const declared = layerSpec.kind === 'file' ? layerSpec.font : undefined
+  if (typeof declared === 'object' && !resolver) {
+    throw new UnboundResolverError(layerKey, declared.path, site)
+  }
   const font = typeof declared === 'object' && resolver ? await readLayerFont(layerKey, declared, resolver) : undefined
 
   return {

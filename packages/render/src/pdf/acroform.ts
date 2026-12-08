@@ -24,6 +24,8 @@ export interface AcroField {
   alignment: number
   /** Maximum length (`/MaxLen`), the box count of a comb field. */
   maxLength?: number
+  /** Value (`/V`) inherited from an ancestor field dictionary, when the terminal field has none of its own. */
+  inheritedValue?: PdfValue
 }
 
 /** Field flag bits (PDF 32000-1, tables 226, 228, and 230). */
@@ -113,6 +115,7 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
     defaultAppearance?: string
     alignment?: number
     maxLength?: number
+    value?: PdfValue
   }
 
   const visit = (value: PdfValue, inherited: Inherited = {}) => {
@@ -126,6 +129,7 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
     const ownAppearance = model.resolve(dict.entries.get('DA'))
     const ownAlignment = model.resolve(dict.entries.get('Q'))
     const ownMaxLength = model.resolve(dict.entries.get('MaxLen'))
+    const ownValue = dict.entries.get('V')
     const settings: Inherited = {
       name,
       fieldType: typeName,
@@ -133,6 +137,7 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
       defaultAppearance: typeof ownAppearance === 'string' ? ownAppearance : inherited.defaultAppearance,
       alignment: typeof ownAlignment === 'number' ? ownAlignment : inherited.alignment,
       maxLength: typeof ownMaxLength === 'number' ? ownMaxLength : inherited.maxLength,
+      value: ownValue !== undefined ? ownValue : inherited.value,
     }
     const kids = model.resolve(dict.entries.get('Kids'))
     const widgets = Array.isArray(kids)
@@ -159,6 +164,7 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
         settings.defaultAppearance ?? (typeof formAppearance === 'string' ? formAppearance : undefined),
       alignment: settings.alignment ?? (typeof formAlignment === 'number' ? formAlignment : 0),
       maxLength: settings.maxLength,
+      ...(ownValue === undefined && inherited.value !== undefined && { inheritedValue: inherited.value }),
     })
   }
 
@@ -366,6 +372,32 @@ export function fieldFontNames(model: PdfModel, field: AcroField): Array<string 
     return layout ? [layout.appearance.fontName] : []
   })
   return [...new Set(names)]
+}
+
+/** Whether an AcroForm field in `model` already holds a non-empty value. */
+export function hasAcroFieldValue(model: PdfModel, field: AcroField): boolean {
+  const raw = model.resolve(field.dict.entries.get('V') ?? field.inheritedValue)
+  if (field.type === 'signature') return raw !== undefined && raw !== null
+  if (field.type === 'checkbox' || field.type === 'radio') {
+    const value = nameValue(raw)
+    if (value !== undefined && value !== '' && value !== 'Off') return true
+    return field.widgets.some((item) => {
+      const state = nameValue(model.resolve(item.dict.entries.get('AS')))
+      return state !== undefined && state !== '' && state !== 'Off'
+    })
+  }
+  if (field.type === 'dropdown') {
+    const items = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]
+    return items.some((entry) => {
+      const text = textValue(model.resolve(entry))
+      return text !== undefined && text.trim() !== ''
+    })
+  }
+  if (field.type === 'text') {
+    const text = textValue(raw)
+    return text !== undefined && text.trim() !== ''
+  }
+  return false
 }
 
 export function setAcroFieldValue(model: PdfModel, fonts: PdfFontSet, field: AcroField, value: unknown): void {

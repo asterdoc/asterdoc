@@ -260,4 +260,30 @@ describe('readBack', () => {
       expect(readBackPasses(result)).toBe(false)
     })
   })
+
+  describe('base PDF continuation', () => {
+    it('ignores pre-existing unparseable entries not supplied in data when hasBase is true', () => {
+      const extracted = extraction({ fields: { finding: 'Cleared' } }, [
+        { path: 'finding', status: 'recovered', lossy: false },
+        { path: 'priorDate', status: 'unparseable', reason: 'Not a date' },
+      ])
+
+      const withBase = readBack(extracted, { fields: { finding: 'Cleared' } }, undefined, { hasBase: true })
+      expect(withBase.unreadable).toEqual([])
+      expect(withBase.equal).toBe(1)
+      expect(readBackPasses(withBase)).toBe(true)
+
+      const withoutBase = readBack(extracted, { fields: { finding: 'Cleared' } }, undefined)
+      expect(withoutBase.unreadable).toEqual([{ path: 'priorDate', reason: 'Not a date' }])
+      expect(readBackPasses(withoutBase)).toBe(false)
+    })
+
+    it('still fails on unparseable entries that were supplied in data even when hasBase is true', () => {
+      const extracted = extraction({ fields: {} }, [{ path: 'examDate', status: 'unparseable', reason: 'Not a date' }])
+
+      const result = readBack(extracted, { fields: { examDate: '2026-06-01' } }, undefined, { hasBase: true })
+      expect(result.unreadable).toEqual([{ path: 'examDate', reason: 'Not a date' }])
+      expect(readBackPasses(result)).toBe(false)
+    })
+  })
 })

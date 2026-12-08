@@ -329,4 +329,4 @@ To give an AI agent fill tools instead of running the engine yourself, load [ai-
 
 ## Extract from a filled PDF
 
-To start a draft from a filled PDF, call `form.extract(pdfBytes, { layer? })` and pass its `data` to `safeFill()`. The report, the statuses and the error codes are in [pdf.md § Read a filled PDF back](./pdf.md#read-a-filled-pdf-back).
+To start a draft from a filled PDF, call `form.extract(pdfBytes, { layer? })` and pass its `data` to `safeFill()`. To render the next party's answers back onto that PDF while keeping already-filled prior-party boxes untouched, pass `basePdf` and `preserveRoles` to `render()` ([rendering.md § Render options](./rendering.md#render-options)). The report, the statuses and the error codes are in [pdf.md § Read a filled PDF back](./pdf.md#read-a-filled-pdf-back).

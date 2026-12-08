@@ -201,6 +201,19 @@ export interface RenderOptions<Output = string | Uint8Array> {
 
   /** Key of the layer to use. If not provided, uses defaultLayer or first available. */
   layer?: string
+
+  /**
+   * An existing fillable PDF of this form to stamp onto instead of the layer's
+   * blank PDF. Supported only when the selected layer has MIME type
+   * `application/pdf`.
+   */
+  basePdf?: Uint8Array
+
+  /**
+   * Party role ids whose already-filled AcroForm fields in `basePdf` are left
+   * untouched. Requires `basePdf`.
+   */
+  preserveRoles?: readonly string[]
 }
 
 /**
@@ -249,6 +262,19 @@ export interface RuntimeFormRenderOptions<Output = string | Uint8Array> {
    * @throws {FormRuleViolationError} when an error-severity rule fails.
    */
   require?: 'complete'
+
+  /**
+   * An existing fillable PDF of this form to stamp onto instead of the layer's
+   * blank PDF. Supported only when the selected layer has MIME type
+   * `application/pdf`.
+   */
+  basePdf?: Uint8Array
+
+  /**
+   * Party role ids whose already-filled AcroForm fields in `basePdf` are left
+   * untouched. Requires `basePdf`.
+   */
+  preserveRoles?: readonly string[]
 }
 
 /**

@@ -40,6 +40,7 @@ type OutputFormat = 'json' | 'pretty'
 interface RenderOptions {
   data?: string
   out?: string
+  base?: string
   format?: OutputFormat
   dryRun?: boolean
   layer?: string
@@ -51,6 +52,8 @@ interface RenderOptions {
 
 const CHECK_NEEDS = '--check reads a filled PDF back: it needs a form artifact, a PDF layer, --data and --out.'
 
+const BASE_NEEDS = '--base renders onto an existing filled PDF: it needs a form artifact and a PDF layer.'
+
 const DRAFT_HINT = 'To render the data as it is, with each of these left empty, add --draft.'
 
 export function createRenderCommand(): Command {
@@ -61,6 +64,7 @@ export function createRenderCommand(): Command {
     .description('Render an artifact layer')
     .option('--data <pathOrJson>', 'Data payload: file path, "-" for stdin, or inline JSON (for field substitution)')
     .option('--out <file>', 'Write output to file (defaults to stdout)')
+    .option('--base <pdf>', 'Render onto an existing filled PDF of this form instead of the blank layer PDF')
     .option(...FILL_ROLES_OPTION)
     .option(...GIVEN_ROLES_OPTION)
     .allowExcessArguments(false)
@@ -84,7 +88,6 @@ export function createRenderCommand(): Command {
         const { artifact } = loadValidatedArtifact(raw)
         if (isForm(artifact)) formArtifact = artifact as Form
 
-        // Check if artifact has layers
         if (!('layers' in artifact) || !artifact.layers || Object.keys(artifact.layers).length === 0) {
           throw new Error('Artifact has no layers defined.')
         }
@@ -92,7 +95,6 @@ export function createRenderCommand(): Command {
         const layers = artifact.layers as Record<string, Layer>
         const defaultLayer = 'defaultLayer' in artifact ? (artifact.defaultLayer as string | undefined) : undefined
 
-        // Resolve which layer to use
         const layerKey = resolveLayerKey(layers, undefined, defaultLayer, { layer: options.layer })
         const layer = layers[layerKey]!
 
@@ -101,6 +103,22 @@ export function createRenderCommand(): Command {
           !(isForm(artifact) && options.data && options.out && layer.mimeType.toLowerCase() === 'application/pdf')
         ) {
           throw new Error(CHECK_NEEDS)
+        }
+
+        const storage = new LocalFileSystem()
+        let basePdfPath: string | undefined
+        if (options.base !== undefined) {
+          if (!(isForm(artifact) && layer.mimeType.toLowerCase() === 'application/pdf')) {
+            throw new Error(BASE_NEEDS)
+          }
+          const resolvedBase = storage.getAbsolutePath(options.base)
+          if (!(await storage.exists(resolvedBase))) {
+            throw new Error(`Base PDF not found: ${options.base}`)
+          }
+          if ((await storage.stat(resolvedBase)).isDirectory) {
+            throw new Error(`Base PDF is a directory: ${options.base}`)
+          }
+          basePdfPath = resolvedBase
         }
 
         if (!isForm(artifact)) refuseRolesOffForm(options.as, options.given)
@@ -119,14 +137,12 @@ export function createRenderCommand(): Command {
 
         const resolver = createFsResolver({ root: baseDir })
 
-        // Determine the content to output
         let content: string | Uint8Array
         let draftOpen: string[] = []
         let checked: ReadBack | undefined
         let notChecked: readonly RuleNotChecked[] = []
 
-        if (options.data && isForm(artifact)) {
-          // Parse data from file, stdin, or inline JSON
+        if ((options.data || basePdfPath) && isForm(artifact)) {
           const parsedData = options.data ? await parseDataInput(options.data) : undefined
           const formInstance = await loadFormFile(artifact as Form, baseDir)
           const rolesNote = fillRolesNote(artifact as Form, options.as, options.given)
@@ -152,11 +168,16 @@ export function createRenderCommand(): Command {
             }
           }
 
+          const basePdf = basePdfPath ? new Uint8Array(await storage.readFile(basePdfPath, 'binary')) : undefined
+          const preserveRoles = basePdf && roles?.context.given?.length ? roles.context.given : undefined
+
           content = await formInstance.render({
             ...(layer.mimeType !== 'text/tsx' && layer.mimeType !== 'text/jsx'
               ? { renderer: createLayerRenderer() }
               : {}),
             ...(normalizedData && { data: normalizedData }),
+            ...(basePdf && { basePdf }),
+            ...(preserveRoles && { preserveRoles }),
             layer: layerKey,
           })
 
@@ -165,25 +186,23 @@ export function createRenderCommand(): Command {
               await formInstance.extract(content, { layer: layerKey }),
               normalizedData,
               formInstance.fields,
+              basePdf ? { hasBase: true } : undefined,
             )
           }
 
-          // Log data source if not writing to file (when outputting to stdout)
           if (options.data && parsedData && !options.out && format === 'pretty') {
             const sourceDesc =
               parsedData.source === 'stdin' ? 'stdin' : parsedData.source === 'inline' ? 'inline JSON' : options.data
             console.error(kleur.gray(`Data from: ${sourceDesc}`))
           }
         } else if (options.data && !isForm(artifact)) {
-          // Non-form artifact with data provided
           console.error(kleur.yellow(`Warning: --data option is only supported for form artifacts. Ignoring data.`))
           content = await renderLayer(layers, layerKey, { resolver })
         } else {
-          // No data provided - output raw layer content
           content = await renderLayer(layers, layerKey, { resolver })
         }
 
-        const outputStorage = new LocalFileSystem()
+        const outputStorage = storage
 
         if (options.out) {
           if (typeof content === 'string') {

@@ -9,6 +9,7 @@ import { loadValidatedArtifact } from '../../utils/artifact-file.js'
 interface ExtractOptions {
   layer?: string
   out?: string
+  dataOnly?: boolean
 }
 
 type FileResult = ({ file: string } & FormExtraction) | { file: string; error: { code: string; message: string } }
@@ -44,6 +45,7 @@ export function createExtractCommand(): Command {
     .description('Extract form data from filled PDF forms (AcroForm fields) as JSON')
     .option('--layer <key>', 'PDF layer to read against (required when the form has several)')
     .option('--out <file>', 'Write the JSON result to a file instead of stdout')
+    .option('--data-only', 'Output only the extracted form payload ({ fields, parties }) for use with --data')
     .action(async (formTarget: string, pdfTarget: string, options: ExtractOptions) => {
       try {
         if (!formTarget || formTarget === '-') throw new Error('Form file path required.')
@@ -53,6 +55,9 @@ export function createExtractCommand(): Command {
         const pdfPath = storage.getAbsolutePath(pdfTarget)
         if (!(await storage.exists(pdfPath))) throw new Error(`File not found: ${pdfTarget}`)
         const isDirectory = (await storage.stat(pdfPath)).isDirectory
+        if (options.dataOnly && isDirectory) {
+          throw new Error('--data-only requires a single PDF file, not a directory.')
+        }
 
         const extractFile = async (file: string, label: string): Promise<FileResult> => {
           try {
@@ -75,7 +80,27 @@ export function createExtractCommand(): Command {
         } else {
           const result = await extractFile(pdfPath, pdfTarget)
           if ('error' in result) throw Object.assign(new Error(result.error.message), { code: result.error.code })
-          output = result
+          if (options.dataOnly) {
+            output = result.data
+            const recoveredCount = result.report.entries.filter(
+              (entry) => entry.status === 'recovered' || entry.status === 'from_artifact',
+            ).length
+            const unrecovered = result.report.entries.filter(
+              (entry) => entry.status === 'not_recoverable' || entry.status === 'unparseable',
+            )
+            console.error(
+              kleur.gray(`Recovered ${recoveredCount} ${recoveredCount === 1 ? 'path' : 'paths'} from ${pdfTarget}.`),
+            )
+            if (unrecovered.length > 0) {
+              console.error(
+                kleur.yellow(
+                  `Not recovered (${unrecovered.length}): ${unrecovered.map((entry) => entry.path).join(', ')}. Pass --base ${pdfTarget} to asterdoc render to preserve those boxes.`,
+                ),
+              )
+            }
+          } else {
+            output = result
+          }
           failed = false
         }
 

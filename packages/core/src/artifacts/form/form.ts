@@ -45,7 +45,7 @@ import type {
   ArtifactEdition,
   RendererExpressions,
 } from '@asterdoc/types'
-import { createLayerRenderer, resolveLayerBindings } from '@asterdoc/render'
+import { createLayerRenderer, parseBindings, pathSegments, resolveLayerBindings } from '@asterdoc/render'
 import {
   fillLayer,
   fitWarnings,
@@ -166,7 +166,7 @@ import { unprintedPartProblems } from '@/fill-state/printed-parts'
 import { fillBatch } from '@/fill-state/batch'
 import { fillBoxes, withFillBoxes } from '@/fill-state/boxes'
 import { dataFillScope, ownershipRefusals } from '@/fill-state/ownership-refusals'
-import { fillScope, formOwnership } from '@/validation/ownership'
+import { fillScope, formOwnership, type FormOwnership } from '@/validation/ownership'
 import { evaluateFormContext } from '@/logic/runtime/evaluation/context-builder'
 import { effectiveFieldValues, emptyKeys, givenFieldValues, withEmpties, withoutEmpties } from './effective-values'
 import { captureRuntimeContext, restoreRuntimeContext, type RuntimeContext } from '../shared/runtime-context'
@@ -731,6 +731,84 @@ function assertKnownFillRoles(formDef: Form, context: RuntimeContext): void {
     if (unknown.length === 0) continue
     throw new TypeError(
       `Unknown ${what} role ${unknown.map((role) => `"${role}"`).join(', ')}: not a party role of this form. The party roles are: ${roles.join(', ') || 'none'}.`,
+    )
+  }
+}
+
+function fieldOwnershipKey(form: Form, segments: readonly string[]): string | undefined {
+  const [root, ...rest] = segments
+  if (root === undefined) return undefined
+  let field = form.fields?.[root]
+  if (field === undefined) return undefined
+  let key = root
+  for (const segment of rest) {
+    if (field.type === 'fieldset') {
+      const child: FormField | undefined = field.fields[segment]
+      if (child === undefined) return undefined
+      field = child
+      key = `${key}.${segment}`
+    } else if (field.type === 'list' && /^\d+$/.test(segment)) {
+      field = field.item
+      key = `${key}[]`
+    } else {
+      break
+    }
+  }
+  return key
+}
+
+function pathOwners(form: Form, ownership: FormOwnership, source: string): readonly string[] | null | undefined {
+  const segments = pathSegments(source.trim())
+  if (segments.length === 0) return undefined
+  const [head, ...rest] = segments
+  if (head === 'parties') return rest[0] !== undefined ? ownership.partyOwners(rest[0]) : undefined
+  if (head === 'annexes') return rest[0] !== undefined ? ownership.annexOwners(rest[0]) : undefined
+  if (head === 'defs' || head === '_signers' || head === '_captures') return undefined
+  const fieldSegments = head === 'fields' ? rest : segments
+  const key = fieldOwnershipKey(form, fieldSegments)
+  return key !== undefined ? ownership.fieldOwners(key) : undefined
+}
+
+function preservedPdfFields(
+  form: Form,
+  bindings: Bindings | undefined,
+  preserveRoles: readonly string[] | undefined,
+): ReadonlySet<string> | undefined {
+  if (!preserveRoles || preserveRoles.length === 0) return undefined
+  const ownership = formOwnership(form)
+  if (ownership === undefined) return undefined
+  const preserved = new Set(preserveRoles)
+  const ownedOnlyByPreserved = (source: string): boolean => {
+    const owners = pathOwners(form, ownership, source)
+    return Array.isArray(owners) && owners.length > 0 && owners.every((role) => preserved.has(role))
+  }
+  const fields = new Set<string>()
+  if (bindings) {
+    for (const binding of parseBindings(bindings)) {
+      if (binding.parts.length > 0 && binding.parts.every((part) => ownedOnlyByPreserved(part.source))) {
+        fields.add(binding.field)
+      }
+    }
+  } else {
+    for (const [name, definition] of Object.entries(form.fields ?? {})) {
+      if (definition.type !== 'fieldset' && ownedOnlyByPreserved(`fields.${name}`)) {
+        fields.add(name)
+      }
+    }
+  }
+  return fields.size > 0 ? fields : undefined
+}
+
+function assertBasePdfOptions(basePdf: Uint8Array | undefined, preserveRoles: readonly string[] | undefined): void {
+  if (preserveRoles !== undefined && basePdf === undefined) {
+    throw new Error('Render option "preserveRoles" requires "basePdf".')
+  }
+}
+
+function assertBasePdfLayer(key: string, layerSpec: Layer, basePdf: Uint8Array | undefined): void {
+  if (basePdf !== undefined && layerSpec.mimeType.toLowerCase() !== 'application/pdf') {
+    throw new Error(
+      `Render option "basePdf" requires a PDF layer, but layer "${key}" has MIME type "${layerSpec.mimeType}".`,
     )
   }
 }
@@ -3069,8 +3147,22 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     // ============================================================================
 
     async render<Output = string | Uint8Array>(options: RuntimeFormRenderOptions<Output> = {}): Promise<Output> {
-      const { renderer: rendererOverride, renderers, formatter, progressive, layer: layerKey, require } = options
-      refuseRenderOptions(options, ['renderer', 'renderers', 'formatter', 'progressive', 'layer', 'require'], 'A form')
+      const {
+        renderer: rendererOverride,
+        renderers,
+        formatter,
+        progressive,
+        layer: layerKey,
+        require,
+        basePdf,
+        preserveRoles,
+      } = options
+      refuseRenderOptions(
+        options,
+        ['renderer', 'renderers', 'formatter', 'progressive', 'layer', 'require', 'basePdf', 'preserveRoles'],
+        'A form',
+      )
+      assertBasePdfOptions(basePdf, preserveRoles)
 
       if (require !== undefined && require !== 'complete') {
         throw new TypeError(`Unknown render option require: ${JSON.stringify(require)}; the one value is 'complete'.`)
@@ -3090,16 +3182,19 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       if (!layerSpec) {
         throw new Error(`Layer "${key}" not found. Available layers: ${Object.keys(formDef.layers).join(', ')}`)
       }
+      assertBasePdfLayer(key, layerSpec, basePdf)
 
       const renderer = selectLayerRenderer<Output>(key, layerSpec, rendererOverride, renderers)
 
       const bindings = resolveLayerBindings(formDef.layers, layerSpec)
+      const preserveWhenFilled =
+        basePdf !== undefined ? preservedPdfFields(formDef, bindings, preserveRoles) : undefined
 
       const { data, expressions } = renderPayload()
       const problems = printErrors(print, key, data, expressions, formatter)
       if (problems.length > 0) throw new RenderRefusedError(key, problems)
 
-      const template = await buildRendererLayer(key, layerSpec, bindings, resolver, 'artifact')
+      const template = await buildRendererLayer(key, layerSpec, bindings, resolver, 'artifact', basePdf)
 
       try {
         return (await renderer.render({
@@ -3107,7 +3202,12 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
           template,
           artifact: formDef,
           data,
-          ctx: { expressions, ...(formatter && { formatter }), ...(progressive && { progressive }) },
+          ctx: {
+            expressions,
+            ...(formatter && { formatter }),
+            ...(progressive && { progressive }),
+            ...(preserveWhenFilled && { preserveWhenFilled }),
+          },
         })) as Output
       } catch (error) {
         throw templateErrorWithoutValues(formDef, error)
@@ -3460,12 +3560,22 @@ function createFormInstance<F extends Form>(
     async render<Output = string | Uint8Array>(options: RenderOptions<Output> = {}): Promise<Output> {
       assertValidArtifactDefinition(formDef)
       refuseRequire(options, 'A form definition')
-      const { renderer: rendererOverride, renderers, formatter, progressive, data, layer: layerKey } = options
+      const {
+        renderer: rendererOverride,
+        renderers,
+        formatter,
+        progressive,
+        data,
+        layer: layerKey,
+        basePdf,
+        preserveRoles,
+      } = options
       refuseRenderOptions(
         options,
-        ['renderer', 'renderers', 'formatter', 'progressive', 'data', 'layer', 'require'],
+        ['renderer', 'renderers', 'formatter', 'progressive', 'data', 'layer', 'require', 'basePdf', 'preserveRoles'],
         'A form definition',
       )
+      assertBasePdfOptions(basePdf, preserveRoles)
       const formData = data === undefined ? renderPayload(data) : withComputedDefs(formDef, renderPayload(data))
 
       if (!formDef.layers) {
@@ -3481,12 +3591,15 @@ function createFormInstance<F extends Form>(
       if (!layerSpec) {
         throw new Error(`Layer "${key}" not found. Available layers: ${Object.keys(formDef.layers).join(', ')}`)
       }
+      assertBasePdfLayer(key, layerSpec, basePdf)
 
       const renderer = selectLayerRenderer<Output>(key, layerSpec, rendererOverride, renderers)
 
       const bindings = resolveLayerBindings(formDef.layers, layerSpec)
+      const preserveWhenFilled =
+        basePdf !== undefined ? preservedPdfFields(formDef, bindings, preserveRoles) : undefined
 
-      const template = await buildRendererLayer(key, layerSpec, bindings, resolver, 'artifact')
+      const template = await buildRendererLayer(key, layerSpec, bindings, resolver, 'artifact', basePdf)
 
       const parties = (formData.parties ?? {}) as Record<string, Party | Party[]>
       const expressions = {
@@ -3505,7 +3618,12 @@ function createFormInstance<F extends Form>(
           template,
           artifact: formDef,
           data: formData,
-          ctx: { expressions, ...(formatter && { formatter }), ...(progressive && { progressive }) },
+          ctx: {
+            expressions,
+            ...(formatter && { formatter }),
+            ...(progressive && { progressive }),
+            ...(preserveWhenFilled && { preserveWhenFilled }),
+          },
         })) as Output
       } catch (error) {
         throw templateErrorWithoutValues(formDef, error)

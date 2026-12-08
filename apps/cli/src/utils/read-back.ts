@@ -81,6 +81,12 @@ function same(given: unknown, read: unknown, lossy: boolean): boolean {
   return given === read
 }
 
+/** Options for comparing a read-back extraction against rendered data. */
+export interface ReadBackOptions {
+  /** True when rendering onto an existing base PDF so pre-existing unparseable boxes not in `data` do not fail `--check`. */
+  hasBase?: boolean
+}
+
 /**
  * Compare what a filled PDF holds with the data it was rendered from, one
  * binding target at a time. A value the form computes or defaults is not in
@@ -94,6 +100,7 @@ export function readBack(
   extraction: FormExtraction,
   data: FilledPayload,
   fields: Record<string, FormField> | undefined,
+  options?: ReadBackOptions,
 ): ReadBack {
   const result: ReadBack = { equal: 0, differ: [], notPrinted: [], unreadable: [], notCompared: [] }
   for (const entry of extraction.report.entries) {
@@ -101,6 +108,7 @@ export function readBack(
     const holds = entry.sources.flatMap((source) => (source.value === undefined ? [] : [source.value]))
     if (entry.status === 'from_artifact' && holds.length === 0) continue
     if (entry.status === 'unparseable') {
+      if (options?.hasBase && !isGiven(given)) continue
       result.unreadable.push({
         path: entry.path,
         reason: entry.reason ?? 'The box holds text that is not a value of this field.',

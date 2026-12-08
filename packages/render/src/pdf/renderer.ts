@@ -27,6 +27,7 @@ export function requestPdfOptions(request: RenderRequest<PdfLayer>, options: Pdf
     layerFont: template.font && { bytes: template.font.content, source: template.font.path },
     ...(template.standardFont && { standardFont: template.standardFont }),
     ...(template.format && { format: template.format }),
+    ...(request.ctx?.preserveWhenFilled && { preserveWhenFilled: request.ctx.preserveWhenFilled }),
   }
 }
 

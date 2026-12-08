@@ -245,11 +245,13 @@ asterdoc data fill lease-agreement.yaml --data sample.json --out filled.json  # 
 asterdoc render pet.yaml --data sample.json --out pet.pdf
 asterdoc render pet.yaml --data sample.json --layer markdown --out pet.md
 asterdoc render pet.yaml --data sample.json --dry-run --format json
+asterdoc render i-693.json --as civilSurgeon --given applicant --base start.pdf --data data.json --out filled.pdf --check
 ```
 
 - Pass `--out`. Without it the rendered bytes, binary PDF included, go to stdout.
 - `--layer` defaults to `defaultLayer`, then the first declared layer. The layer MIME type picks the renderer.
 - Pass `--data` with a complete valid payload to fill values. Without it the raw layer renders unfilled, with no warning. Use SDK progressive rendering for an incomplete draft.
+- Pass `--base <pdf>` on a form's PDF layer to stamp onto an existing filled PDF of the same form instead of the blank layer PDF. Combined with `--as` and `--given`, already-filled boxes owned only by `--given` roles stay intact while active-role boxes and empty cross-role boxes fill normally.
 - `--format json` shapes only the success message after `--out` and the `--dry-run` summary.
 - A PDF layer fills from the `bindings` the artifact declares. To change a binding, edit the artifact.
 - React (`text/tsx`) layers require the SDK renderer described by the `asterdoc-react` skill.
@@ -260,10 +262,11 @@ For render options and their SDK equivalents, load [rendering.md](./rendering.md
 
 ```bash
 asterdoc data extract pet.yaml pet.pdf --out extracted.json
+asterdoc data extract i-693.json start.pdf --data-only --out data.json
 asterdoc data extract 1099-nec.yaml ./filled --layer pdfCopyB --out extracted.json
 ```
 
-It reads AcroForm values back through the PDF layer's `bindings`. Output per file is `{ file, layer, data, report }`, where `data` is a `{ fields, parties }` payload; the report statuses are in [filling.md § Extract from a filled PDF](./filling.md#extract-from-a-filled-pdf). A directory gives `{ results: [...] }` and exits 1 when any file fails. Run `data validate` on `data`, because extraction does not validate. A layer with no `bindings` fails with `Error (not_matching)`.
+It reads AcroForm values back through the PDF layer's `bindings`. Output per file is `{ file, layer, data, report }`, where `data` is a `{ fields, parties }` payload; the report statuses are in [filling.md § Extract from a filled PDF](./filling.md#extract-from-a-filled-pdf). Pass `--data-only` on a single PDF to write only `data` for direct use with `data next --data` and `render --data`; stderr prints the recovered path count and any paths that could not be recovered. A directory gives `{ results: [...] }` and exits 1 when any file fails. Run `data validate` on `data`, because extraction does not validate. A layer with no `bindings` fails with `Error (not_matching)`.
 
 ### inspect
 
