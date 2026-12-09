@@ -3,7 +3,7 @@ import { describeCompositeShape } from '@/inference/composite-shapes'
 import { fieldAtSegments } from '@/logic/shared/sensitive-values'
 import { ORGANIZATION_MEMBERS } from '@/primitives/party'
 import { fieldInputGuidance } from '@/validation/input-guidance'
-import { formOwnership } from '@/validation/ownership'
+import { formOwnership, outsideReads } from '@/validation/ownership'
 import { fitWarningProblems } from './boxes'
 import { notApplicableProblems, underNoProblems } from './engine'
 import { referencedIds } from './dependency-graph'
@@ -14,6 +14,7 @@ import type {
   FillBatchOption,
   FillBatchTarget,
   FillBatchWaitingTarget,
+  FillBatchRoles,
   FillItemState,
   FillState,
 } from './types'
@@ -220,22 +221,30 @@ function waitingTarget(
   form: Form,
   item: FillItemState,
   openKeys: ReadonlySet<string>,
+  roles: FillBatchRoles | undefined,
 ): FillBatchWaitingTarget | undefined {
   const waitsOn = item.blockedBy.filter((key) => openKeys.has(key))
   if (waitsOn.length === 0 || item.key.includes('[')) return undefined
   const definitions = definitionsAround(form, item)
   const own = definitions.at(-1)
   if ((own as { type?: unknown } | undefined)?.type === 'fieldset') return undefined
-  const when = [...new Set(definitions.flatMap(({ visible }) => (typeof visible === 'string' ? [visible] : [])))]
+  const conditions = [...new Set(definitions.flatMap(({ visible }) => (typeof visible === 'string' ? [visible] : [])))]
+  const when = item.visible ? [] : conditions
   const defs = defsRead(form, when)
   const parties = waitsOn.filter((key) => form.parties !== undefined && Object.hasOwn(form.parties, key))
+  const as = roles?.as
+  const outside =
+    as === undefined
+      ? []
+      : [...new Set(when.flatMap((condition) => outsideReads(form, condition, as, roles?.given).fields))]
   return {
     ...targetOf(form, item),
-    required: own?.required === true || (typeof own?.required === 'string' && when.includes(own.required)),
+    required: own?.required === true || (typeof own?.required === 'string' && conditions.includes(own.required)),
     opens: {
       ...(when.length > 0 && { when }),
       ...(Object.keys(defs).length > 0 && { defs }),
       ...(parties.length > 0 && { parties }),
+      ...(outside.length > 0 && { outside }),
     },
   }
 }
@@ -257,7 +266,7 @@ function waitingTarget(
  * given applies, every party's name prints, every part a layer binds prints
  * and every value fits its box; optional targets may still be open.
  */
-export function fillBatch(form: Form, state: FillState): FillBatch {
+export function fillBatch(form: Form, state: FillState, roles?: FillBatchRoles): FillBatch {
   const open = [...state.openRequired, ...state.openOptional].map((item) => targetOf(form, item))
   const openKeys = new Set(open.map((target) => target.key))
   const waiting = state.blocked.filter((item) => item.outOfFill !== true)
@@ -291,7 +300,7 @@ export function fillBatch(form: Form, state: FillState): FillBatch {
     waiting: {
       count: waiting.length,
       on: blockers,
-      targets: waiting.flatMap((item) => waitingTarget(form, item, openKeys) ?? []),
+      targets: waiting.flatMap((item) => waitingTarget(form, item, openKeys, roles) ?? []),
     },
     rules: { errors, warnings, ...(state.rules.notChecked && { notChecked: state.rules.notChecked }) },
     issues,

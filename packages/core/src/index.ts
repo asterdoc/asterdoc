@@ -420,6 +420,7 @@ export type {
   FillBatchRule,
   FillBatchTarget,
   FillBatchWaitingTarget,
+  FillBatchRoles,
   ConditionedFillItem,
   BoxCapacity,
   FillBox,

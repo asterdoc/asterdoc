@@ -2583,6 +2583,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
           computeFillState(formDef, fieldValues, partyValues, annexValues, state, undefined, witnesses, context),
           options?.layer,
         ),
+        { as: context?.as, given: context?.given },
       )
     },
 

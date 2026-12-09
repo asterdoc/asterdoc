@@ -477,6 +477,29 @@ function ruleReads(form: Form): Map<string, RuleReads> {
   )
 }
 
+export interface OutsideReads {
+  fields: string[]
+  parties: string[]
+}
+
+export function outsideReads(
+  form: Form,
+  expression: string,
+  as: readonly string[],
+  given?: readonly string[],
+): OutsideReads {
+  const ownership = formOwnership(form)
+  if (ownership === undefined) return { fields: [], parties: [] }
+  const named = (role: string): boolean => as.includes(role) || given?.includes(role) === true
+  const outside = (owners: Owners): boolean => owners !== undefined && owners !== null && !owners.some(named)
+  const read = readsOf(form, expression)
+  const anyOutside = (): boolean => Object.keys(form.parties ?? {}).some((role) => outside(ownership.partyOwners(role)))
+  return {
+    fields: read.fields.filter((key) => outside(ownership.fieldOwners(key))),
+    parties: read.parties.filter((role) => (role === ANY_ROLE ? anyOutside() : outside(ownership.partyOwners(role)))),
+  }
+}
+
 /** A rule that a fill for named roles does not check, and the roles that would make it checked. */
 export interface RuleNotChecked {
   /** The id of the rule. */

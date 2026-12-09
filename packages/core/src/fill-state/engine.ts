@@ -443,6 +443,11 @@ export function computeFillState(
       return { ...item, condition: 'filledBy', reason: verdict.reason, cause: verdict.cause }
     })
   const notChecked = rulesNotChecked(form, contextValue?.as, contextValue?.given)
+  const takenAsGiven = (item: FillItemState): boolean => {
+    if (scope === undefined || item.kind === 'party') return false
+    const verdict = item.kind === 'field' ? scope.field(item.key) : scope.annex(item.key)
+    return !verdict.live && verdict.cause === 'given'
+  }
   if (!runtimeState.resolved) {
     const defsValues: Record<string, unknown> = {}
     for (const [key, value] of runtimeState.defsValues) defsValues[key] = value
@@ -789,7 +794,10 @@ export function computeFillState(
     openOptional,
     blocked,
     done,
-    notApplicable: [...inapplicableItems(form, runtimeState, done, fieldValues, annexValues), ...refusedItems(done)],
+    notApplicable: [
+      ...inapplicableItems(form, runtimeState, done, fieldValues, annexValues).filter((item) => !takenAsGiven(item)),
+      ...refusedItems(done),
+    ],
     underNo: underNoItems(form, runtimeState, done, fieldValues, (fields) => {
       const changed = evaluateFormDefs(form, {
         fields,

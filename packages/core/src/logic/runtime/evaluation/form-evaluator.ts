@@ -25,7 +25,8 @@ import type {
 import { evaluateFormContext, type FormDataPayload } from './context-builder'
 import { evaluateGate, markEvaluationContextReusable, withRowReferences } from './expression-evaluator'
 import { rowOriginOf, type RowFrame } from '../../shared/list-paths'
-import { formSensitivity, type FormSensitivity } from '../../shared/sensitive-values'
+import { fieldAtSegments, formSensitivity, type FormSensitivity } from '../../shared/sensitive-values'
+import { outsideReads } from '@/validation/ownership'
 import { ROW_ORIGINS } from './types'
 
 /**
@@ -53,6 +54,118 @@ interface EvaluationState {
   /** The form-level context every row context derives from. */
   formContext: EvaluationContext
   sensitivity: FormSensitivity
+  opensOutside?: (condition: string, context: EvaluationContext) => boolean
+}
+
+const OUTSIDE_ANSWER_LIMIT = 64
+
+function carriesValue(value: unknown): boolean {
+  if (value === null || value === undefined || value === '') return false
+  if (Array.isArray(value)) return value.length > 0
+  return true
+}
+
+function valueAt(values: Record<string, unknown> | undefined, key: string): unknown {
+  let value: unknown = values
+  for (const token of key.split('.')) {
+    if (value === null || typeof value !== 'object') return undefined
+    value = (value as Record<string, unknown>)[token]
+  }
+  return value
+}
+
+function withValueAt(values: Record<string, unknown>, key: string, value: unknown): Record<string, unknown> {
+  const changed = structuredClone(values)
+  const tokens = key.split('.')
+  let scope = changed
+  for (const token of tokens.slice(0, -1)) {
+    const next = scope[token]
+    const nested = next !== null && typeof next === 'object' && !Array.isArray(next) ? next : {}
+    scope[token] = nested
+    scope = nested as Record<string, unknown>
+  }
+  scope[tokens.at(-1)!] = value
+  return changed
+}
+
+function answersOf(form: Form, key: string): unknown[] | undefined {
+  if (key.includes('[]')) return undefined
+  const field = fieldAtSegments(form.fields ?? {}, key.split('.'))
+  if (field?.type === 'boolean') return [true, false]
+  if (field?.type === 'enum') return field.enum.map((option) => option.value)
+  return undefined
+}
+
+function defsRead(form: Form, expression: string, found: Set<string> = new Set()): Set<string> {
+  for (const [name, def] of Object.entries(form.defs ?? {})) {
+    if (found.has(name) || !new RegExp(`\\b${name}\\b`).test(expression)) continue
+    found.add(name)
+    const value = (def as { value?: unknown }).value
+    const parts =
+      typeof value === 'string' ? [value] : value !== null && typeof value === 'object' ? Object.values(value) : []
+    for (const part of parts) if (typeof part === 'string') defsRead(form, part, found)
+  }
+  return found
+}
+
+function assignments(
+  keys: readonly string[],
+  choices: ReadonlyArray<unknown[] | undefined>,
+): Array<Array<readonly [string, unknown]>> {
+  return keys.reduce<Array<Array<readonly [string, unknown]>>>(
+    (sets, key, index) => sets.flatMap((set) => choices[index]!.map((value) => [...set, [key, value] as const])),
+    [[]],
+  )
+}
+
+const outsideReadsByForm = new WeakMap<Form, Map<string, ReturnType<typeof outsideReads>>>()
+
+function outsideGate(form: Form, data: FormDataPayload): EvaluationState['opensOutside'] {
+  const as = data.context?.as
+  if (as === undefined) return undefined
+  const given = data.context?.given
+  let cached = outsideReadsByForm.get(form)
+  if (cached === undefined) outsideReadsByForm.set(form, (cached = new Map()))
+  const byForm = cached
+  const roles = JSON.stringify([as, given ?? []])
+  const readsOf = (condition: string): ReturnType<typeof outsideReads> => {
+    const id = `${roles}${condition}`
+    let read = byForm.get(id)
+    if (read === undefined) byForm.set(id, (read = outsideReads(form, condition, as, given)))
+    return read
+  }
+  const opens = new Map<string, boolean>()
+  const contextWith = (condition: string, answers: ReadonlyArray<readonly [string, unknown]>): EvaluationContext => {
+    const needed = defsRead(form, condition)
+    const defs = Object.fromEntries(Object.entries(form.defs ?? {}).filter(([name]) => needed.has(name)))
+    const fields = answers.reduce((values, [key, value]) => withValueAt(values, key, value), data.fields ?? {})
+    return evaluateFormContext({ ...form, defs } as Form, { ...data, fields }).context
+  }
+  const present = (role: string): boolean => {
+    const parties = data.parties?.[role]
+    return Array.isArray(parties) ? parties.length > 0 : parties !== undefined && parties !== null
+  }
+  return (condition, context) => {
+    if ('item' in context) return readsOf(condition).fields.length > 0
+    const known = opens.get(condition)
+    if (known !== undefined) return known
+    const read = readsOf(condition)
+    const fields = read.fields.filter((key) => !carriesValue(valueAt(data.fields, key)))
+    const parties = read.parties.filter((role) => role === '*' || !present(role))
+    let open = false
+    if (fields.length > 0 || parties.length > 0) {
+      const choices = fields.map((key) => answersOf(form, key))
+      const count = choices.reduce((total, each) => total * (each?.length ?? Infinity), 1)
+      if (parties.length > 0 || count > OUTSIDE_ANSWER_LIMIT) open = true
+      else
+        open = assignments(fields, choices).some((answers) => {
+          const outcome = evaluateGate(condition, contextWith(condition, answers))
+          return outcome.status === 'value' && outcome.value
+        })
+    }
+    opens.set(condition, open)
+    return open
+  }
 }
 
 /**
@@ -81,8 +194,9 @@ function evaluateCondition(
   if (typeof condition === 'boolean') return condition
 
   const outcome = evaluateGate(condition, context)
+  const opensOutside = (): boolean => path.at(-1) === 'visible' && state.opensOutside?.(condition, context) === true
   // A condition over inputs with no value yet is not yet met.
-  if (outcome.status === 'missing') return false
+  if (outcome.status === 'missing') return opensOutside()
   if (outcome.status === 'failed') {
     state.conditionFailed = true
     const hidden = state.sensitivity.reveals(condition, context[ROW_ORIGINS])
@@ -94,7 +208,7 @@ function evaluateCondition(
     })
     return fallback
   }
-  return outcome.value
+  return outcome.value || opensOutside()
 }
 
 function evaluateRepeatedItem(
@@ -315,6 +429,7 @@ export function evaluateFormDefs(form: Form, data: FormDataPayload): FormEvaluat
       conditionFailed: false,
       formContext: context,
       sensitivity: formSensitivity(form),
+      opensOutside: outsideGate(form, data),
     }
 
     // Extract defs values from context

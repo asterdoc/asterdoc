@@ -329,7 +329,21 @@ export interface FillBatchWaitingTarget extends FillBatchTarget {
     defs?: Record<string, string>
     /** The party roles of which one must be in the data */
     parties?: string[]
+    /**
+     * The answers the conditions read from a part this fill neither
+     * completes nor takes as given. Their value is not known in this fill, so
+     * they do not hold the target back: only the other answers do.
+     */
+    outside?: string[]
   }
+}
+
+/** The party roles a fill is for, and the roles whose parts it takes as given. */
+export interface FillBatchRoles {
+  /** The roles the fill is for. */
+  as?: readonly string[]
+  /** The roles whose parts the fill reads as given. */
+  given?: readonly string[]
 }
 
 /** A problem in the data given, at the path of the value. */

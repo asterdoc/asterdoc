@@ -498,7 +498,12 @@ function opensText(opens: FillBatchWaitingTarget['opens']): string {
     ...(opens.when ?? []),
   ]
   const defs = Object.entries(opens.defs ?? {}).map(([name, expression]) => `${name} is ${expression}`)
-  return `Opens when ${causes.join(', and ') || 'the answers above it are given'}${defs.length > 0 ? ` (${defs.join('; ')})` : ''}:`
+  const outside = opens.outside ?? []
+  const elsewhere =
+    outside.length === 0
+      ? ''
+      : `. ${outside.join(', ')} ${outside.length === 1 ? 'is an answer' : 'are answers'} of another person's part, which this fill does not complete: ${outside.length === 1 ? 'it does' : 'they do'} not hold these back`
+  return `Opens when ${causes.join(', and ') || 'the answers above it are given'}${defs.length > 0 ? ` (${defs.join('; ')})` : ''}${elsewhere}:`
 }
 
 interface PrintInput {
