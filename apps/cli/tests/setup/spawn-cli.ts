@@ -69,10 +69,12 @@ export function runCli(args: string[], options: CliRunOptions = {}): Promise<Cli
       : path.join(packageRoot, 'dist/index.js')
   const input = options.input ?? options.stdin
 
+  const inheritedEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== 'FORCE_COLOR'))
+
   return new Promise((resolve, reject) => {
     const child = spawn(NODE, [...(options.nodeArgs ?? []), entry, ...args], {
       cwd: options.cwd ?? process.cwd(),
-      env: { ...process.env, ASTERDOC_TELEMETRY_DISABLED: '1', ...options.env },
+      env: { ...inheritedEnv, ASTERDOC_TELEMETRY_DISABLED: '1', ...options.env },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     child.stdout.setEncoding('utf8')
