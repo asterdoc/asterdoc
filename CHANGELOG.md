@@ -4,9 +4,17 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-10
+
+Asterdoc 0.17 adds incremental PDF continuation for multi-party handoffs and updates `phone.region` (schema `2026-12-04`) so national-digit boxes work on phone fields that accept every country. It also keeps a party's fields open when a condition depends on another party's unknown answer.
+
 ### Highlights
 
 - Schema `2026-12-04` changes what `phone.region` means: the numbering plan a box is written in. It refuses no number, so a PDF that prints only national digits can sit on a phone field that accepts every country, and reading it back assumes the region's calling code.
+- Incremental PDF continuation lets a second party stamp their answers onto an already-filled PDF (`asterdoc render --base`, SDK `basePdf` and `preserveRoles`) while leaving the prior party's boxes untouched.
+- `asterdoc data extract --data-only` outputs a bare `{ fields, parties }` payload ready for `data next --data` and `render --data`, and handles partial PDFs and single-role computed fields.
+- Scoped fills (`as` / `given`) keep a role's fields open when a `visible` condition reads an unknown answer from another party's part, and report outside answers without holding the fill back.
+- PDF extraction reads phone parts typed with punctuation (`(503) 555-0139`, `+1`) and full `+` numbers typed inside a national-number box.
 
 ### Breaking changes
 
@@ -33,16 +41,31 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 1. For a PDF box that prints only national digits on a form that takes foreign numbers, keep the phone field without `countryCode` and set `"format": { "phone": { "region": "US" } }` on the layer or the binding. Set `$schema` to `2026-12-04`.
 2. Handle `from_artifact` entries with `lossy: true` in extraction consumers.
+3. Update code that imports `PHONE_REGION_MISMATCH`, passes options to `printValuePart`, or relies on the previous `sessions` `defaultCallingCode` completion.
+
+### Types
+
+- `AsterdocRendererContext` adds `preserveWhenFilled` (AcroForm field names whose non-empty values stay untouched in a base PDF) and `allowUnusedMissingFields` (skips missing AcroForm fields in a partial base PDF when no non-empty value writes to them).
 
 ### Core
 
 - A phone field states which numbers are allowed in one of two ways. With `countryCode`, only numbers of that plan are allowed, and a number given with no country code is completed in that plan. Without it, every plan is allowed, and a number given with no country code is refused. A layer's `phone.region` never changes which numbers are allowed.
 - `completePhoneNumber(number, callingCode)` gives the E.164 number of a phone number written with no country code, when it is a valid number of that plan.
+- `RenderOptions` and `RuntimeFormRenderOptions` add `basePdf` and `preserveRoles` to stamp onto an existing filled PDF while preserving prior roles' boxes, including single-role computed (`defs`) fields. `defReads` and `DefReads` are exported.
+- In scoped fills (`context.as` / `context.given`), a `visible` condition that reads an unknown answer from another party's part keeps the fill's own field open without demanding it. Values in a `given` part are no longer refused as not applying. `FillBatchWaitingTarget.opens` adds `outside`, and `FillBatchRoles` is exported.
 
 ### Render
 
 - Reading a PDF back joins a national number with the field's `countryCode`, as before. On a field without `countryCode`, it joins the digits with the calling code of the binding's `phone.region` when they make a valid number of that plan, reports the entry `from_artifact` and `lossy`, and gives a reason that names the assumed code. Other digits are `not_recoverable`. A whole phone printed `national` or `digits` on such a field gets the same mark. A foreign number whose national digits also form a valid number of the region's plan reads back as a number of that plan; the `lossy` mark is there for this case.
 - The fit check measures a `nationalNumber` part, a `countryCode` part, and a `national` or `digits` phone in `phone.region`'s plan only when the field's `countryCode` is the region's. On a field without `countryCode` it measures at any plan, as before.
+- PDF rendering honors `preserveWhenFilled` to leave already-filled AcroForm boxes intact during incremental continuation, and `allowUnusedMissingFields` to render onto partial base PDFs.
+- PDF extraction supports partial PDFs and falls back to `defs`-bound boxes when direct fields are absent.
+
+### CLI
+
+- `asterdoc render --base <pdf>` stamps onto an existing filled PDF of the form and preserves already-filled boxes belonging to `--given` roles (including single-role `defs` bindings).
+- `asterdoc data extract --data-only` writes only the `{ fields, parties }` payload for direct use with `--data`.
+- `asterdoc data next` names answers from another person's part (`opens.outside`) that do not hold a waiting field back, and clarifies multi-role and fit-warning guidance alongside `render` and `data validate`.
 
 ### AI tools
 
@@ -50,7 +73,7 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ### Skills
 
-- The asterdoc skill describes the three cases of a box that prints a phone's national number alone: a field `countryCode`, a layer `phone.region` on a field that takes every country, and neither. It uses schema `2026-12-04`.
+- The `asterdoc` and `asterdoc-fill` skills cover schema `2026-12-04` phone boxes, incremental PDF continuation (`--base`, `--data-only`), `given`-party data retention, and multi-role and fit-warning guidance.
 
 ## [0.16.0] - 2026-12-04
 

@@ -25,6 +25,7 @@ asterdoc render <artifact> [options]
 |--------|-------------|
 | `--data <pathOrJson>` | Complete, valid data payload: file path (JSON/YAML), `-` for stdin, or inline JSON |
 | `--out <file>` | Write output to file (defaults to stdout) |
+| `--base <pdf>` | Render onto an existing filled PDF of this form instead of the blank layer PDF; preserves already-filled boxes belonging to `--given` roles |
 | `--format <style>` | Summary format: `pretty` or `json` (default: pretty) |
 | `--layer <key>` | Layer key to use (defaults to `defaultLayer`, else the first declared layer) |
 | `--dry-run` | Validate and resolve layer without rendering |
@@ -113,6 +114,12 @@ On a form that states [`filledBy`](/schemas/artifacts/form#filledby), `--as` and
 
 ```bash
 asterdoc render leave-request.yaml --as employee --data employee.json --out request.pdf
+```
+
+To continue from a PDF another party already filled, pass `--base <pdf>` with `--as` and `--given`. Boxes that belong to the `--given` roles and already hold a value in the base PDF stay untouched (including values extraction could not recover and single-role computed fields), while the fill roles' boxes and empty shared boxes print normally. Partial base PDFs that omit unused AcroForm fields are accepted as long as no non-empty value writes to a missing box.
+
+```bash
+asterdoc render leave-request.yaml --as manager --given employee --base request.pdf --data data.json --out final.pdf --check
 ```
 
 Add `--check` to a PDF render with `--data` and `--out` to read the file back through the layer's bindings. The command prints one `Read back` line with the number of values that equal the data, and lists each value that differs, each value whose box is empty and each box that cannot be read as a value; with any of those it exits 1, and the file stays written. A value that prints in a form that does not read back as one value, such as a telephone number printed with no country code in a field that declares no `countryCode`, is listed under `Not compared` with the text its box holds, and is not a fault. With the field's `countryCode`, the number is completed and compared. A multiselect is compared as a set of choices, in any order; a list is compared row by row, in order. A value the form computes is not in the data, so it is not compared, and neither is a member no box prints that read-back adds from the artifact, such as a party's `id`. When every compared value matches, a last line gives their number and says that they need no second check; it sends the reader to the boxes under `Not compared` when there are any. It does not say that the answers are right. With `--format json`, the result is in `check`. React layers also require an SDK React renderer; the CLI reports the core `UnregisteredLayerRendererError` for them.

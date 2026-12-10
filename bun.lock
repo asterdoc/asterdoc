@@ -14,7 +14,7 @@
     },
     "apps/cli": {
       "name": "@asterdoc/cli",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "bin": {
         "asterdoc": "./dist/index.js",
       },
@@ -85,7 +85,7 @@
     },
     "apps/cli-shim": {
       "name": "asterdoc",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "bin": {
         "asterdoc": "./bin.js",
       },
@@ -172,7 +172,7 @@
     },
     "packages/ai-sdk": {
       "name": "@asterdoc/ai-sdk",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/ai-tools": "workspace:*",
       },
@@ -195,7 +195,7 @@
     },
     "packages/ai-tools": {
       "name": "@asterdoc/ai-tools",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/core": "workspace:*",
         "@asterdoc/render": "workspace:*",
@@ -301,7 +301,7 @@
     },
     "packages/core": {
       "name": "@asterdoc/core",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/expr": "workspace:^",
         "@asterdoc/format": "workspace:^",
@@ -328,7 +328,7 @@
     },
     "packages/essentials": {
       "name": "@asterdoc/essentials",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/core": "workspace:^",
         "@asterdoc/resolvers": "workspace:^",
@@ -349,7 +349,7 @@
     },
     "packages/expr": {
       "name": "@asterdoc/expr",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "devDependencies": {
         "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",
@@ -363,7 +363,7 @@
     },
     "packages/format": {
       "name": "@asterdoc/format",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/types": "workspace:^",
         "libphonenumber-js": "catalog:",
@@ -383,7 +383,7 @@
     },
     "packages/mastra": {
       "name": "@asterdoc/mastra",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/ai-tools": "workspace:*",
       },
@@ -407,7 +407,7 @@
     },
     "packages/react": {
       "name": "@asterdoc/react",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/core": "workspace:^",
         "@asterdoc/format": "workspace:^",
@@ -445,7 +445,7 @@
     },
     "packages/react-pdf": {
       "name": "@asterdoc/react-pdf",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/react": "workspace:^",
         "@asterdoc/render": "workspace:^",
@@ -491,7 +491,7 @@
     },
     "packages/render": {
       "name": "@asterdoc/render",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/expr": "workspace:^",
         "@asterdoc/format": "workspace:^",
@@ -516,7 +516,7 @@
     },
     "packages/resolvers": {
       "name": "@asterdoc/resolvers",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/types": "workspace:^",
       },
@@ -533,7 +533,7 @@
     },
     "packages/schemas": {
       "name": "@asterdoc/schemas",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/types": "workspace:*",
         "safe-regex": "catalog:",
@@ -553,7 +553,7 @@
     },
     "packages/sdk": {
       "name": "@asterdoc/sdk",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/core": "workspace:*",
         "@asterdoc/format": "workspace:*",
@@ -573,7 +573,7 @@
     },
     "packages/sessions": {
       "name": "@asterdoc/sessions",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/core": "workspace:^",
       },
@@ -590,7 +590,7 @@
     },
     "packages/tanstack-ai": {
       "name": "@asterdoc/tanstack-ai",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "dependencies": {
         "@asterdoc/ai-tools": "workspace:*",
       },
@@ -629,7 +629,7 @@
     },
     "packages/types": {
       "name": "@asterdoc/types",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "devDependencies": {
         "@asterdoc/build-types": "workspace:*",
         "@asterdoc/test-config": "workspace:*",

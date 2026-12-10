@@ -319,7 +319,7 @@ const partialFields = form.validateFieldsPatch({
 })
 ```
 
-A `country` field, a `region` field and an address with `codes: true` store ISO codes. Their input takes names or codes, and `locale` adds names in that language: `form.validateFieldInput({ fieldPath: 'birthCountry', value: 'Allemagne', locale: 'fr-FR' })` returns `DE`. An input that names no place or more than one returns a `ValidationError` with a `code` (`unknown_country`, `ambiguous_country`, `needs_country`, `unknown_region`, `ambiguous_region`) and `candidates: { code, name }[]`; a subdivision candidate's name includes its country (`Georgia, United States`). `update()` and `safeUpdate()` report the same errors.
+A `country` field, a `region` field and an address with `codes: true` store ISO codes. Their input takes names or codes, and `locale` adds names in that language: `form.validateFieldInput({ fieldPath: 'birthCountry', value: 'Allemagne', locale: 'fr-FR' })` returns `DE`. An input that names no place or more than one returns a `ValidationError` with a `code` (`unknown_country`, `ambiguous_country`, `needs_country`, `unknown_region`, `ambiguous_region`) and `candidates: { code, name }[]`; a subdivision candidate's name includes its country (`Georgia, United States`). `update()` and `safeUpdate()` report the same errors. For phone numbers without a country code, `completePhoneNumber(number, callingCode)` returns the E.164 number when it is valid in that numbering plan.
 
 ### Party input validation
 
@@ -422,7 +422,9 @@ const forManager = form.fill(data, { context: { as: ['manager'], given: ['employ
 - On a form with no `filledBy`, the roles change nothing.
 - `safeFill`, `parseData` and `safeParseData` take the same options.
 
-`formOwnership(form)` returns who gives each item: `fieldOwners(key)`, `partyOwners(roleId)` and `annexOwners(annexId)` each return the role ids, or `null` for an item that no party gives. It returns `undefined` for a form with no `filledBy`.
+- A value in the part of a `given` role is accepted and not refused as not applying, because this fill cannot correct a given part.
+- A `visible` condition that reads an unknown answer from a role in neither `as` nor `given` keeps the fill's own field open when some answer that role could give makes the condition true, without demanding it. Waiting targets list those outside answers in `opens.outside`.
+- `formOwnership(form)` returns who gives each item: `fieldOwners(key)`, `partyOwners(roleId)` and `annexOwners(annexId)` each return the role ids, or `null` for an item that no party gives. It returns `undefined` for a form with no `filledBy`. `defReads(form)` reports the fields, parties, and defs each computed value reads (used when preserving single-role `defs` bindings during incremental PDF continuation). `FillBatchRoles` types `{ as?, given? }` for fill batches.
 
 See [Parts for other parties](/guides/party-roles) for the full behavior.
 
@@ -643,6 +645,8 @@ Created by `signable.finalize()`. Fully frozen, ready for archival.
   { name: 'formatter', type: 'Formatter', description: 'Formatter used for every value in this render', isOptional: true },
   { name: 'progressive', type: 'FormatterProgressivePolicy', description: 'Text for missing and incomplete values in a preview', isOptional: true },
   { name: 'require', type: "'complete'", description: 'Filled forms only: refuse to render unless no value is missing or invalid and every error-severity rule passes, the check `seal()` makes. Throws `FormValidationError` or `FormRuleViolationError`. Warnings never block. Omitted, the form renders as it is', isOptional: true },
+  { name: 'basePdf', type: 'Uint8Array', description: "An existing fillable PDF of this form to stamp onto instead of the layer's blank PDF. Supported only on `application/pdf` layers", isOptional: true },
+  { name: 'preserveRoles', type: 'readonly string[]', description: 'Party role ids whose already-filled AcroForm fields in `basePdf` are left untouched (including single-role `defs` bindings). Requires `basePdf`', isOptional: true },
   { name: 'data', type: 'FormData', description: 'Values to render with: field values under `fields`, with `parties`, `annexes` and `defs` beside them. When `defs` is left out, the form computes them from the values, as a filled form does. `RenderOptions` only', isOptional: true },
 ]} />
 

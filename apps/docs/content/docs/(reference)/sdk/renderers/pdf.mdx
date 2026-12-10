@@ -128,6 +128,8 @@ async function renderPdf(options: RenderPdfOptions): Promise<Uint8Array>
   { name: 'layerFont', type: 'PdfFont', description: "The TrueType font the artifact's PDF layer declares, tried first", isOptional: true },
   { name: 'standardFont', type: "'Helvetica' | 'Courier'", description: "The standard font the artifact's PDF layer declares for every field. See [Fonts](#fonts)", isOptional: true },
   { name: 'format', type: 'LayerFormat', description: "How the artifact's PDF layer prints values, applied over `formatter`, with each binding's own format over it. See [Artifact formatting](#artifact-formatting)", isOptional: true },
+  { name: 'preserveWhenFilled', type: 'ReadonlySet<string>', description: 'AcroForm field names whose existing non-empty values in `template` are left untouched when rendering incrementally onto a filled PDF', isOptional: true },
+  { name: 'allowUnusedMissingFields', type: 'boolean', description: 'When rendering onto an external base PDF, skip bindings whose AcroForm field is absent from `template` as long as no non-empty value needs to be written to them and at least one binding matches', isOptional: true },
 ]} />
 
 A `PdfOverlay` is either text or an image placed at `page` (one-based), `x`,
@@ -279,7 +281,7 @@ initials.
 
 PDF bindings map AcroForm field names to Asterdoc paths, with special syntax for complex cases. A path may carry the `fields.` prefix (`fields.taxType` is `taxType`), and space around `:` is ignored. Filling, extraction, the fit check, and validation all parse a binding value this way, and all read a split part only from a whole number from 1.
 
-Every binding key must name a form field of the template. `renderPdf` fails with `PdfBindingKeyError`, naming each key the template does not have, instead of filling the rest. A binding value may name only paths the fill data carries: fields, `parties`, `defs`, `annexes`, and the signing roots `_signers` and `_captures`.
+Every binding key must name a form field of the template. `renderPdf` fails with `PdfBindingKeyError`, naming each key the template does not have, instead of filling the rest. When rendering incrementally onto an external base PDF with `allowUnusedMissingFields: true` (such as via `form.render({ basePdf, preserveRoles })`), bindings whose AcroForm field is absent from that PDF are skipped as long as no non-empty value needs to be written to them and at least one binding matches. A binding value may name only paths the fill data carries: fields, `parties`, `defs`, `annexes`, and the signing roots `_signers` and `_captures`.
 
 ### Simple Binding
 

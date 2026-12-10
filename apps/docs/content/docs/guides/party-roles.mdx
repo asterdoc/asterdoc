@@ -167,13 +167,41 @@ const draft = form.fill(
 draft.validate().valid // true
 ```
 
-- A value in the part of a given role is accepted. It is not demanded.
+- A value in the part of a given role is accepted, and is not refused as not applying, because the fill cannot correct a given part. It is not demanded.
 - Conditions and rules read the given values.
 - A role is a fill role or a given role, not both.
 - `given` needs `as`. With no roles named, every part can be filled, so there is nothing to give. Both mistakes throw a `TypeError` that starts with `Invalid context.given.`
 - A value of a role that is in neither list is refused, as before.
 
 Asterdoc does not check that a given value did not change. A host that must guarantee this compares the data before and after the fill.
+
+### Conditions reading another party's answer
+
+When a fill names `context.as`, a `visible` condition on one of the fill's own fields may read an answer belonging to a role in neither `as` nor `given`. Because that answer is not known in this fill, Asterdoc keeps the field open whenever some answer that other party could give would make the condition true. The field is not demanded as required, for the same reason a rule over another party's part is not checked.
+
+When a waiting field is held back by one of the fill's own answers under a condition that also reads an unknown outside answer, `FillBatchWaitingTarget.opens.outside` lists that outside answer and `asterdoc data next` notes that it does not hold the field back.
+
+### Continuing from a filled PDF
+
+When an earlier party's part arrives as a filled PDF, extract its data, fill the next party's part with `--given`, and stamp onto that PDF with `--base`:
+
+```bash
+asterdoc data extract leave-request.yaml request.pdf --data-only --out data.json
+asterdoc data next leave-request.yaml --as manager --given employee --data data.json
+asterdoc render leave-request.yaml --as manager --given employee --base request.pdf --data data.json --out final.pdf --check
+```
+
+In the SDK, pass `basePdf` and `preserveRoles` to `render()`:
+
+```ts
+const finalPdf = await draft.render({
+  layer: 'pdf',
+  basePdf: requestPdfBytes,
+  preserveRoles: ['employee'],
+})
+```
+
+Already-filled AcroForm boxes belonging to the preserved roles (including values extraction could not recover and single-role computed `defs` bindings) stay untouched while the new party's boxes fill normally.
 
 ### Rules
 

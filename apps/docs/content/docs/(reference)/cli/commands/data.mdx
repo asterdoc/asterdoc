@@ -331,7 +331,7 @@ Without `--data`, every open target is described in full. With `--data`, a requi
 
 When the output is over 28,000 bytes and does not go to a terminal, the listing is written to files in the current folder, `<form>.fields-1.txt` and on, each no more than 28,000 bytes (a single longer target has a file of its own). With `--data`, `--as` or `--given`, the file name also holds the roles, the name of the data file and a short code for the roles and the path of the data file (`i-129.applicant.data.4f1c09ab.fields-1.txt`), so two fills with different data files keep apart, also when the files have the same name in two folders. A group that continues in the next file repeats its heading there. The output then names the files and holds the rest: the state of the data, the problems and the next command. A later listing with the same name replaces the files, also when it is short enough to print. When the folder cannot be written, or holds another file of that name, the listing is printed, and `--print` always prints it. `--json` never writes files.
 
-The first listing, and one with `--full`, also describes the targets that are not open yet, under `Not open yet`. Each group starts with what opens it, so that one batch can give the answer and the values it opens.
+The first listing, and one with `--full`, also describes the targets that are not open yet, under `Not open yet`. Each group starts with what opens it, so that one batch can give the answer and the values it opens. In a fill for named roles, if a condition also reads an answer from another person's part that this fill neither completes nor takes as given, the heading names that answer and notes that it does not hold the group back (`opens.outside` in `--json`).
 
 ```text
 Not open yet (1): each group says what opens it. When the values of your batch open a group, give its values in the same batch. Give none of them when your values do not open it.
@@ -415,10 +415,11 @@ asterdoc data extract <form-file> <pdf> [options]
 |--------|-------------|
 | `--layer <key>` | PDF layer to read against. Required when the form has more than one PDF layer. |
 | `--out <file>` | Write the JSON to a file instead of stdout |
+| `--data-only` | Output only the extracted form payload (`{ fields, parties }`) for direct use with `--data` |
 
 ### Output
 
-For one PDF, the output is `{ file, layer, data, report }`. `data` holds the values read back exactly, and the values completed from the artifact, as a `{ fields, parties }` payload you can pass to [`data validate`](#data-validate) or [`data fill`](#data-fill). `report.entries` has one entry for each binding target, with a `status` of `recovered`, `from_artifact`, `empty`, `not_recoverable`, or `unparseable` and the raw PDF values. A `from_artifact` entry is a value the PDF does not hold in full: a phone's country calling code, or a party's `id`, `name` or `legalName`, taken from what the artifact declares, with a `reason` that says so. A field bound to a [template](/guides/pdf-layers#several-values-in-one-field) is read back only when its text splits into the template's values in exactly one way; otherwise it is `not_recoverable` or `unparseable`, with a `reason`. See [`extract`](/ai-tools/extract). `report.unbound` lists PDF fields that hold a value no binding covers.
+For one PDF, the output is `{ file, layer, data, report }`. `data` holds the values read back exactly, and the values completed from the artifact, as a `{ fields, parties }` payload you can pass to [`data validate`](#data-validate) or [`data fill`](#data-fill). Pass `--data-only` to write just that `{ fields, parties }` payload so it can be passed directly to `data next --data` or `render --data`. `report.entries` has one entry for each binding target, with a `status` of `recovered`, `from_artifact`, `empty`, `not_recoverable`, or `unparseable` and the raw PDF values. A `from_artifact` entry is a value the PDF does not hold in full: a phone's country calling code, or a party's `id`, `name` or `legalName`, taken from what the artifact declares, with a `reason` that says so. A field bound to a [template](/guides/pdf-layers#several-values-in-one-field) is read back only when its text splits into the template's values in exactly one way; otherwise it is `not_recoverable` or `unparseable`, with a `reason`. See [`extract`](/ai-tools/extract). `report.unbound` lists PDF fields that hold a value no binding covers.
 
 For a directory, the output is `{ results: [...] }` with one result for each `.pdf` file in name order. A file that cannot be read has `{ file, error: { code, message } }` in place of the data.
 
@@ -430,6 +431,12 @@ Extract one PDF:
 
 ```bash
 asterdoc data extract w-9.yaml completed-w9.pdf
+```
+
+Extract only the `{ fields, parties }` payload to continue a multi-party PDF fill:
+
+```bash
+asterdoc data extract leave-request.yaml request.pdf --data-only --out data.json
 ```
 
 Extract a directory of filled copies against one layer and save the result:
