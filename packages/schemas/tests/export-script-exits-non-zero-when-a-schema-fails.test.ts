@@ -6,16 +6,17 @@
  * Expected: the script exits non-zero. Actual: it logs "Failed to export BrokenSchema" and exits 0.
  */
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, cpSync, rmSync } from 'node:fs'
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const pkgDir = join(__dirname, '..')
-const copyDir = `${pkgDir}__val_schemas-023`
+const tempRoot = join(pkgDir, '..', '..', '.tmp-val-schemas-023')
 
 describe('The schema export script exits non-zero when a schema fails', () => {
   it('exits non-zero when one schema fails to export', () => {
-    rmSync(copyDir, { recursive: true, force: true })
+    mkdirSync(tempRoot, { recursive: true })
+    const copyDir = mkdtempSync(join(tempRoot, 'run-'))
     cpSync(pkgDir, copyDir, {
       recursive: true,
       verbatimSymlinks: true,
@@ -28,11 +29,10 @@ describe('The schema export script exits non-zero when a schema fails', () => {
         encoding: 'utf-8',
       })
       const failedLine = (run.stderr + run.stdout).split('\n').find((l) => l.includes('Failed to export BrokenSchema'))
-      // The injected schema did fail inside the script (proves the swallow path ran).
       expect(failedLine).toContain('Failed to export BrokenSchema')
       expect({ status: run.status, failedLine }).toEqual({ status: 1, failedLine })
     } finally {
-      rmSync(copyDir, { recursive: true, force: true })
+      rmSync(tempRoot, { recursive: true, force: true })
     }
   }, 120_000)
 })
