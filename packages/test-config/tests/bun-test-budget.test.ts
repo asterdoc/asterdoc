@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { bunTestArgs, TEST_SLOTS_ENV } from '../index.js'
+import { bunTestArgs, bunTestResults, TEST_SLOTS_ENV } from '../index.js'
 import { parseRunnerArgs, resolveSetupModule, runWithGlobalSetups } from '../global-setup.js'
 
 const runner = ['--no-env-file', 'test']
+const junit = ['--reporter=junit', `--reporter-outfile=${bunTestResults}`]
 const defaultLimits = { maxWallMs: 20 * 60_000, maxRssBytes: 4096 * 1024 * 1024 }
 
 describe('bunTestArgs', () => {
@@ -15,16 +16,21 @@ describe('bunTestArgs', () => {
     expect(bunTestArgs(['./tests'], {}, 15)).toEqual({
       globalSetups: [],
       limits: defaultLimits,
-      args: [...runner, '--parallel=14', './tests'],
+      args: [...runner, '--parallel=14', ...junit, './tests'],
     })
-    expect(bunTestArgs(['./tests'], { [TEST_SLOTS_ENV]: '4' }, 15).args).toEqual([...runner, '--parallel=3', './tests'])
+    expect(bunTestArgs(['./tests'], { [TEST_SLOTS_ENV]: '4' }, 15).args).toEqual([
+      ...runner,
+      '--parallel=3',
+      ...junit,
+      './tests',
+    ])
   })
 
   it('takes global setup modules out of the arguments it passes to bun test', () => {
     expect(bunTestArgs(['--global-setup', './a.ts', '--global-setup=./b.ts', '-t', 'name'], {}, 2)).toEqual({
       globalSetups: ['./a.ts', './b.ts'],
       limits: defaultLimits,
-      args: [...runner, '--parallel=1', '-t', 'name'],
+      args: [...runner, '--parallel=1', ...junit, '-t', 'name'],
     })
   })
 
@@ -38,6 +44,7 @@ describe('bunTestArgs', () => {
   it('runs the files one after another in one process for a serial suite', () => {
     expect(bunTestArgs(['--serial', './tests/parity', '--timeout=600000'], {}, 15).args).toEqual([
       ...runner,
+      ...junit,
       './tests/parity',
       '--timeout=600000',
     ])
@@ -46,13 +53,13 @@ describe('bunTestArgs', () => {
   it('takes the run limits out of the arguments it passes to bun test', () => {
     const command = bunTestArgs(['--max-minutes=90', '--max-memory-mb=8192', './tests'], {}, 4)
     expect(command.limits).toEqual({ maxWallMs: 90 * 60_000, maxRssBytes: 8192 * 1024 * 1024 })
-    expect(command.args).toEqual([...runner, '--parallel=3', './tests'])
+    expect(command.args).toEqual([...runner, '--parallel=3', ...junit, './tests'])
   })
 
   it('takes a run limit written with a space, the same as with an equals sign', () => {
     const command = bunTestArgs(['--max-minutes', '90', '--max-memory-mb', '8192', './tests'], {}, 4)
     expect(command.limits).toEqual({ maxWallMs: 90 * 60_000, maxRssBytes: 8192 * 1024 * 1024 })
-    expect(command.args).toEqual([...runner, '--parallel=3', './tests'])
+    expect(command.args).toEqual([...runner, '--parallel=3', ...junit, './tests'])
   })
 
   it.each([
@@ -218,7 +225,8 @@ describe('bun-test-budget', () => {
 it('reads the global setup env', () => { expect(process.env.PROBE_REGISTRY).toBe('http://probe') })\n`,
   )
 
-  const run = (...args: string[]) => spawnSync('node', [bin, ...args], { cwd: project, encoding: 'utf8' })
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, ['--no-env-file', bin, ...args], { cwd: project, encoding: 'utf8' })
 
   it('runs the tests with the env a global setup returns', () => {
     const result = run('--global-setup', './setup.mjs', './tests')

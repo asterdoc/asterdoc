@@ -15,6 +15,8 @@ export declare function budgetedTurbo(
   cores?: number,
 ): { args: string[]; env: Record<string, string | undefined> }
 
+export declare const bunTestResults: '.turbo/bun-results.xml'
+
 export declare function bunTestArgs(
   argv: readonly string[],
   env?: Record<string, string | undefined>,

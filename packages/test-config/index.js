@@ -50,6 +50,8 @@ export function budgetedTurbo(argv, env = process.env, cores = availableParallel
   }
 }
 
+export const bunTestResults = '.turbo/bun-results.xml'
+
 const GLOBAL_SETUP_FLAG = '--global-setup'
 const LIMIT_FLAGS = { '--max-minutes': 'maxMinutes', '--max-memory-mb': 'maxMemoryMb' }
 
@@ -92,6 +94,8 @@ export function bunTestArgs(argv, env = process.env, cores = availableParallelis
       '--no-env-file',
       'test',
       ...(serial ? [] : [`--parallel=${workerBudget(env, cores).maxWorkers}`]),
+      '--reporter=junit',
+      `--reporter-outfile=${bunTestResults}`,
       ...forwarded,
     ],
   }

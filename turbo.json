@@ -46,7 +46,8 @@
 			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/bunfig.toml"]
 		},
 		"test": {
-			"dependsOn": ["^build"]
+			"dependsOn": ["^build"],
+			"outputs": [".turbo/bun-results.xml"]
 		},
 		"clean": {
 			"cache": false

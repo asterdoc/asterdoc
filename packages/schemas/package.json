@@ -57,7 +57,7 @@
     "prepublishOnly": "bun --no-env-file run build",
     "lint": "bun --no-env-file lint --no-script --threads=1",
     "check-types": "bun --no-env-file check --no-script --threads=1",
-    "check": "bun --no-env-file run lint && bun --no-env-file run check-types",
+    "check": "bun --no-env-file lint --no-script --threads=1 && bun --no-env-file check --no-script --threads=1",
     "test": "bun-test-budget ./tests",
     "test:watch": "bun-test-budget --watch ./tests",
     "export:bundled-schema": "bun --no-env-file scripts/export-root-schema-zod.ts",

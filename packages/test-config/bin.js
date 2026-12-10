@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env -S bun --no-env-file
 import { spawnSync } from 'node:child_process'
 import process from 'node:process'
 import { budgetedTurbo } from './index.js'
