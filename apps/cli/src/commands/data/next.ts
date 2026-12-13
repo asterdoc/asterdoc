@@ -725,10 +725,15 @@ async function printText(input: PrintInput, toFiles: boolean): Promise<void> {
     after.push(`Render: ${renderCommand}`)
   } else {
     after.push(`Next: add the values to ${dataArg} and run: asterdoc data next ${formTarget}${roles} --data ${dataArg}`)
-    if (dataTarget !== undefined && result.problems.length === 0 && batch.fitWarnings.length === 0)
+    if (dataTarget !== undefined && result.problems.length === 0 && batch.fitWarnings.length === 0) {
+      if (batch.rules.warnings.length > 0)
+        after.push(
+          'Check every item under Warnings before rendering a draft: a warning often points to an incomplete or wrong entry.',
+        )
       after.push(
         `With no fact for what is still open, render a draft and name each open item in your report: ${renderCommand} --draft`,
       )
+    }
   }
   const inline = listing ? [...listing.title, ...listedLines(listing.targets)] : []
   const lines = [...before, ...inline, ...after]

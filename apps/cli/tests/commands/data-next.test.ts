@@ -250,6 +250,28 @@ describe('asterdoc data next', () => {
     expect(clean).not.toContain('Warnings')
   })
 
+  it('tells the caller to check warnings before rendering a draft when the form is incomplete', async () => {
+    const text = async (years: number) => {
+      const dataFile = await write('data.json', {
+        fields: { isAttorney: false, status: 'am_not', yearsInPractice: years },
+        parties: client,
+      })
+      const result = await runCli(['data', 'next', formFile, '--data', dataFile])
+      expect(result.exitCode, result.stderr).toBe(0)
+      return result.stdout
+    }
+    const warned = await text(65)
+    const warnHint =
+      'Check every item under Warnings before rendering a draft: a warning often points to an incomplete or wrong entry.'
+    const draftHint = 'With no fact for what is still open, render a draft'
+    expect(warned).toContain(warnHint)
+    expect(warned).toContain(draftHint)
+    expect(warned.indexOf(warnHint)).toBeLessThan(warned.indexOf(draftHint))
+    const clean = await text(12)
+    expect(clean).toContain(draftHint)
+    expect(clean).not.toContain(warnHint)
+  })
+
   it('names a value given for a field that does not apply, with the condition, and is not complete while it is there', async () => {
     const fields = { isAttorney: false, name: 'Nadia Calloway', status: 'am_not' }
     const output = await next({ fields: { ...fields, barNumber: '254301' }, parties: client })

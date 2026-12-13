@@ -64,7 +64,7 @@ When a command says the form does not state who gives each item (it has no `fill
 
 ## Steps
 
-1. **List the open fields.** First read the form's agent notes when the artifact names them in `agentInstructions`: the file its `path` names, beside the form, or its inline `text`.
+1. **List the open fields.** First read the form's agent notes when the artifact names them in `agentInstructions`: the file its `path` names, beside the form, or its inline `text`. When a field uses a statutory or domain-specific term that its description does not fully define (for example, "qualifying employee" or "continuous presence"), check the form's instructions file (`<slug>.instructions.md` or `instructions.pdf`) before guessing.
 
    ```bash
    asterdoc data next g-28/g-28.json
@@ -95,16 +95,16 @@ When a command says the form does not state who gives each item (it has no `fill
    asterdoc data next g-28/g-28.json --data data.json
    ```
 
-   Correct each line under `Problems in the data` in `data.json`. `Rules not met yet` names what the form still needs. `Warnings` names a value the form accepts but that is probably wrong: check it against the facts, then correct it, or keep it and name it in your report. `Values under a "no"` names a value given after a "no", with what the form says about the field. Some fields take a value after a "no" too. Keep the value when the description takes it or does not say, and name it in your report; take it out when the description is only for the other answer. A plain "N/A" is never listed: write it where the form asks for it. `Fit warnings` names a value too long for its box: follow the field's instructions when shown, or shorten it as the Values table says and note the full value in your report. For the fields your answers opened, go back to step 2.
+   Correct each line under `Problems in the data` in `data.json`. `Rules not met yet` names what the form still needs. `Warnings` names a value or missing explanation the form accepts technically but that is usually wrong or incomplete (such as a missing Additional Information entry for a "Yes" answer, or inverted dates): check every warning against the facts and fix `data.json` whenever the facts support it. Only leave a warning unresolved when the facts genuinely lack or contradict what it asks for, and document why in your report. `Values under a "no"` names a value given after a "no", with what the form says about the field. Some fields take a value after a "no" too. Keep the value when the description takes it or does not say, and name it in your report; take it out when the description is only for the other answer. A plain "N/A" is never listed: write it where the form asks for it. `Fit warnings` names a value too long for its box: follow the field's instructions when shown, or shorten it as the Values table says and note the full value in your report. For the fields your answers opened, go back to step 2.
 
    This pass describes in full each required field and each field your answers opened. An optional field that was open before is one line under `In short form`: check each of those lines against your facts again. To see one in full, run the command without `--data` again. Do not rely on the files of an earlier listing: a later command can replace them.
 
-   Done when the second line says `Ready to render` or `Complete`, the output lists no problem, and every field still open has no fact. When a required field has no fact, the line stays `Not ready to render`: go on to step 4, and render a draft in step 5.
+   Done when the second line says `Ready to render` or `Complete`, the output lists no problem, every fixable warning is resolved, and every field still open has no fact. Only when a required field genuinely has no fact in the documents does the line stay `Not ready to render`: go on to step 4, and render a draft in step 5. Never use `--draft` to bypass a fixable validation error, an incomplete list row (such as a missing required date), or an unmet rule.
 
 4. **Check the data against the facts.** Steps 1 to 3 went from each field to a fact. Now go the other way: read the facts again from the first line to the last, with `data.json` beside them.
 
    - Each fact has its place: a value in `data.json`, or a line in your report as a fact the form has no field for.
-   - Each list has one entry for every entry the facts give, with the entries the form has no room for in the continuation field its description names.
+   - Each list has one entry for every entry the facts give, with the entries the form has no room for in the continuation field its description names. Re-check every optional list (especially `otherNames`, `trips`, `relatives`, and `priorStays`): once a list has one entry, `asterdoc data next` no longer lists it, so confirm the array includes every item from the facts (maiden names, compound or birth surnames, aliases, prior stays, and trips) rather than stopping after the first one.
    - One kind of fact is written one way in every field that takes it. When one person's name is split into given, middle and family name, every person's name is split the same way.
 
    Correct `data.json` and run step 3 again after a change.
@@ -119,7 +119,7 @@ When a command says the form does not state who gives each item (it has no `fill
 
    `--check` reads the PDF back and compares each value with `data.json`. Its `Read back` line is the result: correct in `data.json` each value it lists under `Differ`, `Did not print` or `Cannot be read`, and render again. `Not compared` is not a fault: it shows what the box holds, and that is enough.
 
-   When a required field has no fact, `render` refuses the data. Add `--draft`: the form prints with that box empty and the command lists what is open.
+   When a required field genuinely has no fact in the source documents, `render` refuses the data. Add `--draft`: the form prints with that box empty and the command lists what is open. Never add `--draft` when a required subfield is missing because of a bad structure (for example, a split round-trip row) or an unmet rule that the facts can satisfy.
 
    When `render` says a value does not fit its box, the data is still valid: follow the field's description when it gives overflow instructions; otherwise shorten cleanly without changing meaning (trim whole words or use an established short form, never invent an acronym for a proper name), note the full value in your report, and render again.
 
