@@ -272,6 +272,8 @@ A value prints through its effective format when a binding, an overlay, a field-
 | `date.pattern`, `money.currencyDisplay` | Recovered exactly |
 | `money.fractionDigits: 0` | Recovered, lossy |
 | `money.useGrouping: false` | Recovered |
+| Money typed by a person or another tool | Recovered when the field declares its `currency`: `78400`, `78,400`, `$78,400.00` and `USD 78,400` all read the same. Another currency, or text that could state another amount (`78.400`, `1,50`), is `unparseable` |
+| Number or percentage typed by a person or another tool | Recovered in the formatter's locale: `1500` and `1,500` read the same in `en-US`. A separator that does not group thousands (`1,50`) is `unparseable` |
 | `country` and `region` names | Recovered as codes; a name that matches more than one place is `not_recoverable` |
 | `phone.style` `e164` or `international` | Recovered from the printed calling code |
 | `phone.style` `national` or `digits` | Recovered with `format.phone.region`, and on a field without `countryCode` marked `from_artifact` and lossy (see [A box written in one plan](#a-box-written-in-one-plan)); without a region, `not_recoverable` |

@@ -341,7 +341,7 @@ A money value prints with its currency symbol (`$1,250.50`). When the PDF pre-pr
 }
 ```
 
-The box then holds `1,250.50`, and extraction reads it back in the field's declared `currency`. Both forms round-trip. Without a field `currency`, bind `fee.amount` to a box that holds a bare number. `money` also takes `fractionDigits` (`0` or `2`) and `useGrouping`; every key is in [formatting.md § Artifact formats](./formatting.md#artifact-formats). For separate dollar and cent boxes, bind [parts](#binding-objects).
+The box then holds `1,250.50`, and extraction reads it back in the field's declared `currency`. Both forms round-trip. With a field `currency`, extraction also reads an amount a person or another tool typed (`78400`, `78,400`, `$78,400`); another currency, or text that could state another amount (`78.400`, `1,50`), is `unparseable`. Without a field `currency`, bind `fee.amount` to a box that holds a bare number. `money` also takes `fractionDigits` (`0` or `2`) and `useGrouping`; every key is in [formatting.md § Artifact formats](./formatting.md#artifact-formats). For separate dollar and cent boxes, bind [parts](#binding-objects).
 
 ## Dates
 

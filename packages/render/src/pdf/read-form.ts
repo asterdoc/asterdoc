@@ -379,19 +379,43 @@ function numberSymbols(locale: string): { group: string; decimal: string } {
   }
 }
 
+/** Whether separators split the digits as the locale groups them, with its own separator or with spaces. */
+function isGrouped(digits: string, locale: string): boolean {
+  const { group } = numberSymbols(locale)
+  const spaced = (text: string) => text.split(group).join(' ').replace(/\s/g, ' ')
+  const plain = spaced(digits).replaceAll(' ', '')
+  if (!/^\d+$/.test(plain) || (digits.includes(group) && group.trim() !== '' && /\s/.test(digits))) return false
+  const printed = new Intl.NumberFormat(locale, { useGrouping: true, maximumFractionDigits: 0 }).format(BigInt(plain))
+  return spaced(printed) === spaced(digits)
+}
+
+/** An unsigned number in the locale's separators, and how many fraction digits it states. */
+function parseDigits(text: string, locale: string): { value: number; fractionDigits: number } | undefined {
+  const [units = '', fraction, ...rest] = text.split(numberSymbols(locale).decimal)
+  if (rest.length > 0 || !(/^\d+$/.test(units) || isGrouped(units, locale))) return undefined
+  if (fraction !== undefined && !/^\d+$/.test(fraction)) return undefined
+  const value = Number(`${units.replace(/\D/g, '')}.${fraction ?? 0}`)
+  return Number.isFinite(value) ? { value, fractionDigits: fraction?.length ?? 0 } : undefined
+}
+
+const PLAIN_NUMBER = /^[-+]?\d+(\.\d+)?$/
+
+/**
+ * A number in the locale's separators, or else a plain one with a decimal
+ * point. The locale comes first: `1.234` is how German prints 1234.
+ */
 function parseNumber(raw: string, locale: string): number | undefined {
+  const text = raw.trim().replace(/\u2212/g, '-')
+  const [, sign, digits] = /^([-+]?)\s*(.*)$/s.exec(text)!
+  const read = parseDigits(digits!, locale)?.value
+  if (read === undefined) return PLAIN_NUMBER.test(text) ? Number(text) : undefined
+  return sign === '-' && read !== 0 ? -read : read
+}
+
+/** A member such as a latitude, which fill writes as a plain number in every locale. */
+function parseMemberNumber(raw: string, locale: string): number | undefined {
   const text = raw.trim()
-  if (/^[-+]?\d+(\.\d+)?$/.test(text)) return Number(text)
-  const { group, decimal } = numberSymbols(locale)
-  const grouped = text
-    .split(group)
-    .join('')
-    .replace(/[\s\u00a0\u202f]/g, '')
-    .replace(/\u2212/g, '-')
-  const normalized = decimal === '.' ? grouped : grouped.split(decimal).join('.')
-  if (!/^[-+]?\d+(\.\d+)?$/.test(normalized)) return undefined
-  const value = Number(normalized)
-  return Number.isFinite(value) ? value : undefined
+  return PLAIN_NUMBER.test(text) ? Number(text) : parseNumber(text, locale)
 }
 
 function isoDate(year: number, month: number, day: number): string | undefined {
@@ -519,19 +543,61 @@ function currencies(): readonly string[] {
   return currencyCodes
 }
 
+/** The currency's code and its symbol in the locale, which each name that currency alone. */
+function currencyMarks(currency: string, locale: string): string[] {
+  const symbol = new Intl.NumberFormat(locale, { style: 'currency', currency })
+    .formatToParts(0)
+    .find((part) => part.type === 'currency')?.value
+  return symbol === undefined || symbol === currency ? [currency] : [currency, symbol]
+}
+
+function withoutMark(text: string, marks: readonly string[]): string {
+  for (const mark of marks) {
+    const same = (part: string) => part.toUpperCase() === mark.toUpperCase()
+    if (same(text.slice(0, mark.length))) return text.slice(mark.length).trim()
+    if (same(text.slice(-mark.length))) return text.slice(0, -mark.length).trim()
+  }
+  return text
+}
+
+/**
+ * An amount typed in a known currency: with or without the currency's symbol
+ * or code, grouping separators and fraction digits. Text that could state
+ * another amount, such as `78.400` or `1,50` where the comma groups
+ * thousands, is refused rather than guessed.
+ */
+function parseTypedAmount(text: string, currency: string, locale: string): number | undefined {
+  const marks = currencyMarks(currency, locale)
+  const outer = withoutMark(text.replace(/\u2212/g, '-'), marks)
+  const bracketed = /^\((.*)\)$/.exec(outer)
+  const signed = bracketed ? undefined : /^([-+])(.*)$/.exec(outer)
+  const digits = withoutMark((bracketed?.[1] ?? signed?.[2] ?? outer).trim(), marks)
+  const read = parseDigits(digits, locale)
+  if (read === undefined || read.fractionDigits > fractionDigitsOf(currency)) return undefined
+  return read.value !== 0 && (bracketed || signed?.[1] === '-') ? -read.value : read.value
+}
+
 function parseMoney(raw: string, field: FormField, formatter: Formatter): Parsed {
   const text = raw.trim()
   const amountText = text.replace(/^[^\d(+\-\u2212]+|[^\d)]+$/g, '').replace(/^\((.*)\)$/, '-$1')
   const amount = parseNumber(amountText, formatter.locale)
-  if (amount === undefined) return fail('The value is not an amount of money.')
+  const printedIn = (currency: string) => {
+    const result = amount === undefined ? undefined : formatter.safeFormatMoney({ amount, currency })
+    return result?.success === true && result.value === text
+  }
   // A field that declares its currency accepts no other, so only it is tried.
   const declared = field.type === 'money' ? field.currency : undefined
+  if (declared !== undefined) {
+    const read = printedIn(declared) ? amount : parseTypedAmount(text, declared, formatter.locale)
+    return read === undefined
+      ? fail(`The text is not clearly an amount in ${declared}, the currency the field declares.`)
+      : ok({ amount: read, currency: declared })
+  }
+  if (amount === undefined) return fail('The value is not an amount of money.')
   const preferred = field.type === 'money' && field.default?.currency ? [field.default.currency] : []
-  const candidates = declared ? [declared] : [...preferred, ...currencies().filter((code) => !preferred.includes(code))]
   const matches = new Set<string>()
-  for (const currency of candidates) {
-    const result = formatter.safeFormatMoney({ amount, currency })
-    if (result.success && result.value === text) matches.add(currency)
+  for (const currency of [...preferred, ...currencies().filter((code) => !preferred.includes(code))]) {
+    if (printedIn(currency)) matches.add(currency)
     if (matches.size > 1) break
   }
   if (matches.size === 1) return ok({ amount, currency: [...matches][0] })
@@ -952,7 +1018,7 @@ function parseTarget(raw: string, target: Target, reader: Reader): Parsed {
   if (target.kind === 'fixed') return fail(target.reason)
   if (target.kind === 'field') return parseFieldValue(raw, target.field, reader)
   if (target.type === 'number') {
-    const value = parseNumber(raw, reader.formatter.locale)
+    const value = parseMemberNumber(raw, reader.formatter.locale)
     return value === undefined ? fail('The text is not a number.') : ok(value)
   }
   if (target.type === 'phoneNumber' && reader.phone?.style !== undefined)

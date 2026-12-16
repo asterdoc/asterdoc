@@ -4,6 +4,12 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+### Render
+
+- PDF extraction reads an amount a person or another tool typed, such as `78400`, `78,400` or `$78,400`, when the money field declares its `currency`. It no longer has to match the text Asterdoc prints. Text that names another currency, or that could state another amount (`78.400`, `1,50`), is still `unparseable`.
+- PDF extraction no longer reads a number wrong when its separators do not group thousands. `1,50` in a number or percentage box was read as 150 and is now `unparseable`.
+- PDF extraction reads a number or percentage in the formatter's locale first. A German `1.234`, which is how 1234 prints, was read as 1.234 and is now 1234.
+
 ## [0.17.0] - 2026-12-10
 
 Asterdoc 0.17 adds incremental PDF continuation for multi-party handoffs and updates `phone.region` (schema `2026-12-04`) so national-digit boxes work on phone fields that accept every country. It also keeps a party's fields open when a condition depends on another party's unknown answer.
