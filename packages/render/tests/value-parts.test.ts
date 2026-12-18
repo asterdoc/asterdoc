@@ -816,6 +816,19 @@ describe("reading a national number back in the layer's phone.region", () => {
     })
   })
 
+  it('reports foreign digits that start with the code of the region plan not recoverable', async () => {
+    const { result, entry } = await readBack(
+      { nn: { path: 'uk', part: 'nationalNumber' } },
+      { uk: { number: '+4915123456789' } },
+      { phone: { region: 'US' } },
+    )
+    expect(result.data.fields).toEqual({})
+    expect(entry('uk')).toMatchObject({
+      status: 'not_recoverable',
+      reason: expect.stringContaining('15123456789 is not a valid number of the +1 plan of phone.region US'),
+    })
+  })
+
   it('reads a foreign number whose national digits are also valid in the region plan as a number of that plan, marked assumed', async () => {
     const { result, entry } = await readBack(
       { nn: { path: 'uk', part: 'nationalNumber' } },

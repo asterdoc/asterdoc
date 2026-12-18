@@ -86,6 +86,16 @@ function same(given: unknown, read: unknown, lossy: boolean): boolean {
   return given === read
 }
 
+function printsNationalDigits(given: unknown, entry: FormExtraction['report']['entries'][number]): boolean {
+  if (entry.status !== 'from_artifact' || entry.lossy !== true) return false
+  const number = given !== null && typeof given === 'object' ? (given as { number?: unknown }).number : undefined
+  if (typeof number !== 'string') return false
+  return entry.sources.every((source) => {
+    const digits = String(source.value ?? '').replace(/\D/g, '')
+    return digits !== '' && number.endsWith(digits)
+  })
+}
+
 /** Options for comparing a read-back extraction against rendered data. */
 export interface ReadBackOptions {
   /** True when rendering onto an existing base PDF so pre-existing unparseable boxes not in `data` do not fail `--check`. */
@@ -97,7 +107,9 @@ export interface ReadBackOptions {
  * binding target at a time. A value the form computes or defaults is not in
  * the data, so it is not compared. A value extraction completes from the
  * artifact is compared when a box holds part of it, such as a phone's
- * national number, and passed over when no box prints it, such as a party id. A `false` the data gives prints as an empty
+ * national number, and passed over when no box prints it, such as a party id. A
+ * phone number of another plan than the layer's `phone.region` is not compared
+ * when the box holds its national digits. A `false` the data gives prints as an empty
  * box, so an empty box for it is not a fault. A multiselect value is compared as a
  * set of choices, in any order; a list and any other array keep their order.
  */
@@ -130,6 +142,8 @@ export function readBack(
               entry.lossy === true,
             )
       if (matched) result.equal += 1
+      else if (fieldAt(fields, entry.path)?.type === 'phone' && printsNationalDigits(given, entry))
+        result.notCompared.push({ path: entry.path, holds })
       else result.differ.push({ path: entry.path, given, read })
     } else if (isGiven(given)) {
       if (entry.status === 'empty') result.notPrinted.push(entry.path)

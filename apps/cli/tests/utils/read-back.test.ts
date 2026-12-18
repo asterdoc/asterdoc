@@ -117,6 +117,39 @@ describe('readBack', () => {
     expect(readBackPasses(result)).toBe(false)
   })
 
+  describe('a phone whose calling code is assumed from the region of the layer', () => {
+    const phone: Record<string, FormField> = { phone: { type: 'phone', label: 'Phone' } }
+    const compare = (given: string, holds: string) =>
+      readBack(
+        extraction({ fields: { phone: { number: `+1${holds}` } } }, [
+          { path: 'phone', status: 'from_artifact', lossy: true, sources: [{ field: 'p', value: holds }] },
+        ]),
+        { fields: { phone: { number: given } } },
+        phone,
+      )
+
+    it('does not compare a foreign number whose national digits the box holds', () => {
+      const result = compare('+442079460123', '2079460123')
+      expect(result).toEqual({
+        equal: 0,
+        differ: [],
+        notPrinted: [],
+        unreadable: [],
+        notCompared: [{ path: 'phone', holds: ['2079460123'] }],
+      })
+      expect(readBackPasses(result)).toBe(true)
+    })
+
+    it('compares a number of the region plan', () => {
+      expect(compare('+12125550123', '2125550123').equal).toBe(1)
+    })
+
+    it('names a box that holds the digits of another number', () => {
+      expect(readBackPasses(compare('+442079460123', '2079460199'))).toBe(false)
+      expect(readBackPasses(compare('+12125550123', '2125550199'))).toBe(false)
+    })
+  })
+
   it('names a value the PDF holds that is not the value the data gives', () => {
     const result = readBack(
       extraction({ fields: { city: 'Accra' } }, [{ path: 'city', status: 'recovered', lossy: false }]),

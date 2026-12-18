@@ -1239,7 +1239,7 @@ function readPhoneParts(
   if (stated === undefined && (!/^\d{1,3}$/.test(countryCode) || !/^\d+$/.test(national)))
     return unparseable('The phone parts are not a country calling code and a national number in digits.')
   const parsed = phoneProvider.parse(stated ?? `+${countryCode}${national}`)
-  if (!parsed && supplied?.region !== undefined)
+  if (supplied?.region !== undefined && parsed?.nationalNumber !== national)
     return notRecoverable(
       `${national} is not a valid number of the +${countryCode} plan of phone.region ${supplied.region}, and the PDF holds no country calling code, so a number of another plan cannot be read back.`,
     )
