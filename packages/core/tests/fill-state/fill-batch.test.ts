@@ -334,4 +334,58 @@ describe('fillBatch', () => {
     expect(target('nicknames').item).toBe('text')
     expect(target('nicknames').rows).toBeUndefined()
   })
+
+  test('says what a group inside a row is for before its members, and marks members of a conditional group', async () => {
+    const household = await form.load({
+      kind: 'form',
+      name: 'household',
+      version: '1.0.0',
+      fields: {
+        livesElsewhere: { type: 'boolean', label: 'A child lives elsewhere' },
+        children: {
+          type: 'list',
+          label: 'Children',
+          item: {
+            type: 'fieldset',
+            fields: {
+              name: { type: 'text', label: 'Name' },
+              livesWith: {
+                type: 'fieldset',
+                label: 'Person the child lives with',
+                description: 'Only for a child who does not live with you',
+                fields: {
+                  fullName: { type: 'text', label: 'Full name', required: true },
+                  contact: { type: 'fieldset', fields: { phone: { type: 'text', label: 'Phone' } } },
+                },
+              },
+              school: {
+                type: 'fieldset',
+                visible: 'fields.livesElsewhere == true',
+                fields: { place: { type: 'fieldset', fields: { city: { type: 'text', label: 'City' } } } },
+              },
+            },
+          },
+        },
+      },
+    } as any)
+    const rows = household
+      .fill()
+      .getFillBatch()
+      .open.find(({ key }) => key === 'children')!.rows
+    expect(rows).toEqual([
+      { kind: 'field', key: 'name', required: false, type: 'text', label: 'Name' },
+      {
+        kind: 'field',
+        key: 'livesWith',
+        required: false,
+        type: 'fieldset',
+        label: 'Person the child lives with',
+        description: 'Only for a child who does not live with you',
+      },
+      { kind: 'field', key: 'livesWith.fullName', required: true, type: 'text', label: 'Full name' },
+      { kind: 'field', key: 'livesWith.contact.phone', required: false, type: 'text', label: 'Phone' },
+      { kind: 'field', key: 'school', required: false, conditional: true, type: 'fieldset' },
+      { kind: 'field', key: 'school.place.city', required: false, conditional: true, type: 'text', label: 'City' },
+    ])
+  })
 })

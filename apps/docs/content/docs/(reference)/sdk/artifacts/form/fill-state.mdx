@@ -171,7 +171,7 @@ Returned by `draft.getFillBatch()` and `fillBatch(form, state)`.
   { name: 'format', type: 'string', description: 'The value format of a date, datetime or time', isOptional: true },
   { name: 'constraints', type: 'Record<string, string | number | boolean>', description: 'The limits the value must keep, such as min, max, maxLength, pattern or mask', isOptional: true },
   { name: 'item', type: 'string', description: 'The type of each row of a list, or of each party of a role that takes more than one party', isOptional: true },
-  { name: 'rows', type: 'FillBatchTarget[]', description: 'The fields of each row of a list whose rows are objects', isOptional: true },
+  { name: 'rows', type: 'FillBatchTarget[]', description: 'The fields of each row of a list whose rows are objects. A group with a label, a description or a condition comes before its members, with the type fieldset', isOptional: true },
   { name: 'prints', type: 'string[]', description: 'The members of a party that a PDF layer of the form prints, such as `firstName` and `lastName`', isOptional: true },
   { name: 'conditional', type: 'boolean', description: 'The target is open because of a `visible` condition on it or on a field above it', isOptional: true },
   { name: 'filledBy', type: 'string[]', description: 'The party roles of which one gives the target, on a form that states `filledBy`. Absent for a target that no party gives', isOptional: true },

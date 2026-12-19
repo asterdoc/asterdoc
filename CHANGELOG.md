@@ -15,6 +15,7 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 ### CLI
 
 - `asterdoc render --check` no longer reports a foreign phone number as different when the box holds its national digits and the layer's `phone.region` names another plan. It lists the number under `Not compared`.
+- `asterdoc data next` prints the label and description of a group of fields inside a list row, before the members of the group. It left them out, so a filler did not see a note such as "Only for a child who does not live with you". In `--json` and `getFillBatch()`, the group is an entry of `rows` with the type `fieldset`, and a member of a conditional group has `conditional`.
 
 ## [0.17.0] - 2026-12-10
 

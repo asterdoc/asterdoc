@@ -545,6 +545,27 @@ describe('asterdoc data next', () => {
       ).not.toContain('Problems in the data')
     })
 
+    it('prints what a group inside a row is for, before the members of the group', async () => {
+      const livesWith = {
+        type: 'fieldset',
+        label: 'Person the child lives with',
+        description: 'Only for a child who does not live with you',
+        fields: { fullName: { type: 'text', label: 'Full name' } },
+      }
+      const name = { type: 'text', label: 'Name' }
+      const children = { type: 'list', label: 'Children', item: { type: 'fieldset', fields: { name, livesWith } } }
+      formFile = await write('appearance.json', { ...appearance, fields: { ...appearance.fields, children } })
+      expect(await text()).toContain(
+        [
+          '      rows: one object for each row, with these fields:',
+          '        name (text): Name',
+          '        livesWith (fieldset): Person the child lives with — Only for a child who does not live with you',
+          '        livesWith.fullName (text): Full name',
+          '',
+        ].join('\n'),
+      )
+    })
+
     it('names the draft render for data that is not ready, and not before the first values or while a value is refused', async () => {
       const draft = 'render a draft and name each open item in your report: asterdoc render'
       expect(await text({ fields: level0, parties: client })).toContain(draft)
@@ -852,6 +873,31 @@ describe('asterdoc data next', () => {
       )
       expect(result.stdout).toContain(
         '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      box: each row: room for about 75 characters, at most 100 in very small type (6 pt)\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
+      )
+    })
+
+    it('gives the page and the box of a member of a group in a row, and none to the group itself', async () => {
+      const work = {
+        type: 'fieldset',
+        label: 'Work',
+        fields: { title: { type: 'text', label: 'Title' }, site: { type: 'text', label: 'Site' } },
+      }
+      const crew = { type: 'list', label: 'Crew', maxItems: 1, item: { type: 'fieldset', fields: { work } } }
+      const crewBindings = { w0_family: 'crew[0].work.title', w0_dob: 'crew[0].work.site' }
+      formFile = await write('crew.json', {
+        ...roster,
+        fields: { crew },
+        layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'roster.pdf', bindings: crewBindings } },
+      })
+      const result = await runCli(['data', 'next', formFile])
+      expect(result.stdout).toContain(
+        [
+          '        work (fieldset): Work',
+          '        work.title (text, crew[0] page 1): Title',
+          '            box: each row: room for about 75 characters, at most 100 in very small type (6 pt)',
+          '        work.site (text, crew[0] page 2): Site',
+          '            box: each row: room for about 75 characters, at most 100 in very small type (6 pt)',
+        ].join('\n'),
       )
     })
 

@@ -145,6 +145,7 @@ function listRowPages(target: FillBatchTarget, source: PageSource | undefined): 
       const pages = pagesUnder(source.byPath, path)
       const fields = Object.fromEntries(
         (target.rows ?? [])
+          .filter((field) => field.type !== 'fieldset')
           .map((field) => [field.key, pagesUnder(source.byPath, `${path}.${field.key}`)] as const)
           .filter(([, found]) => found.length > 0),
       )
@@ -336,7 +337,7 @@ function rowLines(target: FillBatchTarget, printed: PrintedTexts, rowPages: RowP
         printed,
         rowFieldPageNote(field, rowPages),
         undefined,
-        boxesText(target.boxes ?? [], target.key, field.key),
+        field.type === 'fieldset' ? undefined : boxesText(target.boxes ?? [], target.key, field.key),
       ).map((line) => `${ROW_INDENT}${line}`),
     ),
   ]

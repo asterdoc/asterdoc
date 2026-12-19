@@ -343,7 +343,7 @@ On a form whose parts belong to more than one party role, a listing with no `--a
 
 Only a required target is marked, with `[required]`; every other target is optional. An option whose label repeats its value prints the value only. A long option list prints in full for the first target that has it; a later target with the same list prints `options: the same as <key>`. A long `shape` or `input` line works the same way.
 
-A list whose rows are objects prints the fields of a row under `rows`, each with its type, options and limits. In `--json`, they are in the `rows` of the list.
+A list whose rows are objects prints the fields of a row under `rows`, each with its type, options and limits. A group of fields in the row prints before its members as a `fieldset` line with its label and description, which say when the group applies. In `--json`, they are in the `rows` of the list.
 
 A field that a PDF text box prints as free text has a `box` line: how much usual text the box prints at a readable size (8 pt, or the box's own size when that is smaller), and at the minimum size of 6 pt. A longer value prints in very small type; a value longer than the second count does not fit, and a render refuses it.
 

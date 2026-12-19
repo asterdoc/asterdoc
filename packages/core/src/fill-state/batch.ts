@@ -81,20 +81,22 @@ function hasCondition(definition: unknown): boolean {
 
 type FieldDetails = Omit<FillBatchTarget, 'kind' | 'key' | 'required' | 'conditional'>
 
-function rowFields(item: FormField | undefined, prefix = ''): FillBatchTarget[] {
+function rowFields(item: FormField | undefined, prefix = '', underCondition = false): FillBatchTarget[] {
   if (item?.type !== 'fieldset') return []
   return Object.entries(item.fields).flatMap(([name, member]): FillBatchTarget[] => {
     const key = `${prefix}${name}`
-    if (member.type === 'fieldset') return rowFields(member, `${key}.`)
-    return [
-      {
-        kind: 'field',
-        key,
-        required: member.required === true,
-        ...(hasCondition(member) ? { conditional: true } : {}),
-        ...fieldDetails(member),
-      },
-    ]
+    const conditional = underCondition || hasCondition(member)
+    const target: FillBatchTarget = {
+      kind: 'field',
+      key,
+      required: member.required === true,
+      ...(conditional ? { conditional } : {}),
+      ...fieldDetails(member),
+    }
+    if (member.type !== 'fieldset') return [target]
+    const members = rowFields(member, `${key}.`, conditional)
+    const says = target.label !== undefined || target.description !== undefined || hasCondition(member)
+    return members.length > 0 && says ? [target, ...members] : members
   })
 }
 

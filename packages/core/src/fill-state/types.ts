@@ -308,7 +308,12 @@ export interface FillBatchTarget {
   constraints?: Record<string, string | number | boolean>
   /** The type of each row of a list, or of each party of a role that takes more than one party */
   item?: string
-  /** The fields of each row of a list whose rows are objects, each keyed by its name in the row */
+  /**
+   * The fields of each row of a list whose rows are objects, each keyed by its
+   * name in the row. A group of fields in the row that has a label, a
+   * description or a condition comes before its members, with the type
+   * `fieldset`: it says when the members apply, and takes no value of its own.
+   */
   rows?: FillBatchTarget[]
   /** The members of a party that a PDF layer of the form prints, such as `firstName` and `lastName` */
   prints?: string[]
