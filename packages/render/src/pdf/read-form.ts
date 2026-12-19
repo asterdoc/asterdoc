@@ -44,7 +44,7 @@ import { formatterFor, mergeFormats } from '../presentation'
 import { bindingDeclaration } from '../parts/rules'
 import { pathSegments } from '../path'
 import { inferredPartyType } from '../party-type'
-import { acroFields, type AcroField } from './acroform'
+import { acroFields, isRadioValue, type AcroField } from './acroform'
 import { isName, PdfEncryptedError, PdfModel, type PdfValue } from './syntax'
 import { byteString, decodeTextString } from './text-string'
 
@@ -194,7 +194,7 @@ function stateName(value: PdfValue | undefined): string | undefined {
 
 function buttonState(model: PdfModel, field: AcroField): string | undefined {
   const value = stateName(model.resolve(field.dict.entries.get('V')))
-  if (value !== undefined) return value
+  if (value !== undefined && (field.type !== 'radio' || isRadioValue(model, field, value))) return value
   const states = field.widgets
     .map((widget) => stateName(model.resolve(widget.dict.entries.get('AS'))))
     .filter((state): state is string => state !== undefined)

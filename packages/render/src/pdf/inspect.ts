@@ -1,6 +1,15 @@
 import type { BinaryContent, Bindings } from '@asterdoc/types'
 import { parseBindings } from '../layer-bindings'
-import { acroFields, choiceOptions, radioStates, textFieldDrawing, textValue, type PdfFieldType } from './acroform'
+import {
+  acroFields,
+  choiceOptions,
+  isRadioValue,
+  radioStates,
+  shownRadioState,
+  textFieldDrawing,
+  textValue,
+  type PdfFieldType,
+} from './acroform'
 import { documentPages } from './page-tree'
 import { isDict, isRef, PdfModel } from './syntax'
 
@@ -95,7 +104,11 @@ export async function inspectAcroFormFields(
       fieldValue = selected.map(textValue).filter((item): item is string => item !== undefined)
     } else if (Array.isArray(rawValue))
       fieldValue = rawValue.map(textValue).filter((item): item is string => item !== undefined)
-    else fieldValue = textValue(rawValue)
+    else {
+      const stored = textValue(rawValue)
+      const namesNoButton = type === 'radio' && stored !== undefined && !isRadioValue(model, field, stored)
+      fieldValue = namesNoButton ? shownRadioState(model, field) : stored
+    }
 
     const widgets = field.widgets.map((widget): PdfFieldWidget => {
       const rectangle = model.resolve(widget.dict.entries.get('Rect'))

@@ -182,10 +182,35 @@ export function radioStates(model: PdfModel, field: AcroField): string[] {
   return [...new Set(field.widgets.map((widget) => onState(model, widget)))]
 }
 
-function onState(model: PdfModel, widget: AcroWidget): string {
+/**
+ * Whether a radio group's stored `/V` can name one of its buttons. Some blank
+ * forms store a value that no button has, and a viewer then shows no button
+ * selected. `Off` passes, and so does the text of an `/Opt` entry, which some
+ * writers store. A group with a button that declares no on state passes every
+ * value, because its states are not known.
+ */
+export function isRadioValue(model: PdfModel, field: AcroField, value: string): boolean {
+  if (value === 'Off') return true
+  const states = field.widgets.map((widget) => declaredOnState(model, widget))
+  if (states.length === 0 || states.some((state) => state === undefined || state === value)) return true
+  return choiceOptions(model, field).some((option) => option.value === value || option.display === value)
+}
+
+/** The state of the first button that the page shows as selected. */
+export function shownRadioState(model: PdfModel, field: AcroField): string | undefined {
+  return field.widgets
+    .map((item) => nameValue(model.resolve(item.dict.entries.get('AS'))))
+    .find((state) => state !== undefined && state !== '' && state !== 'Off')
+}
+
+function declaredOnState(model: PdfModel, widget: AcroWidget): string | undefined {
   const appearance = model.dict(widget.dict.entries.get('AP'))
   const normal = model.dict(appearance?.entries.get('N'))
-  return [...(normal?.entries.keys() ?? [])].find((name) => name !== 'Off') ?? 'Yes'
+  return [...(normal?.entries.keys() ?? [])].find((name) => name !== 'Off')
+}
+
+function onState(model: PdfModel, widget: AcroWidget): string {
+  return declaredOnState(model, widget) ?? 'Yes'
 }
 
 function updateWidgetState(model: PdfModel, widget: AcroWidget, state: string): void {
@@ -380,7 +405,8 @@ export function hasAcroFieldValue(model: PdfModel, field: AcroField): boolean {
   if (field.type === 'signature') return raw !== undefined && raw !== null
   if (field.type === 'checkbox' || field.type === 'radio') {
     const value = nameValue(raw)
-    if (value !== undefined && value !== '' && value !== 'Off') return true
+    const stored = value !== undefined && (field.type === 'checkbox' || isRadioValue(model, field, value))
+    if (stored && value !== '' && value !== 'Off') return true
     return field.widgets.some((item) => {
       const state = nameValue(model.resolve(item.dict.entries.get('AS')))
       return state !== undefined && state !== '' && state !== 'Off'
