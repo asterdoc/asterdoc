@@ -73,7 +73,7 @@ describe('the render check of the form with no values given', () => {
     expect(await noValueIssues(definition({ city: text('Zażółć') }, { city: 'city' }))).toEqual([
       {
         message: expect.stringMatching(/^Layer "pdf", with no values given: .*"city".*no available font can draw "ż"/),
-        path: ['fields', 'city'],
+        path: ['fields', 'city', 'default'],
         severity: 'error',
       },
     ])
@@ -84,7 +84,7 @@ describe('the render check of the form with no values given', () => {
     expect(await noValueIssues(definition({ office }, { city: 'office.note' }))).toEqual([
       expect.objectContaining({
         message: expect.stringMatching(/^Layer "pdf", with no values given: .*"city"/),
-        path: ['fields', 'office', 'note'],
+        path: ['fields', 'office', 'fields', 'note', 'default'],
       }),
     ])
   })
@@ -156,7 +156,7 @@ describe('the render check of the form with no values given', () => {
     )
 
     expect(issues.filter((issue) => issue.message.startsWith('Layer "pdf", with no values given:'))).toEqual([
-      expect.objectContaining({ path: ['fields', 'city'] }),
+      expect.objectContaining({ path: ['fields', 'city', 'default'] }),
     ])
     expect(onLayer(issues, 'other')).toEqual([
       expect.objectContaining({ message: expect.stringMatching(/^Layer "other" .*does not match its checksum/) }),

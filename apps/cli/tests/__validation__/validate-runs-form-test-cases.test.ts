@@ -58,10 +58,12 @@ describe('asterdoc validate runs form test cases', () => {
       { name: 'late start', ok: false },
     ])
     expect(payload.errors).toEqual([
-      {
+      expect.objectContaining({
         message: 'Test "late start" failed: expected failures accountLength, got accountLength, notPast',
-        path: ['tests', '1'],
-      },
+        path: ['tests', '1', 'expect', 'failures'],
+        pointer: '/tests/1/expect/failures',
+        code: 'test_failed',
+      }),
     ])
   })
 
@@ -70,10 +72,12 @@ describe('asterdoc validate runs form test cases', () => {
     const result = await runCli(['validate', write('expects-valid.json', [expectsValid]), '--json'], { cwd: root })
     expect(result.exitCode).toBe(1)
     expect(JSON.parse(result.stdout).errors).toEqual([
-      {
+      expect.objectContaining({
         message: 'Test "expects valid" failed: expected valid true, got false (failed rules: accountLength)',
-        path: ['tests', '0'],
-      },
+        path: ['tests', '0', 'expect', 'valid'],
+        pointer: '/tests/0/expect/valid',
+        code: 'test_failed',
+      }),
     ])
   })
 
@@ -112,7 +116,8 @@ describe('asterdoc validate runs form test cases', () => {
         kind: 'sensitive-test-input',
         message:
           'Test "with account" sets the sensitive field fields.account. Tests ship inside the artifact: use synthetic values only.',
-        path: ['tests', '0', 'input', 'fields.account'],
+        path: ['tests', '0', 'input', 'fields', 'account'],
+        pointer: '/tests/0/input/fields/account',
       },
     ])
   })

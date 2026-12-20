@@ -1,7 +1,7 @@
 import type { FillState, Form } from '@asterdoc/core'
 import type { FillRolesInput } from './artifact'
 import type { FillOutput, ToolError } from './contracts'
-import { toolError } from './errors'
+import { parseFieldPath, toolError } from './errors'
 
 type OwnedDraft = { form: unknown; getFillState: () => Pick<FillState, 'notApplicable'> }
 
@@ -20,7 +20,7 @@ export async function ownershipErrors(draft: OwnedDraft): Promise<ToolError[]> {
     .notApplicable.flatMap((item) =>
       item.reason === undefined
         ? []
-        : [toolError('validation_error', item.reason, `${SECTION[item.kind]}.${item.key}`.split('.'))],
+        : [toolError('validation_error', item.reason, parseFieldPath(`${SECTION[item.kind]}.${item.key}`))],
     )
 }
 

@@ -9,13 +9,14 @@
  */
 
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import type { Bindings, FileLayer, Form, Resolver } from '@asterdoc/types'
+import type { Bindings, FileLayer, Form, Layer, Resolver } from '@asterdoc/types'
 import { isPdfMimeType } from '@asterdoc/schemas'
 import { parseBinding, PdfBindingSyntaxError, resolveLayerBindings } from '@asterdoc/render'
 import {
   checkPdfBindingFit,
   findPdfLabelCollisions,
   inspectAcroFormFields,
+  PdfModel,
   type PdfBindingFitIssue,
   type PdfFieldInfo,
 } from '@asterdoc/render/pdf'
@@ -50,13 +51,47 @@ export interface LayerValidationIssue extends StandardSchemaV1.Issue {
   readonly code?: LayerIssueCode
 }
 
-function issueFor(key: string, issue: PdfBindingFitIssue): LayerValidationIssue {
+export type PdfModelLoader = (path: string, bytes: Uint8Array) => Promise<PdfModel>
+
+export function layerBindingPath(
+  layerKey: string,
+  layer: Layer | undefined,
+  bindingKey?: string,
+  fallback?: readonly string[],
+): string[] {
+  if (layer?.kind === 'file') {
+    if (layer.bindings) {
+      return bindingKey !== undefined ? ['layers', layerKey, 'bindings', bindingKey] : ['layers', layerKey, 'bindings']
+    }
+    if (layer.bindingsFrom) {
+      return ['layers', layerKey, 'bindingsFrom']
+    }
+  }
+  if (fallback && fallback.length > 0) return [...fallback]
+  return ['layers', layerKey]
+}
+
+function issueFor(key: string, layer: FileLayer, issue: PdfBindingFitIssue): LayerValidationIssue {
   return {
     message: `Layer "${key}", PDF field "${issue.field}" (bound to ${issue.paths.join(', ')}): ${issue.message}`,
-    path: ['layers', key, 'bindings', issue.field],
+    path: layerBindingPath(key, layer, issue.field),
     severity: issue.severity,
     code: `pdf-fit-${issue.reason}`,
   }
+}
+
+function validSyntaxBindings(bindings: Bindings | undefined): Bindings | undefined {
+  if (!bindings) return undefined
+  const valid: Bindings = {}
+  for (const [key, value] of Object.entries(bindings)) {
+    try {
+      parseBinding(value)
+      valid[key] = value
+    } catch (error) {
+      if (!(error instanceof PdfBindingSyntaxError)) throw error
+    }
+  }
+  return valid
 }
 
 function readFailure(key: string, what: string, path: string, error: unknown): LayerValidationIssue {
@@ -171,10 +206,22 @@ function templateFieldIssues(
 export async function validatePdfLayers(
   form: Form,
   resolver: Resolver,
+  loadPdfModel?: PdfModelLoader,
 ): Promise<{ issues: LayerValidationIssue[]; checked: string[] }> {
   const layers = form.layers ?? {}
   const issues: LayerValidationIssue[] = []
   const checked: string[] = []
+  const models = new Map<string, Promise<PdfModel>>()
+  const getModel: PdfModelLoader =
+    loadPdfModel ??
+    ((path, bytes) => {
+      let pending = models.get(path)
+      if (!pending) {
+        pending = PdfModel.load(bytes)
+        models.set(path, pending)
+      }
+      return pending
+    })
   for (const [key, layer] of Object.entries(layers)) {
     if (layer.kind !== 'file' || !isPdfMimeType(layer.mimeType)) continue
     const fileLayer = layer as FileLayer
@@ -197,32 +244,46 @@ export async function validatePdfLayers(
     }
     try {
       const bindings = resolveLayerBindings(layers, layer)
+      const model = await getModel(fileLayer.path, template)
       if (bindings) {
-        const fields = await inspectAcroFormFields(template, { includeButton: true, includeSignature: true })
+        const fields = await inspectAcroFormFields(template, {
+          includeButton: true,
+          includeSignature: true,
+          model,
+        })
         issues.push(
           ...unknownBindingKeys(key, fileLayer, fields, bindings),
           ...repeatedFieldIssues(key, fileLayer, fields, bindings),
           ...templateFieldIssues(key, fileLayer, fields, bindings),
         )
       }
+      const parseableBindings = validSyntaxBindings(bindings)
       const found = await checkPdfBindingFit({
         template,
+        model,
         form,
-        bindings,
+        bindings: parseableBindings,
         ...(layerFont && { layerFont }),
         ...(standardFont && { standardFont }),
         ...(fileLayer.format && { format: fileLayer.format }),
       })
-      issues.push(...found.map((issue) => issueFor(key, issue)))
+      issues.push(...found.map((issue) => issueFor(key, fileLayer, issue)))
       issues.push(
-        ...findPdfLabelCollisions({ form, bindings, ...(fileLayer.format && { format: fileLayer.format }) }).map(
-          (collision) => ({
-            message: `Layer "${key}", PDF field "${collision.field}": ${collision.message}`,
-            path: bindings ? ['layers', key, 'bindings', collision.field] : ['layers', key, 'format'],
-            severity: 'warning' as const,
-            code: 'pdf-label-collision' as const,
-          }),
-        ),
+        ...findPdfLabelCollisions({
+          form,
+          bindings: parseableBindings,
+          ...(fileLayer.format && { format: fileLayer.format }),
+        }).map((collision) => ({
+          message: `Layer "${key}", PDF field "${collision.field}": ${collision.message}`,
+          path: layerBindingPath(
+            key,
+            fileLayer,
+            collision.field,
+            fileLayer.format ? ['layers', key, 'format'] : ['layers', key],
+          ),
+          severity: 'warning' as const,
+          code: 'pdf-label-collision' as const,
+        })),
       )
       checked.push(key)
     } catch (error) {

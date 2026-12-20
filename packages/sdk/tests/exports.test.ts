@@ -43,6 +43,15 @@ describe('@asterdoc/sdk exports', () => {
   // The per-format wrappers dropped options (font, expressions) on the way to
   // createLayerRenderer. Callers use createLayerRenderer, the built-in default renderer, or the
   // @asterdoc/render subpaths.
+  it('exports RFC 6901 pointer and RFC 6902 artifact patch helpers from @asterdoc/core', () => {
+    expect(sdk.toJsonPointer).toBe(core.toJsonPointer)
+    expect(sdk.parseJsonPointer).toBe(core.parseJsonPointer)
+    expect(sdk.applyJsonPatch).toBe(core.applyJsonPatch)
+    expect(sdk.applyArtifactPatch).toBe(core.applyArtifactPatch)
+    expect(sdk.safeApplyArtifactPatch).toBe(core.safeApplyArtifactPatch)
+    expect(sdk.JsonPatchError).toBe(core.JsonPatchError)
+  })
+
   it.each(['textRenderer', 'pdfRenderer', 'docxRenderer', 'inspectAcroFormFields'])('does not export %s', (name) => {
     expect(name in sdk).toBe(false)
   })

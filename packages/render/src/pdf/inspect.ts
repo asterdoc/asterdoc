@@ -49,6 +49,8 @@ export interface PdfFieldWidget {
 export interface InspectOptions {
   includeButton?: boolean
   includeSignature?: boolean
+  /** Pre-parsed PDF model to reuse instead of parsing `template` again. */
+  model?: PdfModel
 }
 
 export interface PdfPageInfo {
@@ -84,7 +86,7 @@ export async function inspectAcroFormFields(
   template: BinaryContent,
   options: InspectOptions = {},
 ): Promise<PdfFieldInfo[]> {
-  const model = await PdfModel.load(template)
+  const model = options.model ?? (await PdfModel.load(template))
   const form = acroFields(model)
   if (!form) return []
   const pageOfWidget = widgetPages(model)

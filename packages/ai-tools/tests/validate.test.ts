@@ -215,7 +215,7 @@ describe('executeValidateArtifact', () => {
       expect(result.issues).toEqual([
         expect.objectContaining({
           message: expect.stringMatching(/^Template error at layer "md", line 1, column 7 .*> operator/),
-          path: ['layers', 'md'],
+          path: ['layers', 'md', 'text'],
         }),
       ])
     })

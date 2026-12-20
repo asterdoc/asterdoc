@@ -542,7 +542,7 @@ describe('validate_input on a path inside a fieldset or a list of another role',
     const city = await executeValidateInput({ ...field('office.city'), as: ['applicant'] })
     expect(city.errors).toEqual([{ code: 'validation_error', message: REFUSAL, path: ['fields', 'office', 'city'] }])
     const note = await executeValidateInput({ ...field('visits[0].note'), as: ['applicant'] })
-    expect(note.errors).toEqual([{ code: 'validation_error', message: REFUSAL, path: ['fields', 'visits[0]', 'note'] }])
+    expect(note.errors).toEqual([{ code: 'validation_error', message: REFUSAL, path: ['fields', 'visits', 0, 'note'] }])
   })
 
   it('accepts a single row in a list that requires more rows', async () => {

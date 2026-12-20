@@ -184,7 +184,7 @@ describe('validateLayers PDF binding fit', () => {
       }),
       expect.objectContaining({
         message: expect.stringMatching(/^Layer "copy", PDF field "amountSource"/),
-        path: ['layers', 'copy', 'bindings', 'amountSource'],
+        path: ['layers', 'copy', 'bindingsFrom'],
       }),
     ])
   })

@@ -72,7 +72,7 @@ function templateCheckOptions(artifact: TemplateArtifact, layer: Layer): Templat
   return { values: formValueResolver(artifact as unknown as Form), ...(format && { format }) }
 }
 
-function issueFor(key: string, diagnostic: TemplateDiagnostic): StandardSchemaV1.Issue {
+function issueFor(key: string, diagnostic: TemplateDiagnostic, property?: 'text'): StandardSchemaV1.Issue {
   const where = [
     `layer "${key}"`,
     diagnostic.location,
@@ -81,7 +81,10 @@ function issueFor(key: string, diagnostic: TemplateDiagnostic): StandardSchemaV1
     .filter(Boolean)
     .join(', ')
   const expression = diagnostic.expression === undefined ? '' : ` in {{${diagnostic.expression}}}`
-  return { message: `Template error at ${where}${expression}: ${diagnostic.message}`, path: ['layers', key] }
+  return {
+    message: `Template error at ${where}${expression}: ${diagnostic.message}`,
+    path: property ? ['layers', key, property] : ['layers', key],
+  }
 }
 
 function isTextLayer(layer: Layer): boolean {
@@ -100,7 +103,7 @@ export function validateInlineTemplates(artifact: TemplateArtifact): StandardSch
       (layer as Extract<Layer, { kind: 'inline' }>).text,
       env,
       templateCheckOptions(artifact, layer),
-    ).map((diagnostic) => issueFor(key, diagnostic)),
+    ).map((diagnostic) => issueFor(key, diagnostic, 'text')),
   )
 }
 

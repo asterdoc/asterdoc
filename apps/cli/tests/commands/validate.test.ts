@@ -275,6 +275,8 @@ describe('CLI Validate Command', () => {
         {
           message: 'Layer file not found: ./nonexistent.pdf',
           path: ['layers', 'pdf', 'path'],
+          pointer: '/layers/pdf/path',
+          code: 'file_not_found',
         },
       ])
       const human = await executeCliCommand(['validate', artifactPath])
@@ -319,8 +321,18 @@ describe('CLI Validate Command', () => {
         'No checksum set, so render and seal cannot verify the file and the content hash does not cover it. Run `asterdoc fix` to add one.'
       expect(JSON.parse(result.stdout).warnings).toEqual(
         expect.arrayContaining([
-          { kind: 'checksum-missing', message: unverified, path: ['layers', 'pdf', 'checksum'] },
-          { kind: 'checksum-missing', message: unverified, path: ['layers', 'pdf', 'font', 'checksum'] },
+          {
+            kind: 'checksum-missing',
+            message: unverified,
+            path: ['layers', 'pdf', 'checksum'],
+            pointer: '/layers/pdf/checksum',
+          },
+          {
+            kind: 'checksum-missing',
+            message: unverified,
+            path: ['layers', 'pdf', 'font', 'checksum'],
+            pointer: '/layers/pdf/font/checksum',
+          },
         ]),
       )
     })
@@ -343,6 +355,8 @@ describe('CLI Validate Command', () => {
       expect(JSON.parse(result.stdout).errors).toContainEqual({
         message: 'Checksum mismatch. Run `asterdoc fix` to update.',
         path: ['layers', 'pdf', 'font', 'checksum'],
+        pointer: '/layers/pdf/font/checksum',
+        code: 'checksum_mismatch',
       })
     })
   })
@@ -413,6 +427,7 @@ describe('CLI Validate Command', () => {
         {
           message: 'defaultLayer "pdf" names no layer; declared layers: "md"',
           path: ['defaultLayer'],
+          pointer: '/defaultLayer',
         },
       ])
     })
@@ -425,6 +440,7 @@ describe('CLI Validate Command', () => {
           message:
             'Layer "md", slot "client-sig": no {{signature(..., "client-sig")}} in the template places this \'flow\' slot',
           path: ['layers', 'md', 'signatures', 'client-sig'],
+          pointer: '/layers/md/signatures/client-sig',
         },
       ])
     })
@@ -551,7 +567,12 @@ describe('CLI Validate Command', () => {
       ])
       expect(result.exitCode).toBe(1)
       expect(JSON.parse(result.stdout).errors).toEqual([
-        { message: 'Content file not found: missing.md', path: ['instructions', 'path'] },
+        {
+          message: 'Content file not found: missing.md',
+          path: ['instructions', 'path'],
+          pointer: '/instructions/path',
+          code: 'file_not_found',
+        },
       ])
     })
 
@@ -563,7 +584,12 @@ describe('CLI Validate Command', () => {
       ])
       expect(result.exitCode).toBe(1)
       expect(JSON.parse(result.stdout).errors).toEqual([
-        { message: 'Content file not found: missing.md', path: ['agentInstructions', 'path'] },
+        {
+          message: 'Content file not found: missing.md',
+          path: ['agentInstructions', 'path'],
+          pointer: '/agentInstructions/path',
+          code: 'file_not_found',
+        },
       ])
     })
 
@@ -628,14 +654,15 @@ describe('CLI Validate Command', () => {
     it('fails inverted bindings, naming the key', async () => {
       const result = await executeCliCommand(['validate', await write({ petName: 'name' }), '--json'])
       expect(result.exitCode).toBe(1)
-      expect(JSON.parse(result.stdout).errors).toEqual([
+      expect(JSON.parse(result.stdout).errors).toContainEqual(
         expect.objectContaining({
           message: expect.stringMatching(
             /^Layer "pdf", binding "petName": "name" is not a known Asterdoc path.*The key "petName" is a field of this artifact/,
           ),
           path: ['layers', 'pdf', 'bindings', 'petName'],
+          pointer: '/layers/pdf/bindings/petName',
         }),
-      ])
+      )
     })
 
     it('fails an unknown value path, naming the key', async () => {

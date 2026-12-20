@@ -3,10 +3,13 @@ import kleur from 'kleur'
 import {
   form as formApi,
   LAYER_ISSUE_CODES,
+  toJsonPointer,
   validate as validateArtifact,
+  validateArtifactSchema,
   validateLayers,
   type Artifact,
   type Form,
+  type FormTestReport,
   type FormTestResult,
   type Layer,
 } from '@asterdoc/core'
@@ -17,7 +20,7 @@ import { LocalFileSystem } from '../utils/local-fs.js'
 import { verifyHashFromFile } from '../utils/hash.js'
 import { fileReferencesOf, parseArtifactFile } from '../utils/artifact-file.js'
 
-interface ValidateOptions {
+export interface ValidateCommandOptions {
   json?: boolean
   silent?: boolean
   expectKind?: string
@@ -28,16 +31,17 @@ interface ValidateOptions {
 
 const WARNING_KINDS = ['checksum-missing', 'sensitive-test-input', ...LAYER_ISSUE_CODES, 'other'] as const
 
-type WarningKind = (typeof WARNING_KINDS)[number]
+export type WarningKind = (typeof WARNING_KINDS)[number]
 
-interface ValidationIssue {
+export interface ValidationIssue {
   message: string
   path?: string[]
   severity: 'error' | 'warning'
   kind?: WarningKind
+  code?: string
+  details?: Record<string, unknown>
 }
 
-/** Per-layer check result */
 interface LayerCheckResult {
   key: string
   kind: 'file' | 'inline'
@@ -55,9 +59,8 @@ interface TestCheckResult {
   issues: ValidationIssue[]
 }
 
-/** Per-ContentRef check result */
 interface ContentRefCheckResult {
-  field: string // "instructions" | "agentInstructions"
+  field: string
   kind: 'file' | 'inline'
   mimeType?: string
   path?: string
@@ -67,8 +70,56 @@ interface ContentRefCheckResult {
   issues: ValidationIssue[]
 }
 
+export interface ValidationResultContext {
+  ok: boolean
+  schemaIssues: ValidationIssue[]
+  layerChecks: LayerCheckResult[]
+  contentRefChecks: ContentRefCheckResult[]
+  fieldIssues: ValidationIssue[]
+  otherIssues: ValidationIssue[]
+  testChecks: TestCheckResult[]
+  layersSkipped: boolean
+  layersSkipReason?: string
+  artifact?: Artifact
+  sourcePath?: string
+}
+
 const UNVERIFIED_FILE =
   'No checksum set, so render and seal cannot verify the file and the content hash does not cover it. Run `asterdoc fix` to add one.'
+
+type IssuePath = ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>
+
+interface IssueLike {
+  readonly message: string
+  readonly path?: IssuePath
+}
+
+function normalizeIssuePath(path: IssuePath | undefined): string[] | undefined {
+  if (!path) return undefined
+  return path.map((segment) =>
+    typeof segment === 'object' && segment !== null && 'key' in segment ? String(segment.key) : String(segment),
+  )
+}
+
+function splitDataPathSegments(dataPath: string): string[] {
+  return dataPath.split(/[.[\]]+/).filter((segment) => segment.length > 0)
+}
+
+function extractIssueMetadata(issue: IssueLike): {
+  code?: string
+  details?: Record<string, unknown>
+} {
+  const record = issue as unknown as Record<string, unknown>
+  const code = typeof record.code === 'string' ? record.code : undefined
+  const details: Record<string, unknown> = {}
+  for (const key of ['expression', 'variable', 'expectedType', 'actualType'] as const) {
+    if (record[key] !== undefined) details[key] = record[key]
+  }
+  return {
+    ...(code !== undefined && { code }),
+    ...(Object.keys(details).length > 0 && { details }),
+  }
+}
 
 export function createValidateCommand(): Command {
   const validate = new Command('validate')
@@ -86,8 +137,7 @@ export function createValidateCommand(): Command {
       `Count the warnings of a kind in the summary but do not list them (repeatable): ${WARNING_KINDS.join(', ')}`,
       (kind: string, kinds: string[] = []) => [...kinds, kind],
     )
-    .action(async (artifactTargets: string[], options: ValidateOptions) => {
-      // Validate flag exclusivity — a global option error, unrelated to any one file
+    .action(async (artifactTargets: string[], options: ValidateCommandOptions) => {
       const scopeFlags = [options.schemaOnly, options.checksumOnly].filter(Boolean)
       if (scopeFlags.length > 1) {
         console.error(kleur.red('Error: --schema-only and --checksum-only are mutually exclusive.'))
@@ -154,46 +204,54 @@ export function createValidateCommand(): Command {
   return validate
 }
 
-/** A validated file's outcome: either a full result context, or a read/parse error. */
-type FileResult = ResultContext | { ok: false; sourcePath: string; error: string }
+type FileResult = ValidationResultContext | { ok: false; sourcePath: string; error: string }
 
-async function validateOneFile(artifactTarget: string, options: ValidateOptions): Promise<ResultContext> {
-  const resolvedTarget = await resolveArtifactTarget(artifactTarget)
-  const { raw, baseDir, fromStdin } = await readTextInput(resolvedTarget)
-  const { artifact: parsed } = parseArtifactFile(raw)
-
-  const result = validateArtifact(parsed)
-  const hasValue = 'value' in result
+export async function validateParsedArtifact(
+  parsed: unknown,
+  context: { baseDir: string; fromStdin: boolean; sourceLabel: string },
+  options: ValidateCommandOptions = {},
+): Promise<ValidationResultContext> {
+  const schemaResult = validateArtifactSchema<Artifact>(parsed)
+  const schemaValid = 'value' in schemaResult
   const schemaIssues: ValidationIssue[] = []
   const layerChecks: LayerCheckResult[] = []
   let layersSkipped = false
   let layersSkipReason: string | undefined
 
-  // Every scope requires a structurally valid artifact before file checks can run.
-  for (const issue of result.issues ?? []) {
-    schemaIssues.push({
-      message: issue.message,
-      path: issue.path?.map((segment) => String(segment)),
-      severity: 'error',
-    })
-  }
-
-  if (hasValue && !schemaIssues.length && options.expectKind) {
-    const artifact = result.value as Artifact
-    if (artifact.kind !== options.expectKind) {
+  if (!schemaValid) {
+    for (const issue of schemaResult.issues ?? []) {
       schemaIssues.push({
-        message: `Expected kind "${options.expectKind}" but received "${artifact.kind}".`,
-        path: ['kind'],
+        message: issue.message,
+        path: normalizeIssuePath(issue.path),
         severity: 'error',
+        ...extractIssueMetadata(issue),
+      })
+    }
+  } else {
+    const definitionResult = validateArtifact<Artifact>(schemaResult.value)
+    for (const issue of definitionResult.issues ?? []) {
+      schemaIssues.push({
+        message: issue.message,
+        path: normalizeIssuePath(issue.path),
+        severity: 'error',
+        ...extractIssueMetadata(issue),
       })
     }
   }
 
-  const artifact = hasValue ? (result.value as Artifact) : undefined
-  const contentRefChecks: ContentRefCheckResult[] = []
+  const artifact = schemaValid ? schemaResult.value : undefined
 
-  // Layer validation phase
-  const skipLayers = options.schemaOnly || !hasValue
+  if (artifact && options.expectKind && artifact.kind !== options.expectKind) {
+    schemaIssues.push({
+      message: `Expected kind "${options.expectKind}" but received "${artifact.kind}".`,
+      path: ['kind'],
+      severity: 'error',
+      code: 'unexpected_kind',
+    })
+  }
+
+  const contentRefChecks: ContentRefCheckResult[] = []
+  const skipLayers = options.schemaOnly || !schemaValid
   const hasLayers = artifact && 'layers' in artifact && artifact.layers
 
   if (skipLayers) {
@@ -202,12 +260,12 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
       layersSkipReason = options.schemaOnly ? '--schema-only' : 'schema validation failed'
     }
   } else if (hasLayers) {
-    if (fromStdin) {
+    if (context.fromStdin) {
       layersSkipped = true
       layersSkipReason = 'reading from stdin (no file context)'
     } else {
       const layers = artifact.layers as Record<string, Layer>
-      const storage = new LocalFileSystem(baseDir)
+      const storage = new LocalFileSystem(context.baseDir)
 
       for (const [layerKey, layer] of Object.entries(layers)) {
         const check: LayerCheckResult = {
@@ -234,6 +292,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
             message: `Layer file not found: ${layer.path}`,
             path: ['layers', layerKey, 'path'],
             severity: 'error',
+            code: 'file_not_found',
           })
           layerChecks.push(check)
           continue
@@ -247,6 +306,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
               message: `Checksum mismatch. Run \`asterdoc fix\` to update.`,
               path: ['layers', layerKey, 'checksum'],
               severity: 'error',
+              code: 'checksum_mismatch',
             })
           }
         } else if (fileExists && !layer.checksum) {
@@ -263,8 +323,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     }
   }
 
-  // ContentRef validation phase (instructions, agentInstructions)
-  if (!options.schemaOnly && hasValue && !fromStdin) {
+  if (!options.schemaOnly && artifact && !context.fromStdin) {
     const contentRefFields = ['instructions', 'agentInstructions'] as const
     const artifactRecord = artifact as unknown as Record<string, unknown>
 
@@ -282,7 +341,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
         issues: [],
       }
 
-      const storage = new LocalFileSystem(baseDir)
+      const storage = new LocalFileSystem(context.baseDir)
       const absPath = storage.getAbsolutePath(ref.path!)
       const fileExists = await storage.exists(absPath)
       check.fileExists = fileExists
@@ -292,6 +351,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
           message: `Content file not found: ${ref.path}`,
           path: [field, 'path'],
           severity: 'error',
+          code: 'file_not_found',
         })
         contentRefChecks.push(check)
         continue
@@ -305,6 +365,7 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
             message: `Checksum mismatch. Run \`asterdoc fix\` to update.`,
             path: [field, 'checksum'],
             severity: 'error',
+            code: 'checksum_mismatch',
           })
         }
       } else {
@@ -320,14 +381,12 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     }
   }
 
-  // Fonts and bundle path items are file references too. Layers and content
-  // refs above retain their richer presentation; this loop covers the rest.
-  if (!options.schemaOnly && artifact && !fromStdin) {
+  if (!options.schemaOnly && artifact && !context.fromStdin) {
     const alreadyChecked = new Set([
       ...layerChecks.map((check) => `layers.${check.key}`),
       ...contentRefChecks.map((check) => check.field),
     ])
-    const storage = new LocalFileSystem(baseDir)
+    const storage = new LocalFileSystem(context.baseDir)
     for (const reference of fileReferencesOf(artifact)) {
       const key = reference.propertyPath.join('.')
       if (alreadyChecked.has(key)) continue
@@ -345,16 +404,19 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
           message: `File not found: ${reference.path}`,
           path: [...reference.propertyPath, 'path'],
           severity: 'error',
+          code: 'file_not_found',
         })
       } else if (exists && reference.checksum) {
         const matches = await verifyHashFromFile(storage.getAbsolutePath(reference.path), reference.checksum)
         check.checksumMatch = matches
-        if (!matches)
+        if (!matches) {
           check.issues.push({
             message: 'Checksum mismatch. Run `asterdoc fix` to update.',
             path: [...reference.propertyPath, 'checksum'],
             severity: 'error',
+            code: 'checksum_mismatch',
           })
+        }
       } else if (exists && reference.propertyPath[0] !== 'contents') {
         const message =
           reference.propertyPath.at(-1) === 'font' ? UNVERIFIED_FILE : 'No checksum set. Run `asterdoc fix` to add one.'
@@ -369,53 +431,87 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     }
   }
 
-  // What the SDK's validateLayers() finds in the files: an unreadable file,
-  // template expressions, and PDF binding keys and fit. A file already
-  // reported as not found is not reported again.
   const fieldIssues: ValidationIssue[] = []
-  if (!options.schemaOnly && !options.checksumOnly && hasValue && !fromStdin) {
-    const checked = await validateLayers(parsed, { resolver: createFsResolver({ root: baseDir }) })
+  const otherIssues: ValidationIssue[] = []
+  const definitionValid = schemaIssues.length === 0
+  let layersTestReport: FormTestReport | undefined
+  let layersTestLoadError: Error | undefined
+  let layersChecked = false
+
+  if (!options.schemaOnly && !options.checksumOnly && artifact && !context.fromStdin) {
+    layersChecked = true
+    const checked = await validateLayers(artifact, {
+      resolver: createFsResolver({ root: context.baseDir }),
+      skipDefinitionChecks: true,
+      definitionValid,
+      includeTests: definitionValid && artifact.kind === 'form',
+    })
+    layersTestReport = checked.testReport
+    layersTestLoadError = checked.testLoadError
     const found = [
       ...(checked.issues ?? []).map((issue) => ({ issue, severity: 'error' as const })),
       ...(checked.warnings ?? []).map((issue) => ({ issue, severity: 'warning' as const })),
     ]
     for (const { issue, severity } of found) {
-      const [root, key] = (issue.path ?? []).map((segment) => String(segment))
+      const normalizedPath = normalizeIssuePath(issue.path)
+      const [root, key] = normalizedPath ?? []
+      const meta = extractIssueMetadata(issue)
       const reported: ValidationIssue = {
         message: issue.message,
-        path: issue.path?.map((segment) => String(segment)),
+        path: normalizedPath,
         severity,
-        ...(severity === 'warning' && { kind: issue.code ?? 'other' }),
+        ...meta,
+        ...(severity === 'warning' && { kind: (meta.code as WarningKind | undefined) ?? 'other' }),
       }
       if (root === 'fields') {
         fieldIssues.push(reported)
         continue
       }
-      const check =
-        root === 'layers'
-          ? layerChecks.find((candidate) => candidate.key === key)
-          : contentRefChecks.find((candidate) => candidate.field === root)
-      if (!check || check.fileExists === false) continue
-      check.issues.push(reported)
+      if (root === 'layers') {
+        const check = layerChecks.find((candidate) => candidate.key === key)
+        if (check) {
+          if (check.fileExists === false) continue
+          check.issues.push(reported)
+          continue
+        }
+      }
+      const contentCheck = root ? contentRefChecks.find((candidate) => candidate.field === root) : undefined
+      if (contentCheck) {
+        if (contentCheck.fileExists === false) continue
+        contentCheck.issues.push(reported)
+        continue
+      }
+      otherIssues.push(reported)
     }
   }
 
-  const testChecks =
-    !options.schemaOnly && !options.checksumOnly && artifact?.kind === 'form' && schemaIssues.length === 0
-      ? await runFormTests(artifact as Form, baseDir)
-      : []
+  let testChecks: TestCheckResult[] = []
+  if (!options.schemaOnly && !options.checksumOnly && artifact?.kind === 'form' && definitionValid) {
+    const form = artifact as Form
+    const count = form.tests?.length ?? 0
+    if (count > 0) {
+      if (layersChecked) {
+        if (layersTestLoadError) {
+          testChecks = testLoadFailureResult(count, layersTestLoadError)
+        } else if (layersTestReport) {
+          testChecks = formatFormTestReport(layersTestReport)
+        }
+      } else {
+        testChecks = await runFormTests(form, context.baseDir)
+      }
+    }
+  }
 
-  // Aggregate
   const allIssues = [
     ...schemaIssues,
     ...layerChecks.flatMap((c) => c.issues),
     ...contentRefChecks.flatMap((c) => c.issues),
     ...fieldIssues,
+    ...otherIssues,
     ...testChecks.flatMap((c) => c.issues),
   ]
   const hasErrors = allIssues.some((i) => i.severity === 'error')
   const ok = !hasErrors
-  const sourceLabel = artifactTarget === '-' ? 'stdin' : artifactTarget
 
   return {
     ok,
@@ -423,12 +519,24 @@ async function validateOneFile(artifactTarget: string, options: ValidateOptions)
     layerChecks,
     contentRefChecks,
     fieldIssues,
+    otherIssues,
     testChecks,
     layersSkipped,
     layersSkipReason,
     artifact: ok ? artifact : undefined,
-    sourcePath: sourceLabel,
+    sourcePath: context.sourceLabel,
   }
+}
+
+async function validateOneFile(
+  artifactTarget: string,
+  options: ValidateCommandOptions,
+): Promise<ValidationResultContext> {
+  const resolvedTarget = await resolveArtifactTarget(artifactTarget)
+  const { raw, baseDir, fromStdin } = await readTextInput(resolvedTarget)
+  const { artifact: parsed } = parseArtifactFile(raw)
+  const sourceLabel = artifactTarget === '-' ? 'stdin' : artifactTarget
+  return validateParsedArtifact(parsed, { baseDir, fromStdin, sourceLabel }, options)
 }
 
 function listed(ids: readonly string[]): string {
@@ -453,37 +561,57 @@ function testFailure(result: FormTestResult): string {
   return `Test "${result.name}" failed: ${problems.join('; ')}${errors.length > 0 ? ` (${errors.join('; ')})` : ''}`
 }
 
-async function runFormTests(form: Form, baseDir: string): Promise<TestCheckResult[]> {
-  const count = form.tests?.length ?? 0
-  if (count === 0) return []
-  const loaded = await formApi.safeLoad(form, { resolver: createFsResolver({ root: baseDir }) })
-  if (!loaded.success) {
-    const tests = count === 1 ? 'test' : `${count} tests`
-    return [
-      {
-        name: 'tests',
-        passed: false,
-        issues: [
-          {
-            message: `The form's ${tests} did not run: the form did not load. ${loaded.error.message}`,
-            path: ['tests'],
-            severity: 'error',
-          },
-        ],
-      },
-    ]
-  }
-  const report = loaded.data.runTests()
+function testFailurePath(result: FormTestResult, index: number): string[] {
+  const validMismatch = result.valid !== result.expected.valid
+  const failuresMismatch =
+    result.expected.failures !== undefined && [...result.expected.failures].sort().join() !== result.failures.join()
+  if (validMismatch && !failuresMismatch) return ['tests', String(index), 'expect', 'valid']
+  if (!validMismatch && failuresMismatch) return ['tests', String(index), 'expect', 'failures']
+  return ['tests', String(index), 'expect']
+}
+
+function testLoadFailureResult(count: number, error: Error): TestCheckResult[] {
+  const tests = count === 1 ? 'test' : `${count} tests`
+  return [
+    {
+      name: 'tests',
+      passed: false,
+      issues: [
+        {
+          message: `The form's ${tests} did not run: the form did not load. ${error.message}`,
+          path: ['tests'],
+          severity: 'error',
+          code: 'tests_not_run',
+        },
+      ],
+    },
+  ]
+}
+
+function formatFormTestReport(report: FormTestReport): TestCheckResult[] {
   return report.results.map((result, index) => ({
     name: result.name,
     passed: result.passed,
     issues: [
       ...(result.passed
         ? []
-        : [{ message: testFailure(result), path: ['tests', String(index)], severity: 'error' as const }]),
-      ...result.sensitiveInputs.map((path) => ({
-        message: `Test "${result.name}" sets the sensitive field ${path}. Tests ship inside the artifact: use synthetic values only.`,
-        path: ['tests', String(index), 'input', path],
+        : [
+            {
+              message: testFailure(result),
+              path: testFailurePath(result, index),
+              severity: 'error' as const,
+              code: 'test_failed',
+              details: {
+                test: result.name,
+                expected: result.expected,
+                actual: { valid: result.valid, failures: result.failures },
+                ...(result.errors.length > 0 && { errors: result.errors }),
+              },
+            },
+          ]),
+      ...result.sensitiveInputs.map((sensitivePath) => ({
+        message: `Test "${result.name}" sets the sensitive field ${sensitivePath}. Tests ship inside the artifact: use synthetic values only.`,
+        path: ['tests', String(index), 'input', ...splitDataPathSegments(sensitivePath)],
         severity: 'warning' as const,
         kind: 'sensitive-test-input' as const,
       })),
@@ -491,33 +619,30 @@ async function runFormTests(form: Form, baseDir: string): Promise<TestCheckResul
   }))
 }
 
-interface ResultContext {
-  ok: boolean
-  schemaIssues: ValidationIssue[]
-  layerChecks: LayerCheckResult[]
-  contentRefChecks: ContentRefCheckResult[]
-  fieldIssues: ValidationIssue[]
-  testChecks: TestCheckResult[]
-  layersSkipped: boolean
-  layersSkipReason?: string
-  artifact?: Artifact
-  sourcePath?: string
+async function runFormTests(form: Form, baseDir: string): Promise<TestCheckResult[]> {
+  const count = form.tests?.length ?? 0
+  if (count === 0) return []
+  const loaded = await formApi.safeLoad(form, { resolver: createFsResolver({ root: baseDir }) })
+  if (!loaded.success) {
+    return testLoadFailureResult(count, loaded.error)
+  }
+  return formatFormTestReport(loaded.data.runTests())
 }
 
-/** Builds the JSON-serializable payload for one file's result (a full context, or a read/parse error). */
 function toJsonPayload(result: FileResult, folded: ReadonlySet<WarningKind>): Record<string, unknown> {
   if ('error' in result) {
     return { ok: false, source: result.sourcePath, error: result.error }
   }
-  return buildJsonPayload(result, folded)
+  return buildValidationJsonPayload(result, folded)
 }
 
-function issuesOf(context: ResultContext): ValidationIssue[] {
+export function issuesOf(context: ValidationResultContext): ValidationIssue[] {
   return [
     ...context.schemaIssues,
     ...context.layerChecks.flatMap((c) => c.issues),
     ...context.contentRefChecks.flatMap((c) => c.issues),
     ...context.fieldIssues,
+    ...context.otherIssues,
     ...context.testChecks.flatMap((c) => c.issues),
   ]
 }
@@ -546,11 +671,35 @@ function warningSummary(issues: readonly ValidationIssue[], folded: ReadonlySet<
     .map(([kind, count]) => ({ kind, count, ...(folded.has(kind) && { folded: true as const }) }))
 }
 
-function buildJsonPayload(context: ResultContext, folded: ReadonlySet<WarningKind>): Record<string, unknown> {
+export function formatJsonError(issue: ValidationIssue): Record<string, unknown> {
+  return {
+    message: issue.message,
+    path: issue.path,
+    pointer: toJsonPointer(issue.path ?? []),
+    ...(issue.code !== undefined && { code: issue.code }),
+    ...(issue.details !== undefined && { details: issue.details }),
+  }
+}
+
+export function formatJsonWarning(issue: ValidationIssue): Record<string, unknown> {
+  return {
+    kind: kindOf(issue),
+    message: issue.message,
+    path: issue.path,
+    pointer: toJsonPointer(issue.path ?? []),
+    ...(issue.code !== undefined && { code: issue.code }),
+    ...(issue.details !== undefined && { details: issue.details }),
+  }
+}
+
+export function buildValidationJsonPayload(
+  context: ValidationResultContext,
+  folded: ReadonlySet<WarningKind> = new Set(),
+): Record<string, unknown> {
   const allIssues = issuesOf(context)
   const summary = warningSummary(allIssues, folded)
 
-  const payload = {
+  return {
     ok: context.ok,
     source: context.sourcePath ?? 'stdin',
     artifact: context.artifact
@@ -560,10 +709,10 @@ function buildJsonPayload(context: ResultContext, folded: ReadonlySet<WarningKin
           version: context.artifact.version,
         }
       : undefined,
-    errors: allIssues.filter((i) => i.severity === 'error').map((e) => ({ message: e.message, path: e.path })),
+    errors: allIssues.filter((i) => i.severity === 'error').map(formatJsonError),
     warnings: shown(allIssues, folded)
       .filter((i) => i.severity === 'warning')
-      .map((w) => ({ kind: kindOf(w), message: w.message, path: w.path })),
+      .map(formatJsonWarning),
     ...(summary.length > 0 && { warningSummary: summary }),
     layers:
       context.layerChecks.length > 0
@@ -594,12 +743,9 @@ function buildJsonPayload(context: ResultContext, folded: ReadonlySet<WarningKin
     tests: context.testChecks.length > 0 ? context.testChecks.map((c) => ({ name: c.name, ok: c.passed })) : undefined,
     ...(context.layersSkipped && { layersSkipped: true, layersSkipReason: context.layersSkipReason }),
   }
-
-  return payload
 }
 
-function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKind>): void {
-  // Schema section
+export function printHumanResult(context: ValidationResultContext, folded: ReadonlySet<WarningKind> = new Set()): void {
   if (context.schemaIssues.length > 0) {
     const hasSchemaErrors = context.schemaIssues.some((i) => i.severity === 'error')
     if (hasSchemaErrors) {
@@ -621,7 +767,6 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
     console.log(`  Source:  ${context.sourcePath ?? 'stdin'}`)
   }
 
-  // Layers section
   if (context.layersSkipped) {
     console.log('')
     console.log(kleur.dim(`- Layers: skipped (${context.layersSkipReason})`))
@@ -630,30 +775,30 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
     console.log(kleur.bold('Layers:'))
 
     for (const check of context.layerChecks) {
-      if (check.kind === 'inline') {
-        console.log(kleur.green(`  ✓ ${check.key}`) + kleur.dim(` [inline, ${check.mimeType}]`))
-        continue
-      }
-
-      // File layer
       const issues = shown(check.issues, folded)
       const hasError = issues.some((i) => i.severity === 'error')
       const hasWarning = issues.some((i) => i.severity === 'warning')
-
       const icon = hasError ? kleur.red('✗') : hasWarning ? kleur.yellow('⚠') : kleur.green('✓')
       const label = hasError ? kleur.red(check.key) : hasWarning ? kleur.yellow(check.key) : kleur.green(check.key)
+
+      if (check.kind === 'inline') {
+        console.log(`  ${icon} ${label}` + kleur.dim(` [inline, ${check.mimeType}]`))
+        for (const issue of issues) {
+          const line = `      ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
+          console.log(issue.severity === 'error' ? kleur.red(line) : kleur.yellow(line))
+        }
+        continue
+      }
 
       console.log(`  ${icon} ${label}` + kleur.dim(` [file, ${check.mimeType}]`))
       console.log(kleur.dim(`      path: ${check.path}`))
 
-      // File existence
       if (check.fileExists === true) {
         console.log(`      file:     ${kleur.green('found')}`)
       } else if (check.fileExists === false) {
         console.log(`      file:     ${kleur.red('not found')}`)
       }
 
-      // Checksum
       if (check.checksumMatch === true) {
         console.log(`      checksum: ${kleur.green('verified')}`)
       } else if (check.checksumMatch === false) {
@@ -664,7 +809,6 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
         console.log(`      checksum: ${kleur.dim('skipped (file not found)')}`)
       }
 
-      // Template and PDF binding issues; file and checksum issues have their own lines above
       for (const issue of issues) {
         const subject = issue.path?.[2]
         if (subject === 'path' || subject === 'checksum') continue
@@ -674,7 +818,6 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
     }
   }
 
-  // Content References section
   if (context.contentRefChecks.length > 0) {
     console.log('')
     console.log(kleur.bold('Content References:'))
@@ -694,14 +837,12 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
       console.log(`  ${icon} ${label}` + kleur.dim(` [file, ${check.mimeType ?? 'unknown'}]`))
       console.log(kleur.dim(`      path: ${check.path}`))
 
-      // File existence
       if (check.fileExists === true) {
         console.log(`      file:     ${kleur.green('found')}`)
       } else if (check.fileExists === false) {
         console.log(`      file:     ${kleur.red('not found')}`)
       }
 
-      // Checksum
       if (check.checksumMatch === true) {
         console.log(`      checksum: ${kleur.green('verified')}`)
       } else if (check.checksumMatch === false) {
@@ -712,7 +853,6 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
         console.log(`      checksum: ${kleur.dim('skipped (file not found)')}`)
       }
 
-      // Read failures; file and checksum issues have their own lines above
       for (const issue of issues) {
         const subject = issue.path?.[1]
         if (subject === 'path' || subject === 'checksum') continue
@@ -727,6 +867,16 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
     console.log('')
     console.log(kleur.bold('Fields:'))
     for (const issue of fieldIssues) {
+      const line = `  ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
+      console.log(issue.severity === 'error' ? kleur.red(line) : kleur.yellow(line))
+    }
+  }
+
+  const otherIssues = shown(context.otherIssues, folded)
+  if (otherIssues.length > 0) {
+    console.log('')
+    console.log(kleur.bold('Artifact:'))
+    for (const issue of otherIssues) {
       const line = `  ${issue.severity === 'error' ? '✗' : '⚠'} ${issue.message}`
       console.log(issue.severity === 'error' ? kleur.red(line) : kleur.yellow(line))
     }
@@ -765,7 +915,6 @@ function printHumanResult(context: ResultContext, folded: ReadonlySet<WarningKin
     }
   }
 
-  // Final verdict
   console.log('')
   if (context.ok) {
     const warningCount = summary.reduce((total, entry) => total + entry.count, 0)

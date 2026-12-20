@@ -8,7 +8,7 @@ import {
   resolveLayerBindings,
 } from '@asterdoc/render'
 import type { Form, FormField, ValueFormat } from '@asterdoc/types'
-import type { LayerValidationIssue } from './pdf-layers'
+import { layerBindingPath, type LayerValidationIssue } from './pdf-layers'
 
 function maskDefaultIssues(fields: Record<string, FormField>, path: string[]): StandardSchemaV1.Issue[] {
   return Object.entries(fields).flatMap(([key, field]): StandardSchemaV1.Issue[] => {
@@ -99,7 +99,7 @@ export function validateValueFormats(form: Form): LayerValidationIssue[] {
         continue
       warnings.push({
         message: `Layer "${key}", binding "${field}" prints a person family-first, but ${FAMILY_FIRST_LIMIT}.`,
-        path: ['layers', key, 'bindings', field],
+        path: layerBindingPath(key, layer, field),
         severity: 'warning',
         code: 'person-family-first',
       })

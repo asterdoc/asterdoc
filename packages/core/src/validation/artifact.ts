@@ -134,11 +134,31 @@ export function validate<T = unknown>(input: unknown, options: ValidateOptions =
   const upgraded = upgradeToValidate(input, options)
   if ('issues' in upgraded) return upgraded
   const artifact = upgraded.artifact
-  const result = checkDefinition<T>(artifact, options)
-  if (result.issues || options.schema === false || !hasTemplateLayers(artifact)) return result
+  const { schemaFailed, result } = checkDefinitionInternal<T>(artifact, options)
+  if (schemaFailed || options.schema === false || !hasTemplateLayers(artifact)) return result
+  if (options.collectAllErrors === false && result.issues) return result
   const referenceIssues = validateLayerReferences(artifact)
   if (referenceIssues.length === 0) return result
-  return { issues: options.collectAllErrors === false ? referenceIssues.slice(0, 1) : referenceIssues }
+  const combined = [...(result.issues ?? []), ...referenceIssues]
+  return { issues: options.collectAllErrors === false ? combined.slice(0, 1) : combined }
+}
+
+/**
+ * Validates only the `$schema` version and Zod schema structure of an artifact,
+ * without running logic or cross-reference checks.
+ */
+export function validateArtifactSchema<T = unknown>(
+  input: unknown,
+  options: Pick<ValidateOptions, 'strictSchema' | 'collectAllErrors' | 'schema'> = {},
+): StandardSchemaV1.Result<T> {
+  const upgraded = upgradeToValidate(input, options)
+  if ('issues' in upgraded) return upgraded
+  if (options.schema === false) return { value: upgraded.artifact as T }
+  const schemaResult = validateSchema<T>(upgraded.artifact)
+  if (schemaResult.issues && options.collectAllErrors === false) {
+    return { issues: schemaResult.issues.slice(0, 1) }
+  }
+  return schemaResult
 }
 
 /**
@@ -172,30 +192,32 @@ export function validateDefinition<T = unknown>(
 }
 
 function checkDefinition<T>(artifact: unknown, options: ValidateOptions): StandardSchemaV1.Result<T> {
+  return checkDefinitionInternal<T>(artifact, options).result
+}
+
+function checkDefinitionInternal<T>(
+  artifact: unknown,
+  options: ValidateOptions,
+): { schemaFailed: boolean; result: StandardSchemaV1.Result<T> } {
   const { schema: validateSchemaOption = true, logic = true, collectAllErrors = true } = options
 
   const allIssues: StandardSchemaV1.Issue[] = []
 
-  // Step 1: Schema validation (if enabled)
   if (validateSchemaOption) {
     const schemaResult = validateSchema<T>(artifact)
     if (schemaResult.issues) {
       if (!collectAllErrors) {
-        return schemaResult
+        return { schemaFailed: true, result: { issues: schemaResult.issues.slice(0, 1) } }
       }
       allIssues.push(...schemaResult.issues)
     }
   }
 
-  // If schema validation failed and we're collecting all errors, skip logic validation
-  // because the artifact structure may be invalid
   if (allIssues.length > 0) {
-    return { issues: allIssues }
+    return { schemaFailed: true, result: { issues: allIssues } }
   }
 
-  // Step 2: Logic validation (if enabled and artifact supports it)
   if (logic) {
-    // Need to check artifact structure for logic validation
     if (
       typeof artifact === 'object' &&
       artifact !== null &&
@@ -207,7 +229,7 @@ function checkDefinition<T>(artifact: unknown, options: ValidateOptions): Standa
         const logicResult = validateLogic(artifact as LogicValidatableArtifact, { collectAllErrors })
         if (logicResult.issues) {
           if (!collectAllErrors) {
-            return { issues: logicResult.issues }
+            return { schemaFailed: false, result: { issues: logicResult.issues.slice(0, 1) } }
           }
           allIssues.push(...logicResult.issues)
         }
@@ -215,53 +237,61 @@ function checkDefinition<T>(artifact: unknown, options: ValidateOptions): Standa
     }
   }
 
-  // Step 3: Template expressions in inline layers (with logic validation)
-  if (logic && allIssues.length === 0 && hasTemplateLayers(artifact)) {
+  if (logic && (collectAllErrors || allIssues.length === 0) && hasTemplateLayers(artifact)) {
     const templateIssues = validateInlineTemplates(artifact)
     if (templateIssues.length > 0) {
-      if (!collectAllErrors) return { issues: templateIssues.slice(0, 1) }
+      if (!collectAllErrors) return { schemaFailed: false, result: { issues: templateIssues.slice(0, 1) } }
       allIssues.push(...templateIssues)
     }
   }
 
-  if (validateSchemaOption && allIssues.length === 0 && isFormDefinition(artifact)) {
+  if (validateSchemaOption && (collectAllErrors || allIssues.length === 0) && isFormDefinition(artifact)) {
     const placeIssues = validatePlaceDefinitions(artifact)
     if (placeIssues.length > 0) {
-      if (!collectAllErrors) return { issues: placeIssues.slice(0, 1) }
+      if (!collectAllErrors) return { schemaFailed: false, result: { issues: placeIssues.slice(0, 1) } }
       allIssues.push(...placeIssues)
     }
   }
 
-  if (validateSchemaOption && allIssues.length === 0 && isFormDefinition(artifact)) {
+  if (validateSchemaOption && (collectAllErrors || allIssues.length === 0) && isFormDefinition(artifact)) {
     const referenceIssues = [...validateFormReferences(artifact), ...validateOwnership(artifact)]
     if (referenceIssues.length > 0) {
-      if (!collectAllErrors) return { issues: referenceIssues.slice(0, 1) }
+      if (!collectAllErrors) return { schemaFailed: false, result: { issues: referenceIssues.slice(0, 1) } }
       allIssues.push(...referenceIssues)
     }
   }
 
-  if (logic && allIssues.length === 0 && hasTemplateLayers(artifact) && artifact.kind === 'form') {
+  if (
+    logic &&
+    (collectAllErrors || allIssues.length === 0) &&
+    hasTemplateLayers(artifact) &&
+    artifact.kind === 'form'
+  ) {
     const maskIssues = validateMaskDefaults(artifact as unknown as Form)
     if (maskIssues.length > 0) {
-      if (!collectAllErrors) return { issues: maskIssues.slice(0, 1) }
+      if (!collectAllErrors) return { schemaFailed: false, result: { issues: maskIssues.slice(0, 1) } }
       allIssues.push(...maskIssues)
     }
   }
 
-  // Step 4: PDF binding values name paths the form declares (with logic validation)
-  if (logic && allIssues.length === 0 && hasTemplateLayers(artifact) && artifact.kind === 'form') {
+  if (
+    logic &&
+    (collectAllErrors || allIssues.length === 0) &&
+    hasTemplateLayers(artifact) &&
+    artifact.kind === 'form'
+  ) {
     const bindingIssues = validatePdfBindingPaths(artifact as unknown as Form)
     if (bindingIssues.length > 0) {
-      if (!collectAllErrors) return { issues: bindingIssues.slice(0, 1) }
+      if (!collectAllErrors) return { schemaFailed: false, result: { issues: bindingIssues.slice(0, 1) } }
       allIssues.push(...bindingIssues)
     }
   }
 
   if (allIssues.length > 0) {
-    return { issues: allIssues }
+    return { schemaFailed: false, result: { issues: allIssues } }
   }
 
-  return { value: artifact as T }
+  return { schemaFailed: false, result: { value: artifact as T } }
 }
 
 const TEMPLATE_KINDS = new Set(['form', 'document', 'checklist'])

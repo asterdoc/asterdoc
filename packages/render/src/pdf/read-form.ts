@@ -192,18 +192,23 @@ function stateName(value: PdfValue | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
-function buttonState(model: PdfModel, field: AcroField): string | undefined {
+function buttonState(model: PdfModel, field: AcroField, siblings: readonly AcroField[] = [field]): string | undefined {
   const value = stateName(model.resolve(field.dict.entries.get('V')))
-  if (value !== undefined && (field.type !== 'radio' || isRadioValue(model, field, value))) return value
+  if (
+    value !== undefined &&
+    (field.type !== 'radio' || siblings.some((candidate) => isRadioValue(model, candidate, value)))
+  ) {
+    return value
+  }
   const states = field.widgets
     .map((widget) => stateName(model.resolve(widget.dict.entries.get('AS'))))
     .filter((state): state is string => state !== undefined)
   return states.find((state) => state !== 'Off') ?? states[0]
 }
 
-function readField(model: PdfModel, field: AcroField): FieldState {
+function readField(model: PdfModel, field: AcroField, siblings?: readonly AcroField[]): FieldState {
   if (field.type === 'checkbox' || field.type === 'radio') {
-    const raw = buttonState(model, field)
+    const raw = buttonState(model, field, siblings)
     return { field, raw, on: raw !== undefined && raw !== 'Off' }
   }
   const value = model.resolve(field.dict.entries.get('V'))
@@ -1957,7 +1962,13 @@ export async function extractPdfData({
   assertBindingFormats(form, parsed)
 
   const { model, fields, names } = await loadFormFields(pdf)
-  const states = new Map(fields.map((field) => [field.name, readField(model, field)]))
+  const fieldsByName = new Map<string, AcroField[]>()
+  for (const field of fields) {
+    const group = fieldsByName.get(field.name)
+    if (group) group.push(field)
+    else fieldsByName.set(field.name, [field])
+  }
+  const states = new Map(fields.map((field) => [field.name, readField(model, field, fieldsByName.get(field.name))]))
 
   // Fill refuses a binding with no PDF field, so a PDF that lacks one was not
   // filled from this layer.

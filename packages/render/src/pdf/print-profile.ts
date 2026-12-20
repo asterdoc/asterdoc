@@ -47,6 +47,8 @@ export interface PdfPrintProfile {
 /** What {@link readPdfPrintProfile} reads. */
 export interface ReadPdfPrintProfileOptions {
   template: BinaryContent
+  /** Pre-parsed PDF model to reuse instead of parsing `template` again. */
+  model?: PdfModel
   form: Form
   /** The layer's resolved bindings; without them fields fill by their id. */
   bindings?: Bindings
@@ -64,13 +66,14 @@ export interface ReadPdfPrintProfileOptions {
  */
 export async function readPdfPrintProfile({
   template,
+  model: preloadedModel,
   form,
   bindings,
   format,
   layerFont,
   standardFont,
 }: ReadPdfPrintProfileOptions): Promise<PdfPrintProfile> {
-  const model = await PdfModel.load(template)
+  const model = preloadedModel ?? (await PdfModel.load(template))
   const acro = acroFields(model)
   const fields = new Map<string, FieldProfile>()
   for (const field of acro?.fields ?? []) {

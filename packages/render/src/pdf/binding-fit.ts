@@ -125,6 +125,8 @@ export interface PdfBindingFitIssue {
 export interface CheckPdfBindingFitOptions {
   /** The PDF layer's bytes. */
   template: Uint8Array
+  /** Pre-parsed PDF model to reuse instead of parsing `template` again. */
+  model?: PdfModel
   form: Form
   /** The layer's bindings, strings or binding objects; without them, fields fill the PDF fields of the same name. */
   bindings?: Bindings
@@ -993,6 +995,7 @@ function freeTextLimit(
  */
 export async function checkPdfBindingFit({
   template,
+  model: preloadedModel,
   form,
   bindings,
   layerFont,
@@ -1000,7 +1003,7 @@ export async function checkPdfBindingFit({
   format,
   formatter = defaultFormatter,
 }: CheckPdfBindingFitOptions): Promise<PdfBindingFitIssue[]> {
-  const model = await PdfModel.load(template)
+  const model = preloadedModel ?? (await PdfModel.load(template))
   const acro = acroFields(model)
   if (!acro) return []
   const fonts = PdfFontSet.create(model, {

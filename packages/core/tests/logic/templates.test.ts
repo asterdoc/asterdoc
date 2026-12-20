@@ -235,7 +235,7 @@ describe('authoring validation of template expressions', () => {
         message: expect.stringMatching(
           /^Template error at layer "md", line 2, column 9 in \{\{\(eq fields\.qty 1\)\}\}: The "eq" helper is removed; compare with the == operator/,
         ),
-        path: ['layers', 'md'],
+        path: ['layers', 'md', 'text'],
       },
     ])
   })
@@ -264,7 +264,7 @@ describe('authoring validation of template expressions', () => {
       {
         message:
           'Template error at layer "md", line 1, column 18 in {{fields.note | date.pattern="MM/DD/YYYY"}}: date.pattern applies to dates, not to fields.note, a text value.',
-        path: ['layers', 'md'],
+        path: ['layers', 'md', 'text'],
       },
     ])
     const resolver = createMemoryResolver({

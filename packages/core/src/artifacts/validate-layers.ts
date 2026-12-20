@@ -5,18 +5,24 @@
  */
 
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import type { Form, Resolver } from '@asterdoc/types'
+import type { Form, FormField, Resolver } from '@asterdoc/types'
 import { PdfBindingKeyError } from '@asterdoc/render'
+import { PdfModel } from '@asterdoc/render/pdf'
 import { validateFileTemplates } from '@/logic/design-time/validation/validate-templates'
-import { hasTemplateLayers, validate } from '@/validation/artifact'
+import { hasTemplateLayers, validate, validateArtifactSchema } from '@/validation/artifact'
 import { validateFileReferences } from '@/validation/file-references'
-import { validatePdfLayers, type LayerValidationIssue } from '@/validation/pdf-layers'
+import {
+  layerBindingPath,
+  validatePdfLayers,
+  type LayerValidationIssue,
+  type PdfModelLoader,
+} from '@/validation/pdf-layers'
 import { validatePlaceFormats } from '@/validation/place-definitions'
 import { validateValueFormats } from '@/validation/value-formats'
 import { validateListPresence } from '@/validation/list-presence'
-import type { ValidateOptions } from '@/types'
+import type { ValidateOptions, ValidationError } from '@/types'
 import { loadFormEachLayer } from './form/form'
-import { testDrafts } from './form/form-tests'
+import { testDrafts, type FormTestReport } from './form/form-tests'
 
 type LayerLoad = Awaited<ReturnType<typeof loadFormEachLayer>>
 
@@ -36,9 +42,10 @@ function testValueIssues(form: Form, loaded: LayerLoad): LayerValidationIssue[] 
       const once = `${error.layer}\u0000${error.field}`
       if (reported.has(once)) continue
       reported.add(once)
+      const layerDef = form.layers?.[error.layer]
       issues.push({
         message: `Layer "${error.layer}", test "${test.name}": a render of the values of this test fails. ${error.message.replace(/^Layer "[^"]*": /, '')}`,
-        path: error.pdfField ? ['layers', error.layer, 'bindings', error.pdfField] : ['layers', error.layer],
+        path: error.pdfField ? layerBindingPath(error.layer, layerDef, error.pdfField) : ['layers', error.layer],
         severity: 'error',
       })
     }
@@ -46,11 +53,55 @@ function testValueIssues(form: Form, loaded: LayerLoad): LayerValidationIssue[] 
   return issues
 }
 
-function issuePath(field: string): string[] {
-  return field.split(/[.[\]]+/).filter((segment) => segment.length > 0)
+function fieldDefinitionPath(form: Form, segments: readonly string[]): string[] | undefined {
+  if (segments.length === 0) return undefined
+  const fieldsMap = form.fields ?? {}
+  const first = segments[0]!
+  if (!Object.hasOwn(fieldsMap, first)) return undefined
+  const path: string[] = ['fields', first]
+  let current: FormField = fieldsMap[first]!
+
+  for (let i = 1; i < segments.length; i++) {
+    const segment = segments[i]!
+    if (current.type === 'fieldset') {
+      if (!Object.hasOwn(current.fields, segment)) break
+      path.push('fields', segment)
+      current = current.fields[segment]!
+    } else if (current.type === 'list') {
+      if (!/^\d+$/.test(segment)) break
+      path.push('item')
+      current = current.item
+    } else {
+      break
+    }
+  }
+
+  if ('default' in current && current.default !== undefined) {
+    path.push('default')
+  }
+  return path
 }
 
-function noValueIssues(loaded: LayerLoad): LayerValidationIssue[] {
+function definitionPathFor(form: Form, layer: string, error: ValidationError): string[] {
+  const segments = error.field.split(/[.[\]]+/).filter((segment) => segment.length > 0)
+  const root = segments[0]
+
+  if (root === 'fields') {
+    const resolved = fieldDefinitionPath(form, segments.slice(1))
+    if (resolved) return resolved
+  } else if (root === 'defs' && segments[1] && form.defs && Object.hasOwn(form.defs, segments[1])) {
+    return ['defs', segments[1], 'value']
+  } else if (root === 'parties' && segments[1] && form.parties && Object.hasOwn(form.parties, segments[1])) {
+    return ['parties', segments[1]]
+  } else if (root === 'annexes' && segments[1] && form.annexes && Object.hasOwn(form.annexes, segments[1])) {
+    return ['annexes', segments[1]]
+  }
+
+  const layerDef = form.layers?.[layer]
+  return error.pdfField ? layerBindingPath(layer, layerDef, error.pdfField) : ['layers', layer]
+}
+
+function noValueIssues(form: Form, loaded: LayerLoad): LayerValidationIssue[] {
   const layers = loaded.layers
   if (layers.length === 0) return []
   const draft = loaded.instance.safeFill({} as never)
@@ -66,7 +117,7 @@ function noValueIssues(loaded: LayerLoad): LayerValidationIssue[] {
   return layers.flatMap((layer) =>
     draft.data.renderProblems(layer).map((error): LayerValidationIssue => ({
       message: `Layer "${layer}", with no values given: ${error.message.replace(/^Layer "[^"]*": /, '')}`,
-      path: issuePath(error.field),
+      path: definitionPathFor(form, layer, error),
       severity: 'error',
     })),
   )
@@ -98,6 +149,12 @@ function unreadLayerIssues(loaded: LayerLoad, reported: readonly ReportedIssue[]
 export interface ValidateLayersOptions extends ValidateOptions {
   /** Reads file-backed layers, relative to the artifact. */
   resolver: Resolver
+  /** Skip running `validate()` again when the caller has already run definition checks. */
+  skipDefinitionChecks?: boolean
+  /** When `skipDefinitionChecks` is true, whether static definition checks passed. Defaults to `true`. */
+  definitionValid?: boolean
+  /** When true, run form tests on the loaded form instance and return `testReport` or `testLoadError`. */
+  includeTests?: boolean
 }
 
 /**
@@ -107,9 +164,10 @@ export interface ValidateLayersOptions extends ValidateOptions {
  */
 export type ValidateLayersResult<T> = StandardSchemaV1.Result<T> & {
   readonly warnings?: readonly LayerValidationIssue[]
+  readonly testReport?: FormTestReport
+  readonly testLoadError?: Error
 }
 
-/** A resolver that reads each path once, so the checks that share a file share one read. */
 function readOnce(resolver: Resolver): Resolver {
   const reads = new Map<string, Promise<Uint8Array>>()
   return {
@@ -121,6 +179,18 @@ function readOnce(resolver: Resolver): Resolver {
       }
       return read
     },
+  }
+}
+
+function loadPdfModelOnce(): PdfModelLoader {
+  const models = new Map<string, Promise<PdfModel>>()
+  return (path, bytes) => {
+    let pending = models.get(path)
+    if (!pending) {
+      pending = PdfModel.load(bytes)
+      models.set(path, pending)
+    }
+    return pending
   }
 }
 
@@ -162,22 +232,51 @@ export async function validateLayers<T = unknown>(
   input: unknown,
   options: ValidateLayersOptions,
 ): Promise<ValidateLayersResult<T>> {
-  const { resolver, ...validateOptions } = options
-  const result = validate<T>(input, validateOptions)
-  if (result.issues) return result
-  const artifact: unknown = result.value
+  const {
+    resolver,
+    skipDefinitionChecks = false,
+    definitionValid = true,
+    includeTests = false,
+    ...validateOptions
+  } = options
+
+  const schemaResult = validateArtifactSchema<T>(input, validateOptions)
+  if (schemaResult.issues) return schemaResult
+
+  const artifact: unknown = schemaResult.value
+  let staticIssues: readonly StandardSchemaV1.Issue[] = []
+  if (!skipDefinitionChecks) {
+    const definitionResult = validate<T>(artifact, validateOptions)
+    if (definitionResult.issues) {
+      if (validateOptions.collectAllErrors === false) return definitionResult
+      staticIssues = definitionResult.issues
+    }
+  }
+
+  const canRunRuntime = skipDefinitionChecks ? definitionValid : staticIssues.length === 0
   const reader = readOnce(resolver)
+  const loadPdfModel = loadPdfModelOnce()
   const fileIssues = await validateFileReferences(artifact, reader)
   const templateIssues =
     validateOptions.logic === false || !hasTemplateLayers(artifact) ? [] : await validateFileTemplates(artifact, reader)
   const isForm = hasTemplateLayers(artifact) && artifact.kind === 'form'
-  const pdfLayers = isForm ? await validatePdfLayers(artifact as unknown as Form, reader) : { issues: [], checked: [] }
-  const loaded = isForm ? await loadFormEachLayer(artifact as unknown as Form, { resolver: reader }) : undefined
+  const pdfLayers = isForm
+    ? await validatePdfLayers(artifact as unknown as Form, reader, loadPdfModel)
+    : { issues: [], checked: [] }
+  const loaded =
+    isForm && canRunRuntime
+      ? await loadFormEachLayer(artifact as unknown as Form, { resolver: reader }, loadPdfModel)
+      : undefined
   const unread = loaded ? unreadLayerIssues(loaded, [...fileIssues, ...pdfLayers.issues]) : []
   const testFonts = loaded ? testValueIssues(artifact as unknown as Form, loaded) : []
-  const defaults = loaded ? noValueIssues(loaded) : []
+  const defaults = loaded ? noValueIssues(artifact as unknown as Form, loaded) : []
   const pdf = [...pdfLayers.issues, ...unread, ...testFonts, ...defaults]
-  const errors = [...fileIssues, ...templateIssues, ...pdf.filter((issue) => issue.severity === 'error')]
+  const errors = [
+    ...staticIssues,
+    ...fileIssues,
+    ...templateIssues,
+    ...pdf.filter((issue) => issue.severity === 'error'),
+  ]
   const places =
     hasTemplateLayers(artifact) && artifact.kind === 'form' ? validatePlaceFormats(artifact as unknown as Form) : []
   const formats =
@@ -185,6 +284,25 @@ export async function validateLayers<T = unknown>(
   const presence =
     hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateListPresence(artifact as unknown as Form) : []
   const warnings = [...pdf.filter((issue) => issue.severity === 'warning'), ...places, ...formats, ...presence]
-  const outcome: StandardSchemaV1.Result<T> = errors.length > 0 ? { issues: errors } : result
-  return warnings.length > 0 ? { ...outcome, warnings } : outcome
+
+  let testReport: FormTestReport | undefined
+  let testLoadError: Error | undefined
+  if (includeTests && isForm && canRunRuntime && loaded) {
+    const testCount = (artifact as unknown as Form).tests?.length ?? 0
+    if (testCount > 0) {
+      if (loaded.failures.size > 0) {
+        testLoadError = loaded.failures.values().next().value
+      } else {
+        testReport = loaded.instance.runTests()
+      }
+    }
+  }
+
+  const outcome: StandardSchemaV1.Result<T> = errors.length > 0 ? { issues: errors } : { value: artifact as T }
+  return {
+    ...outcome,
+    ...(warnings.length > 0 && { warnings }),
+    ...(testReport !== undefined && { testReport }),
+    ...(testLoadError !== undefined && { testLoadError }),
+  }
 }

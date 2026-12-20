@@ -128,6 +128,12 @@ export const commandEntries: CommandEntry[] = [
     group: 'Artifacts',
     load: () => import('./commands/diff.js').then((m) => m.createDiffCommand()),
   },
+  {
+    name: 'patch',
+    description: 'Apply an RFC 6902 JSON Patch atomically to an Asterdoc artifact',
+    group: 'Artifacts',
+    load: () => import('./commands/patch.js').then((m) => m.createPatchCommand()),
+  },
 
   // Project
   {

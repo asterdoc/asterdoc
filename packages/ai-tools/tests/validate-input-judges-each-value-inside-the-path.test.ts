@@ -35,7 +35,11 @@ const asApplicant = (field_path: string, value: unknown) =>
   executeValidateInput({ ...source, target: 'field', field_path, value, as: ['applicant'] })
 const fillAsApplicant = (fields: Record<string, unknown>) =>
   executeFill({ ...source, data: { parties: { applicant }, fields }, as: ['applicant'] })
-const refusal = (...path: string[]) => ({ code: 'validation_error', message: REFUSAL, path: ['fields', ...path] })
+const refusal = (...path: Array<string | number>) => ({
+  code: 'validation_error',
+  message: REFUSAL,
+  path: ['fields', ...path],
+})
 
 describe('validate_input for named party roles judges each value inside the path, as fill does', () => {
   it('refuses a child of another role inside a value of the fill, at the path of the child', async () => {
@@ -54,10 +58,10 @@ describe('validate_input for named party roles judges each value inside the path
 
   it('refuses a child of another role in a list row, at the path of the row it is in', async () => {
     const rows = await asApplicant('rows', [{ note: 'a' }, { note: 'b', mark: 'x' }])
-    expect(rows).toMatchObject({ valid: false, errors: [refusal('rows[1]', 'mark')] })
+    expect(rows).toMatchObject({ valid: false, errors: [refusal('rows', 1, 'mark')] })
 
     const row = await asApplicant('rows[2]', { note: 'b', mark: 'x' })
-    expect(row).toMatchObject({ valid: false, errors: [refusal('rows[2]', 'mark')] })
+    expect(row).toMatchObject({ valid: false, errors: [refusal('rows', 2, 'mark')] })
 
     expect(await asApplicant('rows', [{ note: 'a' }])).toMatchObject({ valid: true })
   })

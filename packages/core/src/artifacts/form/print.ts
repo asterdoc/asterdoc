@@ -7,6 +7,7 @@ import {
   pdfPrintFailures,
   readPdfPrintProfile,
   type PdfBoxCapacity,
+  type PdfModel,
   type PdfPrintFailure,
   type PdfPrintProfile,
 } from '@asterdoc/render/pdf'
@@ -41,6 +42,7 @@ async function readLayerPrint(
   key: string,
   layer: Layer,
   options: ArtifactInstanceOptions | undefined,
+  loadPdfModel?: (path: string, bytes: Uint8Array) => Promise<PdfModel>,
 ): Promise<PdfPrintProfile> {
   const bindings = resolveLayerBindings((form.layers ?? {}) as Record<string, Layer>, layer)
   let template
@@ -51,8 +53,11 @@ async function readLayerPrint(
       throw error
     throw new LayerReadError(key, (layer as { path: string }).path, error)
   }
+  const bytes = template.content as Uint8Array
+  const model = loadPdfModel ? await loadPdfModel((layer as { path: string }).path, bytes) : undefined
   return await readPdfPrintProfile({
-    template: template.content as Uint8Array,
+    template: bytes,
+    ...(model && { model }),
     form,
     ...(bindings && { bindings }),
     ...(layer.format && { format: layer.format }),
@@ -76,12 +81,13 @@ export async function loadFormPrint(form: Form, options: ArtifactInstanceOptions
 export async function loadEachLayerPrint(
   form: Form,
   options: ArtifactInstanceOptions | undefined,
+  loadPdfModel?: (path: string, bytes: Uint8Array) => Promise<PdfModel>,
 ): Promise<{ print: FormPrint; failures: ReadonlyMap<string, Error> }> {
   const profiles = new Map<string, PdfPrintProfile>()
   const failures = new Map<string, Error>()
   for (const [key, layer] of pdfLayers(form)) {
     try {
-      profiles.set(key, await readLayerPrint(form, key, layer, options))
+      profiles.set(key, await readLayerPrint(form, key, layer, options, loadPdfModel))
     } catch (error) {
       failures.set(key, error instanceof Error ? error : new Error(String(error)))
     }

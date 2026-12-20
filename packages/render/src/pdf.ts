@@ -10,7 +10,7 @@ export type {
 } from './pdf/inspect'
 export { flattenPdf } from './pdf/flatten'
 export { mergePdfs, PdfMergeError } from './pdf/merge'
-export { PdfEncryptedError } from './pdf/syntax'
+export { PdfEncryptedError, PdfModel } from './pdf/syntax'
 export { selectPdfPages } from './pdf/select-pages'
 export { renderPdf } from './pdf/render'
 export { pdfPartFailures, pdfPrintFailures, readPdfPrintProfile } from './pdf/print-profile'

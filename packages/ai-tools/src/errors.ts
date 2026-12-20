@@ -98,11 +98,42 @@ export function errorFromUnknown(error: unknown, fallbackCode = 'execution_error
   }
   return toolError(fallbackCode, error instanceof Error ? error.message : 'Unknown tool error')
 }
+export function parseFieldPath(field: string): Array<string | number> {
+  if (field === '') return []
+  const segments: Array<string | number> = []
+  for (const part of field.split('.')) {
+    if (part === '') continue
+    const bracketIndex = part.indexOf('[')
+    if (bracketIndex === -1) {
+      segments.push(/^(?:0|[1-9]\d*)$/.test(part) ? Number(part) : part)
+      continue
+    }
+    const prefix = part.slice(0, bracketIndex)
+    if (prefix !== '') segments.push(prefix)
+    const regex = /\[([^\]]*)\]/g
+    let match: RegExpExecArray | null
+    let lastEnd = bracketIndex
+    while ((match = regex.exec(part)) !== null) {
+      if (match.index !== lastEnd) {
+        const between = part.slice(lastEnd, match.index)
+        if (between !== '') segments.push(between)
+      }
+      const token = match[1]!
+      segments.push(/^(?:0|[1-9]\d*)$/.test(token) ? Number(token) : token)
+      lastEnd = match.index + match[0].length
+    }
+    if (lastEnd < part.length) {
+      segments.push(part.slice(lastEnd))
+    }
+  }
+  return segments
+}
+
 export function renderProblemErrors(reports: readonly RenderProblemReport[]): ToolError[] {
   return reports.map(({ path, keyword, code, message, layer, pdf_field }) => ({
     code,
     message,
-    path: path.split('.'),
+    path: parseFieldPath(path),
     keyword,
     layer,
     ...(pdf_field !== undefined && { pdf_field }),
@@ -128,7 +159,7 @@ export function validationErrors(error: unknown): ToolError[] {
         const path = Array.isArray(value.path)
           ? value.path.filter((part): part is string | number => typeof part === 'string' || typeof part === 'number')
           : typeof value.field === 'string'
-            ? value.field.split('.')
+            ? parseFieldPath(value.field)
             : undefined
         return toolError(
           typeof value.code === 'string' ? value.code : 'validation_error',

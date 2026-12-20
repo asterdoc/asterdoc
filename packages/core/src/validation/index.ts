@@ -66,7 +66,7 @@ export {
 export type { PartyValidationResult, ExtendedValidationResult } from './party'
 
 // Artifact validation
-export { validate as validateArtifact, parseArtifact } from './artifact'
+export { validate as validateArtifact, validateArtifactSchema, parseArtifact } from './artifact'
 export type { LayerIssueCode, LayerValidationIssue } from './artifact'
 export { LAYER_ISSUE_CODES } from './artifact'
 

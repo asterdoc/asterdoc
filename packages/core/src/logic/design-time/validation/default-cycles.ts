@@ -10,6 +10,7 @@ interface Condition {
 interface DefaultSite {
   readonly key: string
   readonly path: string
+  readonly definitionPath: readonly string[]
   readonly conditions: readonly Condition[]
 }
 
@@ -23,19 +24,25 @@ function defaultSites(form: Form): DefaultSite[] {
     field: FormField,
     key: string,
     path: string,
+    definitionPath: readonly string[],
     rows: readonly string[],
     inherited: readonly Condition[],
   ): void => {
     const conditions = [...inherited, ...conditionOf(field, rows)]
-    if ((field as { default?: unknown }).default !== undefined) sites.push({ key, path, conditions })
+    if ((field as { default?: unknown }).default !== undefined) {
+      sites.push({ key, path, definitionPath: [...definitionPath, 'default'], conditions })
+    }
     if (field.type === 'fieldset') {
-      for (const [id, child] of Object.entries(field.fields))
-        visit(child, `${key}.${id}`, `${path}.${id}`, rows, conditions)
+      for (const [id, child] of Object.entries(field.fields)) {
+        visit(child, `${key}.${id}`, `${path}.${id}`, [...definitionPath, 'fields', id], rows, conditions)
+      }
     } else if (field.type === 'list') {
-      visit(field.item, `${key}[]`, path, [...rows, path], conditions)
+      visit(field.item, `${key}[]`, path, [...definitionPath, 'item'], [...rows, path], conditions)
     }
   }
-  for (const [id, field] of Object.entries(form.fields ?? {})) visit(field, id, id, [], [])
+  for (const [id, field] of Object.entries(form.fields ?? {})) {
+    visit(field, id, id, ['fields', id], [], [])
+  }
   return sites
 }
 
@@ -101,12 +108,12 @@ export function defaultCycleIssues(form: Form): LogicValidationIssue[] {
       new Set(definitionExpressions(expression).flatMap((text) => nodesFor(referencedPaths(text, [], defs)))),
     )
   }
-  const looped = sites.filter((site) => reachesItself(site.key, dependsOn)).map((site) => `fields.${site.key}`)
-  if (looped.length === 0) return []
-  return [
-    {
-      message: `The defaults of ${looped.join(', ')} decide whether these fields apply: a visible condition reads a default that it shows or hides. A default applies only while its field is visible, so these defaults never settle. Remove a default or change a condition so no default decides its own visibility.`,
-      path: ['fields'],
-    },
-  ]
+  const loopedSites = sites.filter((site) => reachesItself(site.key, dependsOn))
+  if (loopedSites.length === 0) return []
+  const loopedNames = loopedSites.map((site) => `fields.${site.key}`).join(', ')
+  const message = `The defaults of ${loopedNames} decide whether these fields apply: a visible condition reads a default that it shows or hides. A default applies only while its field is visible, so these defaults never settle. Remove a default or change a condition so no default decides its own visibility.`
+  return loopedSites.map((site) => ({
+    message,
+    path: [...site.definitionPath],
+  }))
 }

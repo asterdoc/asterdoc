@@ -4209,9 +4209,10 @@ type FormAPI = {
 export async function loadFormEachLayer(
   input: Form,
   options?: ArtifactInstanceOptions,
+  loadPdfModel?: Parameters<typeof loadEachLayerPrint>[2],
 ): Promise<{ instance: FormInstance<Form>; layers: readonly string[]; failures: ReadonlyMap<string, Error> }> {
   const { definition, origin } = readForm(input, options)
-  const { print, failures } = await loadEachLayerPrint(definition, options)
+  const { print, failures } = await loadEachLayerPrint(definition, options, loadPdfModel)
   return {
     instance: createFormInstance(definition, options, origin, print),
     layers: [...print.profiles.keys()],

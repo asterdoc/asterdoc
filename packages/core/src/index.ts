@@ -325,6 +325,7 @@ export {
   validatePartiesForRole,
   // Artifact validation
   validateArtifact,
+  validateArtifactSchema,
   parseArtifact,
   defReads,
   fieldChildren,
@@ -592,3 +593,5 @@ export { assertSafePattern, isSafePattern, createSafeRegex, UnsafePatternError }
 
 export { jsonToDts, jsonToTsModule, jsonToLiteralType } from './codegen'
 export type { JsonToTsModuleOptions } from './codegen'
+
+export * from './patch'

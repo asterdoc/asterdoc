@@ -1,5 +1,7 @@
+import { randomBytes } from 'node:crypto'
+import { rename, unlink, writeFile } from 'node:fs/promises'
 import { parse, toYAML, upgradeArtifact, validate, type Artifact } from '@asterdoc/core'
-import { parseDocument } from 'yaml'
+import { isScalar, parseDocument } from 'yaml'
 import type { LocalFileSystem } from './local-fs.js'
 
 export type ArtifactSourceFormat = 'json' | 'yaml'
@@ -70,6 +72,27 @@ export function outputFormatOf(options: {
   return options.fallback ?? 'json'
 }
 
+export function formatArtifactEdit(filePath: string, original: string, artifact: unknown): string {
+  if (artifactSourceFormatOf(filePath) === 'json') {
+    return serializeArtifactFile(artifact, 'json')
+  }
+
+  const document = parseDocument(original)
+  syncYamlDocument(document, document.toJS(), artifact, [])
+  return document.toString()
+}
+
+export async function writeFileAtomic(filePath: string, content: string): Promise<void> {
+  const tempPath = `${filePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
+  try {
+    await writeFile(tempPath, content, 'utf-8')
+    await rename(tempPath, filePath)
+  } catch (error) {
+    await unlink(tempPath).catch(() => {})
+    throw error
+  }
+}
+
 /** Validate and write an edited artifact while retaining YAML comments. */
 export async function writeArtifactEdit(
   storage: LocalFileSystem,
@@ -88,14 +111,22 @@ export async function writeArtifactEdit(
     throw new Error(`Edited artifact is invalid: ${details}`)
   }
 
-  if (artifactSourceFormatOf(filePath) === 'json') {
-    await storage.writeFile(filePath, serializeArtifactFile(artifact, 'json'))
-    return
-  }
+  await storage.writeFile(filePath, formatArtifactEdit(filePath, original, artifact))
+}
 
-  const document = parseDocument(original)
-  syncYamlDocument(document, document.toJS(), artifact, [])
-  await storage.writeFile(filePath, document.toString())
+function deepEqual(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((value, index) => deepEqual(value, right[index]))
+  }
+  if (isRecord(left) && isRecord(right)) {
+    const keys = Object.keys(left)
+    return (
+      keys.length === Object.keys(right).length &&
+      keys.every((key) => Object.hasOwn(right, key) && deepEqual(left[key], right[key]))
+    )
+  }
+  return false
 }
 
 function syncYamlDocument(
@@ -106,15 +137,27 @@ function syncYamlDocument(
 ): void {
   if (isRecord(before) && isRecord(after)) {
     for (const key of Object.keys(before)) {
-      if (!(key in after)) document.deleteIn([...path, key])
+      if (!Object.hasOwn(after, key)) document.deleteIn([...path, key])
     }
     for (const [key, value] of Object.entries(after)) {
-      if (!(key in before)) document.setIn([...path, key], value)
+      if (!Object.hasOwn(before, key)) document.setIn([...path, key], document.createNode(value))
       else syncYamlDocument(document, before[key], value, [...path, key])
     }
     return
   }
-  if (!Object.is(before, after)) document.setIn(path, after)
+  if (Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
+    for (let index = 0; index < after.length; index++) {
+      syncYamlDocument(document, before[index], after[index], [...path, index])
+    }
+    return
+  }
+  if (deepEqual(before, after)) return
+  const node = document.getIn(path, true)
+  if (isScalar(node) && (after === null || typeof after !== 'object')) {
+    node.value = after
+  } else {
+    document.setIn(path, document.createNode(after))
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
