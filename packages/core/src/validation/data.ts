@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Form } from '@asterdoc/types'
+import type { Form, FormField } from '@asterdoc/types'
 import { compile, type InferFormPayload } from '@/inference'
 import { PHONE_NUMBER_PATTERN } from '@/inference/composite-shapes'
 import { deepClone } from '@/utils/clone'
@@ -310,6 +310,33 @@ export function mapZodIssuesToValidationErrors(
   return issues.map((issue) => mapZodIssueToValidationError(issue, pathPrefix))
 }
 
+function fieldAtPayloadPath(
+  fields: Record<string, FormField> | undefined,
+  path: readonly PropertyKey[],
+): FormField | undefined {
+  if (!fields || path.length < 2 || path[0] !== 'fields') return undefined
+  let current: FormField | undefined = fields[String(path[1])]
+  for (let index = 2; index < path.length; index++) {
+    if (!current) return undefined
+    const segment = path[index]!
+    if (current.type === 'fieldset') {
+      current = current.fields[String(segment)]
+    } else if (current.type === 'list') {
+      if (typeof segment === 'number' || /^\d+$/.test(String(segment))) {
+        current = current.item as FormField
+      } else {
+        return undefined
+      }
+    } else {
+      return undefined
+    }
+  }
+  return current
+}
+
+const MASKED_PATTERN_MESSAGE =
+  'Does not match required pattern (evaluated against the stored value without mask literals)'
+
 /**
  * Validate user-submitted data against a form definition
  *
@@ -360,17 +387,28 @@ export function validateFormData<F extends Form>(
 
   const errors = result.error.issues.map((issue) => {
     const error = mapZodIssueToValidationError(issue)
-    return issue.code === 'unrecognized_keys'
-      ? {
-          ...error,
-          message: unknownFieldsAt(
-            jsonSchema,
-            issue.path as Array<string | number>,
-            issue.keys,
-            options.roles ?? Object.keys(form.parties ?? {}),
-          ),
-        }
-      : error
+    if (issue.code === 'unrecognized_keys') {
+      return {
+        ...error,
+        message: unknownFieldsAt(
+          jsonSchema,
+          issue.path as Array<string | number>,
+          issue.keys,
+          options.roles ?? Object.keys(form.parties ?? {}),
+        ),
+      }
+    }
+    if (
+      issue.code === 'invalid_format' &&
+      (issue as { format?: string }).format === 'regex' &&
+      error.message === 'Does not match required pattern'
+    ) {
+      const field = fieldAtPayloadPath(form.fields, issue.path)
+      if (field?.type === 'text' && field.mask !== undefined) {
+        return { ...error, message: MASKED_PATTERN_MESSAGE }
+      }
+    }
+    return error
   })
 
   return {

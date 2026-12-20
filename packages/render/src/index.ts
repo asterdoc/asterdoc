@@ -42,6 +42,8 @@ export { defaultFormatter } from './default-formatter'
 export { IDENTIFIER_MEMBERS, isSensitiveField, isSensitivePath, redactedValue } from './sensitive'
 export { FORMAT_MODIFIER_RULES, formatModifiers, formatProblem } from './template/format-modifiers'
 export type { FormatModifier, FormatModifierRule, ModifierLiteral, ModifierTarget } from './template/format-modifiers'
+export { patternMatchesMask } from './pdf/pattern-bounds'
+export type { PatternMaskMatch } from './pdf/pattern-bounds'
 
 /** Options shared by the MIME-selected rendering engines. */
 export interface CreateLayerRendererOptions {

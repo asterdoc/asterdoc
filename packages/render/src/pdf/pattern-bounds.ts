@@ -1,3 +1,5 @@
+import { fitsMaskToken, parseMask, type MaskToken, type ParsedMask } from '@asterdoc/format'
+
 /**
  * What a field's `pattern` says about the values it accepts: how long they can
  * be, which characters each position may hold, and, for a pattern made of
@@ -23,8 +25,9 @@ const MAX_RANGE = 256
 type CharSet = { any: true } | { any: false; chars: string[] }
 
 type PatternNode =
-  | { kind: 'chars'; set: CharSet }
+  | { kind: 'chars'; set: CharSet; exclude?: readonly string[] }
   | { kind: 'empty' }
+  | { kind: 'anchor'; edge: 'start' | 'end' }
   | { kind: 'seq'; items: PatternNode[] }
   | { kind: 'alt'; options: PatternNode[] }
   | { kind: 'repeat'; node: PatternNode; min: number; max: number }
@@ -32,6 +35,8 @@ type PatternNode =
 class Unsupported extends Error {}
 
 const DIGITS = [...'0123456789']
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...'abcdefghijklmnopqrstuvwxyz']
+const ALPHANUMERIC = [...DIGITS, ...LETTERS]
 const WORD = [...REFERENCE_REPERTOIRE, '_']
 const ANY: CharSet = { any: true }
 const set = (chars: string[]): CharSet => ({ any: false, chars })
@@ -80,7 +85,9 @@ class Parser {
       if (!match) return node
       this.index += match[0].length
       const min = Number(match[1])
-      bounds = [min, match[2] === undefined ? min : match[3] ? Number(match[3]) : Infinity]
+      const max = match[2] === undefined ? min : match[3] ? Number(match[3]) : Infinity
+      if (max < min) throw new Unsupported('quantifier')
+      bounds = [min, max]
     } else return node
     if (this.peek() === '?') this.index++
     return this.quantified({ kind: 'repeat', node, min: bounds[0], max: bounds[1] })
@@ -88,9 +95,10 @@ class Parser {
 
   private atom(): PatternNode {
     const char = this.source[this.index++]!
-    if (char === '^' || char === '$') return { kind: 'empty' }
+    if (char === '^') return { kind: 'anchor', edge: 'start' }
+    if (char === '$') return { kind: 'anchor', edge: 'end' }
     if (char === '.') return { kind: 'chars', set: ANY }
-    if (char === '[') return { kind: 'chars', set: this.characterClass() }
+    if (char === '[') return this.characterClass()
     if (char === '\\') return this.escape(false)
     if (char === '(') {
       let lookaround = false
@@ -112,16 +120,22 @@ class Parser {
     return { kind: 'chars', set: set([char]) }
   }
 
-  /** An escape after the backslash; inside a class, `\b` is a backspace. */
-  private escape(inClass: boolean): PatternNode {
+  private escape(inClass: boolean): PatternNode & { classEscape?: true } {
     const char = this.source[this.index++]
     if (char === undefined) throw new Unsupported('trailing backslash')
-    if (char === 'd') return { kind: 'chars', set: set(DIGITS) }
-    if (char === 'w') return { kind: 'chars', set: set(WORD) }
-    if (char === 's') return { kind: 'chars', set: set([' ']) }
-    if (char === 'D' || char === 'W' || char === 'S') return { kind: 'chars', set: ANY }
+    if (char === 'd') return { kind: 'chars', set: set(DIGITS), classEscape: true }
+    if (char === 'w') return { kind: 'chars', set: set(WORD), classEscape: true }
+    if (char === 's') return { kind: 'chars', set: set([' ']), classEscape: true }
+    if (char === 'D') return { kind: 'chars', set: ANY, exclude: DIGITS, classEscape: true }
+    if (char === 'W') return { kind: 'chars', set: ANY, exclude: WORD, classEscape: true }
+    if (char === 'S') return { kind: 'chars', set: ANY, classEscape: true }
     if (!inClass && (char === 'b' || char === 'B')) return { kind: 'empty' }
+    if (char === '0') {
+      if (this.peek() !== undefined && /[0-7]/.test(this.peek()!)) throw new Unsupported('octal escape')
+      return { kind: 'chars', set: set(['\0']) }
+    }
     if (/[1-9]/.test(char) || char === 'k') throw new Unsupported('backreference')
+    if (char === 'c') throw new Unsupported('control escape')
     return { kind: 'chars', set: set([this.escapedCharacter(char)]) }
   }
 
@@ -133,43 +147,41 @@ class Parser {
       return String.fromCodePoint(Number.parseInt(hex, 16))
     }
     if (char === 'u') {
-      if (this.peek() === '{') {
-        const end = this.source.indexOf('}', this.index)
-        if (end < 0) throw new Unsupported('escape')
-        const value = String.fromCodePoint(Number.parseInt(this.source.slice(this.index + 1, end), 16))
-        this.index = end + 1
-        return value
-      }
+      if (this.peek() === '{') throw new Unsupported('unicode escape')
       return code(4)
     }
     if (char === 'x') return code(2)
     if (char === 't') return '\t'
     if (char === 'n') return '\n'
     if (char === 'r') return '\r'
+    if (char === 'f') return '\f'
+    if (char === 'v') return '\v'
     if (char === 'b') return '\b'
     if (char === 'p' || char === 'P') throw new Unsupported('property escape')
     return char
   }
 
-  private characterClass(): CharSet {
+  private characterClass(): Extract<PatternNode, { kind: 'chars' }> {
     const negated = this.peek() === '^'
     if (negated) this.index++
     const chars: string[] = []
     let any = false
-    let first = true
-    while (this.peek() !== ']' || first) {
-      first = false
+    while (this.peek() !== ']') {
       let char = this.source[this.index++]
       if (char === undefined) throw new Unsupported('unclosed class')
       if (char === '\\') {
         const escaped = this.escape(true)
         if (escaped.kind !== 'chars') continue
-        if (escaped.set.any) {
-          any = true
+        if (escaped.classEscape) {
+          if (this.peek() === '-' && this.source[this.index + 1] !== ']' && this.source[this.index + 1] !== undefined) {
+            throw new Unsupported('class escape range')
+          }
+          if (escaped.set.any) any = true
+          else chars.push(...escaped.set.chars)
           continue
         }
-        if (escaped.set.chars.length > 1) {
-          chars.push(...escaped.set.chars)
+        if (escaped.set.any) {
+          any = true
           continue
         }
         char = escaped.set.chars[0]!
@@ -179,7 +191,7 @@ class Parser {
         let end = this.source[this.index++]!
         if (end === '\\') {
           const escaped = this.escape(true)
-          if (escaped.kind !== 'chars' || escaped.set.any || escaped.set.chars.length !== 1)
+          if (escaped.kind !== 'chars' || escaped.classEscape || escaped.set.any || escaped.set.chars.length !== 1)
             throw new Unsupported('range')
           end = escaped.set.chars[0]!
         }
@@ -193,7 +205,8 @@ class Parser {
       chars.push(char)
     }
     this.index++
-    return negated || any ? ANY : set([...new Set(chars)])
+    if (negated) return any ? { kind: 'chars', set: ANY } : { kind: 'chars', set: ANY, exclude: [...new Set(chars)] }
+    return { kind: 'chars', set: any ? ANY : set([...new Set(chars)]) }
   }
 }
 
@@ -217,6 +230,7 @@ function maxLength(node: PatternNode): number {
     case 'chars':
       return 1
     case 'empty':
+    case 'anchor':
       return 0
     case 'seq':
       return node.items.reduce((total, item) => total + maxLength(item), 0)
@@ -230,8 +244,9 @@ function maxLength(node: PatternNode): number {
 function charSets(node: PatternNode): CharSet[] {
   switch (node.kind) {
     case 'chars':
-      return [node.set]
+      return !node.set.any && node.set.chars.length === 0 ? [] : [node.set]
     case 'empty':
+    case 'anchor':
       return []
     case 'seq':
       return node.items.flatMap(charSets)
@@ -254,8 +269,9 @@ function longestValue(
 ): string | undefined {
   switch (node.kind) {
     case 'chars':
-      return pick(node.set, start)
+      return !node.set.any && node.set.chars.length === 0 ? undefined : pick(node.set, start)
     case 'empty':
+    case 'anchor':
       return ''
     case 'seq': {
       let text = ''
@@ -347,6 +363,104 @@ export class PatternAnalysis {
   /** Every character set the pattern allows anywhere. */
   sets(): CharSet[] {
     return charSets(this.node)
+  }
+
+  /** Whether some canonical value of `mask` can match this pattern. */
+  matchesMask(mask: string | ParsedMask): boolean {
+    const parsed = parseMask(mask)
+    const tokens: MaskToken[] = parsed.slots.flatMap((slot) => (slot.kind === 'token' ? [slot.token] : []))
+    const start = new Set<number>()
+    for (let position = 0; position <= tokens.length; position++) start.add(position)
+    return reachPositions(this.node, start, tokens).size > 0
+  }
+}
+
+/** Whether a pattern can match any canonical value of a mask, or is outside the analyzed subset. */
+export type PatternMaskMatch = 'satisfiable' | 'unsatisfiable' | 'unknown'
+
+/**
+ * Checks whether a regular expression can match at least one canonical stored
+ * value of `mask` (token characters only, without mask literals). Returns
+ * `'unknown'` when the pattern uses constructs outside the analyzed subset,
+ * and never reports `'unsatisfiable'` for a pattern that can match a canonical
+ * value.
+ */
+export function patternMatchesMask(pattern: string, mask: string | ParsedMask): PatternMaskMatch {
+  const analysis = analyzePattern(pattern)
+  if (!analysis) return 'unknown'
+  return analysis.matchesMask(mask) ? 'satisfiable' : 'unsatisfiable'
+}
+
+function tokenPool(token: MaskToken): readonly string[] {
+  if (token === '#') return DIGITS
+  if (token === '@') return LETTERS
+  return ALPHANUMERIC
+}
+
+function matchesMaskToken(node: Extract<PatternNode, { kind: 'chars' }>, token: MaskToken): boolean {
+  if (node.exclude !== undefined) {
+    return tokenPool(token).some((char) => !node.exclude!.includes(char))
+  }
+  if (node.set.any) return true
+  return node.set.chars.some((char) => fitsMaskToken(token, char))
+}
+
+function samePositions(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
+  if (a.size !== b.size) return false
+  for (const position of a) if (!b.has(position)) return false
+  return true
+}
+
+function reachPositions(node: PatternNode, positions: ReadonlySet<number>, tokens: readonly MaskToken[]): Set<number> {
+  if (positions.size === 0) return new Set()
+  switch (node.kind) {
+    case 'empty':
+      return new Set(positions)
+    case 'anchor': {
+      const target = node.edge === 'start' ? 0 : tokens.length
+      return positions.has(target) ? new Set([target]) : new Set()
+    }
+    case 'chars': {
+      const next = new Set<number>()
+      for (const position of positions) {
+        if (position < tokens.length && matchesMaskToken(node, tokens[position]!)) {
+          next.add(position + 1)
+        }
+      }
+      return next
+    }
+    case 'seq': {
+      let current = new Set(positions)
+      for (const item of node.items) {
+        current = reachPositions(item, current, tokens)
+        if (current.size === 0) break
+      }
+      return current
+    }
+    case 'alt': {
+      const combined = new Set<number>()
+      for (const option of node.options) {
+        for (const position of reachPositions(option, positions, tokens)) combined.add(position)
+      }
+      return combined
+    }
+    case 'repeat': {
+      const result = node.min === 0 ? new Set(positions) : new Set<number>()
+      let current = new Set(positions)
+      for (let count = 1; count <= node.max; count++) {
+        const next = reachPositions(node.node, current, tokens)
+        if (next.size === 0) break
+        if (count >= node.min) {
+          for (const position of next) result.add(position)
+        }
+        if (samePositions(next, current)) {
+          for (const position of current) result.add(position)
+          break
+        }
+        current = next
+      }
+      return result
+    }
   }
 }
 

@@ -6,7 +6,7 @@ import { parse } from '@/serialization/serialization'
 import { findLoneSurrogates, LONE_SURROGATE_MESSAGE } from '@/integrity/canonical-json'
 import { validatePdfBindingPaths } from './pdf-bindings'
 import { validatePlaceDefinitions } from './place-definitions'
-import { validateMaskDefaults } from './value-formats'
+import { validateMaskConstraints, validateMaskDefaults } from './value-formats'
 import { validateLayerReferences } from './layer-references'
 import { validateFormReferences } from './form-references'
 import { validateOwnership } from './ownership'
@@ -267,7 +267,10 @@ function checkDefinitionInternal<T>(
     hasTemplateLayers(artifact) &&
     artifact.kind === 'form'
   ) {
-    const maskIssues = validateMaskDefaults(artifact as unknown as Form)
+    const maskIssues = [
+      ...validateMaskDefaults(artifact as unknown as Form),
+      ...validateMaskConstraints(artifact as unknown as Form),
+    ]
     if (maskIssues.length > 0) {
       if (!collectAllErrors) return { schemaFailed: false, result: { issues: maskIssues.slice(0, 1) } }
       allIssues.push(...maskIssues)

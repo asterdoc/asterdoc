@@ -1,13 +1,15 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import { canonicalizeMasked } from '@asterdoc/format'
+import { canonicalizeMasked, formatMasked, parseMask, type ParsedMask } from '@asterdoc/format'
 import {
   fieldDefinition,
   mergeFormats,
   parseBinding,
+  patternMatchesMask,
   PdfBindingSyntaxError,
   resolveLayerBindings,
 } from '@asterdoc/render'
 import type { Form, FormField, ValueFormat } from '@asterdoc/types'
+import { createSafeRegex } from '@/utils/safe-pattern'
 import { layerBindingPath, type LayerValidationIssue } from './pdf-layers'
 
 function maskDefaultIssues(fields: Record<string, FormField>, path: string[]): StandardSchemaV1.Issue[] {
@@ -34,6 +36,72 @@ function maskDefaultIssues(fields: Record<string, FormField>, path: string[]): S
  */
 export function validateMaskDefaults(form: Form): StandardSchemaV1.Issue[] {
   return maskDefaultIssues(form.fields ?? {}, ['fields'])
+}
+
+function formattedMaskExample(parsed: ParsedMask): string | undefined {
+  let digit = 0
+  let letter = 0
+  const canonical = parsed.slots
+    .flatMap((slot) => {
+      if (slot.kind === 'literal') return []
+      if (slot.token === '@') return [String.fromCharCode(65 + (letter++ % 26))]
+      return [String(++digit % 10)]
+    })
+    .join('')
+  const formatted = formatMasked(parsed, canonical)
+  return formatted.success ? formatted.value : undefined
+}
+
+function maskConstraintIssues(fields: Record<string, FormField>, path: string[]): StandardSchemaV1.Issue[] {
+  return Object.entries(fields).flatMap(([key, field]): StandardSchemaV1.Issue[] => {
+    const at = [...path, key]
+    if (field.type === 'fieldset') return maskConstraintIssues(field.fields, [...at, 'fields'])
+    if (field.type === 'list') return maskConstraintIssues({ item: field.item as FormField }, at)
+    if (field.type !== 'text' || field.mask === undefined) return []
+    const parsed = parseMask(field.mask)
+    const issues: StandardSchemaV1.Issue[] = []
+    if (typeof field.minLength === 'number' && field.minLength > parsed.tokenCount) {
+      issues.push({
+        message: `Field "${at.join('.')}" has minLength ${field.minLength}, which exceeds the ${parsed.tokenCount} stored token characters of mask "${field.mask}". Mask literals are stripped before length validation; remove minLength or set it to at most ${parsed.tokenCount}.`,
+        path: [...at, 'minLength'],
+      })
+    }
+    if (typeof field.maxLength === 'number' && field.maxLength < parsed.tokenCount) {
+      issues.push({
+        message: `Field "${at.join('.')}" has maxLength ${field.maxLength}, which is shorter than the ${parsed.tokenCount} stored token characters of mask "${field.mask}". Mask literals are stripped before length validation; remove maxLength or set it to at least ${parsed.tokenCount}.`,
+        path: [...at, 'maxLength'],
+      })
+    }
+    if (typeof field.pattern === 'string') {
+      let regex: RegExp
+      try {
+        regex = createSafeRegex(field.pattern)
+      } catch {
+        return issues
+      }
+      if (patternMatchesMask(field.pattern, parsed) === 'unsatisfiable') {
+        const hasLiterals = parsed.slots.some((slot) => slot.kind === 'literal')
+        const example = hasLiterals ? formattedMaskExample(parsed) : undefined
+        const detail =
+          example !== undefined && regex.test(example)
+            ? `. It matches formatted text such as "${example}", but pattern runs after mask literals are stripped; remove the redundant pattern or match the stored token characters.`
+            : '; pattern runs against the stored token characters after mask literals are stripped.'
+        issues.push({
+          message: `Field "${at.join('.')}" has pattern "${field.pattern}" that cannot match any stored value of mask "${field.mask}" (${parsed.tokenCount} token characters without literals)${detail}`,
+          path: [...at, 'pattern'],
+        })
+      }
+    }
+    return issues
+  })
+}
+
+/**
+ * Each masked text field whose `minLength`, `maxLength`, or `pattern` cannot be
+ * satisfied by any canonical stored value of its mask.
+ */
+export function validateMaskConstraints(form: Form): StandardSchemaV1.Issue[] {
+  return maskConstraintIssues(form.fields ?? {}, ['fields'])
 }
 
 function readsPerson(form: Form, path: string): boolean {

@@ -134,7 +134,16 @@ describe('writing a masked field', () => {
 
   it('applies pattern and maxLength to the canonical value, on completion only', async () => {
     expect((await form()).fill({ fields: { ssn: '9' } }).getField('ssn')).toBe('9')
-    expect((await form()).safeParseData({ fields: { ssn: '923-45-6789' } }).success).toBe(false)
+    const failed = (await form()).safeParseData({ fields: { ssn: '923-45-6789' } })
+    expect(failed.success).toBe(false)
+    if (!failed.success) {
+      expect(failed.errors).toEqual([
+        expect.objectContaining({
+          field: 'fields.ssn',
+          message: 'Does not match required pattern (evaluated against the stored value without mask literals)',
+        }),
+      ])
+    }
     expect((await form()).safeParseData({ fields: { ssn: '823-45-6789' } }).success).toBe(true)
     expect((await form()).fill().safeUpdate({ fields: { note: '1234' } }).success).toBe(false)
   })
@@ -235,6 +244,103 @@ describe('validating a masked artifact', () => {
         message: expect.stringContaining('names group 4, but the mask ###-##-#### has 3 groups'),
       }),
     ])
+  })
+
+  it('refuses a masked field whose pattern cannot match any stored value', () => {
+    const dashed = validate({
+      ...definition,
+      fields: {
+        ...definition.fields,
+        spouseTin: {
+          type: 'text' as const,
+          label: 'Spouse TIN',
+          mask: '###-##-####',
+          pattern: '^[0-9]{3}-[0-9]{2}-[0-9]{4}$',
+        },
+      },
+    })
+    expect(dashed.issues).toEqual([
+      expect.objectContaining({
+        path: ['fields', 'spouseTin', 'pattern'],
+        message: expect.stringContaining('123-45-6789'),
+      }),
+    ])
+
+    const nested = validate({
+      ...definition,
+      fields: {
+        people: {
+          type: 'list' as const,
+          label: 'People',
+          item: {
+            type: 'fieldset' as const,
+            fields: {
+              anumber: { type: 'text' as const, label: 'A-Number', mask: 'A-#########', pattern: '^A-[0-9]{9}$' },
+            },
+          },
+        },
+      },
+    })
+    expect(nested.issues).toEqual([
+      expect.objectContaining({
+        path: ['fields', 'people', 'item', 'fields', 'anumber', 'pattern'],
+        message: expect.stringContaining('cannot match any stored value of mask'),
+      }),
+    ])
+  })
+
+  it('refuses a masked field whose minLength or maxLength excludes its token count', () => {
+    const tooHigh = validate({
+      ...definition,
+      fields: {
+        ssn: { type: 'text' as const, label: 'SSN', mask: '###-##-####', minLength: 11, maxLength: 11 },
+      },
+    })
+    expect(tooHigh.issues).toEqual([
+      expect.objectContaining({
+        path: ['fields', 'ssn', 'minLength'],
+        message: expect.stringContaining('exceeds the 9 stored token characters'),
+      }),
+    ])
+
+    const tooLow = validate({
+      ...definition,
+      fields: {
+        ssn: { type: 'text' as const, label: 'SSN', mask: '###-##-####', maxLength: 8 },
+      },
+    })
+    expect(tooLow.issues).toEqual([
+      expect.objectContaining({
+        path: ['fields', 'ssn', 'maxLength'],
+        message: expect.stringContaining('shorter than the 9 stored token characters'),
+      }),
+    ])
+  })
+
+  it('accepts satisfiable masked patterns, unanchored searches, and compatible length bounds', () => {
+    const valid = validate({
+      ...definition,
+      fields: {
+        ssn: {
+          type: 'text' as const,
+          label: 'SSN',
+          mask: '###-##-####',
+          minLength: 9,
+          maxLength: 9,
+          pattern: '^[0-8]\\d{8}$',
+        },
+        weight: {
+          type: 'text' as const,
+          label: 'Weight',
+          mask: '# # #',
+          pattern: '^(000|0[3-9][0-9]|[1-6][0-9][0-9])$',
+        },
+        monthYear: { type: 'text' as const, label: 'Date', mask: '##-####', pattern: '^(0[1-9]|1[0-2])[0-9]{4}$' },
+        zip: { type: 'text' as const, label: 'ZIP', mask: '#####', pattern: '[0-9]{3}' },
+        lookahead: { type: 'text' as const, label: 'Code', mask: '###', pattern: '^(?!999)[0-9]{3}$' },
+      },
+    })
+    expect(valid.issues).toBeUndefined()
   })
 })
 

@@ -432,8 +432,10 @@ Name the thing, not the kind: `monthlyRent`, not `amount`; `leaseStartDate`, not
 
 ### Masks and patterns for common identifiers
 
-| Identifier | Mask | Pattern, without a mask |
-|------------|------|-------------------------|
+Use `mask` **or** a separator `pattern` — never both for the same separators. When `mask` is set, Asterdoc strips mask literals before `pattern`, `minLength`, and `maxLength` run, so a `pattern` that includes `-` (such as `^[0-9]{3}-[0-9]{2}-[0-9]{4}$`) rejects every value, and `asterdoc validate` refuses such fields. Add `pattern` alongside `mask` only to constrain the stored token characters (for example, `mask: "##-####"` with `pattern: "^(0[1-9]|1[0-2])[0-9]{4}$"`).
+
+| Identifier | Preferred: `mask` (omit `pattern`) | Alternative: `pattern` (only when `mask` is omitted) |
+|------------|------------------------------------|------------------------------------------------------|
 | SSN | `###-##-####` | `^[0-9]{3}-?[0-9]{2}-?[0-9]{4}$` |
 | EIN | `##-#######` | `^[0-9]{2}-?[0-9]{7}$` |
 | US ZIP | none | `^[0-9]{5}(-[0-9]{4})?$` |
