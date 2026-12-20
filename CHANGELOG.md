@@ -4,18 +4,46 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-20
+
+Asterdoc 0.18 adds atomic RFC 6902 JSON Patch commands and SDK helpers for artifacts and form data, one-pass artifact validation with RFC 6901 JSON Pointers and single PDF loading, and static satisfiability checks for masked text fields. It also improves PDF data extraction for typed currency amounts, locale-formatted numbers, foreign phone numbers, and blank radio groups.
+
+### Highlights
+
+- Atomic RFC 6902 patching for artifacts (`asterdoc patch`, `applyArtifactPatch`, `safeApplyArtifactPatch`, `applyJsonPatch`) and incremental form-data patching (`asterdoc data patch` with `--patch`, `--ops`, `--clear`, and `--reset`).
+- One-pass validation across schema, logic, templates, references, masks, layers, and tests, with RFC 6901 JSON Pointers (`pointer`) on every `asterdoc validate --json` error and warning and a single PDF load per PDF layer.
+- Static masked-field validation in `@asterdoc/core` and `@asterdoc/render` (`patternMatchesMask`) catches masked `text` fields whose `pattern`, `minLength`, or `maxLength` cannot match any canonical stored value.
+- `asterdoc data next` and `getFillBatch()` surface labels, descriptions, and conditions for fieldsets nested inside list rows, and warn before suggesting `--draft` when rule warnings are present.
+- PDF extraction handles typed currency amounts and locale-formatted numbers, rejects malformed thousand separators, and ignores stale radio-group values that name no button.
+
+### Core
+
+- Exported RFC 6901 JSON Pointer helpers (`toJsonPointer`, `parseJsonPointer`, `escapeJsonPointerSegment`, `unescapeJsonPointerSegment`, `JsonPointerSegment`), RFC 6902 patching (`applyJsonPatch`, `applyArtifactPatch`, `safeApplyArtifactPatch`, `JsonPatchError`, and operation/result types), and `validateArtifactSchema` (re-exported from `@asterdoc/sdk`).
+- Artifact validation (`validateArtifact` / `validateLayers`) runs all post-schema checks in one pass when `collectAllErrors` is enabled, attaches structured `path` segments to issues, and reuses a single parsed PDF document per PDF layer across AcroForm, fit, default-print, and test checks.
+- Static validation refuses masked `text` fields whose `minLength`, `maxLength`, or `pattern` cannot match any canonical stored value (after mask literals are stripped), and fill-time regex errors on masked fields clarify that `pattern` runs against the stored value without mask literals.
+- `getFillBatch()` includes a `fieldset` entry in `rows` before its members when a nested group inside a list row has a label, description, or condition, and marks members of conditional groups with `conditional`.
+
 ### Render
 
+- Exported `patternMatchesMask` and `PatternMaskMatch` to check whether a regular expression can match any canonical stored value of a mask without false positives.
 - PDF extraction reads an amount a person or another tool typed, such as `78400`, `78,400` or `$78,400`, when the money field declares its `currency`. It no longer has to match the text Asterdoc prints. Text that names another currency, or that could state another amount (`78.400`, `1,50`), is still `unparseable`.
 - PDF extraction no longer reads a number wrong when its separators do not group thousands. `1,50` in a number or percentage box was read as 150 and is now `unparseable`.
 - PDF extraction reads a number or percentage in the formatter's locale first. A German `1.234`, which is how 1234 prints, was read as 1.234 and is now 1234.
 - PDF extraction reports a foreign number's national digits that start with the assumed calling code, such as `15123456789` under `phone.region: "US"`, as `not_recoverable`. They were `unparseable`.
 - PDF extraction no longer takes a radio group's stored value for an answer when it names none of its buttons. It reads the button that the page shows as selected, or empty when there is none. Some blank government forms store such a value, for example `Yes` on VA Form 20-0995, and extraction reported it as an answer. `inspectAcroFormFields` does the same, and `preserveWhenFilled` no longer takes it for an answer.
 
+### AI Tools
+
+- Structured error `path` arrays parse bracketed array indices (for example `fields.dependents[0].name` -> `["fields", "dependents", 0, "name"]`) via `parseFieldPath`.
+
 ### CLI
 
+- Added `asterdoc patch <artifact> [patch-file]` (`--ops`, `--dry-run`, `--json`, `--schema-only`) to atomically apply RFC 6902 JSON Patch operations and validate before writing.
+- Added `asterdoc data patch <file>` (`--data`, `--patch`, `--ops`, `--clear`, `--reset`, `--as`, `--given`, `--out`, `--dry-run`, `--json`, `--yaml`) to patch form data incrementally.
+- `asterdoc validate --json` includes an RFC 6901 `pointer` alongside `path` on every error and warning, runs all validation phases in one pass, and loads each PDF layer once.
 - `asterdoc render --check` no longer reports a foreign phone number as different when the box holds its national digits and the layer's `phone.region` names another plan. It lists the number under `Not compared`.
 - `asterdoc data next` prints the label and description of a group of fields inside a list row, before the members of the group. It left them out, so a filler did not see a note such as "Only for a child who does not live with you". In `--json` and `getFillBatch()`, the group is an entry of `rows` with the type `fieldset`, and a member of a conditional group has `conditional`.
+- `asterdoc data next` reminds callers to check items under `Warnings` before rendering a `--draft`.
 
 ## [0.17.0] - 2026-12-10
 

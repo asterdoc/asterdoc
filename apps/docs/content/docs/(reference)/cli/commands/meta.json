@@ -22,6 +22,7 @@
     "list",
     "migrate",
     "new",
+    "patch",
     "render",
     "reset",
     "search",

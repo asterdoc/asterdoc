@@ -20,6 +20,7 @@ asterdoc data <command> [options]
 | `template` | Generate an instance template from a form |
 | `fill` | Fill form data interactively or from a data payload |
 | `next` | List the fields open now, with how to write each value |
+| `patch` | Patch form data incrementally using merge patches, RFC 6902 ops, clear, or reset |
 | `validate` | Validate instance data against a form artifact |
 | `extract` | Extract form data from filled PDF forms |
 
@@ -27,7 +28,7 @@ asterdoc data <command> [options]
 
 ## Fill for named roles
 
-A form can state who gives each field, party and annex with [`filledBy`](/schemas/artifacts/form#filledby). On such a form, `data validate`, `data next`, `data fill` and [`render`](/cli/commands/render) take two options that say which party roles the fill is for:
+A form can state who gives each field, party and annex with [`filledBy`](/schemas/artifacts/form#filledby). On such a form, `data validate`, `data next`, `data fill`, `data patch` and [`render`](/cli/commands/render) take two options that say which party roles the fill is for:
 
 | Option | Description |
 |--------|-------------|
@@ -390,6 +391,60 @@ List only one party's part, with another party's part as given data:
 
 ```bash
 asterdoc data next leave-request.yaml --as manager --given employee --data data.json
+```
+
+---
+
+## data patch
+
+Patch form data incrementally using merge patches, RFC 6902 JSON Patch operations, `--clear`, or `--reset`.
+
+```bash
+asterdoc data patch <file> [options]
+```
+
+### Arguments
+
+| Argument | Description |
+|----------|-------------|
+| `file` | Form artifact file (JSON/YAML) |
+
+### Options
+
+| Option | Description |
+|--------|-------------|
+| `--data <pathOrJson>` | Existing data payload: file path, `-` for stdin, or inline JSON |
+| `--patch <pathOrJson>` | Merge patch object: file path, `-` for stdin, or inline JSON |
+| `--ops <pathOrJson>` | RFC 6902 JSON Patch array: file path, `-` for stdin, or inline JSON |
+| `--clear <path>` | Clear a field or annex to explicitly empty (repeatable) |
+| `--reset <path>` | Reset a field or annex back to default/absent (repeatable) |
+| `--as <roles>` | Fill roles (comma-separated or repeated) |
+| `--given <roles>` | Given roles whose data is already present (requires `--as`) |
+| `--out <file>` | Output file path (defaults to updating `--data` file in-place) |
+| `--dry-run` | Validate and preview without writing |
+| `--json` | Output machine-readable JSON result |
+| `--yaml` | Force YAML output format when writing a file |
+
+Provide at least one of `--patch`, `--ops`, `--clear`, or `--reset`. At most one option may read from stdin (`-`). When valid, the updated payload is written atomically to `--out` (or in-place to the `--data` file when `--out` is omitted).
+
+### Examples
+
+Update one field in-place with a merge patch:
+
+```bash
+asterdoc data patch my-form.json --data data.json --patch '{"fields":{"monthlyRent":{"amount":1600,"currency":"USD"}}}'
+```
+
+Apply an RFC 6902 JSON Patch array and preview without writing:
+
+```bash
+asterdoc data patch my-form.json --data data.json --ops '[{"op":"replace","path":"/fields/city","value":"Portland"}]' --dry-run --json
+```
+
+Clear one field and reset another:
+
+```bash
+asterdoc data patch my-form.json --data data.json --clear fields.notes --reset fields.effectiveDate
 ```
 
 ---

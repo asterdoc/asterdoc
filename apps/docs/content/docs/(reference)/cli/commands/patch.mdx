@@ -1,0 +1,82 @@
+---
+title: patch
+description: Apply an RFC 6902 JSON Patch atomically to an Asterdoc artifact
+ogTitle: asterdoc patch
+ogDescription: Atomically patch and validate Asterdoc artifacts using RFC 6902 JSON Patch operations
+---
+
+Applies an [RFC 6902 JSON Patch](https://datatracker.ietf.org/doc/html/rfc6902) atomically to an Asterdoc artifact file and validates the patched result before writing.
+
+## Usage
+
+```bash
+asterdoc patch <artifact> [patch-file] [options]
+```
+
+## Arguments
+
+| Argument | Description |
+|----------|-------------|
+| `artifact` | Artifact file (JSON/YAML) or `@namespace/name` |
+| `patch-file` | RFC 6902 JSON Patch file (JSON/YAML), or `-` for stdin |
+
+Provide either `patch-file` or `--ops`, not both.
+
+## Options
+
+| Option | Description |
+|--------|-------------|
+| `--ops <json>` | Inline JSON array of RFC 6902 patch operations |
+| `--dry-run` | Apply and validate without writing the artifact file |
+| `--json` | Output machine-readable JSON result |
+| `--schema-only` | Only run schema and logic validation (skip layer and test checks) |
+
+## Description
+
+`asterdoc patch` reads the artifact file, applies every operation in the patch array (`add`, `remove`, `replace`, `move`, `copy`, `test`) to a copy of the artifact, and runs full validation on the patched artifact (the same phases as [`asterdoc validate`](/cli/commands/validate), unless `--schema-only` is set).
+
+If any patch operation fails or validation reports any error, the original file is left untouched and the command exits with code `1`. When valid, the file is written atomically while preserving its existing format (JSON or YAML).
+
+Combine `asterdoc validate --json` with `asterdoc patch`: every error and warning in `validate --json` carries a `pointer` (RFC 6901 JSON Pointer) that can be targeted directly in an RFC 6902 `path`.
+
+## Examples
+
+Apply an inline patch:
+
+```bash
+asterdoc patch my-form.json --ops '[{"op":"replace","path":"/fields/rent/label","value":"Monthly Rent"}]'
+```
+
+Preview a patch file without modifying the artifact:
+
+```bash
+asterdoc patch my-form.yaml changes.json --dry-run --json
+```
+
+Apply a patch from stdin:
+
+```bash
+cat changes.json | asterdoc patch my-form.json -
+```
+
+## JSON output
+
+```json
+{
+  "ok": true,
+  "source": "my-form.json",
+  "dryRun": false,
+  "written": true,
+  "operationsApplied": 1,
+  "errors": [],
+  "warnings": []
+}
+```
+
+On failure, `ok` is `false`, `written` is `false`, and `stage` is either `"patch"` (with `error.code`, `error.operationIndex`, and `error.pointer`) or `"validate"` (with `errors` and `warnings` in the same shape as `asterdoc validate --json`).
+
+## See also
+
+- [validate](/cli/commands/validate) - Validate artifacts and get RFC 6901 error pointers
+- [data](/cli/commands/data#data-patch) - Patch form data incrementally
+- [fix](/cli/commands/fix) - Auto-fix artifact metadata such as layer checksums
