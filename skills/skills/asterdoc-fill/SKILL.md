@@ -64,7 +64,9 @@ When a command says the form does not state who gives each item (it has no `fill
 
 ## Steps
 
-1. **List the open fields.** First read the form's agent notes when the artifact names them in `agentInstructions`: the file its `path` names, beside the form, or its inline `text`. When a field uses a statutory or domain-specific term that its description does not fully define (for example, "qualifying employee" or "continuous presence"), check the form's instructions file (`<slug>.instructions.md` or `instructions.pdf`) before guessing.
+1. **List the open fields.** First read the form's agent notes when the artifact names them in `agentInstructions`: the file its `path` names, beside the form, or its inline `text`.
+
+   When a field uses a statutory or domain-specific term that its description does not fully define (for example, "qualifying employee" or "continuous presence"), check the form's instructions file (`<slug>.instructions.md` or `instructions.pdf`) before guessing.
 
    ```bash
    asterdoc data next g-28/g-28.json
