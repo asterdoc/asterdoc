@@ -18,6 +18,8 @@ allowed-tools: "Bash Read Write Edit"
 
 Run the CLI as `asterdoc`, or as `npx asterdoc` where it is not installed.
 
+Read the full output of each Asterdoc command. Avoid `head`, `tail` and `grep` filters that hide warnings or fields. If the output exceeds your reading limit, save it to a file and read every section in order.
+
 CLI telemetry is opt-in as of 0.15. For earlier versions, set `ASTERDOC_TELEMETRY_DISABLED=1` to disable telemetry.
 
 ## Fill for one party
@@ -101,11 +103,12 @@ When a command says the form does not state who gives each item (it has no `fill
 
    This pass describes in full each required field and each field your answers opened. An optional field that was open before is one line under `In short form`: check each of those lines against your facts again. To see one in full, run the command without `--data` again. Do not rely on the files of an earlier listing: a later command can replace them.
 
-   Done when the second line says `Ready to render` or `Complete`, the output lists no problem, every fixable warning is resolved, and every field still open has no fact. Only when a required field genuinely has no fact in the documents does the line stay `Not ready to render`: go on to step 4, and render a draft in step 5. Never use `--draft` to bypass a fixable validation error, an incomplete list row (such as a missing required date), or an unmet rule.
+   `Ready to render` and `Complete` can still name items to check. Review each one before proceeding. Resolve every fixable warning, document any that remain, and confirm no open field has a supplied fact. If the only reason for `Not ready to render` is a genuinely missing required fact, go on to step 4 and render a draft in step 5. Never use `--draft` to bypass a fixable validation error, an incomplete list row (such as a missing required date), or an unmet rule.
 
 4. **Check the data against the facts.** Steps 1 to 3 went from each field to a fact. Now go the other way: read the facts again from the first line to the last, with `data.json` beside them.
 
    - Each fact has its place: a value in `data.json`, or a line in your report as a fact the form has no field for.
+   - Check each person separately. Match every former name, alias and spelling in the facts to that person's other-name fields, even when the form offers a single optional name. Check each identifier against its owner. Leave a field blank when the facts give no value for it.
    - Each list has one entry for every entry the facts give, with the entries the form has no room for in the continuation field its description names. Re-check every optional list (especially `otherNames`, `trips`, `relatives`, and `priorStays`): once a list has one entry, `asterdoc data next` no longer lists it, so confirm the array includes every item from the facts (maiden names, compound or birth surnames, aliases, prior stays, and trips) rather than stopping after the first one.
    - One kind of fact is written one way in every field that takes it. When one person's name is split into given, middle and family name, every person's name is split the same way.
 
