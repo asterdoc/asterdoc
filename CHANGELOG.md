@@ -4,7 +4,9 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
-This release repairs problems found in a review of the schemas, the core libraries and the renderers. Most of them let wrong output through without an error: a signature in the wrong place, a character that vanished, a rate printed with fewer digits than its value. Where a value or an artifact cannot be honored, it now fails with a message that names it.
+## [0.19.0] - 2026-12-23
+
+Asterdoc 0.19 repairs problems found in a review of the schemas, the core libraries and the renderers, most of which let wrong output through without an error: a signature in the wrong place, a character that vanished, a rate printed with fewer digits than its value. A value or an artifact that cannot be honored now fails with a message that names it.
 
 ### Highlights
 
@@ -85,12 +87,14 @@ This release repairs problems found in a review of the schemas, the core librari
 
 ### Upgrading from 0.18
 
-1. Run `asterdoc migrate` on your artifacts, then `asterdoc validate`. New errors name fields, layers and expressions that did not work before either.
-2. Set `precision` on a percentage field, or `step` on a number field, where you want fewer decimals than the value holds.
-3. Use `{{{ }}}` in Markdown layers for values that hold Markdown.
-4. Supply a font through `fonts` for React PDFs with Greek, CJK, Arabic or symbol text.
-5. Seal stored sealed forms again, and keep the `recordHash` where the saved form cannot be edited.
-6. Read `complete` in agent tool results before you treat a document as finished.
+1. Run `asterdoc migrate` on your artifacts, then `asterdoc validate`. Correct by hand what `migrate` refuses, and write `fields.<id>` in the rules of an artifact that has no `$schema`. Most new errors name fields, layers and expressions that did not work before either.
+2. Update TypeScript code: allow `undefined` for the `region` and `postalCode` of an `Address`, call `evaluateFormRules()` and `evaluateRules()` without the field values, and remove `cmdDelimiter`, `processLineBreaks`, `DocxRenderOptions` and `DocxCheckOptions`.
+3. Add the signatories of a party again after you change that party, and pass `partial: true` to `prepareForSigning()` or `seal()` to sign the part of one role alone.
+4. Set `precision` on a percentage field, or `step` on a number field, where you want fewer decimals than the value holds.
+5. Use `{{{ }}}` in Markdown layers for values that hold Markdown.
+6. Supply a font through `fonts` for React PDFs with Greek, CJK, Arabic or symbol text.
+7. Seal stored sealed forms again, and keep the `recordHash` where the saved form cannot be edited.
+8. Read `complete` in agent tool results before you treat a document as finished.
 
 ### Schemas
 
@@ -145,6 +149,10 @@ This release repairs problems found in a review of the schemas, the core librari
 ### CLI
 
 - `asterdoc data next` prints warnings, values that do not fit, rules not met and values under a "no" before the list of open targets, and counts the warnings in its second line. They came after the list, where a reader who stopped early missed them.
+
+### Skills
+
+- The `asterdoc`, `asterdoc-fill` and `asterdoc-react` skills describe this release. The `asterdoc` skill now covers `asterdoc patch`, `asterdoc data patch`, `asterdoc data next` and `render --draft`, and no longer lists a `bindings` render option that does not exist.
 
 ## [0.18.0] - 2026-12-20
 

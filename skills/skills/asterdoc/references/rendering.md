@@ -60,7 +60,6 @@ Documents render raw layer content by default; forms and checklists render throu
 | `progressive` | `{ missing?, incomplete? }` | Enable progressive placeholders. Defaults (`—` and `…`) apply only when this option is passed |
 | `renderers` | `Record<mimeType, renderer>` | Renderers keyed by MIME type, tried before the built-in engines. React layers need one |
 | `renderer` | `AsterdocRenderer` | Replaces the engine for this call. Use `createLayerRenderer({ ... })` to pass engine options |
-| `bindings` | `Record<string, string \| { path, format?, part? }>` | PDF layers only: PDF field name → Asterdoc path or [binding object](./pdf.md#binding-objects), merged over the layer's own `bindings`. Any other layer refuses it |
 | `require` | `"complete"` | Refuse to render unless the draft passes the check `seal()` makes: no value missing or invalid, every error rule passing. Warnings never block. Throws `FormValidationError` or `FormRuleViolationError` |
 | `basePdf` | `Uint8Array` | PDF layers only: stamp onto an existing fillable PDF of this form instead of the layer's blank PDF |
 | `preserveRoles` | `readonly string[]` | Party role ids whose already-filled boxes in `basePdf` stay untouched. Requires `basePdf` |

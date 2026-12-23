@@ -83,7 +83,7 @@ The SDK throws `SchemaVersionError` with that `code`. Run [migrate](#migrate) to
 
 ### Migrate
 
-Rewrite `$schema` with `migrate`, which also converts the values the new version reads differently. From `2026-11-10`, a comma-joined PDF binding such as `"city, state"` becomes the template binding that prints the same text ([pdf.md § Template bindings](./pdf.md#template-bindings)). From `2026-11-17`, nothing but `$schema` changes: the step adds no `filledBy` and never guesses who gives an item ([parties.md § Who gives each item](./parties.md#who-gives-each-item)). A hand edit of `$schema` skips those steps.
+Rewrite `$schema` with `migrate`, which also converts the values the new version reads differently. From `2026-11-10`, a comma-joined PDF binding such as `"city, state"` becomes the template binding that prints the same text ([pdf.md § Template bindings](./pdf.md#template-bindings)). From `2026-11-17`, nothing but `$schema` changes: the step adds no `filledBy` and never guesses who gives an item ([parties.md § Who gives each item](./parties.md#who-gives-each-item)). From `2026-12-04`, the step adds `fields.` where a rule named a field by its bare id, and rewrites a `pattern` escape that a Unicode pattern refuses. It stops at a name every object has, a rating with one bound outside the other default, and a pattern it cannot accept: correct those by hand. A hand edit of `$schema` skips those steps.
 
 ```bash
 asterdoc migrate pet-registration.yaml --dry-run      # print the diff, then run without --dry-run
@@ -159,5 +159,4 @@ The message lists every valid type. Common mix-ups:
 ### Expression references
 
 - Every expression, rules included, names fields as `fields.<id>`. A bare `<id>` fails with `Unknown variable: "<id>"`.
-- A `rules` expression accepts both `<id>` and `fields.<id>`.
 - For the names each other site can read, load [logic.md § Where expressions go](./logic.md#where-expressions-go).

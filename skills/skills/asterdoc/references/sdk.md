@@ -140,6 +140,19 @@ const fromObject = validate(someArtifactObject); // any kind, same result shape
 
 `lease.isValid()` returns the same verdict as a boolean. `await validateLayers(artifactObject, { resolver })` also reads each file layer. The CLI `asterdoc validate <file>` runs all of these.
 
+To change an artifact object, apply an RFC 6902 JSON Patch. The patched copy is validated, and the input stays as it was:
+
+```typescript
+import { safeApplyArtifactPatch } from "@asterdoc/sdk";
+
+const patched = safeApplyArtifactPatch(artifactObject, [
+  { op: "replace", path: "/fields/rent/label", value: "Monthly rent" },
+]);
+if (!patched.success) console.error(patched.error.code, patched.error.message);
+```
+
+`applyArtifactPatch` returns the patched artifact and throws `JsonPatchError`, whose `code` is `validation_failed` (with `issues`) or names the operation that failed (with `operationIndex` and `pointer`). `toJsonPointer(issue.path)` turns the `path` of an issue into the `path` of an operation. These check the schema and logic only: run `validateLayers` for the layer files.
+
 ## Form runtime
 
 A form moves through these phases:

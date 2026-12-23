@@ -1,8 +1,8 @@
 ---
 name: cli
-description: The asterdoc CLI surface. Command index, preconditions, the high-use commands (init, new, validate, fix, attach, migrate, data, render, inspect, add), registries, settings, and real error messages with their fixes.
+description: The asterdoc CLI surface. Command index, preconditions, the high-use commands (init, new, validate, patch, fix, attach, migrate, data, render, inspect, add), registries, settings, and real error messages with their fixes.
 metadata:
-  tags: cli, asterdoc, init, new, validate, fix, attach, migrate, data, template, extract, render, inspect, registry, add, search, errors
+  tags: cli, asterdoc, init, new, validate, patch, fix, attach, migrate, data, next, template, extract, render, inspect, registry, add, search, errors
 ---
 
 # Asterdoc CLI
@@ -24,7 +24,7 @@ Examples below use `asterdoc`. Without a global install, write `npx asterdoc` in
 | Condition | Applies to | What to do |
 |-----------|------------|------------|
 | A project (`asterdoc.json` + `.asterdoc/`) | `add`, `list`, `version`, `apply`, `registry view`, and any `@ns/name` argument | Run `asterdoc init` first |
-| A current `$schema` | Every command that reads an artifact file | Run `asterdoc migrate` (see [schemas.md](./schemas.md#schema-version)) |
+| A dated `$schema` | Every command that reads an artifact file | An earlier date loads upgraded in memory. When `$schema` is missing or names no version, run `asterdoc migrate --from <version>` (see [schemas.md](./schemas.md#schema-version)) |
 | A configured registry namespace | `add @ns/name`, `search` | There is no default registry. Add one with `asterdoc registry add`. `@asterdoc` is reserved and not available yet |
 | Project-root paths | `show`, `diff`, `version`, `apply` inside a project | Write relative paths from the project root |
 
@@ -39,6 +39,7 @@ An installed reference such as `@acme/w9` works in place of a file path for `val
 | `init [dir]` | Create `asterdoc.json` and `.asterdoc/` | [init](#init) |
 | `new form\|document\|checklist\|bundle <name>` | Scaffold an artifact file | [new](#new) |
 | `validate <artifacts...>` | Check schema, logic, layer files, checksums, bindings, test cases | [validate](#validate) |
+| `patch <artifact> [patch-file]` | Apply a JSON Patch and validate before writing | [patch](#patch) |
 | `fix <artifact>` | Add or update layer and ContentRef checksums | [fix](#fix) |
 | `attach <artifact> <file>` / `detach <artifact> [target]` | Add or remove a layer, `instructions` or `agentInstructions` | [attach and detach](#attach-and-detach) |
 | `migrate <path>` | Move files to the current schema version | [migrate](#migrate) |
@@ -47,8 +48,8 @@ An installed reference such as `@acme/w9` works in place of a file path for `val
 | `hash <file>` | Print a `sha256:` checksum | [version, generate, hash](#version-generate-hash) |
 | `show <artifact>` | Print a summary (`--raw`, `--deps`) | [show, diff, apply](#show-diff-apply) |
 | `diff <a> <b>` | Compare two artifact files | [show, diff, apply](#show-diff-apply) |
-| `apply <patch>` | Apply a unified diff | [show, diff, apply](#show-diff-apply) |
-| `data template\|validate\|fill\|extract` | Payload skeleton, payload check, fill, read a filled PDF | [Data and render](#data-and-render) |
+| `apply <patch>` | Apply a unified diff (for a JSON Patch, use `patch`) | [show, diff, apply](#show-diff-apply) |
+| `data template\|next\|patch\|validate\|fill\|extract` | Payload skeleton, the fields open now, change a payload, payload check, fill, read a filled PDF | [Data and render](#data-and-render) |
 | `render <artifact>` | Render a text, markdown, HTML, DOCX or PDF layer | [render](#render) |
 | `inspect <pdf>` | List AcroForm field names, types and positions | [inspect](#inspect) |
 | `add <targets...>` | Install a registry artifact, or a document component | [add](#add) |
@@ -126,6 +127,17 @@ Exit 0 is a trustworthy gate for these checks. The final check for a form is sti
 
 Exit 0 means no errors; warnings keep exit 0. The output ends with a count of warnings per kind (`warningSummary` with `--json`, where each warning has a `kind`). `--quiet-warning <kind>`, repeatable, keeps a kind in the count but stops listing it, for example `--quiet-warning sensitive-test-input`. `--checksum-only` checks only checksums. For the error messages, see [schemas.md](./schemas.md#error-messages).
 
+With `--json`, each error and warning that has a place in the artifact carries it as `path` (an array) and `pointer` (a JSON Pointer, such as `/fields/rent/type`). Use the `pointer` as the `path` of a [patch](#patch) operation.
+
+### patch
+
+```bash
+asterdoc patch lease-agreement.yaml --ops '[{"op":"replace","path":"/fields/rent/label","value":"Monthly rent"}]'
+asterdoc patch lease-agreement.yaml changes.json --dry-run --json      # or - to read the patch from stdin
+```
+
+`patch` applies RFC 6902 operations (`add`, `remove`, `replace`, `move`, `copy`, `test`) and then runs the checks of `validate`. It writes the file, in its own format, only when every operation applies and no check fails; otherwise the file stays as it was and the command exits 1. With `--json`, `stage` says whether the `patch` or the `validate` step failed. `--schema-only` skips the layer and test checks.
+
 ### fix
 
 ```bash
@@ -199,6 +211,24 @@ The skeleton holds placeholder values by type, not `null`:
 
 Replace every placeholder with real sample values. An unedited template can pass `data validate`, so a pass proves nothing until the values are real.
 
+### data next
+
+```bash
+asterdoc data next lease-agreement.yaml                       # every field open now, and how to write each value
+asterdoc data next lease-agreement.yaml --data data.json      # problems and warnings first, then what is open
+```
+
+To fill a form from facts, follow the `asterdoc-fill` skill, which is built on this command.
+
+### data patch
+
+```bash
+asterdoc data patch lease-agreement.yaml --data data.json --patch '{"fields":{"rent":{"amount":1900,"currency":"USD"}}}'
+asterdoc data patch lease-agreement.yaml --data data.json --clear fields.notes --reset fields.startDate
+```
+
+It changes a payload in place, or writes it to `--out`, and refuses a change that leaves a wrong value. Open required fields do not stop it. `--patch` merges an object as `update()` does, `--ops` takes RFC 6902 operations, and `--clear` and `--reset` work as in [filling.md § Update](./filling.md#update). `--dry-run` writes nothing.
+
 ### data validate
 
 ```bash
@@ -211,7 +241,7 @@ asterdoc data validate lease-agreement.yaml '{"fields":{"rent":{"amount":1800,"c
 
 ### Fill for named roles
 
-On a form that states who gives each item ([parties.md § Who gives each item](./parties.md#who-gives-each-item)), `data validate`, `data next`, `data fill` and `render` take the party roles the data is for:
+On a form that states who gives each item ([parties.md § Who gives each item](./parties.md#who-gives-each-item)), `data validate`, `data next`, `data patch`, `data fill` and `render` take the party roles the data is for:
 
 ```bash
 asterdoc data validate leave-request.json employee.json --as employee
@@ -250,8 +280,9 @@ asterdoc render i-693.json --as civilSurgeon --given applicant --base start.pdf 
 
 - Pass `--out`. Without it the rendered bytes, binary PDF included, go to stdout.
 - `--layer` defaults to `defaultLayer`, then the first declared layer. The layer MIME type picks the renderer.
-- Pass `--data` with a complete valid payload to fill values. Without it the raw layer renders unfilled, with no warning. Use SDK progressive rendering for an incomplete draft.
+- Pass `--data` with a complete valid payload to fill values. Without it the raw layer renders unfilled, with no warning. For data that is not complete, pass `--draft`: the open fields print empty, and the command lists them.
 - Pass `--base <pdf>` on a form's PDF layer to stamp onto an existing filled PDF of the same form instead of the blank layer PDF. Combined with `--as` and `--given`, already-filled boxes owned only by `--given` roles stay intact while active-role boxes and empty cross-role boxes fill normally.
+- `--check`, with `--data` and `--out` on a PDF layer, reads the PDF back and compares each value with the data.
 - `--format json` shapes only the success message after `--out` and the `--dry-run` summary.
 - A PDF layer fills from the `bindings` the artifact declares. To change a binding, edit the artifact.
 - React (`text/tsx`) layers require the SDK renderer described by the `asterdoc-react` skill.
