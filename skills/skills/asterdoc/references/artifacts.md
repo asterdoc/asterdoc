@@ -28,7 +28,7 @@ Every kind accepts these keys.
 
 | Key | Type | Rule |
 |-----|------|------|
-| `$schema` | string | `https://schema.asterdoc.com/2026-12-04.json` for every kind ([schemas.md § Schema version](./schemas.md#schema-version)) |
+| `$schema` | string | `https://schema.asterdoc.com/2026-12-22.json` for every kind ([schemas.md § Schema version](./schemas.md#schema-version)) |
 | `name` | string | Kebab-case, 1 to 128 characters ([schemas.md § Identifier patterns](./schemas.md#identifier-patterns)) |
 | `kind` | enum | `form`, `document`, `checklist`, `bundle` |
 | `version` | string | SemVer 2.0.0: `1.2.3`, `1.3.0-beta.1`, `1.0.0+build.5` |
@@ -81,7 +81,7 @@ Bump `version` by SemVer: major for a removed or renamed field, a changed type, 
 
 ```json schema=artifact
 {
-  "$schema": "https://schema.asterdoc.com/2026-12-04.json",
+  "$schema": "https://schema.asterdoc.com/2026-12-22.json",
   "name": "rental-application",
   "kind": "form",
   "version": "1.0.0",
@@ -111,7 +111,7 @@ A document takes `layers` and `defaultLayer` and nothing else beyond the base. I
 
 ```json schema=artifact
 {
-  "$schema": "https://schema.asterdoc.com/2026-12-04.json",
+  "$schema": "https://schema.asterdoc.com/2026-12-22.json",
   "name": "privacy-policy",
   "kind": "document",
   "version": "2.1.0",
@@ -140,7 +140,7 @@ A checklist takes `items` (required, may be empty), `layers` and `defaultLayer`.
 
 ```json schema=artifact
 {
-  "$schema": "https://schema.asterdoc.com/2026-12-04.json",
+  "$schema": "https://schema.asterdoc.com/2026-12-22.json",
   "name": "closing-checklist",
   "kind": "checklist",
   "items": [
@@ -185,9 +185,11 @@ A bundle has no fields of its own, so `fields.x` is an unknown reference. An `in
 | `bundles.<key>.forms.<key>.fields.<id>` | A field of a form in a nested bundle |
 | `<def>` | A def in the bundle's own `defs` |
 
+A key with a hyphen goes in brackets: `forms["rental-app"].fields.pets`. Written with a dot, the hyphen reads as a minus sign, and `validate` says so. A bundle has no parties of its own, so a party function such as `partyCount("tenant")` is refused in `include`.
+
 ```json schema=artifact
 {
-  "$schema": "https://schema.asterdoc.com/2026-12-04.json",
+  "$schema": "https://schema.asterdoc.com/2026-12-22.json",
   "name": "loan-package",
   "kind": "bundle",
   "version": "1.0.0",
@@ -219,6 +221,8 @@ A bundle has no fields of its own, so `fields.x` is an unknown reference. An `in
 }
 ```
 
-Inline every member that an `include` or bundle def reads. `validate` resolves references into inline members only; a reference into a `path` or `registry` member fails with `Unknown variable: "forms.<key>..."`.
+`validate` checks every reference into an inline member: an unknown key, field or def is an error, on an `include` of any item type. A `path` or `registry` member is another file, so a reference into it is not checked until the member is supplied. Inline the members that conditions read when you want them checked.
+
+Each inline member, in a nested bundle too, gets every check it gets on its own, and an issue carries its path in the bundle, such as `contents.0.artifact.fields.rate.default`.
 
 An inline artifact may keep or drop its own `$schema`.

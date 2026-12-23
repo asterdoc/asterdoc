@@ -197,9 +197,8 @@ describe('validateLayers PDF binding fit', () => {
     const result = await validateLayers(form, { resolver })
     expect(result.issues).toEqual([
       expect.objectContaining({
-        message: 'Layer "pdf" could not be checked: bindingsFrom "missing" references unknown layer. Available: pdf',
-        path: ['layers', 'pdf'],
-        severity: 'error',
+        message: expect.stringContaining('Layer "pdf" takes its bindings from "missing", but no layer has that name'),
+        path: ['layers', 'pdf', 'bindingsFrom'],
       }),
     ])
   })

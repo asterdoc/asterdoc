@@ -1,4 +1,4 @@
-import type { Layer, SealIntegrity, UncoveredContent } from '@asterdoc/types'
+import type { DefinitionIntegrity, Layer, UncoveredContent } from '@asterdoc/types'
 import type { SchemaVersion } from '@asterdoc/schemas'
 import { isReactLayerMimeType } from '@/rendering/renderer-registry'
 import { CORE_VERSION } from '@/version'
@@ -43,12 +43,12 @@ export function uncoveredByLayer(layerKey: string, layer: Layer, drawing: LayerD
   return uncovered
 }
 
-/** The seal's record of a definition: its content hash, with the SDK version and `migratedFrom` beside it. */
+/** A seal's record of a definition: its content hash, with the SDK version and `migratedFrom` beside it. */
 export function sealIntegrity(
   contentHash: string,
   migratedFrom: SchemaVersion | undefined,
   uncovered: UncoveredContent[],
-): SealIntegrity {
+): DefinitionIntegrity {
   return {
     contentHash,
     sdkVersion: CORE_VERSION,

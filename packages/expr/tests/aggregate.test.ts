@@ -106,6 +106,9 @@ describe('empty and absent lists', () => {
   ] as const) {
     it(`defines every result for ${label}`, () => {
       expect(run('sum(fields.items.amount)', fields)).toBe('0')
+      expect(run('sum(fields.items.amount).amount', fields)).toBe('0')
+      expect(run('sum(fields.items.amount).amount + 5', fields)).toBe('5')
+      expect(run('sum(fields.items.amount, fields.items.taxable).amount', fields)).toBe('0')
       expect(run('count(fields.items)', fields)).toBe('0')
       expect(run('min(fields.items.qty)', fields)).toBe(null)
       expect(run('max(fields.items.qty)', fields)).toBe(null)
@@ -114,6 +117,16 @@ describe('empty and absent lists', () => {
       expect(run('all(fields.items.taxable)', fields)).toBe(true)
     })
   }
+
+  it.each([
+    'coalesce(sum(fields.items.amount), null).amount',
+    '(fields.other ? sum(fields.items.amount) : sum(fields.items.amount)).amount',
+    '[sum(fields.items.amount)][0].amount',
+  ])('gives the amount 0 when another expression passes the empty money sum on: %s', (source) => {
+    expect(check(source, env)).toEqual({ type: T.number, diagnostics: [] })
+    expect(run(`${source} + 5`, { items: [] })).toBe('5')
+    expect(run(`${source} + 5`, {})).toBe('5')
+  })
 
   it('skips absent values but counts their rows', () => {
     const sparse = [{ qty: 3 }, { qty: null }, {}]

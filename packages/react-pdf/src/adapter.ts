@@ -221,6 +221,46 @@ export class HostFontError extends Error {
   }
 }
 
+const REPORTED_CHARACTERS = 10
+
+function describeCharacter(character: string): string {
+  const code = `U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`
+  return /[\p{C}\p{M}]/u.test(character) ? code : `${character} (${code})`
+}
+
+/**
+ * Text the Takumi adapter has no glyph for in any face of the render.
+ *
+ * The engine would print an empty box in place of each character and keep none
+ * of them in the PDF's text. The render stops instead.
+ */
+export class MissingGlyphError extends Error {
+  /** The characters no face covers, each once, in document order. */
+  readonly characters: readonly string[]
+  /** The text they stand in, at most a few runs, shortened. */
+  readonly texts: readonly string[]
+
+  constructor(characters: readonly string[], texts: readonly string[]) {
+    const named = characters.slice(0, REPORTED_CHARACTERS).map(describeCharacter).join(', ')
+    const more = characters.length - REPORTED_CHARACTERS
+    super(
+      `No font face of this render has a glyph for ${named}${more > 0 ? ` and ${more} more` : ''}, ` +
+        `in ${texts.map((text) => JSON.stringify(text)).join(', ')}. Supply a face that covers this text, ` +
+        'for example from an @fontsource package, through `fonts` or the preview plan.',
+    )
+    this.name = 'MissingGlyphError'
+    this.characters = characters
+    this.texts = texts
+  }
+}
+
+export const REPORTED_TEXTS = 3
+const REPORTED_TEXT_LENGTH = 60
+
+export function shortened(text: string): string {
+  return text.length <= REPORTED_TEXT_LENGTH ? text : `${text.slice(0, REPORTED_TEXT_LENGTH - 1)}…`
+}
+
 /** What the render refused, with every offender named. */
 export class UnsupportedPdfContentError extends Error {
   /** Classes outside the verified vocabulary, in document order. */

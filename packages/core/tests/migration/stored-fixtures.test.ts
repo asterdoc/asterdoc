@@ -164,6 +164,34 @@ describe('a stored 2026-11-26 form that prints a national number under phone.reg
   })
 })
 
+describe('a stored 2026-12-04 form whose names and ratings the next date reads differently', () => {
+  const lease = new Map(stored('2026-12-04')).get('lease.json') as string
+  const withFields = (fields: Record<string, unknown>) => {
+    const artifact = JSON.parse(lease)
+    Object.assign(artifact.fields, fields)
+    return JSON.stringify(artifact)
+  }
+
+  test('is refused with the name to change when a field is called constructor', async () => {
+    await expect(
+      load<'form'>(withFields({ constructor: { type: 'text', label: 'Builder' } }), { resolver }),
+    ).rejects.toThrow(/fields = "constructor".*Rename it here/)
+  })
+
+  test('takes a rating of 1 to 5 where the field states no bounds, and an address with no region where the country has none', async () => {
+    const form = await load<'form'>(
+      withFields({ stars: { type: 'rating', label: 'Stars' }, home: { type: 'address', label: 'Home' } }),
+      { resolver },
+    )
+    const fill = (fields: Record<string, unknown>) =>
+      form.safeFill({ fields: { tenant: 'Ada Lovelace', ...fields } } as never).success
+    expect(fill({ stars: 5 })).toBe(true)
+    expect(fill({ stars: 99 })).toBe(false)
+    expect(fill({ home: { line1: '1 Queens Road', locality: 'Hong Kong', country: 'HK' } })).toBe(true)
+    expect(fill({ home: { line1: '1 Main St', locality: 'Austin', country: 'US' } })).toBe(false)
+  })
+})
+
 describe('stored artifacts from every earlier schema date', () => {
   test('every earlier published date has stored fixtures of every kind', () => {
     for (const version of EARLIER_VERSIONS) {
@@ -229,6 +257,7 @@ describe('stored artifacts from every earlier schema date', () => {
           '2026-11-12': 'Ada Lovelace, signed 03/04/2026',
           '2026-11-17': 'Ada Lovelace, signed 03/04/2026',
           '2026-11-26': 'Ada Lovelace, signed 03/04/2026',
+          '2026-12-04': 'Ada Lovelace, signed 03/04/2026',
         }[version as string],
       )
     })

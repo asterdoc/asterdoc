@@ -12,8 +12,9 @@ import type {
   Organization,
   Phone,
   Attachment,
+  RatingField,
 } from '@asterdoc/types'
-import { ISO_8601_DURATION_PATTERN } from '@asterdoc/schemas'
+import { ISO_8601_DURATION_PATTERN, RATING_DEFAULTS } from '@asterdoc/schemas'
 import { TIME_PATTERN } from '@/primitives/time'
 import { compositeJsonSchema } from './composite-shapes'
 
@@ -610,17 +611,12 @@ function compileField(field: FormField): JsonSchema {
     }
 
     case 'rating': {
+      const { min, max, step } = field as RatingField
       const ratingSchema: JsonSchema = {
         type: 'number',
-      }
-      if ('min' in field && typeof field.min === 'number') {
-        ratingSchema.minimum = field.min
-      }
-      if ('max' in field && typeof field.max === 'number') {
-        ratingSchema.maximum = field.max
-      }
-      if ('step' in field && typeof field.step === 'number') {
-        ratingSchema.multipleOf = field.step
+        minimum: min ?? RATING_DEFAULTS.min,
+        maximum: max ?? RATING_DEFAULTS.max,
+        multipleOf: step ?? RATING_DEFAULTS.step,
       }
       if ('default' in field && field.default !== undefined) {
         ratingSchema.default = copyOfDefault(field.default)

@@ -23,6 +23,7 @@ export type {
 } from './types'
 export { fitWarningProblems } from './boxes'
 export { fillBatch } from './batch'
-export { notApplicableProblems, underNoProblems } from './engine'
+export { notApplicableProblems } from './engine'
+export { underNoProblems } from './under-no'
 export { printedPartyMembers, unprintedNameProblems } from './printed-names'
 export { unprintedPartProblems } from './printed-parts'

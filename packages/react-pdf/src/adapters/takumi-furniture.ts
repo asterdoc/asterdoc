@@ -247,7 +247,7 @@ export interface FurnitureBands {
  * @throws {PageFurnitureOverflowError} naming the slot, its height and the room it had.
  */
 export async function measureFurnitureBands(
-  translated: TranslatedFurniture,
+  translated: Pick<TranslatedFurniture, 'header' | 'footer' | 'stamp'>,
   geometry: PdfPageGeometry,
   measure: MeasureBand,
 ): Promise<FurnitureBands> {

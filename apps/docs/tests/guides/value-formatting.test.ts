@@ -120,7 +120,7 @@ describe('Formatting values guide', () => {
 
   describe('template modifier check', () => {
     const definition = {
-      $schema: 'https://schema.asterdoc.com/2026-12-04.json',
+      $schema: 'https://schema.asterdoc.com/2026-12-22.json',
       kind: 'form',
       name: 'modifiers',
       version: '1.0.0',
@@ -293,7 +293,7 @@ describe('Formatting values guide', () => {
 
     test('a binding with both a path and a template does not validate', () => {
       const result = validate({
-        $schema: 'https://schema.asterdoc.com/2026-12-04.json',
+        $schema: 'https://schema.asterdoc.com/2026-12-22.json',
         kind: 'form',
         name: 'both',
         version: '1.0.0',

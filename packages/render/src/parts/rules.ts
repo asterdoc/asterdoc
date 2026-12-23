@@ -1,3 +1,4 @@
+import { currencyFractionDigits } from '@asterdoc/format'
 import { phoneProvider } from '@asterdoc/format/phone'
 import type { Form, ValueFormat, ValuePart } from '@asterdoc/types'
 import { pathSegments } from '../path'
@@ -85,14 +86,6 @@ function phonePrintProblem(
   return undefined
 }
 
-function minorDigits(currency: string): number | undefined {
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits
-  } catch {
-    return undefined
-  }
-}
-
 function moneyPrintProblem(declared: DeclaredValue, part: ValuePart | undefined): string | undefined {
   if (part !== 'units' && part !== 'cents') return undefined
   const field = declared.source === 'field' && declared.field.type === 'money' ? declared.field : undefined
@@ -101,8 +94,8 @@ function moneyPrintProblem(declared: DeclaredValue, part: ValuePart | undefined)
     return `${because}, and ${declared.path} cannot state its currency or least amount; bind a money field with "currency" and "min": 0`
   if (field.currency === undefined)
     return `${because}, and ${declared.path} accepts every currency; give the field a "currency" with two minor digits, such as "USD"`
-  if (minorDigits(field.currency) !== 2)
-    return `${because}, and ${declared.path} takes ${field.currency}, which has ${minorDigits(field.currency) ?? 'no known'} minor digits`
+  if (currencyFractionDigits(field.currency) !== 2)
+    return `${because}, and ${declared.path} takes ${field.currency}, which has ${currencyFractionDigits(field.currency)} minor digits`
   if (field.min === undefined || field.min < 0)
     return `${because}, and ${declared.path} accepts amounts below zero; give the field "min": 0`
   return undefined

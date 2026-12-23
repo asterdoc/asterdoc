@@ -1,6 +1,7 @@
 /**
  * Authoring validation of what an artifact's layers refer to: the default
- * layer, and each signature slot's party role, placement, and type. Every
+ * layer, the layer another takes its bindings from, and each signature slot's
+ * party role, placement, and type. Every
  * problem here is one render or seal would hit, found from the definition
  * alone. Problems that depend on runtime options (a seal adapter, a renderer
  * override) are left to seal.
@@ -10,7 +11,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { Layer } from '@asterdoc/types'
 import { isDocxMimeType, isPdfMimeType, isTextTemplateMimeType } from '@asterdoc/schemas'
 import { textTemplateSigningDirectives, type SigningDirectiveUse } from '@asterdoc/render/text'
-import { hasSignatureSlots } from '@/artifacts/form/seal-slots'
+import { hasSignatureSlots, rolesWithSignatureSlot } from '@/artifacts/form/seal-slots'
 
 /** An artifact that may declare layers, a default layer, and parties. */
 interface LayeredArtifact {
@@ -66,8 +67,32 @@ function listed(names: string[]): string {
   return names.length > 0 ? names.map((name) => `"${name}"`).join(', ') : 'none'
 }
 
+function borrowedBindingIssues(layers: Record<string, Layer>): StandardSchemaV1.Issue[] {
+  const bound = Object.keys(layers).filter((key) => {
+    const layer = layers[key]!
+    return isPdfMimeType(layer.mimeType) && 'bindings' in layer && layer.bindings !== undefined
+  })
+  return Object.entries(layers).flatMap(([key, layer]) => {
+    const from = 'bindingsFrom' in layer ? layer.bindingsFrom : undefined
+    if (from === undefined || bound.includes(key) || bound.includes(from)) return []
+    const reason =
+      from === key
+        ? 'a layer cannot take its own bindings'
+        : !Object.hasOwn(layers, from)
+          ? 'no layer has that name'
+          : 'that layer is not a PDF layer with bindings of its own'
+    const sources = bound.filter((source) => source !== key)
+    return [
+      {
+        message: `Layer "${key}" takes its bindings from "${from}", but ${reason}, so its boxes would print empty; PDF layers with bindings: ${listed(sources)}`,
+        path: ['layers', key, 'bindingsFrom'],
+      },
+    ]
+  })
+}
+
 /**
- * Check the default layer and every signature slot of an artifact's layers,
+ * Check the default layer, every `bindingsFrom`, and every signature slot of an artifact's layers,
  * including that an inline template places each of its 'flow' slots.
  * `validateFileTemplates` checks the placement for file-backed templates.
  */
@@ -82,6 +107,8 @@ export function validateLayerReferences(artifact: LayeredArtifact): StandardSche
       path: ['defaultLayer'],
     })
   }
+
+  issues.push(...borrowedBindingIssues(layers))
 
   const parties = artifact.parties ?? {}
   const roles = Object.keys(parties)
@@ -115,11 +142,11 @@ export function validateLayerReferences(artifact: LayeredArtifact): StandardSche
       issues.push(...flowPlacementIssues(key, layer, textTemplateSigningDirectives(layer.text)))
     }
 
-    const placedRoles = new Set(Object.values(slots).map((slot) => slot.party.role))
+    const placedRoles = rolesWithSignatureSlot(slots)
     for (const [role, party] of Object.entries(parties)) {
       if (party.signature?.required && !placedRoles.has(role)) {
         issues.push({
-          message: `Layer "${key}": party role "${role}" requires a signature but no slot on this layer places it`,
+          message: `Layer "${key}": party role "${role}" requires a signature but no signature slot on this layer places it`,
           path: ['layers', key, 'signatures'],
         })
       }

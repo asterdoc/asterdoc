@@ -242,7 +242,8 @@ const executed = draft.prepareForSigning().finalize();
 - `bundle.assemble({ contents })` renders the included members from the design-time bundle. A nested bundle's parts get folder-style keys such as `nested/docA`.
 - `getInclusionState()` lists each member's decision: `included`, `excluded`, or `unresolved` with a reason.
 - `prepare(contents, { context: { asOf } })` fixes the bundle clock. Include conditions read `today()` and `now()` from it, never from a member's clock. Without `asOf`, `prepare()` captures the current instant.
-- Only included members change phase at `prepareForSigning()` and `finalize()`. An excluded member stays a draft. A missing included member throws.
+- Only included members change phase at `prepareForSigning()` and `finalize()`. An excluded member stays a draft. A missing included member throws. `prepareForSigning({ partial: true })` accepts members filled for named roles only.
+- A member must be the artifact its key declares: the same name, and the version and edition when the item names them.
 - A sealed packet (one PDF for all members) is `sealBundle`: see [sealing.md](./sealing.md).
 
 ## Serialize

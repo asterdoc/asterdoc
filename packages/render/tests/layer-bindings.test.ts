@@ -10,6 +10,8 @@ describe('resolveLayerBindings', () => {
     copyC: { mimeType: pdf, bindingsFrom: 'copyB' },
     own: { mimeType: pdf, bindings: { Own: 'own' }, bindingsFrom: 'copyA' },
     plain: { mimeType: pdf },
+    self: { mimeType: pdf, bindingsFrom: 'self' },
+    fromPlain: { mimeType: pdf, bindingsFrom: 'plain' },
     dangling: { mimeType: pdf, bindingsFrom: 'missing' },
     markdown: { mimeType: 'text/markdown', bindings: { alias: 'fields.name' } },
     markdownFrom: { mimeType: 'text/markdown', bindingsFrom: 'copyA' },
@@ -30,27 +32,31 @@ describe('resolveLayerBindings', () => {
     expect(resolveLayerBindings(layers, layers.own)).toEqual({ Own: 'own' })
   })
 
-  it('follows one hop only: a source with no own bindings gives none', () => {
-    expect(resolveLayerBindings(layers, layers.copyC)).toBeUndefined()
-  })
-
   it('returns undefined for a layer with neither bindings nor bindingsFrom', () => {
     expect(resolveLayerBindings(layers, layers.plain)).toBeUndefined()
   })
 
-  it('throws, naming the available layers, when bindingsFrom names no layer', () => {
-    expect(() => resolveLayerBindings(layers, layers.dangling)).toThrow(
-      'bindingsFrom "missing" references unknown layer. Available: copyA, copyB, copyC, own, plain, dangling, markdown, markdownFrom, fromMarkdown',
+  it.each([
+    ['names no layer', 'dangling', 'missing', 'no layer has that name'],
+    ['names the layer itself', 'self', 'self', 'a layer cannot take its own bindings'],
+    ['names a layer that borrows too', 'copyC', 'copyB', 'that layer is not a PDF layer with bindings of its own'],
+    ['names a layer without bindings', 'fromPlain', 'plain', 'that layer is not a PDF layer with bindings of its own'],
+    ['names a text layer', 'fromMarkdown', 'markdown', 'that layer is not a PDF layer with bindings of its own'],
+  ] as const)('throws when bindingsFrom %s, instead of printing an empty PDF', (_, key, from, reason) => {
+    expect(() => resolveLayerBindings(layers, layers[key])).toThrow(
+      `Layer "${key}" takes its bindings from "${from}", but ${reason}, so its boxes would print empty; PDF layers with bindings: "copyA", "own"`,
+    )
+  })
+
+  it('says that no PDF layer has bindings when none does', () => {
+    expect(() => resolveLayerBindings({}, { mimeType: pdf, bindingsFrom: 'copyA' })).toThrow(
+      'The layer takes its bindings from "copyA", but no layer has that name, so its boxes would print empty; PDF layers with bindings: none',
     )
   })
 
   it('gives a layer that is not a PDF no bindings, its own or reused', () => {
     expect(resolveLayerBindings(layers, layers.markdown)).toBeUndefined()
     expect(resolveLayerBindings(layers, layers.markdownFrom)).toBeUndefined()
-  })
-
-  it('reuses only a PDF layer: a source that is not a PDF gives none', () => {
-    expect(resolveLayerBindings(layers, layers.fromMarkdown)).toBeUndefined()
   })
 })
 

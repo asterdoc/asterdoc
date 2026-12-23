@@ -9,16 +9,16 @@ import {
   formDraftPayload,
   formDraftValues,
 } from '../artifact'
+import { draftCompletion, type DraftCompletionView } from '../completion'
 import { loadToolForm, artifactFileResolver } from '../form-loader'
 import { errorFromUnknown, validationErrors } from '../errors'
 import { ownershipErrors, refusedFill, roleInputError } from '../ownership'
 import { resolveSource } from '../resolve-source'
 
-type FormDraftLike = {
+type FormDraftLike = DraftCompletionView & {
   safeUpdate: (patch: never) => { success: true; data: FormDraftLike } | { success: false; error: Error }
   clear: (path: string) => FormDraftLike
   reset: (path: string) => FormDraftLike
-  isValid: () => boolean
   fields: Record<string, unknown>
   givenFields: Record<string, unknown>
   parties: Record<string, unknown>
@@ -69,12 +69,25 @@ export async function executeUpdateFill(
       for (const path of normalized.reset ?? []) draft = draft.reset(path as never)
       const refused = await ownershipErrors(draft as never)
       if (refused.length > 0) return refusedFill(refused)
+      const data = formDraftPayload(draft)
+      const readBack = instance.safeFill(
+        asFormPayload(data) as never,
+        contextOptions(normalized.evaluation_context, normalized),
+      )
+      if (!readBack.success)
+        return {
+          accepted: false,
+          complete: false,
+          artifact_kind: 'form',
+          errors: validationErrors(readBack.error),
+          error: errorFromUnknown(readBack.error, 'validation_error'),
+        }
       const display = placeDisplayNames(instance.fields, draft.fields)
       return {
         accepted: true,
-        complete: draft.isValid(),
+        ...draftCompletion(draft),
         artifact_kind: 'form',
-        data: formDraftPayload(draft),
+        data,
         values: formDraftValues(draft),
         ...(Object.keys(display).length > 0 && { display }),
         evaluation_context: contextSnapshot(draft.context),
@@ -115,7 +128,7 @@ export async function executeUpdateFill(
       for (const path of normalized.reset ?? []) draft = draft.reset(path as never)
       return {
         accepted: true,
-        complete: draft.isValid(),
+        ...draftCompletion(draft),
         artifact_kind: 'checklist',
         data: asChecklistPayload(draft.getAllItems()),
         evaluation_context: contextSnapshot(draft.context),

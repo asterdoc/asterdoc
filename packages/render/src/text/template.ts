@@ -2,7 +2,15 @@ import type { Formatter, FormatterProgressivePolicy, ValueFormat } from '@asterd
 import type { EvaluationContext, Expr, Value } from '@asterdoc/expr'
 import { DIRECTIVE_MODIFIER_RULE, SIGNING_DIRECTIVES } from '../template/directives'
 import { TemplateError, type TemplateDiagnostic } from '../template/errors'
-import { parseTemplate, type ExpressionSlot, type TemplateNode } from '../template/markers'
+import {
+  parseTemplate,
+  type BlockNode,
+  type ExpressionSlot,
+  type TemplateNode,
+  type TextNode,
+  type ValueNode,
+} from '../template/markers'
+import { loopAliasProblem } from '../template/paths'
 import { fromValue, TemplateScope, type Frame, type TemplateEnvironment } from '../template/scope'
 import { sourceRows } from '../template/targets'
 import type { TemplateValueResolver } from '../template/values'
@@ -20,10 +28,16 @@ export class Markup {
   }
 }
 
-/** Places a signing mark for a party at a location: `signature`, `initials`, and the related directives. */
+/**
+ * Places a signing mark for a party at a location: `signature`, `initials`,
+ * and the related directives. It returns undefined when the value it was given
+ * is not a party.
+ */
 export type SigningDirective = (party: unknown, root: Record<string, unknown>, args: unknown[]) => unknown
 
 export { DIRECTIVE_MODIFIER_RULE, SIGNING_DIRECTIVES } from '../template/directives'
+
+export type OutputPiece = string | { value: string }
 
 export interface TemplateRenderOptions {
   /** The expression context: fields, computed values, parties, items, and configured functions. */
@@ -44,8 +58,10 @@ export interface TemplateRenderOptions {
   /** What the artifact declares at each path. */
   values?: TemplateValueResolver
   directives?: Record<string, SigningDirective>
-  /** Escapes an interpolated value for the output format; identity when the format needs none. */
-  escape: (value: string) => string
+  /** Escapes an interpolated value for the output format; without it a value prints unchanged. */
+  escape?: (value: string) => string
+  /** Joins the template text and its values, for a format where the text around a value decides how it is escaped. */
+  assemble?: (pieces: readonly OutputPiece[]) => string
   /** Told the text of each value placeholder the render reaches, before escaping. */
   printed?: (text: string) => void
   /** The layer key, for error messages. */
@@ -69,22 +85,22 @@ function condition(value: Value, slot: ExpressionSlot, layer?: string): boolean 
 }
 
 /** The rows a loop runs over: a list, with a missing value read as no rows. */
-export function loopRows(value: Value, slot: ExpressionSlot, layer?: string): readonly Value[] {
+function loopRows(value: Value, slot: ExpressionSlot, layer?: string): readonly Value[] {
   if (value.kind === 'array') return value.value
   if (value.kind === 'null') return []
   return fail(slot, `A loop source must be a list, got ${value.kind}.`, 'type-mismatch', layer)
 }
 
 /** Frames for each row of a loop source, carrying the rows' render data, raw data, path, and origin. */
-export function loopFrames(
+function loopFrames(
   scope: TemplateScope,
   slot: ExpressionSlot,
   node: Expr,
   rows: readonly Value[],
   bind: Pick<Frame, 'kind' | 'name'>,
 ): Frame[] {
-  const data = unwrapFormattedValue(scope.dataAt(node))
   const chosen = scope.chosenBranch(node, slot.source, slot.position) ?? node
+  const data = unwrapFormattedValue(scope.dataAt(chosen))
   const raw = scope.rawAt(chosen)
   const registry = scope.root.registry
   const origin = scope.originOf(node)
@@ -101,8 +117,30 @@ export function loopFrames(
   }))
 }
 
+export function blockBranches<Body>(
+  block: Pick<BlockNode, 'type' | 'slot' | 'name'> & { children: Body; inverse: Body },
+  scope: TemplateScope,
+  layer?: string,
+): Array<{ body: Body; scope: TemplateScope }> {
+  const { type, slot, name, children, inverse } = block
+  const expression = parsed(slot, layer)
+  if (name !== undefined) {
+    const shadow = loopAliasProblem(name, (known) => scope.root.lookup(known) !== undefined)
+    if (shadow) throw new TemplateError({ code: 'loop-alias', message: shadow }, layer)
+  }
+  const value = scope.evaluate(expression, slot.source, slot.position)
+  if (type !== 'each') {
+    const answer = condition(value, slot, layer)
+    return [{ body: (type === 'if' ? answer : !answer) ? children : inverse, scope }]
+  }
+  const rows = loopRows(value, slot, layer)
+  if (rows.length === 0) return [{ body: inverse, scope }]
+  const bind = name === undefined ? ({ kind: 'each' } as const) : ({ kind: 'named', name } as const)
+  return loopFrames(scope, slot, expression, rows, bind).map((frame) => ({ body: children, scope: scope.push(frame) }))
+}
+
 /** Render one signing directive: the party is the innermost row, or given first. */
-export function renderDirective(
+function renderDirective(
   node: Extract<Expr, { kind: 'Call' }>,
   slot: ExpressionSlot,
   scope: TemplateScope,
@@ -125,10 +163,14 @@ export function renderDirective(
     return fail(slot, `${node.callee}'s location must be a string.`, 'type-mismatch', options.layer)
   let party: unknown
   if (node.args.length === 2) {
-    const partyNode = node.args[0]!
-    const data = scope.dataAt(partyNode)
+    const partyNode = scope.chosenBranch(node.args[0]!, slot.source, slot.position)
+    const data = partyNode && scope.dataAt(partyNode)
     party =
-      data === undefined ? fromValue(scope.evaluate(partyNode, slot.source, slot.position)) : unwrapFormattedValue(data)
+      partyNode && data === undefined
+        ? fromValue(scope.evaluate(partyNode, slot.source, slot.position))
+        : unwrapFormattedValue(data)
+    if (partyNode && isAbsent(party) && !scope.isDeclared(partyNode))
+      return fail(slot, `${node.callee} is given a party the form does not declare.`, 'not-a-party', options.layer)
   } else {
     const row = scope.current()
     if (!row)
@@ -140,30 +182,48 @@ export function renderDirective(
       )
     party = row.data === undefined ? fromValue(row.value) : unwrapFormattedValue(row.data)
   }
+  if (isAbsent(party)) return ''
   const result = directive(party, options.root, [location.value])
-  if (result instanceof Markup) return result
-  return result === null || result === undefined ? '' : String(result)
+  if (result === undefined)
+    return fail(
+      slot,
+      `${node.callee} is given a value that is not a party: use it inside a party or signatories loop, or pass the party first, such as ${node.callee}(parties.tenant, "${location.value}").`,
+      'not-a-party',
+      options.layer,
+    )
+  return result instanceof Markup ? result : result === null ? '' : String(result)
 }
 
-export function renderTemplateNodes(
+function isAbsent(value: unknown): value is null | undefined {
+  return value === null || value === undefined
+}
+
+export interface TemplateSink {
+  text(node: TextNode, scope: TemplateScope): void
+  value(node: ValueNode, text: string | Markup): void
+}
+
+export function printTemplateNodes(
   nodes: readonly TemplateNode[],
   scope: TemplateScope,
   options: TemplateRenderOptions,
-): string {
-  const { escape } = options
-  let result = ''
+  sink: TemplateSink,
+): void {
   for (const node of nodes) {
     if (node.type === 'text') {
-      result += node.value
+      sink.text(node, scope)
+      continue
+    }
+    if (node.type !== 'value') {
+      for (const branch of blockBranches(node, scope, options.layer))
+        printTemplateNodes(branch.body, branch.scope, options, sink)
       continue
     }
     const expression = parsed(node.slot, options.layer)
-
-    if (node.type === 'value') {
-      const { modifiers } = node.slot
-      if (modifiers?.problem) throw new TemplateError(modifiers.problem, options.layer)
-      const directive = expression.kind === 'Call' && SIGNING_DIRECTIVES.has(expression.callee)
-      if (directive && modifiers) {
+    const { modifiers } = node.slot
+    if (modifiers?.problem) throw new TemplateError(modifiers.problem, options.layer)
+    if (expression.kind === 'Call' && SIGNING_DIRECTIVES.has(expression.callee)) {
+      if (modifiers) {
         throw new TemplateError(
           {
             code: 'format-modifier',
@@ -174,32 +234,31 @@ export function renderTemplateNodes(
           options.layer,
         )
       }
-      const text = directive
-        ? renderDirective(expression as Extract<Expr, { kind: 'Call' }>, node.slot, scope, options)
-        : scope.present(expression, node.slot.source, node.slot.position, modifiers)
-      if (!directive) options.printed?.(text as string)
-      result += text instanceof Markup ? text.value : node.escaped ? escape(text) : text
+      sink.value(node, renderDirective(expression, node.slot, scope, options))
       continue
     }
-
-    const value = scope.evaluate(expression, node.slot.source, node.slot.position)
-    if (node.type === 'if' || node.type === 'unless') {
-      const answer = condition(value, node.slot, options.layer)
-      const include = node.type === 'if' ? answer : !answer
-      result += renderTemplateNodes(include ? node.children : node.inverse, scope, options)
-      continue
-    }
-
-    const rows = loopRows(value, node.slot, options.layer)
-    if (rows.length === 0) {
-      result += renderTemplateNodes(node.inverse, scope, options)
-      continue
-    }
-    for (const frame of loopFrames(scope, node.slot, expression, rows, { kind: 'each' })) {
-      result += renderTemplateNodes(node.children, scope.push(frame), options)
-    }
+    const text = scope.present(expression, node.slot.source, node.slot.position, modifiers)
+    options.printed?.(text)
+    sink.value(node, text)
   }
-  return result
+}
+
+export function renderTemplateNodes(
+  nodes: readonly TemplateNode[],
+  scope: TemplateScope,
+  options: TemplateRenderOptions,
+): string {
+  const { escape = (value) => value, assemble } = options
+  const pieces: OutputPiece[] = []
+  printTemplateNodes(nodes, scope, options, {
+    text: (node) => pieces.push(node.value),
+    value: (node, text) => {
+      if (text instanceof Markup) pieces.push(text.value)
+      else pieces.push(node.escaped ? { value: text } : text)
+    },
+  })
+  if (assemble) return assemble(pieces)
+  return pieces.map((piece) => (typeof piece === 'string' ? piece : escape(piece.value))).join('')
 }
 
 /** The environment a template scope renders in, from the render options. */

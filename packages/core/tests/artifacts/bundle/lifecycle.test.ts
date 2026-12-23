@@ -105,29 +105,16 @@ describe('bundle JSON round trip', () => {
     expect(decode(outputs.f!.content)).toContain('Form: x')
   })
 
-  test('keeps phases through the hand-written deserializer when it passes the timestamps', async () => {
+  test('saves each member as its own toJSON, so a caller can load a member with that artifact loader', async () => {
     const signable = (await everyKind()).draft.prepareForSigning()
     const json = JSON.parse(JSON.stringify(signable.toJSON()))
-    const reloaded = await runtimeBundleFromJSON(json, async (m) => {
-      if (m.kind === 'checklist') {
-        return runtimeChecklistFromJSON({
-          phase: m.phase,
-          checklist: m.artifact,
-          targetLayer: m.targetLayer,
-          context: m.context,
-          items: m.data,
-          completedAt: m.completedAt,
-        } as never)
-      }
-      if (m.kind === 'document') {
-        return runtimeDocumentFromJSON({
-          phase: m.phase,
-          document: m.artifact,
-          targetLayer: m.targetLayer,
-          finalizedAt: m.finalizedAt,
-        } as never)
-      }
-      return await runtimeContentFromJSON(m)
+    for (const key of ['f', 'cl', 'doc', 'inner']) {
+      expect(json.contents[key]).toEqual(JSON.parse(JSON.stringify(signable.getContent(key)?.toJSON())))
+    }
+    const reloaded = await runtimeBundleFromJSON(json, async (member) => {
+      if ('checklist' in member) return runtimeChecklistFromJSON(member as never)
+      if ('document' in member) return runtimeDocumentFromJSON(member as never)
+      return await runtimeContentFromJSON(member)
     })
 
     expect(reloaded.getContent('cl')?.phase).toBe('completed')
@@ -153,7 +140,7 @@ describe('bundle load checks', () => {
     const json = await signableJSON()
     const draftForm = (await everyKind()).draft.getContent('f')!
     await expect(
-      runtimeBundleFromJSON(await json, async (m) => (m.kind === 'form' ? draftForm : await runtimeContentFromJSON(m))),
+      runtimeBundleFromJSON(await json, async (m) => ('form' in m ? draftForm : await runtimeContentFromJSON(m))),
     ).rejects.toThrow(
       'Invalid signable bundle "outer": content "f" is a form in draft phase, but an included member of a signable bundle requires signable phase',
     )
@@ -173,14 +160,23 @@ describe('bundle load checks', () => {
     )
   })
 
+  test('rejects an unknown bundle phase, a missing execution time, and contents that are not an object', async () => {
+    const json = await signableJSON()
+    await expect(runtimeBundleFromJSON({ ...json, phase: 'archived' })).rejects.toThrow(
+      'Invalid bundle JSON: unknown phase "archived"',
+    )
+    await expect(runtimeBundleFromJSON({ ...json, phase: 'executed' })).rejects.toThrow('needs executedAt')
+    await expect(runtimeBundleFromJSON({ ...json, contents: [] })).rejects.toThrow('contents must be an object')
+  })
+
   test('rejects an unknown member phase and kind', async () => {
     const json = await signableJSON()
     json.contents.cl.phase = 'archived'
     await expect(runtimeBundleFromJSON(await json)).rejects.toThrow('Invalid checklist JSON: unknown phase "archived"')
 
     const other = await signableJSON()
-    other.contents.f.kind = 'slide'
-    await expect(runtimeBundleFromJSON(await other)).rejects.toThrow('Cannot load bundle content of kind "slide"')
+    other.contents.f = { phase: 'draft', slide: {} }
+    await expect(runtimeBundleFromJSON(await other)).rejects.toThrow('Invalid bundle content JSON')
   })
 
   test('rejects a bundle JSON without its clock', async () => {

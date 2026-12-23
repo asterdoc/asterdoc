@@ -1,7 +1,6 @@
-// DOCX control blocks: custom delimiters on one-paragraph blocks,
-// closers and ELSE that must match their block, paragraph
-// numbering in error locations, and the removed INS and {{& }}
-// aliases.
+// DOCX control blocks: closers and ELSE that must match their
+// block, paragraph numbering in error locations, and the removed
+// INS and {{& }} aliases.
 import { createTypeEnv, T } from '@asterdoc/expr'
 import { unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
@@ -40,51 +39,24 @@ const env = createTypeEnv({
   'fields.lines.name': T.string,
 })
 
-const brackets = { cmdDelimiter: ['[[', ']]'] as [string, string] }
-
-describe('one-paragraph blocks with custom delimiters', () => {
-  it('renders an inline IF with the default delimiters', async () => {
-    expect(visible(await renderDocx({ template: docx(['{{IF fields.a}}Yes{{END-IF}}']), data: { a: true } }))).toBe(
-      'Yes',
-    )
-  })
-
-  it('renders an inline IF and FOR with custom delimiters', async () => {
-    const ifOutput = await renderDocx({
-      template: docx(['[[IF fields.a]]Yes[[END-IF]]']),
-      data: { a: true },
-      options: brackets,
-    })
-    expect(visible(ifOutput)).toBe('Yes')
-    const skipped = await renderDocx({
-      template: docx(['[[IF fields.a]]Yes[[END-IF]]']),
-      data: { a: false },
-      options: brackets,
-    })
-    expect(visible(skipped)).toBe('')
-    const forOutput = await renderDocx({
-      template: docx(['[[FOR line IN fields.lines]][[line.name]];[[END-FOR line]]']),
-      data: { lines: [{ name: 'A' }, { name: 'B' }] },
-      options: brackets,
-    })
-    expect(visible(forOutput)).toBe('A;B;')
+describe('one-paragraph blocks', () => {
+  it('renders an inline IF', async () => {
+    const template = docx(['{{IF fields.a}}Yes{{END-IF}}'])
+    expect(visible(await renderDocx({ template, data: { a: true } }))).toBe('Yes')
+    expect(visible(await renderDocx({ template, data: { a: false } }))).toBe('')
   })
 
   it('splits an inline ELSE and rejects a second one in the same paragraph', async () => {
-    const template = docx(['[[IF fields.a]]A[[ELSE]]B[[END-IF]]'])
-    expect(visible(await renderDocx({ template, data: { a: true }, options: brackets }))).toBe('A')
-    expect(visible(await renderDocx({ template, data: { a: false }, options: brackets }))).toBe('B')
+    const template = docx(['{{IF fields.a}}A{{ELSE}}B{{END-IF}}'])
+    expect(visible(await renderDocx({ template, data: { a: true } }))).toBe('A')
+    expect(visible(await renderDocx({ template, data: { a: false } }))).toBe('B')
     await expect(
       renderDocx({ template: docx(['{{IF fields.a}}A{{ELSE}}B{{ELSE}}C{{END-IF}}']), data: { a: false } }),
     ).rejects.toThrow(/has a second ELSE/)
   })
 
-  it('checks an inline block with custom delimiters without a marker problem', () => {
-    expect(checkDocxTemplate(docx(['[[IF fields.a]]Yes[[END-IF]]']), env, brackets)).toEqual([])
-  })
-
-  it('still reports an unclosed custom-delimiter block', async () => {
-    const run = renderDocx({ template: docx(['[[IF fields.a]]', 'Yes']), data: { a: true }, options: brackets })
+  it('reports an unclosed block', async () => {
+    const run = renderDocx({ template: docx(['{{IF fields.a}}', 'Yes']), data: { a: true } })
     await expect(run).rejects.toThrowError(TemplateError)
     await expect(run).rejects.toMatchObject({
       diagnostic: {

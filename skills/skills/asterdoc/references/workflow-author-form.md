@@ -168,4 +168,4 @@ A `not_recoverable` or `unparseable` entry you did not plan for is a binding bug
 | `fields.x.enum: Invalid input: expected array, received undefined` | An `enum` field was hand-written or edited with no `enum` options. | Add the `enum` options list (`--field x:enum` scaffolds placeholder options; replace them). |
 | `Resolver path "../x.pdf" resolves outside the configured root` | A file sits outside the artifact's directory. | Move it next to the artifact. |
 | `checksum: mismatch` | A file changed after `attach`. | `npx asterdoc fix <file> -y`. |
-| A radio group shows no selection | An enum option value differs from the PDF export value. | Copy the export values into the option `value`s. |
+| `validate` or a fill says `the PDF field cannot hold` a value | An enum option value differs from the PDF export value, or a boolean is bound to a Yes/No pair. | Copy the export values into the option `value`s. |

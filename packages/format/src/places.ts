@@ -382,6 +382,42 @@ export function findSubdivision(code: string, regions: RegionsProvider): Subdivi
   return regionIndex(regions).byCode.get(code.trim().toUpperCase())
 }
 
+/**
+ * The ISO 3166-1 alpha-2 code an address's `country` text names: a code, or an
+ * English name or alias of one country. Two letters outside the shipped list
+ * are kept as given, in upper case, so a caller can key a layout on them.
+ */
+export function countryCodeOf(country: string): string | undefined {
+  const text = country.trim()
+  const upper = text.toUpperCase()
+  if (isCountryCode(upper)) return upper
+  const alpha3 = ALPHA3_TO_ALPHA2.get(upper)
+  if (alpha3 !== undefined) return alpha3
+  const named = countryIndex('en').get(normalizePlaceName(text))
+  if (named?.size === 1) return [...named][0]
+  return /^[A-Z]{2}$/.test(upper) ? upper : undefined
+}
+
+/** The address members a country's postal addresses always have beyond line, locality and country. */
+export type RequiredAddressMember = 'region' | 'postalCode'
+
+const NEEDS_REGION_AND_POSTAL_CODE = new Set('AU BR CA CN IN MX US'.split(' '))
+
+const NEEDS_POSTAL_CODE = new Set(
+  'AS AT BE CH CZ DE DK EE ES FI FR GB GR GU HU IT JP KR LI LT LU LV MP NL NO NZ PL PR PT SE SK VI'.split(' '),
+)
+
+/**
+ * The members an address must have in its country, given as its `country` text.
+ * A country not listed here, or text that names no country, requires neither.
+ */
+export function requiredAddressMembers(country: string): readonly RequiredAddressMember[] {
+  const code = countryCodeOf(country)
+  if (code === undefined) return []
+  if (NEEDS_REGION_AND_POSTAL_CODE.has(code)) return ['region', 'postalCode']
+  return NEEDS_POSTAL_CODE.has(code) ? ['postalCode'] : []
+}
+
 /** Every subdivision of a country the provider has, in code order. */
 export function subdivisionsOf(country: string, regions: RegionsProvider): readonly Subdivision[] {
   return regionIndex(regions).byCountry.get(country) ?? []

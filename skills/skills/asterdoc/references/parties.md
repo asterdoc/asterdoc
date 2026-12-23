@@ -293,7 +293,7 @@ So an `organization` role filled with `{ "name": "Acme" }` alone is read as a pe
 }
 ```
 
-Change parties on a draft with `update()`. A role in the patch replaces that role's parties; roles not in the patch stay as they are. For the rest of the draft lifecycle, load [filling.md](./filling.md).
+Change parties on a draft with `update()`. A role in the patch replaces that role's parties completely; roles not in the patch stay as they are. A signatory signs for one party, so a party that changes loses its signatories ([sealing.md § Bind signers](./sealing.md#2-bind-signers)). For the rest of the draft lifecycle, load [filling.md](./filling.md).
 
 ```typescript
 // lease: the form built in the SDK section below

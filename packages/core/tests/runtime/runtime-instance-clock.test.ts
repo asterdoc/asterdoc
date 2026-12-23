@@ -91,6 +91,6 @@ describe('runtime artifact clock context', () => {
 
     const bundleDefinition = bundle().name('clock-bundle').inline('clock-checklist', definition).build()
     const runtimeBundle = bundleDefinition.prepare({ 'clock-checklist': draft })
-    expect(runtimeBundle.toJSON().contents['clock-checklist']?.context).toEqual(draft.context)
+    expect(runtimeBundle.toJSON().contents['clock-checklist']).toEqual(draft.toJSON())
   })
 })

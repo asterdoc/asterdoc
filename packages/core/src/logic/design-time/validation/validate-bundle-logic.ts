@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { Bundle, BundleContentItem, CondExpr } from '@asterdoc/types'
-import { createTypeEnv } from '@asterdoc/expr'
+import { createTypeEnv, T } from '@asterdoc/expr'
 import { parseExpression } from './expression-parser'
 import { validateFormDefs } from './validate-form-logic'
 import { buildBundleTypeAcc } from '../type-checking'
@@ -14,21 +14,23 @@ import {
   type LogicValidationIssue,
   type LogicValidationOptions,
 } from './shared'
-import { defsDependencyExpressions } from '../../shared/defs-dependencies'
+import { definitionExpressionLeaves, defsDependencyExpressions } from '../../shared/defs-dependencies'
+import { contentReferences, dottedHyphenProblem, readsUnavailableContent } from '../../shared/content-references'
 
 /**
  * Validates all defs expressions in a Bundle artifact.
  *
  * Checks:
  * 1. Expression syntax using the @asterdoc/expr parser
- * 2. Variable references exist: definitions against the bundle's reference
- *    paths, and include conditions on inline items
+ * 2. Variable references exist, in definitions and in every include condition
  * 3. Definitions have no dependency cycle
  * 4. Recursively validates inline form and bundle artifacts
  * 5. Definitions return their declared type, and include conditions return boolean
  *
- * For slug/path references, only syntax is validated (variable references cannot be checked
- * because the artifact definition is not available).
+ * A reference into an inline part is checked against that part. A reference
+ * into a path or registry part cannot be checked, because its definition is
+ * not here; it is read when the part is supplied. A key with a hyphen is
+ * written in brackets: `forms["rental-app"].fields.pets`.
  *
  * @param bundle - The Bundle artifact to validate
  * @param options - Validation options
@@ -67,17 +69,40 @@ export function validateBundleDefs(
   // environment: its definitions and every inline artifact's paths.
   const referenceTypes = buildBundleTypeAcc(bundle)
   const validVariables = new Set(Object.keys(referenceTypes))
+  const misread = new Set<string>()
 
   if (!validateReservedDefinitionNames(bundle.defs, issues, collectAllErrors)) {
     return { issues }
   }
 
-  // Validate defs section expressions and dependency cycles
-  if (
-    bundle.defs &&
-    !validateDefsSection(bundle.defs, defsDependencyExpressions(bundle.defs), validVariables, issues, collectAllErrors)
-  ) {
-    return { issues }
+  const checkReferences = (expression: string, path: (string | number)[]): boolean => {
+    const dotted = dottedHyphenProblem(bundle, expression)
+    if (dotted) {
+      issues.push({ message: dotted, path, expression })
+      misread.add(expression)
+      return collectAllErrors
+    }
+    for (const variable of contentReferences(expression)) {
+      if (validVariables.has(variable) || readsUnavailableContent(bundle, variable)) continue
+      issues.push({ message: unknownVariableMessage(variable, validVariables), path, expression, variable })
+      if (!collectAllErrors) return false
+    }
+    return true
+  }
+
+  if (bundle.defs) {
+    const leaves = Object.entries(bundle.defs).flatMap(([key, definition]) =>
+      definitionExpressionLeaves(definition.value, ['defs', key, 'value']),
+    )
+    const mentioned = new Set(leaves.flatMap(({ expression }) => parseExpression(expression).variables))
+    if (
+      !validateDefsSection(bundle.defs, defsDependencyExpressions(bundle.defs), mentioned, issues, collectAllErrors)
+    ) {
+      return { issues }
+    }
+    for (const { expression, path } of leaves) {
+      if (!checkReferences(expression, [...path])) return { issues }
+    }
   }
 
   // Validate include conditions on content items
@@ -86,10 +111,7 @@ export function validateBundleDefs(
     if (!item) continue
     const itemPath = ['contents', i]
 
-    // Get include expression based on content item type
     const include = getIncludeExpression(item)
-
-    // Validate include expression syntax (always)
     if (typeof include === 'string') {
       const parseResult = parseExpression(include)
       if (!parseResult.success) {
@@ -101,25 +123,8 @@ export function validateBundleDefs(
         if (!collectAllErrors) {
           return { issues }
         }
-      } else {
-        // For inline artifacts, validate variable references
-        // For slug/path, skip variable validation (artifact not available)
-        if (isInlineBundleArtifact(item)) {
-          for (const variable of parseResult.variables) {
-            if (!validVariables.has(variable)) {
-              issues.push({
-                message: unknownVariableMessage(variable, validVariables),
-                path: [...itemPath, 'include'],
-                expression: include,
-                variable,
-              })
-              if (!collectAllErrors) {
-                return { issues }
-              }
-            }
-          }
-        }
-        // For slug/path references - skip variable validation silently
+      } else if (!checkReferences(include, [...itemPath, 'include'])) {
+        return { issues }
       }
     }
 
@@ -162,15 +167,21 @@ export function validateBundleDefs(
   // Phase 2: Type checking of definitions and include expressions
   // Only proceed if syntax and variable validation passed (or collecting all errors)
   if (collectAllErrors || issues.length === 0) {
-    const typeEnv = createTypeEnv(referenceTypes)
+    for (const [key, definition] of Object.entries(bundle.defs ?? {})) {
+      if (definition.type === 'boolean' && referenceTypes[key]?.kind === 'unknown') referenceTypes[key] = T.boolean
+    }
+    const typeEnv = createTypeEnv(referenceTypes, undefined, [])
 
-    if (!typeCheckDefsExpressions(bundle.defs, typeEnv, issues, collectAllErrors)) {
+    const readable = Object.entries(bundle.defs ?? {}).filter(
+      ([, { value }]) => !definitionExpressionLeaves(value).some(({ expression }) => misread.has(expression)),
+    )
+    if (!typeCheckDefsExpressions(Object.fromEntries(readable), typeEnv, issues, collectAllErrors)) {
       return { issues }
     }
 
     for (let i = 0; i < bundle.contents.length; i++) {
       const item = bundle.contents[i]
-      if (!item) continue
+      if (!item || misread.has(String(item.include))) continue
       if (
         !typeCheckBooleanExpression(
           getIncludeExpression(item),

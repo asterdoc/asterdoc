@@ -1,6 +1,6 @@
 import type { ValidationError } from '@asterdoc/core'
 import type { AsterdocToolsConfig } from '../config'
-import { RenderInputSchema, type RenderInput, type RenderOutput } from '../contracts'
+import { RenderInputSchema, type Completion, type RenderInput, type RenderOutput } from '../contracts'
 import {
   artifactKind,
   asChecklistPayload,
@@ -10,6 +10,7 @@ import {
   encodeOutput,
   formDraftValues,
 } from '../artifact'
+import { draftCompletion } from '../completion'
 import { loadToolForm, artifactFileResolver } from '../form-loader'
 import { errorFromUnknown, renderProblemErrors, validationErrors } from '../errors'
 import { ownershipErrors, refusalError, roleInputError } from '../ownership'
@@ -66,12 +67,14 @@ function outputResult(
   value: string | Uint8Array,
   mime_type: string | undefined,
   presentation: RenderInput['presentation'],
+  completion?: Completion,
 ): RenderOutput {
   const encoded = encodeOutput(value)
   const bounded = boundedPresentation(encoded, presentation)
   return {
     success: true,
     artifact_kind,
+    ...completion,
     encoding: encoded.encoding,
     mime_type,
     byte_length: encoded.byte_length,
@@ -139,7 +142,13 @@ export async function executeRender(
       if (refused.length > 0)
         return { success: false, artifact_kind: 'form', errors: refused, error: refusalError(refused) }
       const content = await result.data.render(renderOptions)
-      return outputResult('form', content, layer.mime_type, normalized.presentation)
+      return outputResult(
+        'form',
+        content,
+        layer.mime_type,
+        normalized.presentation,
+        normalized.blank ? undefined : draftCompletion(result.data),
+      )
     }
 
     if (isDocument(artifact)) {
@@ -165,7 +174,13 @@ export async function executeRender(
           error: errorFromUnknown(result.error, 'validation_error'),
         }
       const content = await result.data.render(renderOptions)
-      return outputResult('checklist', content, layer.mime_type, normalized.presentation)
+      return outputResult(
+        'checklist',
+        content,
+        layer.mime_type,
+        normalized.presentation,
+        normalized.blank ? undefined : draftCompletion(result.data),
+      )
     }
 
     return {

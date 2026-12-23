@@ -27,6 +27,8 @@ import {
   type RendererRegistry,
 } from '@/rendering/renderer-registry'
 import { verifyLayerChecksum } from '@/integrity/checksum'
+import { ownValue } from '@/utils/own-value'
+import { assertFileTemplateReads } from './file-template'
 
 /**
  * Runtime wiring bound to an artifact instance when it is constructed.
@@ -150,7 +152,7 @@ export function resolveLayerKey(
     )
   }
 
-  if (!layers[key]) {
+  if (!Object.hasOwn(layers, key)) {
     throw new Error(`Layer "${key}" not found. Available layers: ${Object.keys(layers).join(', ')}`)
   }
 
@@ -221,7 +223,7 @@ async function renderLayerAt(
     throw new Error('No layers defined')
   }
 
-  const layerSpec = layers[layerKey]
+  const layerSpec = ownValue(layers, layerKey)
   if (!layerSpec) {
     throw new Error(`Layer "${layerKey}" not found. Available layers: ${Object.keys(layers).join(', ')}`)
   }
@@ -236,6 +238,8 @@ async function renderLayerAt(
     }
     const bindings = resolveLayerBindings(layers, layerSpec)
     const template = await buildRendererLayer(layerKey, layerSpec, bindings, options?.resolver, site)
+    if (site === 'artifact')
+      await assertFileTemplateReads(context.subject.artifact, layerKey, layerSpec, template.content)
     const formatter = context.formatter ?? options?.formatter
     const progressive = context.progressive ?? options?.progressive
     return (await registered.render({
@@ -251,7 +255,11 @@ async function renderLayerAt(
     throw new UnregisteredLayerRendererError(layerKey, layerSpec.mimeType)
   }
 
-  return readLayerContent(layerKey, layerSpec, options?.resolver, site)
+  const content = await readLayerContent(layerKey, layerSpec, options?.resolver, site)
+  if (site === 'artifact' && context) {
+    await assertFileTemplateReads(context.subject.artifact, layerKey, layerSpec, content)
+  }
+  return content
 }
 
 /**

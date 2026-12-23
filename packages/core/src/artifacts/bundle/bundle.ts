@@ -38,6 +38,7 @@ import {
 } from '@/artifacts/shared/definition-origin'
 import { contentHashOf } from '@/integrity/seal-integrity'
 import { deepClone } from '@/utils/clone'
+import { ownValue } from '@/utils/own-value'
 import type { SchemaReadOptions } from '@/migration/upgrade'
 import { readBundle, parseBundle as parseBundleSchema, parseBundleContentItem } from '@/validation/artifact-parsers'
 import { toYAML } from '@/serialization/serialization'
@@ -63,8 +64,16 @@ import { refuseRequire, type ArtifactInstanceOptions } from '../shared/render-la
 // Import artifacts runtime types for content
 import { runtimeDocumentFromJSON, type RuntimeDocument, type DraftDocument } from '../document'
 import { runtimeChecklistFromJSON, type RuntimeChecklist, type DraftChecklist } from '../checklist'
-import { runtimeFormFromJSON, type RuntimeForm, type DraftForm, type SignableForm } from '../form'
+import {
+  runtimeFormFromJSON,
+  type RuntimeForm,
+  type DraftForm,
+  type PrepareForSigningOptions,
+  type SignableForm,
+} from '../form'
 import type { DeepMutable, DeepReadonly } from '@/artifacts/shared/definition-types'
+import { isTimestamp } from '../form/signing-records'
+import { contentIdentityProblem, type ArtifactIdentity } from './content-identity'
 import {
   assertBundleInclusionResolved,
   decisionForKey,
@@ -247,7 +256,12 @@ export interface DraftBundle<B extends Bundle> extends RuntimeBundleBase<B> {
   updateContents(contents: RuntimeBundleContents): DraftBundle<B>
 
   // Phase Transition (draft → signable)
-  prepareForSigning(): SignableBundle<B>
+  /**
+   * Freeze the contents and allow signatures. Every included form must be
+   * complete as a whole, also one filled for named roles (`context.as`),
+   * unless `partial` is set.
+   */
+  prepareForSigning(options?: PrepareForSigningOptions): SignableBundle<B>
 
   // Clone
   clone(): DraftBundle<B>
@@ -296,94 +310,10 @@ export type RuntimeBundle<B extends Bundle> = DraftBundle<B> | SignableBundle<B>
 // Helper Functions
 // ============================================================================
 
-/**
- * Serialize a runtime instance to RuntimeContentJSON format.
- */
-function serializeInstance(instance: RuntimeInstance): RuntimeContentJSON {
-  // Check for form (has 'form' property and either 'fields' or 'phase')
-  if ('form' in instance && 'fields' in instance) {
-    const json = (instance as RuntimeForm<Form>).toJSON()
-    return {
-      kind: 'form',
-      artifact: json.form,
-      targetLayer: json.targetLayer,
-      context: json.context,
-      data: {
-        fields: json.fields,
-        parties: json.parties,
-        annexes: json.annexes,
-        signers: json.signers,
-        signatories: json.signatories,
-        ...('captures' in json && { captures: json.captures }),
-        ...('witnesses' in json && { witnesses: json.witnesses }),
-        ...('attestations' in json && { attestations: json.attestations }),
-        ...('executedAt' in json && { executedAt: json.executedAt }),
-      },
-      phase: json.phase,
-    }
-  }
-
-  // Check for checklist (has 'checklist' property)
-  if ('checklist' in instance) {
-    const json = (instance as RuntimeChecklist<Checklist>).toJSON()
-    return {
-      kind: 'checklist',
-      artifact: json.checklist,
-      targetLayer: json.targetLayer,
-      context: json.context,
-      data: json.items,
-      phase: json.phase,
-      ...('completedAt' in json && { completedAt: json.completedAt }),
-    }
-  }
-
-  // Check for document (has 'document' property)
-  if ('document' in instance) {
-    const json = (instance as RuntimeDocument<Document>).toJSON()
-    return {
-      kind: 'document',
-      artifact: json.document,
-      targetLayer: json.targetLayer,
-      phase: json.phase,
-      ...('finalizedAt' in json && { finalizedAt: json.finalizedAt }),
-    }
-  }
-
-  // Check for nested bundle (has 'bundle' property)
-  if ('bundle' in instance && instance.phase !== undefined) {
-    const json = (instance as RuntimeBundle<Bundle>).toJSON()
-    if (json.phase === 'executed') {
-      return {
-        kind: 'bundle',
-        artifact: json.bundle,
-        targetLayer: '',
-        context: json.context,
-        data: { contents: json.contents, executedAt: json.executedAt },
-        phase: json.phase,
-      }
-    }
-    return {
-      kind: 'bundle',
-      artifact: json.bundle,
-      targetLayer: '',
-      context: json.context,
-      data: json.contents,
-      phase: json.phase,
-    }
-  }
-
-  throw new Error('Unknown runtime instance type')
-}
-
-/**
- * Serialize contents to RuntimeContentJSON format.
- */
 function serializeContents(contents: RuntimeBundleContents): Record<string, RuntimeContentJSON> {
-  const serialized: Record<string, RuntimeContentJSON> = {}
-  for (const [key, instance] of Object.entries(contents)) {
-    serialized[key] = serializeInstance(instance)
-  }
-  return serialized
+  return Object.fromEntries(
+    Object.entries(contents).map(([key, instance]) => [key, instance.toJSON() as RuntimeContentJSON]),
+  )
 }
 
 // ============================================================================
@@ -451,7 +381,7 @@ function createRuntimeBundle<B extends Bundle>(config: RuntimeBundleConfig<B>): 
     }
 
     const item = bundleItemsByKey.get(key)
-    const existing = contentValues[key]
+    const existing = ownValue(contentValues, key)
     const expectedKind = item?.type === 'inline' ? item.artifact.kind : existing ? instanceKind(existing) : undefined
     if (expectedKind && kind !== expectedKind) {
       throw new Error(`Cannot ${operation}: content "${key}" must be a ${expectedKind} instance, got a ${kind}`)
@@ -504,11 +434,11 @@ function createRuntimeBundle<B extends Bundle>(config: RuntimeBundleConfig<B>): 
     },
 
     getContent(key: string): RuntimeInstance | undefined {
-      return contentValues[key]
+      return ownValue(contentValues, key)
     },
 
     hasContent(key: string): boolean {
-      return key in contentValues
+      return Object.hasOwn(contentValues, key)
     },
 
     getAllContents(): RuntimeBundleContents {
@@ -546,7 +476,7 @@ function createRuntimeBundle<B extends Bundle>(config: RuntimeBundleConfig<B>): 
     removeContent(key: string): RuntimeBundle<B> {
       ensureDraft('removeContent')
 
-      if (!(key in contentValues)) {
+      if (!Object.hasOwn(contentValues, key)) {
         throw new Error(
           `Content key "${key}" not found in current contents. ` +
             `Available keys: ${Object.keys(contentValues).join(', ')}`,
@@ -584,7 +514,7 @@ function createRuntimeBundle<B extends Bundle>(config: RuntimeBundleConfig<B>): 
       ensureNotExecuted('updateContent')
       validateContentKey(key)
 
-      if (!(key in contentValues)) {
+      if (!Object.hasOwn(contentValues, key)) {
         throw new Error(
           `Content key "${key}" not found. Cannot add new content in ${phase} phase. ` +
             `Available keys: ${Object.keys(contentValues).join(', ')}`,
@@ -602,7 +532,7 @@ function createRuntimeBundle<B extends Bundle>(config: RuntimeBundleConfig<B>): 
     // Phase Transitions
     // ============================================================================
 
-    prepareForSigning(): RuntimeBundle<B> {
+    prepareForSigning(options?: PrepareForSigningOptions): RuntimeBundle<B> {
       ensureDraft('prepareForSigning')
       const state = runtime.getInclusionState()
       assertSignableContents(state, contentValues)
@@ -613,7 +543,7 @@ function createRuntimeBundle<B extends Bundle>(config: RuntimeBundleConfig<B>): 
       const included = new Set(state.includedKeys)
       const signableContents: RuntimeBundleContents = {}
       for (const [key, instance] of Object.entries(contentValues)) {
-        signableContents[key] = included.has(key) ? transitionToSignable(instance) : instance
+        signableContents[key] = included.has(key) ? transitionToSignable(instance, options) : instance
       }
 
       return createRuntimeBundle({
@@ -734,13 +664,20 @@ function instanceKind(instance: RuntimeInstance): ContentKind | undefined {
   return undefined
 }
 
+function instanceDefinition(instance: RuntimeInstance): ArtifactIdentity | undefined {
+  if ('form' in instance) return instance.form
+  if ('checklist' in instance) return instance.checklist
+  if ('document' in instance) return instance.document
+  return instance.bundle
+}
+
 /**
  * A bundle can sign or execute only when inclusion has resolved and every
  * included member has content.
  */
 function assertSignableContents(state: BundleInclusionState, contents: RuntimeBundleContents): void {
   assertBundleInclusionResolved(state)
-  const missing = state.includedKeys.filter((key) => !(key in contents))
+  const missing = state.includedKeys.filter((key) => !Object.hasOwn(contents, key))
   if (missing.length > 0) {
     const details = missing.map((key) => `Content "${key}" is included but has no content.`)
     throw new Error(`Cannot produce a completed bundle packet: ${details.join('; ')}`)
@@ -759,7 +696,7 @@ function requiredContentPhase(bundlePhase: BundlePhase, kind: ContentKind): stri
 /**
  * Check that every member fits the bundle, whether the bundle was prepared,
  * transitioned, mutated, or loaded from JSON: its key is declared, its kind is
- * the declared kind, and its phase is the one the bundle phase requires. Past
+ * the declared kind, it is the declared artifact, and its phase is the one the bundle phase requires. Past
  * draft, inclusion must be resolved and every included member present; an
  * excluded member stays a draft.
  */
@@ -781,6 +718,8 @@ function assertContentsFitPhase(
     if (item.type === 'inline' && item.artifact.kind !== kind) {
       throw problem(key, `must be a ${item.artifact.kind} instance, got a ${kind}`)
     }
+    const mismatch = contentIdentityProblem(item, instanceDefinition(instance))
+    if (mismatch) throw problem(key, mismatch)
   }
   if (phase === 'draft') {
     for (const [key, instance] of Object.entries(contents)) {
@@ -827,10 +766,10 @@ function cloneContents(contents: RuntimeBundleContents): RuntimeBundleContents {
 /**
  * Transition a draft instance to signable/completed/final phase.
  */
-function transitionToSignable(instance: RuntimeInstance): RuntimeInstance {
+function transitionToSignable(instance: RuntimeInstance, options?: PrepareForSigningOptions): RuntimeInstance {
   // Form: draft → signable
   if ('form' in instance && instance.phase === 'draft') {
-    return (instance as DraftForm<Form>).prepareForSigning()
+    return (instance as DraftForm<Form>).prepareForSigning(options)
   }
 
   // Checklist: draft → completed
@@ -845,7 +784,7 @@ function transitionToSignable(instance: RuntimeInstance): RuntimeInstance {
 
   // Nested bundle: draft → signable
   if ('bundle' in instance && instance.phase === 'draft') {
-    return (instance as DraftBundle<Bundle>).prepareForSigning()
+    return (instance as DraftBundle<Bundle>).prepareForSigning(options)
   }
 
   throw new Error(`Cannot prepare for signing: expected draft-phase content, got ${describeInstance(instance)}`)
@@ -879,8 +818,9 @@ function transitionToExecuted(instance: RuntimeInstance): RuntimeInstance {
 }
 
 /**
- * Load one bundle member from its JSON, whatever its kind. A nested bundle
- * loads its own members the same way.
+ * Load one bundle member from its JSON, whatever its kind: the member's own
+ * `toJSON()`, loaded with the checks a direct load runs. A nested bundle loads
+ * its own members the same way.
  *
  * A resolver is behavior, not data, so it is not in the JSON: bind it here to
  * give file-backed layers back.
@@ -889,53 +829,19 @@ export async function runtimeContentFromJSON(
   content: RuntimeContentJSON,
   options?: ArtifactInstanceOptions,
 ): Promise<RuntimeInstance> {
-  const { kind, artifact, targetLayer, context, phase } = content
-  switch (kind) {
-    case 'form':
-      return runtimeFormFromJSON(
-        { ...(content.data as object), phase, form: artifact, targetLayer, context } as RuntimeFormJSON<Form>,
-        options,
-      )
-    case 'checklist':
-      return runtimeChecklistFromJSON(
-        {
-          phase,
-          checklist: artifact,
-          targetLayer,
-          context,
-          items: content.data,
-          ...(content.completedAt !== undefined && { completedAt: content.completedAt }),
-        } as RuntimeChecklistJSON<Checklist>,
-        options,
-      )
-    case 'document':
-      return runtimeDocumentFromJSON(
-        {
-          phase,
-          document: artifact,
-          targetLayer,
-          ...(content.finalizedAt !== undefined && { finalizedAt: content.finalizedAt }),
-        } as RuntimeDocumentJSON<Document>,
-        options,
-      )
-    case 'bundle': {
-      const executed = phase === 'executed'
-      const data = content.data as { contents: Record<string, RuntimeContentJSON>; executedAt: string }
+  if (typeof content === 'object' && content !== null) {
+    if ('form' in content) return await runtimeFormFromJSON(content as RuntimeFormJSON<Form>, options)
+    if ('checklist' in content) return runtimeChecklistFromJSON(content as RuntimeChecklistJSON<Checklist>, options)
+    if ('document' in content) return runtimeDocumentFromJSON(content as RuntimeDocumentJSON<Document>, options)
+    if ('bundle' in content) {
       return await runtimeBundleFromJSON(
-        {
-          phase,
-          bundle: artifact,
-          context,
-          contents: executed ? data.contents : content.data,
-          ...(executed && { executedAt: data.executedAt }),
-        } as RuntimeBundleJSON<Bundle>,
+        content as RuntimeBundleJSON<Bundle>,
         (member) => runtimeContentFromJSON(member, options),
         { strictSchema: options?.strictSchema },
       )
     }
-    default:
-      throw new Error(`Cannot load bundle content of kind "${String(kind)}"`)
   }
+  throw new TypeError('Invalid bundle content JSON: expected the toJSON() of a form, checklist, document or bundle')
 }
 
 /**
@@ -953,6 +859,15 @@ export async function runtimeBundleFromJSON<B extends Bundle>(
     runtimeContentFromJSON(content),
   options?: SchemaReadOptions,
 ): Promise<RuntimeBundle<B>> {
+  if (json.phase !== 'draft' && json.phase !== 'signable' && json.phase !== 'executed') {
+    throw new TypeError(`Invalid bundle JSON: unknown phase "${String((json as { phase: unknown }).phase)}"`)
+  }
+  if (json.phase === 'executed' && !isTimestamp(json.executedAt)) {
+    throw new TypeError('Invalid bundle JSON: an executed bundle needs executedAt, an ISO 8601 date-time')
+  }
+  if (typeof json.contents !== 'object' || json.contents === null || Array.isArray(json.contents)) {
+    throw new TypeError('Invalid bundle JSON: contents must be an object keyed by content key')
+  }
   const contents: RuntimeBundleContents = {}
   for (const [key, contentJson] of Object.entries(json.contents)) {
     contents[key] = await deserializeContent(contentJson)

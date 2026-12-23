@@ -10,39 +10,15 @@ import {
   safeFormatValue,
 } from '../src/index'
 
-const DATE = { year: 'numeric', month: 'short', day: 'numeric' } as const
-const TIME = { hour: 'numeric', minute: '2-digit' } as const
-const CALENDAR = { calendar: 'gregory' } as const
-
-const intlDate = (locale: string, isoDate: string, options: Intl.DateTimeFormatOptions = {}) =>
-  new Intl.DateTimeFormat(locale, { ...CALENDAR, ...DATE, timeZone: 'UTC', ...options }).format(
-    new Date(`${isoDate}T00:00:00Z`),
-  )
-const intlDatetime = (locale: string, instant: string, options: Intl.DateTimeFormatOptions = {}) =>
-  new Intl.DateTimeFormat(locale, { ...CALENDAR, ...DATE, ...TIME, timeZone: 'UTC', ...options }).format(
-    new Date(instant),
-  )
-const intlTime = (locale: string, clock: string, options: Intl.DateTimeFormatOptions = {}) =>
-  new Intl.DateTimeFormat(locale, { ...CALENDAR, ...TIME, timeZone: 'UTC', ...options }).format(
-    new Date(`1970-01-01T${clock}Z`),
-  )
-const intlUnitList = (locale: string, parts: string[]) =>
-  new Intl.ListFormat(locale, { style: 'long', type: 'unit' }).format(parts)
-
 describe('@asterdoc/format temporal values', () => {
   it('formats the four temporal families through direct and dynamic operations', () => {
     const formatter = createFormatter({ locale: 'en-US' })
-
-    const datetime = intlDatetime('en-US', '2026-09-04T15:30:00Z')
     expect(formatter.formatDate('2026-09-04')).toBe('Sep 4, 2026')
-    expect(formatter.formatDatetime('2026-09-04T15:30:00Z')).toBe(datetime)
-    expect(datetime).toMatch(/^Sep 4, 2026.+3:30\sPM$/)
+    expect(formatter.formatDatetime('2026-09-04T15:30:00Z')).toBe('Sep 4, 2026, 3:30 PM')
     expect(formatter.formatTime('15:30:00')).toBe('3:30 PM')
-    expect(formatter.formatDuration('P1Y2M3DT4H5M6S')).toBe(
-      intlUnitList('en-US', ['1 year', '2 months', '3 days', '4 hours', '5 minutes', '6 seconds']),
-    )
+    expect(formatter.formatDuration('P1Y2M3DT4H5M6S')).toBe('1 year, 2 months, 3 days, 4 hours, 5 minutes, 6 seconds')
     expect(formatDate('2026-09-04')).toBe('Sep 4, 2026')
-    expect(formatDatetime('2026-09-04T15:30:00Z')).toBe(datetime)
+    expect(formatDatetime('2026-09-04T15:30:00Z')).toBe('Sep 4, 2026, 3:30 PM')
     expect(formatTime('15:30:00')).toBe('3:30 PM')
     expect(formatDuration('PT1.5S')).toBe('1.5 seconds')
     expect(safeFormatValue('date', '2026-09-04')).toMatchObject({ success: true, status: 'formatted' })
@@ -50,35 +26,55 @@ describe('@asterdoc/format temporal values', () => {
 
   it('localizes temporal output in the initial locales', () => {
     const expected = [
-      ['en-US', ['1 year', '2 months'], /Sep/],
-      ['en-GB', ['1 year', '2 months'], /Sept?/],
-      ['de-DE', ['1 Jahr', '2 Monate'], /Sept?\./],
-      ['fr-FR', ['1 an', '2 mois'], /sept\./],
-      ['ar-SA', ['١ سنة', '٢ شهران'], /سبتمبر/],
+      ['en-US', /^Sep 4, 2026$/, '3:30 PM', '1 year, 2 months'],
+      ['en-GB', /^4 Sept? 2026$/, '15:30', '1 year, 2 months'],
+      ['de-DE', /^4\. Sept\. 2026$/, '15:30', '1 Jahr und 2 Monate'],
+      ['fr-FR', /^4 sept\. 2026$/, '15:30', '1 an et 2 mois'],
+      ['es-ES', /^4 sept 2026$/, '15:30', '1 año y 2 meses'],
+      ['ar-SA', /^٤ سبتمبر ٢٠٢٦$/, '٣:٣٠ م', '١ سنة و٢ شهران'],
     ] as const
 
-    for (const [locale, durationParts, month] of expected) {
+    for (const [locale, date, time, duration] of expected) {
       const formatter = createFormatter({ locale })
-      expect(formatter.formatDate('2026-09-04')).toBe(intlDate(locale, '2026-09-04'))
-      expect(formatter.formatDate('2026-09-04')).toMatch(month)
-      expect(formatter.formatTime('15:30')).toBe(intlTime(locale, '15:30:00'))
-      expect(formatter.formatDuration('P1Y2M')).toBe(intlUnitList(locale, [...durationParts]))
+      expect(formatter.formatDate('2026-09-04')).toMatch(date)
+      expect(formatter.formatTime('15:30')).toBe(time)
+      expect(formatter.formatDuration('P1Y2M')).toBe(duration)
     }
+  })
+
+  it('joins a short date and a time with a comma in every built-in language, whatever the runtime writes', () => {
+    const joined = ['en-US', 'en-GB', 'de-DE', 'fr-FR', 'es-ES', 'ar-SA'].map((locale) =>
+      createFormatter({ locale }).formatDatetime('2026-03-08T07:30:00Z'),
+    )
+    expect(joined).toEqual([
+      'Mar 8, 2026, 7:30 AM',
+      '8 Mar 2026, 7:30',
+      '8. März 2026, 7:30',
+      '8 mars 2026, 7:30',
+      '8 mar 2026, 7:30',
+      '٨ مارس ٢٠٢٦، ٧:٣٠ ص',
+    ])
+    expect(createFormatter().formatDatetime('2026-03-08T07:30:00Z', { dateStyle: 'medium', timeStyle: 'short' })).toBe(
+      'Mar 8, 2026, 7:30 AM',
+    )
+  })
+
+  it('keeps the word a locale writes between a long date and a time', () => {
+    const long = { dateStyle: 'long', timeStyle: 'short' } as const
+    expect(createFormatter().formatDatetime('2026-03-08T07:30:00Z', long)).toBe('March 8, 2026 at 7:30 AM')
+    expect(createFormatter({ locale: 'ar-SA' }).formatDatetime('2026-03-08T07:30:00Z', long)).toBe(
+      '٨ مارس ٢٠٢٦ في ٧:٣٠ ص',
+    )
   })
 
   it('keeps calendar dates and local clock values stable while converting instants', () => {
     const formatter = createFormatter({ locale: 'en-US', timeZone: 'America/New_York' })
 
-    const inNewYork = { timeZone: 'America/New_York' }
     expect(formatter.formatDate('2026-09-05')).toBe('Sep 5, 2026')
     expect(formatter.formatDate(new Date('2026-09-05T01:00:00Z'))).toBe('Sep 4, 2026')
-    expect(formatter.formatDatetime('2026-09-05T01:00:00')).toBe(intlDatetime('en-US', '2026-09-05T01:00:00Z'))
-    expect(formatter.formatDatetime('2026-09-05T01:00:00')).toMatch(/^Sep 5, 2026.+1:00\sAM$/)
-    expect(formatter.formatDatetime('2026-09-05T01:00:00Z')).toBe(
-      intlDatetime('en-US', '2026-09-05T01:00:00Z', inNewYork),
-    )
-    expect(formatter.formatDatetime('2026-09-05T01:00:00Z')).toMatch(/^Sep 4, 2026.+9:00\sPM$/)
-    expect(formatter.formatDatetime('2026-09-05T01:00:00+03:00')).toMatch(/^Sep 4, 2026.+6:00\sPM$/)
+    expect(formatter.formatDatetime('2026-09-05T01:00:00')).toBe('Sep 5, 2026, 1:00 AM')
+    expect(formatter.formatDatetime('2026-09-05T01:00:00Z')).toBe('Sep 4, 2026, 9:00 PM')
+    expect(formatter.formatDatetime('2026-09-05T01:00:00+03:00')).toBe('Sep 4, 2026, 6:00 PM')
   })
 
   it('keeps useful clock fields when precision is the only time option', () => {
@@ -86,10 +82,7 @@ describe('@asterdoc/format temporal values', () => {
 
     expect(formatter.formatTime('15:30:12.123', { fractionalSecondDigits: 3 })).toBe('3:30:12.123 PM')
     expect(formatter.formatDatetime('2026-09-04T15:30:12.123Z', { fractionalSecondDigits: 3 })).toBe(
-      intlDatetime('en-US', '2026-09-04T15:30:12.123Z', { second: '2-digit', fractionalSecondDigits: 3 }),
-    )
-    expect(formatter.formatDatetime('2026-09-04T15:30:12.123Z', { fractionalSecondDigits: 3 })).toMatch(
-      /^Sep 4, 2026.+3:30:12\.123\sPM$/,
+      'Sep 4, 2026, 3:30:12.123 PM',
     )
     expect(formatter.safeFormatDatetime('2026-09-04T15:30:12Z', { dateStyle: 'short' })).toMatchObject({
       success: true,
@@ -103,17 +96,9 @@ describe('@asterdoc/format temporal values', () => {
 
   it('supports explicit calendars and numbering systems independently', () => {
     const formatter = createFormatter({ locale: 'ar-SA', calendar: 'islamic-umalqura', numberingSystem: 'latn' })
-    const umalqura = { calendar: 'islamic-umalqura', numberingSystem: 'latn' }
-    expect(formatter.formatDate('2026-09-04')).toBe(intlDate('ar-SA', '2026-09-04', umalqura))
-    expect(formatter.formatDate('2026-09-04')).toMatch(/^2[23] ربيع الأول،? 1448 هـ$/)
-    expect(formatter.formatTime('15:30')).toBe(intlTime('ar-SA', '15:30:00', umalqura))
-    expect(formatter.formatTime('15:30')).toMatch(/^3:30\sم$/)
-    expect(formatter.formatDate('2026-09-04', { calendar: 'gregory', numberingSystem: 'arab' })).toBe(
-      intlDate('ar-SA', '2026-09-04', { numberingSystem: 'arab' }),
-    )
-    expect(formatter.formatDate('2026-09-04', { calendar: 'gregory', numberingSystem: 'arab' })).toMatch(
-      /^٤ سبتمبر،? ٢٠٢٦$/,
-    )
+    expect(formatter.formatDate('2026-09-04')).toMatch(/^2[23] ربيع الأول 1448 هـ$/)
+    expect(formatter.formatTime('15:30')).toBe('3:30 م')
+    expect(formatter.formatDate('2026-09-04', { calendar: 'gregory', numberingSystem: 'arab' })).toBe('٤ سبتمبر ٢٠٢٦')
   })
 
   it('supports early years and rejects malformed calendar values and offsets', () => {
@@ -196,26 +181,30 @@ describe('@asterdoc/format temporal values', () => {
     }
   })
 
-  it('uses locale-standard lists for multiple duration components', () => {
-    expect(createFormatter({ locale: 'ar-SA' }).formatDuration('P1Y2M3D')).toBe(
-      intlUnitList('ar-SA', ['١ سنة', '٢ شهران', '٣ أيام']),
-    )
+  it('lists three duration components as each language writes them', () => {
+    const lists = ['de-DE', 'es-ES', 'ar-SA'].map((locale) => createFormatter({ locale }).formatDuration('P1Y2M3D'))
+    expect(lists).toEqual(['1 Jahr, 2 Monate und 3 Tage', '1 año, 2 meses y 3 días', '١ سنة، و٢ شهران، و٣ أيام'])
+  })
+
+  it('prints a duration whose plural form the locale spells out only as "other"', () => {
+    expect(createFormatter({ locale: 'fr-FR' }).formatDuration('P1000000D')).toMatch(/^1\s000\s000 jours$/)
+    expect(createFormatter({ locale: 'es-MX' }).formatDuration('P1000000D')).toBe('1,000,000 de días')
   })
 
   it('allows caller messages for runtime-supported locales and reports missing resources', () => {
-    const missing = createFormatter({ locale: 'es-ES' }).safeFormatDuration('P1D')
+    const missing = createFormatter({ locale: 'nl-NL' }).safeFormatDuration('P1D')
     expect(missing).toMatchObject({ success: false, status: 'unsupported' })
 
     const formatter = createFormatter({
-      locale: 'es-ES',
+      locale: 'nl-NL',
       messages: {
-        'es-ES': {
-          'duration.day.one': '{value} día',
-          'duration.day.other': '{value} días',
+        'nl-NL': {
+          'duration.day.one': '{value} dag',
+          'duration.day.other': '{value} dagen',
         },
       },
     })
-    expect(formatter.formatDuration('P2D')).toBe('2 días')
+    expect(formatter.formatDuration('P2D')).toBe('2 dagen')
   })
 
   it('composes temporal overrides through the shared formatter contract', () => {

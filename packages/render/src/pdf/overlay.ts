@@ -2,15 +2,17 @@ import { unzlibSync, zlibSync } from 'fflate'
 import type { PdfFont, PdfFontSet } from './drawing-fonts'
 import { MIN_FONT_SIZE, PdfFieldFillError, type DrawingFont } from './field-appearance'
 import { artifactPath } from '../layer-bindings'
+import { printedList } from '../text/field-formatter'
+import { rectangle } from './rectangle'
 import { type PdfRef, PdfModel, type PdfValue } from './syntax'
-import { addPageResource, appendPageContent, documentPages } from './page-tree'
+import { addPageResource, appendPageContent, documentPages, type PageRecord } from './page-tree'
 
 interface PdfOverlayBase {
   /** One-based page number. */
   page: number
-  /** Horizontal position in PDF points from the bottom-left corner. */
+  /** Horizontal position in PDF points from the bottom-left corner of the page's MediaBox, as `inspectPdf` measures it, before any page rotation. */
   x: number
-  /** Vertical position in PDF points from the bottom-left corner. */
+  /** Vertical position in PDF points from the same corner. */
   y: number
 }
 
@@ -50,7 +52,8 @@ interface EmbeddedImage {
 
 function textValue(overlay: PdfTextOverlay, read: (path: string) => unknown): unknown {
   if ('text' in overlay) return overlay.text
-  return read(overlay.field)
+  const value = read(overlay.field)
+  return Array.isArray(value) ? printedList(value) : value
 }
 
 /** The overlay as errors name it: its bound field, or its position. */
@@ -81,7 +84,7 @@ function fittedFontSize(text: string, overlay: PdfTextOverlay, font: DrawingFont
 function fittedFont(fonts: PdfFontSet, overlay: PdfTextOverlay, text: string, subject: string) {
   try {
     const font = fonts.select(subject, text, overlay.font)
-    return { font, size: fittedFontSize(text, overlay, font, subject) }
+    return { font, size: fittedFontSize(font.text, overlay, font, subject) }
   } catch (error) {
     if (error instanceof PdfFieldFillError && 'field' in overlay && overlay.field)
       throw error.withPaths([artifactPath(overlay.field)])
@@ -261,6 +264,11 @@ function embedJpeg(model: PdfModel, bytes: Uint8Array): EmbeddedImage {
 
 const component = (value: number) => Math.max(0, Math.min(1, value))
 
+function toPageCorner(model: PdfModel, page: PageRecord): string {
+  const [left, bottom] = rectangle(model, page.inherited.get('MediaBox')) ?? [0, 0]
+  return left === 0 && bottom === 0 ? '' : `1 0 0 1 ${left} ${bottom} cm\n`
+}
+
 export function applyPdfOverlays(
   model: PdfModel,
   overlays: PdfOverlay[],
@@ -296,14 +304,14 @@ export function applyPdfOverlays(
         commands.push(`q\n${width} 0 0 ${height} ${overlay.x} ${overlay.y} cm\n/${name} Do\nQ`)
         continue
       }
-      const text = String(textValue(overlay, read) ?? '').replace(/\r\n|\r|\n/g, ' ')
+      const text = String(textValue(overlay, read) ?? '').replace(/\r\n|[\r\n\u2028\u2029]/g, ' ')
       const subject = overlaySubject(overlay, overlays.indexOf(overlay))
       const { font, size } = fittedFont(fonts, overlay, text, subject)
-      for (const [resourceName, reference] of font.resources(text)) {
+      for (const [resourceName, reference] of font.resources()) {
         if (!pageFonts.has(resourceName))
           pageFonts.set(resourceName, addPageResource(model, page, 'Font', resourceName, reference))
       }
-      const shown = font.show(text, String(size), pageFonts)
+      const shown = font.show(font.text, String(size), pageFonts)
       const x = overlay.x + (overlay.width === undefined ? 0 : 1)
       const y = overlay.y + (overlay.height === undefined ? 0 : Math.max(1, (overlay.height - size) / 2))
       const [red, green, blue] = (overlay.color ?? [0, 0, 0]).map(component)
@@ -311,7 +319,7 @@ export function applyPdfOverlays(
     }
     const stream = model.addObject(
       { kind: 'dict', entries: new Map() },
-      new TextEncoder().encode(`q\n${commands.join('\n')}\nQ`),
+      new TextEncoder().encode(`q\n${toPageCorner(model, page)}${commands.join('\n')}\nQ`),
     )
     appendPageContent(model, page, stream)
   }

@@ -15,7 +15,7 @@ A PDF layer is a file layer with `"mimeType": "application/pdf"`. This file cove
 
 `asterdoc inspect` is the source of truth for field names, types, and boxes. Copy every name from its output; the visible label differs from the field name.
 
-For a dropdown or a radio group, `options` lists each option as `{ value, label }`: the value the PDF stores and the text it shows. Give the bound enum field the stored value as its `value` and the shown text as its `label`. A fill writes the value as it is, so an enum whose value is the shown text prints a value the PDF does not have.
+For a dropdown or a radio group, `options` lists each option as `{ value, label }`: the value the PDF stores and the text it shows. Give the bound enum field the stored value as its `value` and the shown text as its `label`. A fill refuses a value that is not an option of the PDF field, and `asterdoc validate` reports an enum option the PDF field does not have.
 
 ```bash
 npx asterdoc inspect form.pdf --summary                                       # counts by type
@@ -27,7 +27,7 @@ The JSON is an array with one entry per AcroForm field:
 | Key | Meaning |
 |-----|---------|
 | `name` | Fully qualified field name, for example `topmostSubform[0].Page1[0].f1_01[0]`. Copy it exactly as the binding key. |
-| `type` | `text`, `checkbox`, `radio`, `dropdown`; `signature` with `--include-signatures`; `button` with `--include-buttons`. |
+| `type` | `text`, `checkbox`, `radio` (also a checkbox field whose boxes have different states, such as Yes and No), `dropdown`; `signature` with `--include-signatures`; `button` with `--include-buttons`. |
 | `page` | One-based page number. |
 | `rect` | `[x1, y1, x2, y2]` in PDF points, origin at the **bottom-left** of the page. |
 | `maxLen` | Character limit of the box. A comb field (one character per box) has one. `null` means none. |
@@ -63,8 +63,8 @@ One table for filling and for reading back. "Extract" is the status [extraction]
 | Form | Example value | PDF field | Fill | Extract |
 |------|---------------|-----------|------|---------|
 | Direct | `"businessName"` | text | Writes the formatted value. An enum or multiselect writes the option **value** (the code, such as `C` or `5`), never the label. Make the value the code the form asks for, in the form's case: an LLC tax classification box takes `C`, `S` or `P`, so the options are `C`, `S`, `P`, not `c`, `s`, `p`. Keep the label for the human-readable name. | `recovered`, parsed into the field type |
-| Direct | `"hasForeignPartners"` | checkbox | Checked when the value is truthy. | `recovered` as a boolean |
-| Direct | `"species"` | radio, dropdown | Selects the state named by the value. Each option `value` must equal the PDF export value exactly. | `recovered` from the selected export value |
+| Direct | `"hasForeignPartners"` | checkbox | Checked for `true`, clear for `false`. | `recovered` as a boolean |
+| Direct | `"species"` | radio, dropdown | Selects the state named by the value. Each option `value` must equal the PDF export value exactly, or for a radio group the `label` that `inspect` lists for one button: any other value is refused, by `validate` and by the fill. | `recovered` from the selected export value |
 | Option | `"taxClassification:llc"` | checkbox | Checked when an enum equals the option, or a multiselect contains it. One binding per box. An option of a def (`"defs.unitType:ste"`) is refused, because a def has no options: bind the box to a boolean def. | `recovered` from the checked box. Two checked for an enum is `unparseable`. A multiselect comes back as a list. |
 | Split part | `"ssn:1"`, `"ssn:2"`, `"ssn:3"` | text | Writes the Nth `-`-separated part (1-based). On a [masked](./fields.md#text-masks) field, the Nth group of the mask: `45` for `###-##-####`. | `recovered` by joining the parts. Every part must be bound. |
 | Template | `{ "template": "{{fields.mailingAddress.locality}}, {{fields.mailingAddress.region}} {{fields.mailingAddress.postalCode}}" }` | text | Prints the template with each value in its placeholder. See [Template bindings](#template-bindings). | `recovered` when the text splits into the values one way, else `not_recoverable` or `unparseable` |
@@ -349,7 +349,7 @@ A date prints as the formatter writes it (`Jun 5, 2021`). When the PDF asks for 
 
 ## XFA and foreign addresses
 
-A filled PDF carries no XFA form: the fill removes it and writes the file whole, so no XFA bytes stay in it, and a template with XFA beside its AcroForm needs no preparation. An address in a country with no address layout prints in the generic layout, so a foreign address never stops a render.
+A filled PDF carries no XFA form: the fill removes it and writes the file whole, so no XFA bytes stay in it, and a template with XFA beside its AcroForm needs no preparation. A certified or signed template is the exception: its signed bytes stay in the file. An address in a country with no address layout prints in the generic layout, so a foreign address never stops a render.
 
 ## Read a filled PDF back
 

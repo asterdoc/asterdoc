@@ -1,13 +1,20 @@
-import { parseAddress } from '@/validation/parsers'
+import { parseAddress as parseStoredAddress } from '@/validation/parsers'
 import type { Address } from '@asterdoc/types'
+
+function parseAddress(input: unknown): Address {
+  const { postalCode } = (input ?? {}) as { postalCode?: unknown }
+  return parseStoredAddress(
+    typeof postalCode === 'string' ? { ...(input as object), postalCode: postalCode.toUpperCase() } : input,
+  )
+}
 
 export interface AddressBuilder {
   from(value: Address): AddressBuilder
   line1(value: string): AddressBuilder
   line2(value: string | undefined): AddressBuilder
   locality(value: string): AddressBuilder
-  region(value: string): AddressBuilder
-  postalCode(value: string): AddressBuilder
+  region(value: string | undefined): AddressBuilder
+  postalCode(value: string | undefined): AddressBuilder
   country(value: string): AddressBuilder
   build(): Address
 }

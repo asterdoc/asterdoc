@@ -63,7 +63,7 @@ Tightest binding first. All binary operators are left-associative.
 | 9 | `or` | Short-circuits. |
 | 10 | `cond ? a : b` | Loosest. |
 
-Unary operators bind tighter than comparison. `not fields.a == 1` means `(not fields.a) == 1`. Write `fields.a != 1` or `not (fields.a == 1)`.
+Unary operators bind tighter than comparison. `not fields.a == 1` means `(not fields.a) == 1`. Write `fields.a != 1` or `not (fields.a == 1)`; `validate` reports the first form unless the other side is a boolean.
 
 ### Rejected forms
 
@@ -73,6 +73,10 @@ Unary operators bind tighter than comparison. `not fields.a == 1` means `(not fi
 | `a \|\| b` | `Use 'or' for logic and '+' to concatenate strings; '\|\|' is not supported.` | `a or b` |
 | `a = 1` | `Use '==' for equality; '=' (assignment) is not allowed.` | `a == 1` |
 | `indexOf(…)`, `age()`, any unlisted name | `Unknown function: <name>` | a function from [Functions](#functions) |
+| `fields.status == 'actve'` | `'actve' is not an option of fields.status; its options are …` | an option value |
+| `fields.age == '18'` | `fields.age is number and '18' is string, so they are never equal` | `fields.age == 18` |
+| `partyCount('tenannt')` | `partyCount: the artifact has no party role "tenannt"; the roles are …` | a declared role |
+| `fields.a / 0` | `Division by zero` | a divisor that can have a value |
 
 Work over list rows with the [list aggregates](#list-aggregates) and their filters; there are no lambdas, `map`, `filter`, or `reduce`. The words `and or not in true false null` are reserved and never read as names.
 
@@ -92,7 +96,7 @@ Each field type has one expression type. Operators and functions check against i
 | `multiselect` | array of option values | `'email' in fields.channels` |
 | `fieldset` | object | `fields.applicant.email` |
 | `list` | array of rows | `count(fields.items)`, `fields.items[0].qty` |
-| `address`, `phone`, `coordinate`, `bbox`, `person`, `organization`, `identification` | object | `fields.home.country`, `fields.employer.legalName`, `fields.id.expiryDate` |
+| `address`, `phone`, `coordinate`, `bbox`, `person`, `organization`, `identification` | object | `fields.home.country`, `fields.employer.legalName`, `fields.id.expiryDate`. An address's `line2`, `region` and `postalCode` may be absent |
 
 Member names follow the value shapes in [fields.md](./fields.md).
 
@@ -145,7 +149,7 @@ The complete builtin set (`DEFAULT_SIGNATURES` in `@asterdoc/expr`). Any other n
 | `trim(value)` | string | |
 | `lower(value)` | string | |
 | `upper(value)` | string | |
-| `matches(value, pattern)` | boolean | Regex test over a bounded subset: literals, classes `[A-Z]`, anchors `^ $`, `.`, escapes such as `\d`, written `\\d` in the expression (`'^\\d\\d$'`); one backslash is a syntax error. `[0-9]` needs no backslash. Repetition `+ * ? {n}`, alternation `\|`, groups starting `(?`, and backreferences fail with `limit-exceeded`. `validate` does not catch them; the fill does. Pattern at most 512 chars, input at most 10,000. |
+| `matches(value, pattern)` | boolean | Regex test over a bounded subset: literals, classes `[A-Z]`, anchors `^ $`, `.`, escapes such as `\d`, written `\\d` in the expression (`'^\\d\\d$'`); one backslash is a syntax error. `[0-9]` needs no backslash. A fixed count is fine: `'^[0-9]{3}-[0-9]{2}$'`. Other repetition `+ * ? {2,5}`, a count after a group, alternation `\|`, groups starting `(?`, and backreferences are refused, and `validate` reports them. Pattern at most 512 chars with its counts added up, input at most 10,000. |
 | `isEmpty(value)` | boolean | `true` for `null`, `''`, or `[]`. |
 | `isNotEmpty(value)` | boolean | The negation of `isEmpty`. |
 | `length(value)` | number | UTF-16 code units of a string, or elements of an array (list rows, multiselect choices). `0` for `null`. |
@@ -196,7 +200,7 @@ Given a path into a list, `min` and `max` aggregate instead ([List aggregates](#
 | `today()` | date | The as-of date ([Dates and the clock](#dates-and-the-clock)). |
 | `now()` | datetime | The as-of instant. |
 | `yearsBetween(from, to)` | number | Whole calendar years from `from` to `to`. Age: `yearsBetween(fields.birthDate, today())`. |
-| `dateDiff(from, to, unit?)` | number | `to - from` in `'days'` (default), `'months'`, or `'years'`. Days truncate toward zero; months and years floor, so backward spans round away from zero. Any other unit fails. |
+| `dateDiff(from, to, unit?)` | number | `to - from` in `'days'` (default), `'months'`, or `'years'`. Days truncate toward zero; months and years floor, so backward spans round away from zero. `validate` reports any other unit. |
 | `addDays(date, days)` | date | `days` may be negative. |
 | `addDuration(date, duration)` | date | Date components only (`P1Y2M3W4D`). Month and year steps clamp to the last valid day: `addDuration('2026-01-31', 'P1M')` is `2026-02-28`. |
 
@@ -206,7 +210,7 @@ Given a path into a list, `min` and `max` aggregate instead ([List aggregates](#
 |----------|---------|----------|
 | `partyCount(role)` | number | Parties filled in the role. |
 | `partyType(role)` | string | `'person'` or `'organization'`. `''` when the role has no party. |
-| `signedCount(role)` | number | Parties in the role whose signature is captured. |
+| `signedCount(role)` | number | Parties in the role that have signed: each signatory of the party has a captured signature. |
 | `allSigned(role)` | boolean | `false` when the role has no party. |
 | `anySigned(role)` | boolean | |
 | `witnessCount()` | number | |
@@ -262,7 +266,7 @@ Seven functions compute one value from the rows of a `list` field. Each takes a 
 
 - `fields.lineItems.amount` reads every row's `amount`. `fields.lineItems` alone is the rows (for `count`).
 - In the filter, `fields.lineItems.taxable` is the current row's value. A filter must test the same list.
-- For a money total, sum the amounts: `sum(fields.lineItems.amount.amount)` is `0` for an empty list. `sum(fields.lineItems.amount).amount` is `null` for an empty list, because an empty sum is the number `0`, which has no `.amount`.
+- A money total is `sum(fields.lineItems.amount)`: money, or the number `0` for an empty list. `sum(fields.lineItems.amount).amount` and `sum(fields.lineItems.amount.amount)` are the plain number, `0` for an empty list.
 - Nested lists flatten: `sum(fields.orders.parts.cost)` totals every part of every order. A filter may test either level.
 - Inside a list item, `sum(item.parts.cost)` aggregates the current row's own nested list.
 - Hidden rows (the list, a field above it, or the row itself not visible) never count. A row whose `visible` condition reads a missing input is hidden, as it is in the form state. `sum`, `avg`, `min`, and `max` skip `null` values. `count` still counts the row.
@@ -340,7 +344,7 @@ Form `fill()` and `update()` reject `NaN` and `Infinity` before expressions run.
 import { a } from "@asterdoc/sdk";
 
 const form = await a.form.load({
-  $schema: "https://schema.asterdoc.com/2026-12-04.json",
+  $schema: "https://schema.asterdoc.com/2026-12-22.json",
   name: "age-check",
   kind: "form",
   fields: { birthDate: { type: "date" } },
@@ -376,7 +380,7 @@ For a compound type, `value` is an object with one expression per component:
 | `type` | Components (required first) |
 |--------|-----------------------------|
 | `money` | `amount`, `currency` |
-| `address` | `line1`, `locality`, `region`, `postalCode`, `country`; `line2` |
+| `address` | `line1`, `locality`, `country`; `line2`, `region`, `postalCode` |
 | `phone` | `number`; `type`, `extension` |
 | `coordinate` | `lat`, `lon` |
 | `bbox` | `southWest`, `northEast`, each with `lat` and `lon` |

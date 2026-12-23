@@ -69,7 +69,6 @@ const optimizedDeps = [
   // Pulled in through linked workspace packages, so they resolve from those
   // packages rather than from this app.
   '@asterdoc/components > qrcode.react',
-  '@asterdoc/core > safe-regex',
   '@asterdoc/core > yaml',
   '@asterdoc/render > fflate',
 ]

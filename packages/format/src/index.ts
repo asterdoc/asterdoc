@@ -59,6 +59,8 @@ export {
 
 export { FormatConfigurationError, FormatError, UnsupportedLocaleError, isFormatError } from './errors'
 
+export { currencyFractionDigits } from './currency'
+export { missingLocaleWords } from './locale-words'
 export { MISSING_RATING_SCALE, UNSUPPORTED_LIST_JOIN } from './selection'
 export {
   INVALID_PHONE,
@@ -69,6 +71,7 @@ export {
 
 export {
   COUNTRY_CODES,
+  countryCodeOf,
   countryName,
   displayRegion,
   findSubdivision,
@@ -76,6 +79,7 @@ export {
   normalizePlaceName,
   REGIONS_ENTRY_POINT,
   regionName,
+  requiredAddressMembers,
   resolveCountry,
   resolveRegion,
   resolveAddressRegion,
@@ -89,6 +93,7 @@ export {
   type RegionDisplay,
   type RegionLookupOptions,
   type RegionsProvider,
+  type RequiredAddressMember,
   type Subdivision,
 } from './places'
 

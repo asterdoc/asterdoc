@@ -265,6 +265,8 @@ const bundle = a.bundle()
   .build()
 ```
 
+A key with a hyphen goes in brackets, as in `forms["rental-app"].fields.pets`; with a dot, the hyphen reads as a minus sign. `validate()` checks each reference into an inline item. A reference into a path or registry item is not checked, because its definition is in another file.
+
 ## Assembly Options
 
 The `assemble()` method accepts `BundleAssemblyOptions`. `contents` is
@@ -328,6 +330,7 @@ packet.signatureMap      // every slot, on packet pages
   { name: 'locate', type: 'SealLocator', description: 'Locator for anchor placements', isOptional: true },
   { name: 'signers', type: 'Record<string, string>', description: 'Maps `<part>/<signerId>` to a packet signer id. Without an entry, each part signer is its own packet signer', isOptional: true },
   { name: 'context', type: '{ asOf?: string | AsOf }', description: 'The clock include conditions read for `today()` and `now()`. Defaults to the current instant', isOptional: true },
+  { name: 'partial', type: 'boolean', description: 'Accept parts that were filled for named roles only. Default: `false`', isOptional: true },
 ]} />
 
 The result, a `SealedBundle`, carries `bundle`, `pdf`, `canonicalPdfHash`, `packetHash` (a digest over the merged PDF's hash and every part's), `signers`, `signatureMap`, `parts`, `warnings`, and `integrity`: the content hash of the bundle as passed, `sdkVersion`, `migratedFrom` when it was upgraded, and `uncovered`, everything in the packet the hashes do not cover, each entry naming its part, including every annex supplied as bytes (`{ kind: 'annex', part }`). A bundle passed without `$schema` hashes as its instance's `contentHash()` does. Each part reports its `kind` (`'sealed'`, `'rendered'`, or `'annex'`), its page range in the packet, its own digest, and, for an artifact part, its own `integrity`.
@@ -395,7 +398,10 @@ const withFiles = await runtimeBundleFromJSON(JSON.parse(stored), async (member)
 
 Loading runs the same checks as `prepare()` and the phase transitions: an
 undeclared key, a member of the wrong kind, or a member in the wrong phase
-throws.
+throws. So does a member that is not the artifact its key declares: another
+name, or another version or edition than the item names. Each member is stored
+as its own `toJSON()` value, so a sealed form keeps its signature map and is
+checked against its seal.
 
 ### DraftBundle
 
@@ -413,7 +419,7 @@ Created by `bundle.prepare()`. Contains runtime instances of all artifacts.
   { name: 'setContent', type: '(key: string, instance: RuntimeInstance) => DraftBundle', description: 'Set content instance', isMethod: true },
   { name: 'removeContent', type: '(key: string) => DraftBundle', description: 'Remove content by key', isMethod: true },
   { name: 'updateContents', type: '(contents: RuntimeBundleContents) => DraftBundle', description: 'Update multiple contents', isMethod: true },
-  { name: 'prepareForSigning', type: '() => SignableBundle', description: 'Transition to signable phase', isMethod: true },
+  { name: 'prepareForSigning', type: '(options?: { partial?: boolean }) => SignableBundle', description: 'Transition to signable phase. `partial: true` accepts forms filled for named roles only', isMethod: true },
   { name: 'render', type: '(options?: RuntimeBundleRenderOptions) => Promise<RuntimeBundleRendered>', description: 'Render all contents', isMethod: true },
   { name: 'toJSON', type: '() => RuntimeBundleJSON', description: 'Serialize to JSON', isMethod: true },
   { name: 'clone', type: '() => DraftBundle', description: 'Create exact copy', isMethod: true },

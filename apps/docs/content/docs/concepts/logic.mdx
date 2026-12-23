@@ -136,7 +136,7 @@ Strings:
 | `contains(haystack, needle)` | boolean | substring / membership test |
 | `startsWith(value, prefix)` | boolean | |
 | `endsWith(value, suffix)` | boolean | |
-| `matches(value, pattern)` | boolean | bounded regular-expression subset: literals, classes, escapes such as `\\d`, anchors, and wildcards; no repetition, alternation, assertions, or backreferences |
+| `matches(value, pattern)` | boolean | bounded regular-expression subset: literals, classes, escapes such as `\\d`, anchors, wildcards, and a fixed count such as `[0-9]{3}`; no `*`, `+`, `?`, `{2,5}`, alternation, assertions, or backreferences |
 | `trim(value)` | string | |
 | `lower(value)` / `upper(value)` | string | |
 | `length(value)` | number | counts UTF-16 code units |
@@ -192,7 +192,7 @@ Dates:
 | `addDays(date, days)` | date | |
 | `addDuration(date, duration)` | date | |
 
-Party and witness predicates: `partyCount(role)`, `signedCount(role)`, `allSigned(role)`, `anySigned(role)`, `partyType(role)`, `witnessCount()`, `allWitnessesSigned()`, `anyWitnessSigned()`. The signing predicates read the instance's signing records: a party has signed once its signature is captured, and a witness once it has attested. Before signing they report nobody signed.
+Party and witness predicates: `partyCount(role)`, `signedCount(role)`, `allSigned(role)`, `anySigned(role)`, `partyType(role)`, `witnessCount()`, `allWitnessesSigned()`, `anyWitnessSigned()`. The signing predicates read the instance's signing records: a party has signed once each of its signatories has a captured signature, and a witness once it has attested. Before signing they report nobody signed.
 
 ```ts
 visible: "isNotEmpty(fields.notes)"
@@ -268,7 +268,7 @@ The rules are fixed:
 
 - **Hidden rows never count.** A row is hidden when its list, a field above the list, or the list's `item` is not visible. An `item` condition that reads a missing input hides the row, as it does in the form state. Showing the row again brings it back on the next evaluation.
 - **Absent values are skipped.** `sum`, `avg`, `min`, and `max` ignore a `null` value; `count` still counts the row. `all` treats an absent boolean as not true.
-- **Money keeps its currency.** A sum of money is money in the same currency, with exact decimals. Values in more than one currency fail evaluation with an error naming the currencies found; nothing is converted. A money sum over no rows is the number `0`, since there is no currency to give it.
+- **Money keeps its currency.** A sum of money is money in the same currency, with exact decimals. Values in more than one currency fail evaluation with an error naming the currencies found; nothing is converted. A money sum over no rows is the number `0`, since there is no currency to give it. The `.amount` of that sum is `0` too, so `sum(fields.lineItems.amount).amount` is a number with rows and without.
 - **`min` and `max` keep their other form.** Given anything other than a path into a list, they compare their arguments as before.
 
 The checker enforces the shape. An aggregate over the wrong type (`sum` of a text value), a filter that is not boolean, a path that is not a list, and a filter that reads a different list are authoring errors. So is a path into a list used outside an aggregate: `fields.lineItems.amount > 0` reads every row, so the checker asks for `sum(...)`, `any(...)`, or `count(...)` instead. There are no lambdas, and no `map`, `filter`, or `reduce`.
@@ -296,6 +296,10 @@ Field references carry their type into the expression, and the checker enforces 
 - type mismatches in ordering comparisons (for example, a string field greater than a number)
 - gates that don't evaluate to a boolean
 - misused list aggregates, and list values read outside one
+- a comparison no value can pass: two kinds that are never equal (`fields.age == '18'`), or an option the enum does not have (`fields.status == 'actve'`)
+- `not fields.status == 'active'`, which reads as `(not fields.status) == 'active'`: write `not (fields.status == 'active')` or `fields.status != 'active'`
+- a party role the form does not declare, as in `partyCount('tenannt')`
+- a literal argument that fails for every value, such as a pattern `matches` cannot use, an unknown `dateDiff` unit, or a division by `0`
 
 ```ts
 // Flagged at authoring time: "Unknown variable: fields.hasVehicle.value"

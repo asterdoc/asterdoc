@@ -49,7 +49,7 @@ export type StatusSpec = BooleanStatusSpec | EnumStatusSpec
  * Defines an item to be tracked in a checklist.
  */
 export interface ChecklistItem {
-  /** Unique item identifier. */
+  /** Unique item identifier, and not a name every object already has, such as `toString`. */
   id: string
   /** Title or label for the checklist item. */
   title: string

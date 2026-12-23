@@ -42,7 +42,7 @@ The example imports from `@asterdoc/ai-sdk`. `@asterdoc/tanstack-ai` and `@aster
 
 The model writes the tool inputs. If it writes a `registry_url` or a `url`, the tools fetch it. `approvedOrigins` limits every fetch (registry index, artifacts, instructions, and layer files) to the origins you list. A fetch to any other origin fails with an error result, and the model sees why.
 
-Without `approvedOrigins`, the tools fetch any public HTTPS URL. They never fetch local or private network addresses unless you set `allowLocalDevelopment`. Do not set it in production.
+An empty list allows no fetch. Without `approvedOrigins`, the tools fetch any public HTTPS URL. They refuse local and private network addresses, and names that are only used inside a network, unless you set `allowLocalDevelopment`. Do not set it in production. The check reads the URL, not DNS: a public name that points to a private address passes. Use `approvedOrigins` or a network egress rule to stop that.
 
 ### Send your registry credential
 

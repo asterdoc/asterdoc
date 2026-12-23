@@ -1,36 +1,46 @@
-import type { PdfFontSet } from './drawing-fonts'
-import { layoutFieldText, parseDefaultAppearance, type DefaultAppearance, type FieldLayout } from './field-appearance'
+import { assertTreeDepth } from './limits'
 import { isDict, isName, isRef, type PdfDict, type PdfRef, PdfModel, type PdfValue } from './syntax'
-import { decodeTextString, encodeTextString } from './text-string'
+import { decodeNameText, decodeTextString } from './text-string'
 
 /** What kind of control an AcroForm field is, read from its `/FT` and `/Ff`. */
 export type PdfFieldType = 'text' | 'checkbox' | 'dropdown' | 'radio' | 'button' | 'signature' | 'unknown'
 
-export interface AcroWidget {
+interface AcroDictionary {
   ref?: PdfRef
   dict: PdfDict
 }
 
-export interface AcroField {
-  ref?: PdfRef
-  dict: PdfDict
+/** One place a field shows its value, with the settings of the dictionary that declares it. */
+export interface AcroWidget extends AcroDictionary {
+  flags: number
+  /** Default appearance (`/DA`), its own or inherited from its field, its ancestors or the AcroForm. */
+  defaultAppearance?: string
+  /** Quadding (`/Q`): 0 left, 1 centered, 2 right. */
+  alignment: number
+  /** Maximum length (`/MaxLen`), the box count of a comb. */
+  maxLength?: number
+  /** For a checkbox or radio button: the text its field's `/Opt` gives it. */
+  optionText?: string
+}
+
+export interface AcroField extends AcroDictionary {
+  holders: AcroDictionary[]
   name: string
   type: PdfFieldType
   flags: number
   widgets: AcroWidget[]
-  /** Default appearance (`/DA`), inherited from ancestors or the AcroForm. */
-  defaultAppearance?: string
-  /** Quadding (`/Q`): 0 left, 1 centered, 2 right. */
-  alignment: number
-  /** Maximum length (`/MaxLen`), the box count of a comb field. */
+  /** The least `/MaxLen` of the field's dictionaries, which a value must keep to print in all of them. */
   maxLength?: number
-  /** Value (`/V`) inherited from an ancestor field dictionary, when the terminal field has none of its own. */
+  /** Value (`/V`) of an ancestor of the same field type, when the terminal field has none of its own. */
   inheritedValue?: PdfValue
+  options?: PdfValue
 }
 
 /** Field flag bits (PDF 32000-1, tables 226, 228, and 230). */
 const MULTILINE = 1 << 12
+const PASSWORD = 1 << 13
 const COMBO = 1 << 17
+const EDIT = 1 << 18
 const MULTI_SELECT = 1 << 21
 const COMB = 1 << 24
 
@@ -39,28 +49,28 @@ function nameValue(value: PdfValue | undefined): string | undefined {
   return isName(value) ? value.value : undefined
 }
 
-/** A text string entry (`/T`, `/V`, `/Opt`) as text; a name is taken as it stands. */
+/** A text string entry (`/T`, `/V`, `/Opt`) as text. A name is not text. */
 export function textValue(value: PdfValue | undefined): string | undefined {
-  if (typeof value === 'string') return decodeTextString(value)
-  return isName(value) ? value.value : undefined
+  return typeof value === 'string' ? decodeTextString(value) : undefined
 }
 
 /**
  * Classify a field from its (inherited) field type and flags: a `/Ch` field is
  * a dropdown, and a `/Btn` field is a push button, a radio group, or a checkbox
- * by its flag bits.
+ * by its flag bits. Checkboxes of one field with different on states are
+ * alternatives, so the field is a radio group whatever its flags say.
  */
-export function classifyField(value: string | undefined, flags: number): PdfFieldType {
+export function classifyField(value: string | undefined, flags: number, onStates = 1): PdfFieldType {
   if (value === 'Tx') return 'text'
   if (value === 'Ch') return 'dropdown'
   if (value === 'Sig') return 'signature'
   if (value !== 'Btn') return 'unknown'
   if ((flags & (1 << 16)) !== 0) return 'button'
-  if ((flags & (1 << 15)) !== 0) return 'radio'
+  if ((flags & (1 << 15)) !== 0 || onStates > 1) return 'radio'
   return 'checkbox'
 }
 
-function widget(model: PdfModel, value: PdfValue): AcroWidget | undefined {
+function widget(model: PdfModel, value: PdfValue): AcroDictionary | undefined {
   const dict = model.dict(value)
   if (!dict) return undefined
   const subtype = dict.entries.get('Subtype')
@@ -71,16 +81,12 @@ function widget(model: PdfModel, value: PdfValue): AcroWidget | undefined {
 /**
  * Whether an entry of a field's `/Kids` is a child field rather than one of
  * the field's own widget annotations. A kid that is not a widget, or that
- * carries its own name, type, or kids, is a field in its own right.
+ * carries its own name or kids, is a field in its own right. A widget that only
+ * repeats the field's type is still the field's.
  */
 export function isChildField(model: PdfModel, kid: PdfValue): boolean {
   const dict = model.dict(kid)
-  return (
-    widget(model, kid) === undefined ||
-    dict?.entries.has('T') === true ||
-    dict?.entries.has('FT') === true ||
-    dict?.entries.has('Kids') === true
-  )
+  return widget(model, kid) === undefined || dict?.entries.has('T') === true || dict?.entries.has('Kids') === true
 }
 
 /** A PDF's interactive form: its terminal fields and the AcroForm dictionary. */
@@ -91,10 +97,25 @@ export interface AcroForm {
   catalogRef?: PdfRef
 }
 
+interface Inherited {
+  name?: string
+  fieldType?: string
+  flags?: number
+  defaultAppearance?: string
+  alignment?: number
+  maxLength?: number
+  value?: { fieldType?: string; stored: PdfValue }
+  options?: PdfValue
+}
+
 /**
  * Walk the AcroForm field tree into terminal fields, with the inheritable
- * entries (`/FT`, `/Ff`, `/DA`, `/Q`, `/MaxLen`) resolved from their ancestors.
- * Returns `undefined` for a PDF with no AcroForm.
+ * entries (`/FT`, `/Ff`, `/DA`, `/Q`, `/MaxLen`, `/Opt`) resolved from their
+ * ancestors. A `/V` comes from an ancestor of the same field type only: the
+ * value of a group that is no field, as XFA forms have, is not its members'.
+ * Dictionaries with the same full name and kind are one field, as PDF defines
+ * it, with the widgets of all of them. Returns `undefined` for a PDF with no
+ * AcroForm.
  */
 export function acroFields(model: PdfModel): AcroForm | undefined {
   const catalog = model.catalog()
@@ -103,29 +124,36 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
   const acroForm = model.dict(acroValue)
   if (!acroForm) return undefined
   const roots = model.resolve(acroForm.entries.get('Fields'))
-  const fields: AcroField[] = []
+  const fields = new Map<string, AcroField>()
 
   const formAppearance = model.resolve(acroForm.entries.get('DA'))
   const formAlignment = model.resolve(acroForm.entries.get('Q'))
 
-  interface Inherited {
-    name?: string
-    fieldType?: string
-    flags?: number
-    defaultAppearance?: string
-    alignment?: number
-    maxLength?: number
-    value?: PdfValue
+  const add = (field: AcroField): void => {
+    const key = `${field.type} ${field.name}`
+    const first = fields.get(key)
+    if (!first) {
+      fields.set(key, field)
+      return
+    }
+    first.holders.push(...field.holders)
+    first.widgets.push(...field.widgets)
+    if (field.maxLength !== undefined) first.maxLength = Math.min(first.maxLength ?? field.maxLength, field.maxLength)
+    first.options ??= field.options
+    first.inheritedValue ??= field.inheritedValue
   }
 
-  const visit = (value: PdfValue, inherited: Inherited = {}) => {
+  const visited = new Set<PdfDict>()
+  const visit = (value: PdfValue, inherited: Inherited, depth: number): void => {
     const dict = model.dict(value)
-    if (!dict) return
-    const ownName = textValue(dict.entries.get('T'))
+    if (!dict || visited.has(dict)) return
+    assertTreeDepth(depth, 'form field tree')
+    visited.add(dict)
+    const ownName = textValue(model.resolve(dict.entries.get('T')))
     const name = ownName ? (inherited.name ? `${inherited.name}.${ownName}` : ownName) : inherited.name
-    const typeName = nameValue(dict.entries.get('FT')) ?? inherited.fieldType
-    const flags =
-      typeof dict.entries.get('Ff') === 'number' ? (dict.entries.get('Ff') as number) : (inherited.flags ?? 0)
+    const typeName = nameValue(model.resolve(dict.entries.get('FT'))) ?? inherited.fieldType
+    const ownFlags = model.resolve(dict.entries.get('Ff'))
+    const flags = typeof ownFlags === 'number' ? ownFlags : (inherited.flags ?? 0)
     const ownAppearance = model.resolve(dict.entries.get('DA'))
     const ownAlignment = model.resolve(dict.entries.get('Q'))
     const ownMaxLength = model.resolve(dict.entries.get('MaxLen'))
@@ -137,85 +165,157 @@ export function acroFields(model: PdfModel): AcroForm | undefined {
       defaultAppearance: typeof ownAppearance === 'string' ? ownAppearance : inherited.defaultAppearance,
       alignment: typeof ownAlignment === 'number' ? ownAlignment : inherited.alignment,
       maxLength: typeof ownMaxLength === 'number' ? ownMaxLength : inherited.maxLength,
-      value: ownValue !== undefined ? ownValue : inherited.value,
+      value: ownValue === undefined ? inherited.value : { fieldType: typeName, stored: ownValue },
+      options: dict.entries.get('Opt') ?? inherited.options,
     }
-    const kids = model.resolve(dict.entries.get('Kids'))
-    const widgets = Array.isArray(kids)
-      ? kids
-          .filter((child) => !isChildField(model, child))
-          .map((child) => widget(model, child))
-          .filter((item): item is AcroWidget => item !== undefined)
-      : []
-    const childFields = Array.isArray(kids) ? kids.filter((child) => isChildField(model, child)) : []
-    if (childFields.length > 0) {
-      childFields.forEach((child) => visit(child, settings))
-      return
-    }
-    if (!name) return
+    const resolvedKids = model.resolve(dict.entries.get('Kids'))
+    const kids = Array.isArray(resolvedKids) ? resolvedKids : []
+    const childFields = kids.filter((child) => isChildField(model, child))
+    childFields.forEach((child) => visit(child, settings, depth + 1))
     const self = widget(model, value)
-    fields.push({
-      ref: isRef(value) ? value : undefined,
-      dict,
+    const widgets = kids
+      .filter((child) => !isChildField(model, child))
+      .map((child) => widget(model, child))
+      .filter((item): item is AcroDictionary => item !== undefined)
+    if (!name || (childFields.length > 0 && widgets.length === 0)) return
+    const own: AcroDictionary = { ref: isRef(value) ? value : undefined, dict }
+    const optionTexts = typeName === 'Btn' ? model.resolve(dict.entries.get('Opt')) : undefined
+    const shown = (item: AcroDictionary, index: number): AcroWidget => {
+      const appearance = model.resolve(item.dict.entries.get('DA'))
+      const alignment = model.resolve(item.dict.entries.get('Q'))
+      const optionText = Array.isArray(optionTexts) ? textValue(model.resolve(optionTexts[index])) : undefined
+      return {
+        ...item,
+        flags,
+        defaultAppearance: [appearance, settings.defaultAppearance, formAppearance].find(
+          (candidate): candidate is string => typeof candidate === 'string',
+        ),
+        alignment:
+          [alignment, settings.alignment, formAlignment].find(
+            (candidate): candidate is number => typeof candidate === 'number',
+          ) ?? 0,
+        maxLength: settings.maxLength,
+        ...(optionText !== undefined && { optionText }),
+      }
+    }
+    const inheritedValue =
+      ownValue === undefined && typeName !== undefined && inherited.value?.fieldType === typeName
+        ? inherited.value.stored
+        : undefined
+    add({
+      ...own,
+      holders: [own, ...widgets.filter((item) => item.dict.entries.has('V'))],
       name,
       type: classifyField(typeName, flags),
       flags,
-      widgets: self ? [self] : widgets,
-      defaultAppearance:
-        settings.defaultAppearance ?? (typeof formAppearance === 'string' ? formAppearance : undefined),
-      alignment: settings.alignment ?? (typeof formAlignment === 'number' ? formAlignment : 0),
+      widgets: (self ? [self, ...widgets] : widgets).map(shown),
       maxLength: settings.maxLength,
-      ...(ownValue === undefined && inherited.value !== undefined && { inheritedValue: inherited.value }),
+      ...(settings.options !== undefined && { options: settings.options }),
+      ...(inheritedValue !== undefined && { inheritedValue }),
     })
   }
 
-  if (Array.isArray(roots)) roots.forEach((field) => visit(field))
+  if (Array.isArray(roots)) roots.forEach((field) => visit(field, {}, 1))
+  for (const field of fields.values())
+    if (field.type === 'checkbox') field.type = classifyField('Btn', field.flags, declaredStates(model, field).size)
   return {
-    fields,
+    fields: [...fields.values()],
     acroForm,
     acroRef: isRef(acroValue) ? acroValue : undefined,
     catalogRef: { kind: 'ref', object: catalog.object, generation: catalog.generation },
   }
 }
 
-/** The on state of each widget of a radio group, in widget order, each one once. */
-export function radioStates(model: PdfModel, field: AcroField): string[] {
-  return [...new Set(field.widgets.map((widget) => onState(model, widget)))]
+function isFilled(model: PdfModel, type: PdfFieldType, value: PdfValue | undefined): boolean {
+  if (type === 'checkbox' || type === 'radio') return isSelectedState(nameValue(value))
+  if (type === 'signature') return value !== undefined && value !== null
+  const items = type === 'dropdown' && Array.isArray(value) ? value : [value]
+  return items.some((item) => (textValue(model.resolve(item)) ?? '').trim() !== '')
+}
+
+/** The value a field holds: the first of its dictionaries' values that is not empty. */
+export function storedValue(model: PdfModel, field: AcroField): PdfValue | undefined {
+  const own = field.holders
+    .map((holder) => model.resolve(holder.dict.entries.get('V')))
+    .filter((value) => value !== undefined)
+  if (own.length === 0) return model.resolve(field.inheritedValue)
+  return own.find((value) => isFilled(model, field.type, value)) ?? own[0]
+}
+
+const DEFAULT_ON_STATE = 'Yes'
+
+/** The state that turns one checkbox or radio widget on, when its appearance names one. */
+export function declaredOnState(model: PdfModel, item: AcroWidget): string | undefined {
+  const normal = model.resolve(model.dict(item.dict.entries.get('AP'))?.entries.get('N'))
+  return isDict(normal) ? [...normal.entries.keys()].find((name) => name !== 'Off') : undefined
+}
+
+function declaredStates(model: PdfModel, field: AcroField): Set<string> {
+  return new Set(field.widgets.flatMap((item) => declaredOnState(model, item) ?? []))
+}
+
+export function onState(model: PdfModel, item: AcroWidget): string {
+  return declaredOnState(model, item) ?? DEFAULT_ON_STATE
+}
+
+/** One value a checkbox or radio group can take. */
+export interface ButtonChoice {
+  /** The on state, as the file names it. */
+  state: string
+  /** The on state as text. */
+  value: string
+  /** The text the field's `/Opt` gives the state, or `value` when it gives none. */
+  label: string
+}
+
+/** The states of a checkbox or radio group, each once, in the order of its widgets. */
+export function buttonChoices(model: PdfModel, field: AcroField): ButtonChoice[] {
+  const labels = new Map<string, Set<string | undefined>>()
+  for (const item of field.widgets) {
+    const state = onState(model, item)
+    labels.set(state, (labels.get(state) ?? new Set()).add(item.optionText))
+  }
+  if (labels.size === 0) labels.set(DEFAULT_ON_STATE, new Set())
+  return [...labels].map(([state, texts]) => {
+    const value = decodeNameText(state)
+    const [text] = texts
+    return { state, value, label: texts.size === 1 && text ? text : value }
+  })
+}
+
+/** The choice `text` names by its state, or by an `/Opt` text that no other choice has. */
+export function namedChoice(choices: readonly ButtonChoice[], text: string): ButtonChoice | undefined {
+  const named = choices.find((choice) => choice.value === text)
+  if (named) return named
+  const labelled = choices.filter((choice) => choice.label === text)
+  return labelled.length === 1 ? labelled[0] : undefined
+}
+
+function storedState(model: PdfModel, field: AcroField): string | undefined {
+  const stored = storedValue(model, field)
+  const state = nameValue(stored)
+  if (!isSelectedState(state)) return undefined
+  const choices = buttonChoices(model, field)
+  if (choices.some((choice) => choice.state === state)) return state
+  const named = namedChoice(choices, typeof stored === 'string' ? decodeTextString(stored) : decodeNameText(state))
+  if (named) return named.state
+  const known = field.widgets.length > 0 && field.widgets.every((item) => declaredOnState(model, item) !== undefined)
+  return known ? undefined : state
 }
 
 /**
- * Whether a radio group's stored `/V` can name one of its buttons. Some blank
- * forms store a value that no button has, and a viewer then shows no button
- * selected. `Off` passes, and so does the text of an `/Opt` entry, which some
- * writers store. A group with a button that declares no on state passes every
- * value, because its states are not known.
+ * The state a checkbox or radio group holds: the one its stored value names,
+ * else the first widget the page shows as selected.
  */
-export function isRadioValue(model: PdfModel, field: AcroField, value: string): boolean {
-  if (value === 'Off') return true
-  const states = field.widgets.map((widget) => declaredOnState(model, widget))
-  if (states.length === 0 || states.some((state) => state === undefined || state === value)) return true
-  return choiceOptions(model, field).some((option) => option.value === value || option.display === value)
+export function buttonState(model: PdfModel, field: AcroField): string | undefined {
+  const named = storedState(model, field)
+  if (named !== undefined) return named
+  const shown = field.widgets.map((item) => nameValue(model.resolve(item.dict.entries.get('AS')))).find(isSelectedState)
+  return shown ?? (nameValue(storedValue(model, field)) === 'Off' ? 'Off' : undefined)
 }
 
-/** The state of the first button that the page shows as selected. */
-export function shownRadioState(model: PdfModel, field: AcroField): string | undefined {
-  return field.widgets
-    .map((item) => nameValue(model.resolve(item.dict.entries.get('AS'))))
-    .find((state) => state !== undefined && state !== '' && state !== 'Off')
-}
-
-function declaredOnState(model: PdfModel, widget: AcroWidget): string | undefined {
-  const appearance = model.dict(widget.dict.entries.get('AP'))
-  const normal = model.dict(appearance?.entries.get('N'))
-  return [...(normal?.entries.keys() ?? [])].find((name) => name !== 'Off')
-}
-
-function onState(model: PdfModel, widget: AcroWidget): string {
-  return declaredOnState(model, widget) ?? 'Yes'
-}
-
-function updateWidgetState(model: PdfModel, widget: AcroWidget, state: string): void {
-  widget.dict.entries.set('AS', { kind: 'name', value: state })
-  if (widget.ref) model.markUpdated(widget.ref)
+export function isSelectedState(state: string | undefined): state is string {
+  return state !== undefined && state !== '' && state !== 'Off'
 }
 
 /** How a text field draws a value: wrapped over several lines, or one character per comb box. */
@@ -228,98 +328,24 @@ export interface DrawnValue extends TextDrawing {
   text: string
 }
 
-/** How a text field draws the value it is given, from its flags and maximum length. */
-export function textFieldDrawing(field: AcroField): TextDrawing {
-  const multiline = (field.flags & MULTILINE) !== 0
-  const comb =
-    (field.flags & COMB) !== 0 && !multiline && field.maxLength !== undefined && field.maxLength > 0
-      ? field.maxLength
-      : undefined
-  return comb === undefined ? { multiline } : { multiline, comb }
+type TextSettings = Pick<AcroWidget, 'flags' | 'maxLength'>
+
+/** How a widget of a text field draws the value it is given, from its flags and maximum length. */
+export function textDrawing({ flags, maxLength }: TextSettings): TextDrawing {
+  const multiline = (flags & MULTILINE) !== 0
+  const combed = (flags & COMB) !== 0 && !multiline && maxLength !== undefined && maxLength > 0
+  return combed ? { multiline, comb: maxLength } : { multiline }
 }
 
-/**
- * The box one widget draws a value in: its size, default appearance, and
- * alignment, with the field's multiline and comb settings. Undefined when the
- * widget has no usable rectangle, so nothing is drawn in it.
- */
-export function widgetLayout(
-  model: PdfModel,
-  field: AcroField,
-  widget: AcroWidget,
-  drawing: TextDrawing,
-): (FieldLayout & { appearance: DefaultAppearance }) | undefined {
-  const rawRect = model.resolve(widget.dict.entries.get('Rect'))
-  if (!Array.isArray(rawRect) || rawRect.length !== 4 || !rawRect.every((item) => typeof item === 'number'))
-    return undefined
-  const [x1, y1, x2, y2] = rawRect as number[]
-  const widgetAppearance = model.resolve(widget.dict.entries.get('DA'))
-  const widgetAlignment = model.resolve(widget.dict.entries.get('Q'))
-  return {
-    field: field.name,
-    width: Math.max(1, Math.abs(x2! - x1!)),
-    height: Math.max(1, Math.abs(y2! - y1!)),
-    appearance: parseDefaultAppearance(
-      typeof widgetAppearance === 'string' ? widgetAppearance : field.defaultAppearance,
-    ),
-    alignment: typeof widgetAlignment === 'number' ? widgetAlignment : field.alignment,
-    comb: drawing.comb,
-    multiline: drawing.multiline,
-  }
-}
-
-function textAppearance(
-  model: PdfModel,
-  fonts: PdfFontSet,
-  field: AcroField,
-  widget: AcroWidget,
-  value: DrawnValue,
-): void {
-  const layout = widgetLayout(model, field, widget, value)
-  if (!layout) return
-  const { width, height, appearance } = layout
-  const font = fonts.select(field.name, value.text)
-  const text = layoutFieldText(layout, value.text, font)
-  const stream = new TextEncoder().encode(
-    `/Tx BMC\nq\n0 0 ${width} ${height} re W n\nBT\n${appearance.color}\n${text}\nET\nQ\nEMC`,
-  )
-  const appearanceRef = model.addObject(
-    {
-      kind: 'dict',
-      entries: new Map<string, PdfValue>([
-        ['Type', { kind: 'name', value: 'XObject' }],
-        ['Subtype', { kind: 'name', value: 'Form' }],
-        ['FormType', 1],
-        ['BBox', [0, 0, width, height]],
-        [
-          'Resources',
-          {
-            kind: 'dict',
-            entries: new Map<string, PdfValue>([
-              [
-                'Font',
-                {
-                  kind: 'dict',
-                  entries: new Map<string, PdfValue>(font.resources(value.text)),
-                },
-              ],
-            ]),
-          },
-        ],
-      ]),
-    },
-    stream,
-  )
-  widget.dict.entries.set('AP', {
-    kind: 'dict',
-    entries: new Map<string, PdfValue>([['N', appearanceRef]]),
-  })
-  if (widget.ref) model.markUpdated(widget.ref)
+/** The text a widget of a text field shows for `text`, and how it draws it: a password shows as asterisks. */
+export function drawnText(settings: TextSettings, text: string): DrawnValue {
+  const shown = (settings.flags & PASSWORD) === 0 ? text : '*'.repeat([...text].length)
+  return { text: shown, ...textDrawing(settings) }
 }
 
 /** Each option's export value and the text a viewer displays for it. */
 export function choiceOptions(model: PdfModel, field: AcroField): Array<{ value: string; display: string }> {
-  const options = model.resolve(field.dict.entries.get('Opt'))
+  const options = model.resolve(field.options)
   if (!Array.isArray(options)) return []
   return options.flatMap((option) => {
     const resolved = model.resolve(option)
@@ -338,11 +364,8 @@ export function choiceOptions(model: PdfModel, field: AcroField): Array<{ value:
   })
 }
 
-interface ChoiceSelection {
-  multiSelect: boolean
-  selected: string[]
-  options: Array<{ value: string; display: string }>
-  drawn: DrawnValue
+export function takesOnlyOptions(flags: number, options: readonly unknown[]): boolean {
+  return options.length > 0 && (flags & (COMBO | EDIT)) !== (COMBO | EDIT)
 }
 
 /** The text a choice field shows for `value`, and how it draws it, given its options and flags. */
@@ -358,88 +381,9 @@ export function choiceDrawing(
   return { multiSelect, selected, drawn: { text: listBox ? shown.join('\n') : shown.join(', '), multiline: listBox } }
 }
 
-function choiceSelection(model: PdfModel, field: AcroField, value: unknown): ChoiceSelection {
-  const options = choiceOptions(model, field)
-  return { ...choiceDrawing(field.flags, options, value), options }
-}
-
-function setChoiceValue(model: PdfModel, fonts: PdfFontSet, field: AcroField, value: unknown): void {
-  const { multiSelect, selected, options, drawn } = choiceSelection(model, field, value)
-  const stored = selected.map(encodeTextString)
-  field.dict.entries.set('V', multiSelect && stored.length !== 1 ? stored : (stored[0] ?? ''))
-  const indices = selected.map((item) => options.findIndex((option) => option.value === item))
-  if (indices.length > 0 && indices.every((index) => index >= 0)) {
-    field.dict.entries.set(
-      'I',
-      [...new Set(indices)].sort((left, right) => left - right),
-    )
-  } else field.dict.entries.delete('I')
-  field.widgets.forEach((widget) => textAppearance(model, fonts, field, widget, drawn))
-}
-
-function setTextValue(model: PdfModel, fonts: PdfFontSet, field: AcroField, value: unknown): void {
-  const text = String(value)
-  field.dict.entries.set('V', encodeTextString(text))
-  field.widgets.forEach((widget) => textAppearance(model, fonts, field, widget, { text, ...textFieldDrawing(field) }))
-}
-
-export function drawnFieldText(model: PdfModel, field: AcroField, value: unknown): string | undefined {
-  if (field.type === 'text') return String(value)
-  if (field.type === 'dropdown') return choiceSelection(model, field, value).drawn.text
-  return undefined
-}
-
-export function fieldFontNames(model: PdfModel, field: AcroField): Array<string | undefined> {
-  if (field.type !== 'text' && field.type !== 'dropdown') return []
-  const drawing = textFieldDrawing(field)
-  const names = field.widgets.flatMap((widget) => {
-    const layout = widgetLayout(model, field, widget, drawing)
-    return layout ? [layout.appearance.fontName] : []
-  })
-  return [...new Set(names)]
-}
-
 /** Whether an AcroForm field in `model` already holds a non-empty value. */
 export function hasAcroFieldValue(model: PdfModel, field: AcroField): boolean {
-  const raw = model.resolve(field.dict.entries.get('V') ?? field.inheritedValue)
-  if (field.type === 'signature') return raw !== undefined && raw !== null
-  if (field.type === 'checkbox' || field.type === 'radio') {
-    const value = nameValue(raw)
-    const stored = value !== undefined && (field.type === 'checkbox' || isRadioValue(model, field, value))
-    if (stored && value !== '' && value !== 'Off') return true
-    return field.widgets.some((item) => {
-      const state = nameValue(model.resolve(item.dict.entries.get('AS')))
-      return state !== undefined && state !== '' && state !== 'Off'
-    })
-  }
-  if (field.type === 'dropdown') {
-    const items = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw]
-    return items.some((entry) => {
-      const text = textValue(model.resolve(entry))
-      return text !== undefined && text.trim() !== ''
-    })
-  }
-  if (field.type === 'text') {
-    const text = textValue(raw)
-    return text !== undefined && text.trim() !== ''
-  }
-  return false
-}
-
-export function setAcroFieldValue(model: PdfModel, fonts: PdfFontSet, field: AcroField, value: unknown): void {
-  if (field.type === 'text') setTextValue(model, fonts, field, value)
-  else if (field.type === 'dropdown') setChoiceValue(model, fonts, field, value)
-  else if (field.type === 'checkbox') {
-    const checked = Boolean(value)
-    const state = checked ? onState(model, field.widgets[0] ?? { dict: field.dict }) : 'Off'
-    field.dict.entries.set('V', { kind: 'name', value: state })
-    field.widgets.forEach((item) => updateWidgetState(model, item, checked ? onState(model, item) : 'Off'))
-  } else if (field.type === 'radio') {
-    const selected = String(value)
-    field.dict.entries.set('V', { kind: 'name', value: selected })
-    field.widgets.forEach((item) =>
-      updateWidgetState(model, item, onState(model, item) === selected ? selected : 'Off'),
-    )
-  } else return
-  if (field.ref) model.markUpdated(field.ref)
+  if (field.type === 'checkbox' || field.type === 'radio') return isSelectedState(buttonState(model, field))
+  if (field.type === 'button' || field.type === 'unknown') return false
+  return isFilled(model, field.type, storedValue(model, field))
 }

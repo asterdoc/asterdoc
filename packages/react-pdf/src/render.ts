@@ -66,6 +66,7 @@ import type { PageBreakPlan } from './tree'
 export {
   assertDirectionSupported,
   HostFontError,
+  MissingGlyphError,
   UnsupportedDirectionError,
   UnsupportedPdfContentError,
   type HostFontText,
@@ -81,9 +82,8 @@ export interface RenderPdfOptions {
   /**
    * Application-owned font faces shared by headless renders. The document is
    * set in their families unless the application CSS says otherwise. With no
-   * faces here and none in the plan, the Chromium adapter sets the document in
-   * {@link DEFAULT_FONT_FAMILY}, which ships in this package; Takumi uses its
-   * own built-in faces.
+   * faces here and none in the plan, it is set in {@link DEFAULT_FONT_FAMILY},
+   * which ships in this package.
    */
   fonts?: readonly PdfFontResource[]
   /** Directory package font specifiers and relative font paths resolve from. Defaults to `process.cwd()`. */
@@ -254,8 +254,8 @@ async function resolveAdapter(name: PdfAdapterName | PdfAdapter): Promise<PdfAda
  * @throws {RootTokenMismatchError} when the document root resolves a paper or a
  * typeface this render did not, which is what a composition that hides its own
  * tokens from the element walk produces.
- * Glyph coverage is the application's responsibility: supply faces that cover
- * every codepoint the document prints.
+ * @throws {MissingGlyphError} when the Takumi adapter has text no supplied face
+ * and no shipped face has a glyph for, naming the characters and the text.
  * @throws {HostFontError} when the Chromium adapter would draw text in a font
  * installed on this computer rather than in a supplied face, naming the fonts
  * and the text.
@@ -279,7 +279,7 @@ export async function renderPdf(element: ReactNode, options: RenderPdfOptions = 
   // furniture uses. Nothing is rendered to find out: see `documentTokensOf` in
   // `@asterdoc/react`.
   // Resolving them validates the root token contract before an engine is
-  // chosen. Applications remain responsible for glyph coverage.
+  // chosen.
   const tokens = documentTokensOf(element, options.tokens)
 
   const resolution = { resolveFrom: options.resolveFrom }
@@ -297,7 +297,7 @@ export async function renderPdf(element: ReactNode, options: RenderPdfOptions = 
 
   const fonts = [...(explicitFonts ?? plannedFonts ?? [])]
   const adapter = await resolveAdapter(options.adapter ?? 'takumi')
-  if (adapter.name === 'chromium' && fonts.length === 0) fonts.push(...(await defaultFontFiles()))
+  if (fonts.length === 0) fonts.push(...(await defaultFontFiles()))
   if (signingMarkers) {
     const descriptors =
       adapter.name === 'chromium'
@@ -347,7 +347,7 @@ export async function renderPdf(element: ReactNode, options: RenderPdfOptions = 
   }
 
   // Takumi embeds application fonts, explicit or captured by the preview, through
-  // the same loaders as the built-in faces. It cannot apply a stylesheet, so CSS
+  // the same loaders as the shipped faces. It cannot apply a stylesheet, so CSS
   // the caller passes is refused. The page-wide CSS a preview plan captures is
   // not: every class the document uses is already checked against Takumi's own
   // vocabulary, so the engine ignores that capture rather than failing on it.

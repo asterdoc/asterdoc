@@ -4,6 +4,143 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+This release repairs problems found in a review of the schemas, the core libraries and the renderers. Most of them let wrong output through without an error: a signature in the wrong place, a character that vanished, a rate printed with fewer digits than its value. Where a value or an artifact cannot be honored, it now fails with a message that names it.
+
+### Highlights
+
+- Schema `2026-12-22`: addresses ask for a region and a postal code only where the country uses them, option labels hold 1,000 characters, a rating has real defaults, and names every object has are refused as ids.
+- Number and percentage fields print the digits they hold, and a printed list prints each item as its field does. `precision` and `step` are a maximum.
+- PDF signatures and overlays land where they belong on PDFs made by Chrome, and flattening draws the values a file has no drawing for.
+- A sealed form is checked against its seal when it loads, and `verifySeal()` checks a saved form with its stored PDF.
+- Word templates keep everything around a placeholder as Word wrote it, and take blocks in paragraphs, table rows, cells and running text.
+- React PDFs print Latin, Vietnamese and Cyrillic text with the font in the package, and refuse a character no font has.
+- Agent tools say `complete`, and `incomplete` says what keeps a form open.
+
+### Breaking changes
+
+#### Schemas
+
+- Schema `2026-12-22` replaces `2026-12-04`. An older artifact loads and migrates unless it holds something this release refuses: a name every object has, a pattern or a rating described below, or a value that a new check refuses. The error names the place, and you correct the artifact by hand.
+- An id that every JavaScript object already has as a member, such as `constructor`, `toString` or `valueOf`, is refused for fields, parties, annexes, definitions, rules, layers, bundle parts, checklist items and signature slots. Rename it before you migrate.
+- A field `pattern` is read with the `u` flag, so `\-` outside a class is refused: write `-`. In an older artifact, the migration step rewrites such an escape to the same meaning; `\p{L}` now names a character property, and an emoji counts as one character. A pattern is refused when some text of up to 10,000 characters could make it run for seconds, when it is too complex to check for that, and when it has a backreference, a lookbehind or an inline modifier. The step does not convert such a pattern. The check is part of the framework and replaces `safe-regex`. `createSafeRegex` takes no flags. Text longer than 10,000 characters fails a pattern without running it.
+- A rating with no `min`, `max` or `step` takes 1 to 5 in steps of 1, as its documentation said. A rating that states one bound outside the other default, such as `min: 6` alone, is refused. State both.
+- A `uri` value with the scheme `javascript`, `data`, `vbscript` or `blob` is refused.
+
+#### Expressions
+
+- Validation reports what can never work: a comparison with an unknown enum option, a comparison of two kinds that are never equal, `not x == y`, an unknown party role, a pattern `matches()` cannot use, an unknown date unit, and a division by a literal zero. The code for a literal argument is `invalid-argument`.
+- `.amount` of a money sum over no rows is `0`. It failed.
+
+#### Core
+
+- `update()` replaces a party and an annex value, as `setParty()` and `setAnnex()` do. It merged the members it was given into the value that was there.
+- When data changes, a party that differs loses its signatories. Add them again. The other parties keep theirs, and after `removeParty()` the signatories of later parties move with them.
+- A party with several signatories has signed when each of them has. One signature was enough on a form that is not sealed, and in `signedCount()`, `allSigned()` and `anySigned()`.
+- `integrity` of a sealed form has a required `recordHash`. `runtimeFormFromJSON()` throws `SealMismatchError` for a sealed form that does not match its seal, and refuses signing records the methods of a form would refuse. A form sealed by an earlier version has no `recordHash`: seal it again.
+- `buildSlotPlan()`, `prepareSeal()` and `seal()` refuse a party that must sign and has no `signature` slot at its index, or more signatories than places. For a role whose signature is not required, `sealWarnings` says it. An `initials` slot no longer counts for a party that must sign, in `validate()` too: such a form sealed and could never be finalized.
+- `seal()` refuses a signature map from an adapter that names an unknown signer, or that has no `signature` field for a signer who must sign. An empty map is still taken.
+- A form filled for one role (`as`, `given`) is not ready to sign while the outside part is open. Pass `partial: true` to `prepareForSigning()` to sign the part alone.
+- An attestation must name one witness and at least one signature of a signer the form has, and a witness attests to a signature once. `witnesses: 2` needs two witnesses with different ids.
+- A part in the saved JSON of a bundle is the `toJSON()` of that part, and it loads with the checks it gets alone. A saved bundle with a part it does not define is refused. `RuntimeContentJSON` changed to match.
+- `validate()` and `validateLayers()` check each artifact written inside a bundle as they check it alone.
+- A field `default` is checked as a fill checks a value. `default: ""` is refused on a text field that is or can be required, because it counts as no value.
+- `bindingsFrom` may name only a PDF layer with bindings of its own.
+- An `include` condition is checked against each part it reads that is written in the bundle, also when the content that carries the condition is a file or a registry item. Such a condition had no check, and a mistake in it kept the bundle from signing. A condition that reads a party function, such as `partyCount("buyer")`, is refused: a bundle has no parties, so it was always false.
+- A file template that reads something the artifact does not declare throws `TemplateError` at render.
+
+#### Format
+
+- A number or percentage field prints every digit of its value, or at most the decimals its `step` or `precision` allows. A rate of `8.375` prints `8.375%`. It printed `8.38%`.
+- A computed value, or a value given to the formatter on its own, prints whole up to six decimals. A longer fraction prints three, or two for a percentage. Set `maximumFractionDigits` for another limit.
+- A fraction prints at most 15 significant digits, so `0.1 + 0.2` prints `0.3`. Money keeps the digits of its currency.
+
+#### Render
+
+- A checkbox, radio group or dropdown refuses a value it has no state or option for: `PdfFieldFillError` with the reason `unknown-option`, and the code `pdf-unknown-option` from `validateLayers()`. A combo box a person can type in still takes any text.
+- A checkbox field whose boxes have different states, such as a Yes box and a No box, is listed as `radio` and takes the name of one state. Every box was ticked before.
+- PDF fields that share a full name are one field. Each box keeps its own comb, length limit and flags.
+- A PDF field no longer takes a value from a group that is not a field of its type. Boxes and signature lines of some government forms read back `1` or `Y`.
+- `bindingsFrom` fails at render when the layer it names is not a PDF layer with bindings of its own. It gave an empty PDF.
+- The options `cmdDelimiter` and `processLineBreaks` and the types `DocxRenderOptions` and `DocxCheckOptions` are removed.
+- In a Word template, the command that opens a block and the command that closes it sit in the same kind of place. A block that opens in one cell and closes in another is an error that names both.
+- A placeholder inside a Word field code is an error. It stayed in the file as written.
+- Content beside a Word command belongs to the block the command opens or closes.
+- A Word template that unpacks to more than 100 MB is refused.
+- A `text/markdown` layer escapes values in `{{ }}`, and prints a value of only spaces as one space, or as nothing at the start of a line. Use `{{{ }}}` for a value that holds Markdown.
+- A list printed whole, in a template or a PDF text box, formats each item by the list's item field and joins the items with a comma and a space. Percentages printed without `%`, dates as stored, and options as values and not labels.
+- An unmatched `{{` or `}}`, and a placeholder for a record, are template errors. A signing directive that is given something other than a party is an error too; it printed the error text on the page.
+
+#### React PDF
+
+- The Takumi engine throws `MissingGlyphError` for a character no font covers, such as Greek, CJK, `☐` or `→`. Such characters printed as empty boxes. Supply a font through `fonts`.
+
+#### Sessions and AI tools
+
+- A prefill lock covers the values inside its path and what holds it.
+- `approvedOrigins: []` allows no origin. The checks also refuse more forms of a local or private address.
+
+### Upgrading from 0.18
+
+1. Run `asterdoc migrate` on your artifacts, then `asterdoc validate`. New errors name fields, layers and expressions that did not work before either.
+2. Set `precision` on a percentage field, or `step` on a number field, where you want fewer decimals than the value holds.
+3. Use `{{{ }}}` in Markdown layers for values that hold Markdown.
+4. Supply a font through `fonts` for React PDFs with Greek, CJK, Arabic or symbol text.
+5. Seal stored sealed forms again, and keep the `recordHash` where the saved form cannot be edited.
+6. Read `complete` in agent tool results before you treat a document as finished.
+
+### Schemas
+
+- An option label holds up to 1,000 characters.
+- `asterdoc migrate` keeps YAML aliases, and writes the value out where it now differs from the anchor's. It refuses a file with the merge key `<<` and names the line, because Asterdoc does not read merge keys. A file that uses its aliases too many times, or an alias inside the value it names, is a `SchemaMigrationError` with the code `unparseable`.
+
+### Core
+
+- Address fields check the members the country needs. `region` and `postalCode` are required in Australia, Brazil, Canada, China, India, Mexico and the United States, and the postal code alone in Japan, New Zealand, South Korea, the United Kingdom, much of Europe and most US territories. Other countries require neither. A postal code is stored in capital letters. `validateFieldInput()` checks a whole address the same way. One table of country names and codes serves input, checks and formatting.
+- `verifySeal(form, pdf, { recordHash })` returns what differs between a saved form, its seal and its PDF. The hashes find a change. They are not a signature. A saved form with its seal taken out loads as an unsealed form, and `verifySeal()` reports that it is not sealed.
+- An `include` condition can read a part whose definition is in another file: `validate()` accepts it, and the bundle reads it once the part is loaded. A key with a hyphen goes in brackets, as in `forms["rental-app"].fields.pets`, and `validate()` says so when it is written with a dot. The list functions read such a path too.
+- The fill state lists every value given under a "no". It stopped at 100. A value whose check takes too much work, such as one behind several hidden questions with many options, is named in the new `underNoNotChecked`.
+- `validate()` and `getNextFillTarget()` no longer look for values under a "no". To fill and validate a list of 1,000 such rows took about 270 ms and takes about 18 ms.
+- `validateLayers()` warns with the code `locale-words` when a layer or binding prints a boolean, rating, phone number, organization, party, duration, identification or signature in a locale the package has no words for. It has words for English, German, French, Spanish and Arabic. Dates, numbers and addresses need none.
+
+### Format
+
+- Spanish has words for every kind that prints them: yes and no, ratings, durations, phone extensions, organizations, identifications and signatures. The package had none.
+- Dates, times and lists in English, German, French, Spanish and Arabic print the same text on Bun and Node. The space before AM and PM is a plain space, and British English writes `Sept`. A few rare forms still follow the runtime, such as a weekday and a day with no month in US English, French day-period words, and calendars other than the Gregorian.
+- `currencyFractionDigits`, `missingLocaleWords`, `countryCodeOf` and `requiredAddressMembers` are exported.
+
+### Render
+
+- Overlays, flattened fields and signatures start from the page's default state, so they land at the right place and size on PDFs made by Chrome.
+- A filled PDF box keeps the background, border, comb dividers and rotation the field declares.
+- PDFs are read through their cross-reference data, at their newest revision. The search for objects is the fallback for a damaged file. A change to such a file is added at its end, so a signature in it still covers the same bytes.
+- A PDF built to exhaust its reader fails with `PdfLimitError` (`pdf_limit`). One stream may unpack to 64 MiB, and the streams one call reads to 256 MiB or 16 times the size of the file. Images do not count.
+- Typographic spaces, minus signs, hyphens and separate accents that a font lacks are drawn as the nearest character it has. The stored value does not change.
+- `flattenPdf()` draws a value the file has no drawing for, or fails and names the field. In a file that asks viewers to draw its values, it replaces a drawing that is blank or shows other text, and keeps a barcode or a picture.
+- A PDF password field shows asterisks. The PDF still stores the value.
+- A radio group takes the text its `/Opt` list gives a button, and button states with letters outside ASCII can be selected.
+- A field whose type or flags the PDF keeps in an object of their own is read. It was skipped.
+- `inspectPdf()`, overlays and field boxes read a page or box whose corners the PDF names in another order.
+- A changed PDF leaves out Adobe's usage-rights signature. A certification signature stays.
+- `readPdfSignature()` reads the newest signature of a file that also keeps an older one from before it was rewritten. It read the old one, and the file looked changed after signing.
+- `checkPdfBindingChoices()` compares the values a binding can give with the options of its PDF field.
+- Word values with characters XML cannot hold no longer damage the file. Hyperlinks, page breaks, pictures and fields beside a placeholder stay.
+- Signing marks of an absent optional party print nothing.
+- A PDF box that holds an abbreviated month reads back as `Sep` or `Sept`, whichever runtime wrote it.
+
+### React PDF
+
+- The package ships Geist for Vietnamese and Cyrillic.
+- The Chromium renderer starts a new browser after the old one stops.
+
+### AI Tools
+
+- `update_fill` refuses a patch that leaves a value without a part it needs, such as an address with no city, and names the part. It accepted the patch and then refused its own result in the next call.
+- `fill`, `update_fill` and `render` answer `complete`. When it is `false`, `incomplete` lists the open required items and the failing rules.
+
+### CLI
+
+- `asterdoc data next` prints warnings, values that do not fit, rules not met and values under a "no" before the list of open targets, and counts the warnings in its second line. They came after the list, where a reader who stopped early missed them.
+
 ## [0.18.0] - 2026-12-20
 
 Asterdoc 0.18 adds atomic RFC 6902 JSON Patch commands and SDK helpers for artifacts and form data, one-pass artifact validation with RFC 6901 JSON Pointers and single PDF loading, and static satisfiability checks for masked text fields. It also improves PDF data extraction for typed currency amounts, locale-formatted numbers, foreign phone numbers, and blank radio groups.

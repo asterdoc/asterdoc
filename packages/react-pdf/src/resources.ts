@@ -13,7 +13,6 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { FontLoader } from 'takumi-pdf'
 
 const require = createRequire(import.meta.url)
 
@@ -138,25 +137,6 @@ export function resolveFontResources(
   return Promise.all(resources.map((resource) => resolveFontResource(resource, options)))
 }
 
-/**
- * The faces one render embeds, as the engine's own loaders.
- *
- * Built from the prepared input's file list rather than resolved again here, so
- * the two adapters cannot embed different files: one is given the list as
- * `@font-face` rules and the other as loaders, and both lists are the same list.
- * Every face is registered as a coverage subset of one logical family, so
- * `font-family: <the document's family>` reaches whichever face covers the text.
- */
-export function pdfFonts(files: readonly PdfFontFile[]): Promise<FontLoader[]> {
-  return Promise.all(
-    files.map(async (file) => ({
-      name: file.name,
-      subsetOf: file.family,
-      data: file.data ?? (await readFile(file.path)),
-    })),
-  )
-}
-
 const MARKER_FONT_FILE = '@fontsource/noto-sans-symbols-2/files/noto-sans-symbols-2-braille-400-normal.woff2'
 const markerFaces = new Map<string, Promise<PdfFontFile>>()
 
@@ -194,9 +174,10 @@ export function markerFontFile(family: string, weight = '400', style = 'normal')
 }
 
 /**
- * The family the Chromium adapter sets a document in when the render supplies
- * no face of its own: Geist, shipped in this package, so the pages do not
- * depend on the fonts of the computer that renders them.
+ * The family a document is set in when the render supplies no face of its own:
+ * Geist, shipped in this package, so the pages do not depend on the adapter or
+ * on the fonts of the computer that renders them. It covers Latin with its
+ * extensions, Vietnamese and Cyrillic.
  */
 export const DEFAULT_FONT_FAMILY = 'Asterdoc Sans'
 
@@ -210,6 +191,19 @@ const DEFAULT_FONT_SUBSETS = [
     file: 'geist-latin-ext-wght-normal.woff2',
     unicodeRange:
       'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
+  },
+  {
+    file: 'geist-vietnamese-wght-normal.woff2',
+    unicodeRange:
+      'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB',
+  },
+  {
+    file: 'geist-cyrillic-wght-normal.woff2',
+    unicodeRange: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
+  },
+  {
+    file: 'geist-cyrillic-ext-wght-normal.woff2',
+    unicodeRange: 'U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F',
   },
 ] as const
 

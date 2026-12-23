@@ -151,7 +151,7 @@ Validation rejects `bindings` or `bindingsFrom` on a layer that is not `applicat
 
 - A layer with its own `bindings` ignores `bindingsFrom` completely. There is no merge.
 - The reuse is one hop: it takes the named layer's own `bindings`, never that layer's `bindingsFrom`.
-- The named layer must exist, or `validateLayers()` and the render fail.
+- The named layer must be another PDF layer with its own `bindings`, or `validate()` and the render fail: the boxes would print empty.
 
 A binding value is a path string or an object `{ path, format?, part? }` that prints one value its own way. To write binding values (`field:option`, `ssn:1`, `a,b,c`, list and party indices, binding objects and parts) or read a filled PDF back, load [pdf.md](./pdf.md).
 

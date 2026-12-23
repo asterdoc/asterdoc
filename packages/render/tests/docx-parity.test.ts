@@ -56,14 +56,6 @@ describe('DOCX renderer behavior', () => {
     expect(visibleText(output)).toBe('Hello Ada!')
   })
 
-  it('supports custom command delimiters', async () => {
-    const template = minimalDocx(
-      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello [[fields.name]]</w:t></w:r></w:p></w:body></w:document>',
-    )
-    const output = await renderDocx({ template, data: { name: 'Ada' }, options: { cmdDelimiter: ['[[', ']]'] } })
-    expect(visibleText(output)).toBe('Hello Ada')
-  })
-
   it('renders FOR and IF controls', async () => {
     const paragraph = (text: string) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`
     const template = minimalDocx(
@@ -141,20 +133,6 @@ describe('DOCX renderer behavior', () => {
     )
     const extended = await renderDocx({ template: extendedTemplate, data })
     expect(visibleText(extended)).toBe('DirectorAda Lovelace')
-  })
-
-  it('processes line breaks by default and permits opting out', async () => {
-    const template = minimalDocx(
-      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>{{fields.value}}</w:t></w:r></w:p></w:body></w:document>',
-    )
-    const enabled = await renderDocx({ template, data: { value: 'first\nsecond' } })
-    const disabled = await renderDocx({
-      template,
-      data: { value: 'first\nsecond' },
-      options: { processLineBreaks: false },
-    })
-    expect(documentXml(enabled)).toContain('<w:br/>')
-    expect(documentXml(disabled)).not.toContain('<w:br/>')
   })
 
   it('renders loops that repeat Word table rows', async () => {

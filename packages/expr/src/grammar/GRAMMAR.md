@@ -44,7 +44,8 @@ Notes:
 
 - A string literal knows six escapes: `\n`, `\t`, `\r`, `\\`, `\'` and `\"`.
   Any other backslash pair is a syntax error. Write `\\d` to pass `\d` to
-  `matches()`.
+  `matches()`. A `matches()` pattern holds literals, classes, escapes, `.`,
+  anchors, plain groups and a fixed count `{n}` after one of the first four.
 
 - `+` is polymorphic: numeric addition or string concatenation, resolved by
   operand type during checking and evaluation.

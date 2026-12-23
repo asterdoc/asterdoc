@@ -6,7 +6,9 @@ import { parse } from '@/serialization/serialization'
 import { findLoneSurrogates, LONE_SURROGATE_MESSAGE } from '@/integrity/canonical-json'
 import { validatePdfBindingPaths } from './pdf-bindings'
 import { validatePlaceDefinitions } from './place-definitions'
-import { validateMaskConstraints, validateMaskDefaults } from './value-formats'
+import { validateMaskConstraints } from './value-formats'
+import { validateDefaults } from './default-values'
+import { atPath, withInlineParts } from './inline-parts'
 import { validateLayerReferences } from './layer-references'
 import { validateFormReferences } from './form-references'
 import { validateOwnership } from './ownership'
@@ -68,9 +70,22 @@ function validateSchema<T = unknown>(artifact: unknown): StandardSchemaV1.Result
 
   const result = validatorMap[kind as ArtifactKind](artifact)
   if (result.issues) return { issues: result.issues }
+  const unreadable = prototypeKeys(artifact)
+  if (unreadable.length > 0) return { issues: unreadable.map((path) => ({ message: PROTOTYPE_KEY_MESSAGE, path })) }
   const lone = findLoneSurrogates(artifact)
   if (lone.length > 0) return { issues: lone.map((path) => ({ message: LONE_SURROGATE_MESSAGE, path })) }
   return { value: artifact as T }
+}
+
+const PROTOTYPE_KEY_MESSAGE =
+  'The name "__proto__" cannot be used: every object already has it, so what is under it cannot be read'
+
+function prototypeKeys(value: unknown, path: (string | number)[] = []): (string | number)[][] {
+  if (Array.isArray(value)) return value.flatMap((item, index) => prototypeKeys(item, [...path, index]))
+  if (typeof value !== 'object' || value === null) return []
+  return Object.entries(value).flatMap(([key, item]) =>
+    key === '__proto__' ? [[...path, key]] : prototypeKeys(item, [...path, key]),
+  )
 }
 
 /** Artifact kinds that support logic validation */
@@ -98,11 +113,16 @@ function isLogicValidatable(kind: string): kind is LogicKind {
  * schema validation, an artifact that passes those checks is also checked
  * for what its layers refer to, as render and seal would find it:
  * - `defaultLayer` names a layer;
+ * - `bindingsFrom` names another PDF layer that has bindings of its own;
  * - each signature slot names a declared party role;
  * - a 'flow' slot is not on a PDF or DOCX layer, has type signature or initials, and
  *   is placed by a signing directive in an inline template;
- * - each party whose signature is required has a slot on every layer that
- *   declares `signatures`.
+ * - each party whose signature is required has a signature slot on every layer
+ *   that declares `signatures`.
+ * An inline part of a bundle, at any depth, gets the checks it would get on
+ * its own, and its issues carry its path in the bundle. A path or registry
+ * part is another file and is not read.
+ *
  * Use options to customize validation behavior.
  *
  * @param artifact - The artifact to validate (Form, Document, etc.)
@@ -135,9 +155,11 @@ export function validate<T = unknown>(input: unknown, options: ValidateOptions =
   if ('issues' in upgraded) return upgraded
   const artifact = upgraded.artifact
   const { schemaFailed, result } = checkDefinitionInternal<T>(artifact, options)
-  if (schemaFailed || options.schema === false || !hasTemplateLayers(artifact)) return result
+  if (schemaFailed || options.schema === false) return result
   if (options.collectAllErrors === false && result.issues) return result
-  const referenceIssues = validateLayerReferences(artifact)
+  const referenceIssues = withInlineParts(artifact).flatMap((part) =>
+    hasTemplateLayers(part.artifact) ? atPath(validateLayerReferences(part.artifact), part.path) : [],
+  )
   if (referenceIssues.length === 0) return result
   const combined = [...(result.issues ?? []), ...referenceIssues]
   return { issues: options.collectAllErrors === false ? combined.slice(0, 1) : combined }
@@ -237,57 +259,14 @@ function checkDefinitionInternal<T>(
     }
   }
 
-  if (logic && (collectAllErrors || allIssues.length === 0) && hasTemplateLayers(artifact)) {
-    const templateIssues = validateInlineTemplates(artifact)
-    if (templateIssues.length > 0) {
-      if (!collectAllErrors) return { schemaFailed: false, result: { issues: templateIssues.slice(0, 1) } }
-      allIssues.push(...templateIssues)
+  for (const part of withInlineParts(artifact)) {
+    for (const check of partChecks(part.artifact, { schema: validateSchemaOption, logic })) {
+      if (!collectAllErrors && allIssues.length > 0) break
+      allIssues.push(...atPath(check(), part.path))
     }
   }
-
-  if (validateSchemaOption && (collectAllErrors || allIssues.length === 0) && isFormDefinition(artifact)) {
-    const placeIssues = validatePlaceDefinitions(artifact)
-    if (placeIssues.length > 0) {
-      if (!collectAllErrors) return { schemaFailed: false, result: { issues: placeIssues.slice(0, 1) } }
-      allIssues.push(...placeIssues)
-    }
-  }
-
-  if (validateSchemaOption && (collectAllErrors || allIssues.length === 0) && isFormDefinition(artifact)) {
-    const referenceIssues = [...validateFormReferences(artifact), ...validateOwnership(artifact)]
-    if (referenceIssues.length > 0) {
-      if (!collectAllErrors) return { schemaFailed: false, result: { issues: referenceIssues.slice(0, 1) } }
-      allIssues.push(...referenceIssues)
-    }
-  }
-
-  if (
-    logic &&
-    (collectAllErrors || allIssues.length === 0) &&
-    hasTemplateLayers(artifact) &&
-    artifact.kind === 'form'
-  ) {
-    const maskIssues = [
-      ...validateMaskDefaults(artifact as unknown as Form),
-      ...validateMaskConstraints(artifact as unknown as Form),
-    ]
-    if (maskIssues.length > 0) {
-      if (!collectAllErrors) return { schemaFailed: false, result: { issues: maskIssues.slice(0, 1) } }
-      allIssues.push(...maskIssues)
-    }
-  }
-
-  if (
-    logic &&
-    (collectAllErrors || allIssues.length === 0) &&
-    hasTemplateLayers(artifact) &&
-    artifact.kind === 'form'
-  ) {
-    const bindingIssues = validatePdfBindingPaths(artifact as unknown as Form)
-    if (bindingIssues.length > 0) {
-      if (!collectAllErrors) return { schemaFailed: false, result: { issues: bindingIssues.slice(0, 1) } }
-      allIssues.push(...bindingIssues)
-    }
+  if (!collectAllErrors && allIssues.length > 0) {
+    return { schemaFailed: false, result: { issues: allIssues.slice(0, 1) } }
   }
 
   if (allIssues.length > 0) {
@@ -295,6 +274,27 @@ function checkDefinitionInternal<T>(
   }
 
   return { schemaFailed: false, result: { value: artifact as T } }
+}
+
+function partChecks(
+  artifact: unknown,
+  { schema, logic }: { schema: boolean; logic: boolean },
+): (() => StandardSchemaV1.Issue[])[] {
+  if (!hasTemplateLayers(artifact)) return []
+  const templates = () => validateInlineTemplates(artifact)
+  if (!isFormDefinition(artifact)) return logic ? [templates] : []
+  return [
+    ...(logic ? [templates] : []),
+    ...(schema
+      ? [
+          () => validatePlaceDefinitions(artifact),
+          () => validateDefaults(artifact),
+          () => validateFormReferences(artifact),
+          () => validateOwnership(artifact),
+        ]
+      : []),
+    ...(logic ? [() => validateMaskConstraints(artifact), () => validatePdfBindingPaths(artifact)] : []),
+  ]
 }
 
 const TEMPLATE_KINDS = new Set(['form', 'document', 'checklist'])

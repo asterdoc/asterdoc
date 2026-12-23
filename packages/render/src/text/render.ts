@@ -2,7 +2,8 @@ import { defaultFormatter } from '../default-formatter'
 import type { Form, Formatter, LayerFormat } from '@asterdoc/types'
 import { formatFieldData, withoutSensitiveValues, type FieldFormattingOptions } from './field-formatter'
 import { createTextSignatureDirectives, type TextSignatureOptions } from './signatures'
-import { escapeHtml, renderTemplate } from './template'
+import { assembleMarkdown } from './markdown'
+import { escapeHtml, renderTemplate, type TemplateRenderOptions } from './template'
 import { templateData, type TemplateExpressionOptions } from '../template/context'
 import { formValueResolver } from '../template/values'
 import { formatFieldOptions, formatterFor } from '../presentation'
@@ -19,17 +20,23 @@ export interface RenderTextOptions {
   /** The layer key, named in template errors. */
   layer?: string
   /**
-   * The output MIME type. `text/html` escapes interpolated values; plain text
-   * and Markdown print them unchanged.
+   * The output MIME type. `text/html` and `text/markdown` escape interpolated
+   * values; plain text prints them unchanged.
    */
   mimeType?: string
   /** How the layer prints values, applied over `formatter`. */
   format?: LayerFormat
 }
 
-/** The escaper for a text layer's output format: only HTML output escapes values. */
-function escapeFor(mimeType: string | undefined): (value: string) => string {
-  return mimeType?.toLowerCase() === 'text/html' ? escapeHtml : (value) => value
+function escapingFor({ mimeType }: RenderTextOptions): Pick<TemplateRenderOptions, 'escape' | 'assemble'> {
+  switch (mimeType?.split(';')[0]!.trim().toLowerCase()) {
+    case 'text/html':
+      return { escape: escapeHtml }
+    case 'text/markdown':
+      return { assemble: assembleMarkdown }
+    default:
+      return {}
+  }
 }
 
 export function renderText(options: RenderTextOptions): string {
@@ -60,6 +67,6 @@ function renderTextWithValues(options: RenderTextOptions): string {
     ...(options.form && { values: formValueResolver(options.form) }),
     directives: createTextSignatureDirectives(options.signatureOptions, options.mimeType),
     layer: options.layer,
-    escape: escapeFor(options.mimeType),
+    ...escapingFor(options),
   })
 }

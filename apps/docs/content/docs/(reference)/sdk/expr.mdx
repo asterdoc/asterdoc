@@ -89,6 +89,16 @@ check('fields.age + fields.unknownField', env)
 
 For expressions used as gates (`visible`, `required`, `include`, rules), `checkBooleanGate` adds a `non-boolean-gate` error when the result isn't boolean. `T` is the type constructor (`T.number`, `T.string`, `T.array(T.string)`, etc.) and `createTypeEnv` builds a simple path-to-type environment; hosts build richer ones.
 
+**Options and roles.** A string or number type can carry the values it is limited to, and the third argument of `createTypeEnv` lists the party roles. The checker then reports a comparison with a value that is not an option, and a role function that names an unknown role. With no roles given, it does not check them.
+
+```ts
+const typed = createTypeEnv({ 'fields.status': { kind: 'string', options: ['open', 'closed'] } }, undefined, ['tenant'])
+check("fields.status == 'opne'", typed).diagnostics[0].code // 'type-mismatch'
+check("partyCount('landlord')", typed).diagnostics[0].code // 'invalid-argument'
+```
+
+A literal argument that a function refuses for every input, such as a `matches` pattern outside its subset, also gives `invalid-argument`.
+
 ## Aggregates
 
 `sum`, `count`, `min`, `max`, `avg`, `any`, and `all` read their first argument as a path into a list rather than as a value; the [Logic](/concepts/logic#aggregating-lists) page covers the language rules. Two things are the host's to supply.

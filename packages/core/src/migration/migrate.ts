@@ -1,7 +1,19 @@
-import { isMap, isScalar, parseDocument, type Document } from 'yaml'
+import {
+  isAlias,
+  isMap,
+  isScalar,
+  isSeq,
+  LineCounter,
+  parseDocument,
+  visit,
+  type Document,
+  type Node,
+  type YAMLMap,
+} from 'yaml'
 import { ASTERDOC_SCHEMA_URL, SCHEMA_VERSION, type SchemaVersion } from '@asterdoc/schemas'
 import { validate } from '@/validation/artifact'
 import { findSchemaVersionError } from '@/serialization/schema-version'
+import { deepEqual } from '@/utils/equal'
 import { SchemaMigrationError } from './errors'
 import { convert, isObject, sourceVersion } from './convert'
 import { MIGRATION_STEPS, type ArtifactObject, type MigrationStep } from './steps'
@@ -89,6 +101,49 @@ export type ArtifactSourceMigration =
       readonly content: string
     }
 
+function refuseMergeKeys(document: Document, lines: LineCounter): void {
+  visit(document, {
+    Pair(_, { key, value }) {
+      if (!isScalar(key) || key.value !== '<<' || key.type !== 'PLAIN' || isScalar(value)) return
+      throw new SchemaMigrationError(
+        'unparseable',
+        `The file uses the YAML merge key "<<"${lineOf(key, lines)}, which Asterdoc does not read. Write the merged keys out in that place; an alias of a whole value, such as "copy: *name", is read.`,
+      )
+    },
+  })
+}
+
+function lineOf(node: Node, lines: LineCounter): string {
+  return node.range ? ` on line ${lines.linePos(node.range[0]).line}` : ''
+}
+
+function refuseAliasesInsideTheirValue(document: Document, lines: LineCounter): void {
+  visit(document, {
+    Alias(_, node, path) {
+      const source = node.resolve(document)
+      if (source === undefined || !path.includes(source)) return
+      throw new SchemaMigrationError(
+        'unparseable',
+        `The YAML alias "*${node.source}"${lineOf(node, lines)} is inside the value it names, so the value has no end.`,
+      )
+    },
+  })
+}
+
+function valueOf(document: Document): unknown {
+  try {
+    return document.toJS()
+  } catch (error) {
+    if (!(error instanceof ReferenceError)) throw error
+    throw new SchemaMigrationError(
+      'unparseable',
+      error.message.startsWith('Excessive alias count')
+        ? 'The file uses its aliases too many times to be read. Write the value out in some of the places that use an alias.'
+        : `The file is not valid YAML: ${error.message}`,
+    )
+  }
+}
+
 function parseSource(
   content: string,
   format: ArtifactSourceFormat | undefined,
@@ -102,7 +157,8 @@ function parseSource(
       }
     }
   }
-  const document = parseDocument(content)
+  const lines = new LineCounter()
+  const document = parseDocument(content, { lineCounter: lines })
   if (document.errors.length > 0) {
     const reason = document.errors[0]?.message ?? 'unknown error'
     throw new SchemaMigrationError(
@@ -110,49 +166,70 @@ function parseSource(
       `The file is not valid ${format === 'yaml' ? 'YAML' : 'JSON or YAML'}: ${reason}`,
     )
   }
-  return { value: document.toJS(), document }
+  refuseMergeKeys(document, lines)
+  refuseAliasesInsideTheirValue(document, lines)
+  return { value: valueOf(document), document }
 }
 
-function deepEqual(left: unknown, right: unknown): boolean {
-  if (left === right) return true
-  if (Array.isArray(left) && Array.isArray(right)) {
-    return left.length === right.length && left.every((value, index) => deepEqual(value, right[index]))
-  }
-  if (isObject(left) && isObject(right)) {
-    const keys = Object.keys(left)
-    return (
-      keys.length === Object.keys(right).length && keys.every((key) => key in right && deepEqual(left[key], right[key]))
-    )
-  }
-  return false
+function pairOf(map: YAMLMap, key: string) {
+  return map.items.find((pair) => String(isScalar(pair.key) ? pair.key.value : pair.key) === key)
 }
 
-/** Apply the difference between two values to a YAML document, keeping its comments and layout. */
-function patchYaml(document: Document, path: (string | number)[], before: unknown, after: unknown): void {
-  if (isObject(before) && isObject(after)) {
-    for (const key of Object.keys(before)) if (!(key in after)) document.deleteIn([...path, key])
-    for (const [key, value] of Object.entries(after)) {
-      if (key in before) patchYaml(document, [...path, key], before[key], value)
-      else document.setIn([...path, key], document.createNode(value))
+function patchNode(document: Document, node: unknown, before: unknown, after: unknown): unknown {
+  if (isAlias(node) || deepEqual(before, after)) return node
+  if (isMap(node) && isObject(before) && isObject(after)) {
+    for (const key of Object.keys(before)) {
+      const pair = key in after ? undefined : pairOf(node, key)
+      if (pair) node.items.splice(node.items.indexOf(pair), 1)
     }
-    return
+    for (const [key, value] of Object.entries(after)) {
+      const pair = pairOf(node, key)
+      if (pair) pair.value = patchNode(document, pair.value, before[key], value)
+      else node.set(key, document.createNode(value))
+    }
+    return node
   }
-  if (Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
-    after.forEach((value, index) => patchYaml(document, [...path, index], before[index], value))
-    return
+  if (isSeq(node) && Array.isArray(before) && Array.isArray(after) && before.length === after.length) {
+    node.items = after.map((value, index) => patchNode(document, node.items[index], before[index], value))
+    return node
   }
-  if (deepEqual(before, after)) return
-  const node = document.getIn(path, true)
   // A changed scalar keeps its node, so its comments and quoting survive.
-  if (isScalar(node) && (after === null || typeof after !== 'object')) node.value = after
-  else document.setIn(path, document.createNode(after))
+  if (isScalar(node) && (after === null || typeof after !== 'object')) {
+    node.value = after
+    return node
+  }
+  return document.createNode(after)
+}
+
+function settleAliases(document: Document, node: unknown, value: unknown): unknown {
+  if (isAlias(node)) {
+    const source = node.resolve(document)
+    if (source && deepEqual(source.toJS(document), value)) return node
+    const written = document.createNode(value)
+    written.comment = node.comment
+    written.commentBefore = node.commentBefore
+    return written
+  }
+  if (isMap(node) && isObject(value)) {
+    for (const pair of node.items) {
+      const key = String(isScalar(pair.key) ? pair.key.value : pair.key)
+      pair.value = settleAliases(document, pair.value, value[key])
+    }
+  } else if (isSeq(node) && Array.isArray(value)) {
+    node.items = node.items.map((item, index) => settleAliases(document, item, value[index]))
+  }
+  return node
 }
 
 /** The editor's schema comment, pointed at an Asterdoc schema address. */
 const LANGUAGE_SERVER_SCHEMA = /^(#\s*yaml-language-server:\s*\$schema=)https:\/\/schema\.asterdoc\.com\/\S+/m
 
 function writeYaml(document: Document, before: unknown, after: ArtifactObject): string {
-  patchYaml(document, [], before, after)
+  document.contents = settleAliases(
+    document,
+    patchNode(document, document.contents, before, after),
+    after,
+  ) as typeof document.contents
   const root = document.contents
   if (isMap(root)) {
     const index = root.items.findIndex((pair) => (isScalar(pair.key) ? pair.key.value : pair.key) === '$schema')

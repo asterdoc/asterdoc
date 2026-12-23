@@ -1,4 +1,5 @@
 import { resolveMessage, type MessageContext } from './messages'
+import type { ListJoiner } from './lists'
 import { aboutInput, issue, type Validation, type ValidationFailure } from './shared'
 import type {
   DateFormatOptions,
@@ -38,7 +39,7 @@ export interface ParsedDurationValue {
 export interface DurationFormattingContext extends MessageContext {
   readonly numberFormat: (options: DurationFormatOptions) => Intl.NumberFormat
   readonly pluralRules: (options: Intl.PluralRulesOptions) => Intl.PluralRules
-  readonly listFormat: () => Intl.ListFormat
+  readonly listFormat: () => ListJoiner
 }
 
 export const BUILT_IN_TEMPORAL_MESSAGES: FormatterMessages = {
@@ -105,6 +106,29 @@ export const BUILT_IN_TEMPORAL_MESSAGES: FormatterMessages = {
     'duration.minute.other': '{value} minutes',
     'duration.second.one': '{value} seconde',
     'duration.second.other': '{value} secondes',
+  },
+  'es-ES': {
+    'duration.year.one': '{value} año',
+    'duration.year.many': '{value} de años',
+    'duration.year.other': '{value} años',
+    'duration.month.one': '{value} mes',
+    'duration.month.many': '{value} de meses',
+    'duration.month.other': '{value} meses',
+    'duration.week.one': '{value} semana',
+    'duration.week.many': '{value} de semanas',
+    'duration.week.other': '{value} semanas',
+    'duration.day.one': '{value} día',
+    'duration.day.many': '{value} de días',
+    'duration.day.other': '{value} días',
+    'duration.hour.one': '{value} hora',
+    'duration.hour.many': '{value} de horas',
+    'duration.hour.other': '{value} horas',
+    'duration.minute.one': '{value} minuto',
+    'duration.minute.many': '{value} de minutos',
+    'duration.minute.other': '{value} minutos',
+    'duration.second.one': '{value} segundo',
+    'duration.second.many': '{value} de segundos',
+    'duration.second.other': '{value} segundos',
   },
   'ar-SA': {
     'duration.year.one': '{value} سنة',
@@ -435,7 +459,7 @@ export function formatDurationValue(
     const amount = value[key]
     if (amount === 0) continue
     const category = pluralRules.select(amount)
-    const template = resolveMessage(context, `duration.${unit}.${category}`)
+    const template = resolveMessage(context, `duration.${unit}.${category}`, `duration.${unit}.other`)
     const number = numberFormat.format(amount)
     parts.push(template.includes('{value}') ? template.replaceAll('{value}', number) : `${number} ${template}`)
   }
@@ -482,4 +506,76 @@ export function dateTimeDefaults(
     ...secondsForFraction,
     ...raw,
   }
+}
+
+const DATE_PARTS = new Set(['weekday', 'day', 'month', 'year', 'era'])
+const TIME_PARTS = new Set(['hour', 'dayPeriod'])
+
+interface DateTimeLiterals {
+  readonly shortDate: string
+  readonly longDate?: string
+  readonly weekday?: string
+  readonly monthYear?: string
+  readonly hourZone?: string
+}
+
+const DATE_TIME_LITERALS: Readonly<Record<string, DateTimeLiterals>> = {
+  en: { shortDate: ', ', hourZone: ' ' },
+  de: { shortDate: ', ', weekday: ', ', monthYear: '/' },
+  fr: { shortDate: ', ' },
+  es: { shortDate: ', ', hourZone: ' ' },
+  ar: { shortDate: '، ', longDate: ' في ', hourZone: ' ' },
+}
+
+export function withHourCycle(options: Intl.DateTimeFormatOptions, locale: string): Intl.DateTimeFormatOptions {
+  const { hour12, ...rest } = options
+  if (hour12 === undefined || DATE_TIME_LITERALS[locale.split('-')[0]!] === undefined) return options
+  return { ...rest, hourCycle: hour12 ? 'h12' : 'h23' }
+}
+
+const HOST_SPACES = /[\u00a0\u202f]/g
+
+function hasLongDate(options: Intl.DateTimeFormatOptions): boolean {
+  return options.month === 'long' || options.dateStyle === 'long' || options.dateStyle === 'full'
+}
+
+function valueText(part: Intl.DateTimeFormatPart, locale: string, options: Intl.DateTimeFormatOptions): string {
+  const { type, value } = part
+  if (type === 'dayPeriod') return value.replace(HOST_SPACES, ' ')
+  if (type === 'month' && locale === 'en-GB' && value === 'Sep') return 'Sept'
+  if (type === 'weekday' && locale.startsWith('ar') && options.weekday === 'short' && !value.startsWith('ال'))
+    return `ال${value}`
+  return value
+}
+
+export function formatDateTimeText(
+  format: Intl.DateTimeFormat,
+  date: Date,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  const language = locale.split('-')[0]!
+  const literals = DATE_TIME_LITERALS[language]
+  if (!literals) return format.format(date)
+  const parts = format.formatToParts(date)
+  const hasDay = parts.some(({ type }) => type === 'day')
+  const literalText = (literal: string, before = 'literal', after = 'literal'): string => {
+    if (before === 'weekday' && after !== 'literal' && literals.weekday !== undefined) return literals.weekday
+    if (DATE_PARTS.has(before) && TIME_PARTS.has(after)) {
+      if (hasLongDate(options)) return literals.longDate ?? literal
+      return /\p{L}/u.test(literal) ? literals.shortDate : literal
+    }
+    if (before === 'dayPeriod' || after === 'dayPeriod') return literal.replace(HOST_SPACES, ' ')
+    if (before === 'month' && after === 'year' && !hasDay && literal === '.') return literals.monthYear ?? literal
+    if (before === 'hour' && after === 'timeZoneName') return literals.hourZone ?? literal
+    if (language !== 'ar') return literal
+    return before === 'month' && after === 'year' && literal.trim() === '،' ? ' ' : literal.replace(/\u00a0/g, ' ')
+  }
+  return parts
+    .map((part, index) =>
+      part.type === 'literal'
+        ? literalText(part.value, parts[index - 1]?.type, parts[index + 1]?.type)
+        : valueText(part, locale, options),
+    )
+    .join('')
 }

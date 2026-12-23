@@ -1,5 +1,5 @@
 import { isDict, isName, type PdfDict, type PdfModel } from './syntax'
-import { decodeStream } from './pages'
+import { PdfLimitError } from './limits'
 import { byteString } from './text-string'
 
 /** One glyph decoded from a shown string. */
@@ -17,9 +17,21 @@ export interface FontDecoder {
   twoByte: boolean
 }
 
+const MAX_RANGE_CODES = 1_000_000
+const WIN_ANSI = new TextDecoder('windows-1252').decode(Uint8Array.from({ length: 256 }, (_, code) => code))
+
+function rangeCounter(table: string): () => void {
+  let codes = 0
+  return () => {
+    if (++codes > MAX_RANGE_CODES)
+      throw new PdfLimitError('parsing', `the ${table} of a font covers more than ${MAX_RANGE_CODES} characters`)
+  }
+}
+
 /** Parse a ToUnicode CMap stream into a code → text map. */
 function parseToUnicode(cmap: string): Map<number, string> {
   const map = new Map<number, string>()
+  const count = rangeCounter('character map')
 
   const hexToString = (hex: string): string => {
     let text = ''
@@ -45,6 +57,7 @@ function parseToUnicode(cmap: string): Map<number, string> {
       const base = hexToString(start)
       const last = base.charCodeAt(base.length - 1)
       for (let code = low; code <= high && code - low < 0x10000; code++) {
+        count()
         map.set(code, base.slice(0, -1) + String.fromCharCode(last + (code - low)))
       }
     }
@@ -85,6 +98,7 @@ function cidWidths(model: PdfModel, font: PdfDict): (code: number) => number {
   const defaultWidth = typeof dw === 'number' ? dw : 1000
   const w = model.resolve(descendant.entries.get('W'))
   const table = new Map<number, number>()
+  const count = rangeCounter('width table')
   if (Array.isArray(w)) {
     let index = 0
     while (index < w.length) {
@@ -101,7 +115,10 @@ function cidWidths(model: PdfModel, font: PdfDict): (code: number) => number {
       } else if (typeof next === 'number') {
         const width = model.resolve(w[index + 2])
         if (typeof width === 'number') {
-          for (let code = start; code <= next && code - start < 0x10000; code++) table.set(code, width)
+          for (let code = start; code <= next && code - start < 0x10000; code++) {
+            count()
+            table.set(code, width)
+          }
         }
         index += 3
       } else break
@@ -111,15 +128,14 @@ function cidWidths(model: PdfModel, font: PdfDict): (code: number) => number {
 }
 
 /** Build a decoder for a font dictionary found in page resources. */
-export async function buildFontDecoder(model: PdfModel, font: PdfDict): Promise<FontDecoder> {
+export function buildFontDecoder(model: PdfModel, font: PdfDict): FontDecoder {
   const subtype = model.resolve(font.entries.get('Subtype'))
   const twoByte = isName(subtype) && subtype.value === 'Type0'
 
   let toUnicode: Map<number, string> | undefined
   const toUnicodeRecord = model.record(font.entries.get('ToUnicode'))
   if (toUnicodeRecord?.stream && isDict(toUnicodeRecord.value)) {
-    const bytes = await decodeStream(model, toUnicodeRecord.value, toUnicodeRecord.stream)
-    toUnicode = parseToUnicode(byteString(bytes))
+    toUnicode = parseToUnicode(byteString(model.decode(toUnicodeRecord.value, toUnicodeRecord.stream)))
   }
 
   const widthOf = twoByte ? cidWidths(model, font) : simpleWidths(model, font)
@@ -135,9 +151,7 @@ export async function buildFontDecoder(model: PdfModel, font: PdfDict): Promise<
         }
       } else {
         for (const code of bytes) {
-          // Without a ToUnicode map, standard encodings match Latin-1 closely
-          // enough for marker and underscore detection.
-          glyphs.push({ code, unicode: toUnicode?.get(code) ?? String.fromCharCode(code), width: widthOf(code) })
+          glyphs.push({ code, unicode: toUnicode?.get(code) ?? WIN_ANSI[code]!, width: widthOf(code) })
         }
       }
       return glyphs

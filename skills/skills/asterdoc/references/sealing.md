@@ -37,7 +37,7 @@ This scratch form has a PDF layer with absolute slots and a markdown layer with 
 
 ```json schema=artifact
 {
-  "$schema": "https://schema.asterdoc.com/2026-12-04.json",
+  "$schema": "https://schema.asterdoc.com/2026-12-22.json",
   "kind": "form",
   "name": "pet-addendum",
   "version": "1.0.0",
@@ -117,8 +117,11 @@ Bind the file resolver when you load the form. For Essentials, use `const form =
 | Seal a PDF layer | `await draft.seal()` (local, no adapter) |
 | Seal a markdown, HTML or DOCX layer | `await draft.setTargetLayer('summary').seal({ adapter })` |
 | Seal a React (`text/tsx`) layer | `await draft.seal({ renderers })`: see the `asterdoc-react` skill |
+| Sign one role's part of a form filled with `context.as` | `await draft.seal({ partial: true })` or `draft.prepareForSigning({ partial: true })` |
 | Get the signature map without sealing | `await draft.prepareSeal(options)` (stays a draft) |
 | Sign without a canonical PDF | `draft.prepareForSigning()` (no `signatureMap`, no hash) |
+
+Signing needs the whole form to be valid, also when the draft was filled for named roles only. `partial: true` checks only the part of the roles in `context.as`, and the record keeps those roles.
 
 `seal()` targets the draft's target layer: the artifact's `defaultLayer` unless `setTargetLayer(key)` changed it.
 
@@ -131,10 +134,23 @@ signable.phase             // 'signable'
 signable.canonicalPdfBytes // Uint8Array: the flattened PDF the signer sees
 signable.canonicalPdfHash  // 'sha256:59f0…'
 signable.signatureMap      // [{ id: 'tenant-sig', signerId: 'jane', type: 'signature', page: 1, x: 72, y: 300, width: 200, height: 30, … }, …]
-signable.integrity         // { contentHash: 'sha256:…', sdkVersion: '0.12.0', uncovered: [] }
+signable.integrity         // { contentHash: 'sha256:…', recordHash: 'sha256:…', sdkVersion: '0.12.0', uncovered: [] }
+signable.sealWarnings      // what the seal reported without failing, such as a skipped slot
 ```
 
 `integrity` records the definition the seal used. `contentHash` is the RFC 8785 canonical hash of the definition as stored, at its own `$schema`; `draft.contentHash()` returns the same value. A definition edited after it was read, or made in memory, hashes what `toJSON()` writes for it. Keys are sorted, so the order of `layers` is not part of the hash: set `defaultLayer` when the first layer matters. A runtime's definition is a frozen snapshot taken at fill; edit the authoring definition and fill again. `sdkVersion` and `migratedFrom` sit beside it and are not hashed. `uncovered` lists what the hash leaves out: a layer file or font with no `checksum`, a React module, and a renderer or adapter supplied at seal time. A declared `checksum` is checked against the bytes the resolver returns, at render and at seal; a mismatch throws `LayerChecksumError`.
+
+`recordHash` covers everything the seal froze: the values above, the field values, parties, annexes, signers, signatories, target layer, context, `signatureMap` and `canonicalPdfHash`. Captures, witnesses and attestations come after the seal and are outside it. `runtimeFormFromJSON()` checks both hashes and throws `SealMismatchError` when the saved form is not what was sealed, or when a part of the seal is missing. To check a saved form with its stored PDF, use `verifySeal`:
+
+```typescript
+import { verifySeal } from '@asterdoc/sdk'
+
+const check = await verifySeal(savedForm, storedPdfBytes, { recordHash: keptRecordHash })
+check.valid      // boolean
+check.mismatches // [{ part: 'seal' | 'definition' | 'record' | 'pdf', message }]
+```
+
+These hashes find a change. They are not a signature: a person who can change the saved form can also compute new hashes for it. Keep `recordHash` and `canonicalPdfHash` in a place that person cannot write to, and pass the `recordHash` you kept to `verifySeal`. A saved form with its seal taken out loads as an unsealed form, so where you expect a sealed one, check that `canonicalPdfHash` is there or call `verifySeal`, which reports `the form is not sealed`.
 
 `signatureMap` entries are `SigningField` values: `id` (the slot id), `signerId`, `signerIndex`, `type`, `page` (1-based), `x`, `y` (points from the top-left), `width`, `height`, and optional `required` and `label`.
 
@@ -164,6 +180,7 @@ For `flow` slots, core renders twice: a pass with invisible markers that it loca
 | `renderer` | Custom renderer for the sealed layer. Not allowed with `flow` slots. |
 | `locate` | Custom `SealLocator` for anchor placements. The built-in locator is the default. |
 | `formatter` | Value formatting for every seal render pass. See [formatting.md](./formatting.md). |
+| `partial` | `true` seals a draft filled for named roles without the parts of the other roles. |
 
 ### Inspect placements first
 
@@ -184,7 +201,10 @@ prep.pdf          // the converted PDF, before flattening
 | Message contains | Fix |
 |------------------|-----|
 | `required slots without signatories: slot "tenant-sig" (tenant[0]) has no signatory` | The party is an organization with no signatory. `addSignatory(role, partyId, { signerId })` for that party. |
-| `party role "tenant" requires a signature but no slot places it on this layer` | Add a slot for the role on the layer you seal, or seal another layer. |
+| `party role "tenant" requires a signature but no signature slot places it on this layer` | Add a `signature` slot for the role on the layer you seal, or seal another layer. |
+| `tenant[1] has no signature slot on this layer` | Each party that must sign needs a `signature` slot at its index. An `initials` slot alone is not enough. Add the slot, or fill fewer parties. |
+| `tenant[0] has 2 signatories and one place to sign, so "sam" cannot sign` | A slot takes one signer for each party. Give the party one signatory, or make the second person a party of the role. |
+| `the signature map the adapter reported does not fit this form` | On a layer with no slots the adapter gives the map. Each `signerId` in it must be a signer or a party of the form, and each signer who must sign needs a `signature` field. |
 | `slot "x" references unknown party role "y"` | Fix `party.role` in the slot. |
 | `Cannot seal text/markdown without a converter` | Pass `adapter`, or seal a PDF layer. |
 | `'flow' placement needs a text-template layer` | Use absolute or anchor placement on PDF layers. |
@@ -193,7 +213,7 @@ prep.pdf          // the converted PDF, before flattening
 | `declares no signature slots` | `prepareSeal()` needs a layer with `signatures`. Add slots, or call `seal()`. |
 | `form has no parties` / `no party has a required signature` | A layer with no slots seals only for a party whose signature is required and that has a signer: a person, or an organization with a signatory. |
 
-A slot for an unfilled party index (for example `tenant` index 2 when one tenant is filled) is skipped with a warning, not an error.
+A slot for an unfilled party index (for example `tenant` index 2 when one tenant is filled) is skipped with a warning, not an error. A signatory with no slot, in a role whose signature is not required, is a warning too. `prepareSeal()` returns them in `warnings`, and a sealed form in `sealWarnings`.
 
 ## 4. Capture
 
@@ -238,7 +258,7 @@ signed = signed
   })
 ```
 
-The number of witnesses a party needs is `parties.<role>.signature.witnesses` in the artifact. See [parties.md](./parties.md).
+The number of witnesses a party needs is `parties.<role>.signature.witnesses` in the artifact: that many different witnesses, so a second attestation by the same witness is refused. Witnesses are counted by `id`; the framework does not compare the people behind two ids. An attestation needs a target that the form has: its role, party, signer and `locationId`. See [parties.md](./parties.md).
 
 ## 5. Finalize
 
@@ -248,7 +268,7 @@ executed.phase      // 'executed'
 executed.executedAt // ISO timestamp
 ```
 
-On a sealed form, `finalize()` throws until every `signatureMap` slot that is not `required: false` has a capture: `Cannot finalize: required signing slots have no capture: "tenant-sig" (signature, signer "jane")`. On an unsealed form (`prepareForSigning()`), `finalize()` checks no captures. Check `getOverallSignatureStatus().complete` yourself before you finalize.
+On a sealed form, `finalize()` throws until every `signatureMap` slot that is not `required: false` has a capture: `Cannot finalize: required signing slots have no capture: "tenant-sig" (signature, signer "jane")`. On every form, sealed or not, `finalize()` also throws `Cannot finalize: required signatures, witnesses, or notary attestations are incomplete` until `getOverallSignatureStatus().complete` is `true`. A party with several signatories has signed when each of them has. A saved executed form is checked in the same way when it loads.
 
 ## Packets
 
@@ -273,7 +293,7 @@ const w9Draft = w9
   .addSignatory('taxpayer', 'taxpayer-0', { signerId: 'jane' })
 
 const bundle = a.bundle({
-  $schema: 'https://schema.asterdoc.com/2026-12-04.json',
+  $schema: 'https://schema.asterdoc.com/2026-12-22.json',
   name: 'move-in-packet',
   version: '1.0.0',
   title: 'Move-in Packet',

@@ -5,10 +5,14 @@
 type PercentageOptions = {
   min?: number
   max?: number
+  /** Rounds the value to this many fraction digits. Without it, the value keeps the digits given. */
   precision?: number
 }
 
-const DEFAULT_PRECISION = 2
+function shiftDecimal(value: number, places: number): number {
+  const [mantissa, exponent = '0'] = String(value).split('e')
+  return Number(`${mantissa}e${Number(exponent) + places}`)
+}
 
 function isValidPercentage(value: number, options: PercentageOptions = {}): boolean {
   const { min, max } = options
@@ -25,7 +29,7 @@ function isValidPercentage(value: number, options: PercentageOptions = {}): bool
 }
 
 function parse(input: unknown, options: PercentageOptions = {}): number {
-  const { min, max, precision = DEFAULT_PRECISION } = options
+  const { min, max, precision } = options
 
   if (typeof input !== 'number') {
     throw new Error(`Invalid Percentage: expected number, got ${typeof input}`)
@@ -40,9 +44,7 @@ function parse(input: unknown, options: PercentageOptions = {}): number {
     throw new Error(`Invalid Percentage: ${input} is above the maximum (${max})`)
   }
 
-  // Round to specified precision
-  const factor = Math.pow(10, precision)
-  return Math.round(input * factor) / factor
+  return precision === undefined ? input : shiftDecimal(Math.round(shiftDecimal(input, precision)), -precision)
 }
 
 type PercentageAPI = {
@@ -79,9 +81,9 @@ export const percentage: PercentageAPI = Object.assign(percentageImpl, {
     return isValidPercentage(input, options)
   },
   fromDecimal: (decimal: number): number => {
-    return parse(decimal * 100)
+    return parse(shiftDecimal(decimal, 2))
   },
   toDecimal: (pct: number): number => {
-    return parse(pct) / 100
+    return shiftDecimal(parse(pct), -2)
   },
 })

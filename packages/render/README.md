@@ -32,7 +32,7 @@ provide any compatible custom renderer as an override.
 import { createLayerRenderer } from '@asterdoc/render'
 
 const output = await filled.render({
-  renderer: createLayerRenderer({ serializers }),
+  renderer: createLayerRenderer({ formatter }),
   layer: 'final'
 })
 ```
@@ -91,6 +91,20 @@ Call {{ fields.phone | phone.style="national" }}, born {{ fields.dob | part="yea
 An unknown key, a bad literal, or a key that does not apply to the value's kind
 throws `TemplateError` at render. `checkTextTemplate()` and
 `checkDocxTemplate()` report it first when given `values: formValueResolver(form)`.
+
+In a `text/html` or `text/markdown` template, `{{ }}` escapes what the format
+would read as structure, and `{{{ }}}` prints the value as it is. A `{{` or `}}`
+with no partner is an error, except braces that balance, such as nested CSS. A
+signing directive for an optional party the data does not have prints nothing.
+
+## Word templates
+
+A DOCX template takes `{{IF cond}}`, `{{ELSE}}`, `{{END-IF}}`,
+`{{FOR row IN list}}` and `{{END-FOR row}}` beside the text markers. Write each
+command alone in its own paragraph to repeat paragraphs, alone in its own table
+row to repeat rows, or the whole block inside one paragraph. Everything outside
+a placeholder or a command stays as Word wrote it. `renderDocx()` and
+`checkDocxTemplate()` refuse a template that unpacks to more than 100 MB.
 
 ## PDF forms and overlays
 
@@ -155,11 +169,12 @@ Past that, or with more characters than a comb field has boxes, the render throw
 `comb-length`), and the `limit`. Its `paths` are the artifact paths the field
 prints, such as `fields.fullName`.
 
-Each value, and each overlay text, uses the first font that can draw all of it:
-the overlay's own `font` when it names one, then `font` (supplied at render
-time), then `layerFont` (the font the artifact's PDF layer declares), then the
-form's own embedded font for the field, then Helvetica for Latin-1 text. Fonts are TrueType programs given as `{ bytes, source }`, and
-every font used is embedded. A character no font can draw fails with reason
+Each value, and each overlay text, draws in a standard PDF font: Helvetica, or
+Courier when the layer (`standardFont`) or the binding (`font`) chooses it. They
+have the Windows Latin 1 characters and nothing is embedded. `layerFont`, the
+TrueType font the artifact's PDF layer declares, or an overlay's own `font`,
+draws first, for each character it has. It is given as `{ bytes, source }` and
+embedded as a subset. A character no font can draw fails with reason
 `missing-glyph`; scripts that need shaping, such as Arabic or Devanagari, fail
 with `unsupported-script` whatever font is available. A font that cannot be read,
 is not TrueType, or forbids embedding fails with `PdfFontError` naming its

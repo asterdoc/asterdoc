@@ -25,7 +25,7 @@ export interface Bundle extends ArtifactBase {
 export interface InlineBundleItem {
   /** Discriminator for inline bundle item. */
   type: 'inline'
-  /** Unique key for this item within the bundle. */
+  /** Unique key for this item within the bundle, and not a name every object already has, such as `toString`. */
   key: string
   /** The embedded artifact (document, form, checklist, or nested bundle). */
   artifact: Document | Form | Checklist | Bundle
@@ -39,7 +39,7 @@ export interface InlineBundleItem {
 export interface PathBundleItem {
   /** Discriminator for path-based bundle item. */
   type: 'path'
-  /** Unique key for this item within the bundle. */
+  /** Unique key for this item within the bundle, and not a name every object already has, such as `toString`. */
   key: string
   /** File path to the artifact definition. */
   path: string
@@ -53,7 +53,7 @@ export interface PathBundleItem {
 export interface RegistryBundleItem {
   /** Discriminator for registry-based bundle item. */
   type: 'registry'
-  /** Unique key for this item within the bundle. */
+  /** Unique key for this item within the bundle, and not a name every object already has, such as `toString`. */
   key: string
   /** The artifact's registry address without edition or version, such as `@org/repo/w-9`. */
   slug: string

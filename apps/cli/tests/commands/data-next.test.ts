@@ -243,7 +243,7 @@ describe('asterdoc data next', () => {
       'Warnings (the form accepts these values, but each is probably wrong: check it against the facts):',
     )
     expect(warned).toContain('  - rules.longCareer: More than 60 years in practice is unusual')
-    expect(warned).toContain('Ready to render, with 2 optional targets still open')
+    expect(warned).toContain('Ready to render, but first check 1 warning, with 2 optional targets still open')
     expect(warned).toContain('Correct each value under Warnings, or keep it and name it in your report.')
     const clean = await text(12)
     expect(clean).toContain('Ready to render, with 2 optional targets still open')

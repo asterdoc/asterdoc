@@ -17,7 +17,7 @@ Every file starts with `$schema`, `kind` and `name`:
 
 ```json schema=artifact
 {
-  "$schema": "https://schema.asterdoc.com/2026-12-04.json",
+  "$schema": "https://schema.asterdoc.com/2026-12-22.json",
   "kind": "form",
   "name": "pet-registration",
   "version": "1.0.0",
@@ -32,8 +32,8 @@ Every file starts with `$schema`, `kind` and `name`:
 The same file in YAML. `.yaml` and `.yml` both load. The comment line gives editors completion against the schema:
 
 ```yaml
-# yaml-language-server: $schema=https://schema.asterdoc.com/2026-12-04.json
-$schema: https://schema.asterdoc.com/2026-12-04.json
+# yaml-language-server: $schema=https://schema.asterdoc.com/2026-12-22.json
+$schema: https://schema.asterdoc.com/2026-12-22.json
 kind: form
 name: pet-registration
 version: 1.0.0
@@ -50,13 +50,13 @@ Every object in the schema is strict, so an unknown key is an error. Name the fi
 
 ## Schema version
 
-The current schema version is `2026-12-04`. Write `$schema` as its dated address, the same for every kind:
+The current schema version is `2026-12-22`. Write `$schema` as its dated address, the same for every kind:
 
 ```text
-https://schema.asterdoc.com/2026-12-04.json
+https://schema.asterdoc.com/2026-12-22.json
 ```
 
-A dated per-kind address such as `https://schema.asterdoc.com/2026-12-04/form.json` names the same version. The SDK writes the dated address on `toJSON()` and `toYAML()`. Every schema change gets a new date, and each new date ships with a migration step. A published date never changes.
+A dated per-kind address such as `https://schema.asterdoc.com/2026-12-22/form.json` names the same version. The SDK writes the dated address on `toJSON()` and `toYAML()`. Every schema change gets a new date, and each new date ships with a migration step. A published date never changes.
 
 A later SDK can load, validate and extract an artifact or filing written for an earlier date. Renders are not promised to be byte-identical across releases: the durable record of a filing is its sealed canonical PDF and its hash ([sealing.md](./sealing.md)).
 
@@ -100,8 +100,11 @@ Flags, statuses and exit codes: [cli.md § migrate](./cli.md#migrate). In code: 
 | Party role keys | `^[a-z][a-zA-Z0-9_]*$` | 50 |
 | Bundle content `key` | `^[a-zA-Z][a-zA-Z0-9_-]*$` | 100 |
 | Checklist item `id` | any non-empty string, unique | 128 |
+| Signature slot id (key of a layer's `signatures`) | any non-empty string | 100 |
 | `version` | SemVer 2.0.0, no leading `v` | 200 |
 | `checksum` | `^sha256:[a-f0-9]{64}$` | none |
+
+In the lowercase-first patterns, and in bundle content keys, checklist item ids and signature slot ids, names every JavaScript object has are refused: `constructor`, `hasOwnProperty`, `isPrototypeOf`, `propertyIsEnumerable`, `toLocaleString`, `toString`, `valueOf`.
 
 | Kind | Valid | Invalid |
 |------|-------|---------|
@@ -122,7 +125,7 @@ The validator prints `<path>: <message>`. Match on the message:
 | `name: Invalid input: expected string, received undefined` | No `name` | Add `name` |
 | `name: Invalid string: must match pattern ...` | Bad artifact name | Use kebab-case ([patterns](#identifier-patterns)) |
 | `version: Invalid string: must match pattern ...` | Not SemVer | Write `1.0.0` |
-| `fields.<key>: Invalid key in record` | Bad key | Write camelCase, starting with a lowercase letter |
+| `fields.<key>: Invalid key in record: <reason>` | Bad key | Write camelCase, starting with a lowercase letter, and not a name every object has ([patterns](#identifier-patterns)) |
 | `fields.<id>.type: Invalid discriminator value. Expected 'text' \| ...` | `type` missing or unknown | See [Unknown field type](#unknown-field-type) |
 | `fields.<id>: Unrecognized key: "<key>"` | A key the type does not have | Remove it, or check the spelling in [fields.md](./fields.md) |
 | `fields.<id>.enum: Invalid input: expected array, received undefined` | `enum` or `multiselect` without options | Add `"enum": [{ "value": "a" }]` |

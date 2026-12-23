@@ -10,6 +10,7 @@
  */
 
 import { CHECK_DIGIT_ALGORITHMS } from '../eval/check-digits'
+import { DATE_DIFF_UNITS } from '../eval/temporal'
 import { T, type ExprType } from '../types'
 
 /**
@@ -33,6 +34,8 @@ export interface ParamSpec {
    * evaluation refuses any other value.
    */
   readonly oneOf?: readonly string[]
+  /** The argument names a party role. The checker refuses a role literal the artifact does not declare. */
+  readonly role?: true
 }
 
 export type FnCategory = 'string' | 'number' | 'date' | 'collection' | 'aggregate' | 'domain' | 'logical'
@@ -313,7 +316,7 @@ export const DEFAULT_SIGNATURES: readonly FnSignature[] = [
     params: [
       { name: 'from', type: T.date },
       { name: 'to', type: T.date },
-      { name: 'unit', type: T.string, optional: true },
+      { name: 'unit', type: T.string, optional: true, oneOf: DATE_DIFF_UNITS },
     ],
     returns: fixed(T.number),
     deterministic: true,
@@ -342,7 +345,7 @@ export const DEFAULT_SIGNATURES: readonly FnSignature[] = [
   {
     name: 'partyCount',
     category: 'domain',
-    params: [{ name: 'roleId', type: T.string }],
+    params: [{ name: 'roleId', type: T.string, role: true }],
     returns: fixed(T.number),
     hostInjected: true,
     deterministic: true,
@@ -350,7 +353,7 @@ export const DEFAULT_SIGNATURES: readonly FnSignature[] = [
   {
     name: 'signedCount',
     category: 'domain',
-    params: [{ name: 'roleId', type: T.string }],
+    params: [{ name: 'roleId', type: T.string, role: true }],
     returns: fixed(T.number),
     hostInjected: true,
     deterministic: true,
@@ -358,7 +361,7 @@ export const DEFAULT_SIGNATURES: readonly FnSignature[] = [
   {
     name: 'allSigned',
     category: 'domain',
-    params: [{ name: 'roleId', type: T.string }],
+    params: [{ name: 'roleId', type: T.string, role: true }],
     returns: fixed(T.boolean),
     hostInjected: true,
     deterministic: true,
@@ -366,7 +369,7 @@ export const DEFAULT_SIGNATURES: readonly FnSignature[] = [
   {
     name: 'anySigned',
     category: 'domain',
-    params: [{ name: 'roleId', type: T.string }],
+    params: [{ name: 'roleId', type: T.string, role: true }],
     returns: fixed(T.boolean),
     hostInjected: true,
     deterministic: true,
@@ -374,7 +377,7 @@ export const DEFAULT_SIGNATURES: readonly FnSignature[] = [
   {
     name: 'partyType',
     category: 'domain',
-    params: [{ name: 'roleId', type: T.string }],
+    params: [{ name: 'roleId', type: T.string, role: true }],
     returns: fixed(T.string),
     hostInjected: true,
     deterministic: true,

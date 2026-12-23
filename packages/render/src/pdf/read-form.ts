@@ -2,6 +2,7 @@ import { parse as parseExpr, type Expr } from '@asterdoc/expr'
 import { defaultFormatter } from '../default-formatter'
 import {
   canonicalizeMasked,
+  currencyFractionDigits,
   parseMask,
   resolveAddressRegion,
   resolveCountry,
@@ -35,6 +36,7 @@ import {
   assertBindingFormats,
   fieldDefinition,
   parseBindings,
+  borrowedBindingsProblem,
   resolveLayerBindings,
   splitPartIndex,
   templateSlotPart,
@@ -44,9 +46,10 @@ import { formatterFor, mergeFormats } from '../presentation'
 import { bindingDeclaration } from '../parts/rules'
 import { pathSegments } from '../path'
 import { inferredPartyType } from '../party-type'
-import { acroFields, isRadioValue, type AcroField } from './acroform'
-import { isName, PdfEncryptedError, PdfModel, type PdfValue } from './syntax'
-import { byteString, decodeTextString } from './text-string'
+import { acroFields, buttonChoices, buttonState, isSelectedState, storedValue, type AcroField } from './acroform'
+import { PdfLimitError } from './limits'
+import { PdfEncryptedError, PdfModel } from './syntax'
+import { byteString, decodeNameText, decodeTextString } from './text-string'
 
 /** Why a PDF could not be read as the artifact's filled form. */
 export type PdfExtractionErrorCode =
@@ -181,37 +184,22 @@ interface FieldState {
   field: AcroField
   /** Raw text for text and dropdown fields, the state name for buttons. */
   raw?: string
+  label?: string
   /** Every selected dropdown value. */
   selected?: string[]
   /** For buttons: whether a non-Off state is set. */
   on?: boolean
 }
 
-function stateName(value: PdfValue | undefined): string | undefined {
-  if (isName(value)) return value.value
-  return typeof value === 'string' ? value : undefined
-}
-
-function buttonState(model: PdfModel, field: AcroField, siblings: readonly AcroField[] = [field]): string | undefined {
-  const value = stateName(model.resolve(field.dict.entries.get('V')))
-  if (
-    value !== undefined &&
-    (field.type !== 'radio' || siblings.some((candidate) => isRadioValue(model, candidate, value)))
-  ) {
-    return value
-  }
-  const states = field.widgets
-    .map((widget) => stateName(model.resolve(widget.dict.entries.get('AS'))))
-    .filter((state): state is string => state !== undefined)
-  return states.find((state) => state !== 'Off') ?? states[0]
-}
-
-function readField(model: PdfModel, field: AcroField, siblings?: readonly AcroField[]): FieldState {
+function readField(model: PdfModel, field: AcroField): FieldState {
   if (field.type === 'checkbox' || field.type === 'radio') {
-    const raw = buttonState(model, field, siblings)
-    return { field, raw, on: raw !== undefined && raw !== 'Off' }
+    const state = buttonState(model, field)
+    if (state === undefined) return { field, on: false }
+    const raw = decodeNameText(state)
+    const label = buttonChoices(model, field).find((choice) => choice.state === state)?.label
+    return { field, raw, on: isSelectedState(state), ...(label !== undefined && label !== raw && { label }) }
   }
-  const value = model.resolve(field.dict.entries.get('V'))
+  const value = storedValue(model, field)
   if (field.type === 'dropdown') {
     const selected = (Array.isArray(value) ? value : [value])
       .map((entry) => (typeof entry === 'string' ? decodeTextString(entry) : undefined))
@@ -245,7 +233,7 @@ async function loadFormFields(
   try {
     model = await PdfModel.load(bytes)
   } catch (error) {
-    if (error instanceof PdfEncryptedError) throw error
+    if (error instanceof PdfEncryptedError || error instanceof PdfLimitError) throw error
     throw new PdfExtractionError(
       'malformed_pdf',
       `The PDF could not be parsed: ${error instanceof Error ? error.message : String(error)}`,
@@ -255,6 +243,7 @@ async function loadFormFields(
   try {
     fields = acroFields(model)?.fields ?? []
   } catch (error) {
+    if (error instanceof PdfLimitError) throw error
     throw new PdfExtractionError(
       'malformed_pdf',
       `The PDF could not be read: ${error instanceof Error ? error.message : String(error)}`,
@@ -443,6 +432,7 @@ function numericDateOrder(locale: string): Array<'year' | 'month' | 'day'> {
 
 function monthIndex(token: string, locale: string): number | undefined {
   const needle = token.replace(/\.$/, '').toLocaleLowerCase(locale)
+  const started: number[] = []
   for (const style of ['long', 'short'] as const) {
     const format = new Intl.DateTimeFormat(locale, { month: style, timeZone: 'UTC' })
     for (let month = 0; month < 12; month++) {
@@ -451,9 +441,10 @@ function monthIndex(token: string, locale: string): number | undefined {
         .replace(/\.$/, '')
         .toLocaleLowerCase(locale)
       if (name === needle) return month + 1
+      if (style === 'long' && needle.length >= 3 && name.startsWith(needle)) started.push(month + 1)
     }
   }
-  return undefined
+  return started.length === 1 ? started[0] : undefined
 }
 
 function parsePatternDate(raw: string, date: LayerDateFormat): string | undefined {
@@ -578,7 +569,7 @@ function parseTypedAmount(text: string, currency: string, locale: string): numbe
   const signed = bracketed ? undefined : /^([-+])(.*)$/.exec(outer)
   const digits = withoutMark((bracketed?.[1] ?? signed?.[2] ?? outer).trim(), marks)
   const read = parseDigits(digits, locale)
-  if (read === undefined || read.fractionDigits > fractionDigitsOf(currency)) return undefined
+  if (read === undefined || read.fractionDigits > currencyFractionDigits(currency)) return undefined
   return read.value !== 0 && (bracketed || signed?.[1] === '-') ? -read.value : read.value
 }
 
@@ -895,14 +886,6 @@ function parseText(raw: string, field: FormField, reader: Reader): Parsed {
   return ok(value, caseLost(reader, field.type, value))
 }
 
-function fractionDigitsOf(currency: string): number {
-  try {
-    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
-  } catch {
-    return 2
-  }
-}
-
 function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed {
   const { formatter } = reader
   if (composite.has(field.type)) {
@@ -966,13 +949,13 @@ function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed 
     }
     case 'percentage': {
       const value = parseNumber(raw.trim().replace(/\s*%$/, ''), formatter.locale)
-      return value === undefined ? fail('The text is not a percentage.') : ok(value)
+      return value === undefined ? fail('The text is not a percentage.') : ok(value, field.precision !== undefined)
     }
     case 'money': {
       const parsed = parseMoney(raw, field, formatter)
       if (!parsed.ok || reader.fractionDigits === undefined) return parsed
       const { currency } = parsed.value as { currency: string }
-      return ok(parsed.value, reader.fractionDigits < fractionDigitsOf(currency))
+      return ok(parsed.value, reader.fractionDigits < currencyFractionDigits(currency))
     }
     case 'date': {
       if (reader.date) {
@@ -1106,13 +1089,14 @@ function readDirect(state: FieldState, target: Target, reader: Reader): Reading 
   if (!holdsValue(state)) return { kind: 'empty' }
   if (target.kind === 'fixed') return { kind: 'not_recoverable', reason: target.reason }
   const { field } = state
-  if (field.type === 'checkbox') {
-    const isBoolean = target.kind === 'field' && target.field.type === 'boolean'
-    return isBoolean
-      ? { kind: 'value', value: true, lossy: false }
-      : { kind: 'unparseable', reason: 'A checkbox can only be read back into a yes or no field.' }
+  if (field.type === 'checkbox' && target.kind === 'field' && target.field.type === 'boolean')
+    return { kind: 'value', value: true, lossy: false }
+  if (field.type === 'checkbox' || field.type === 'radio') {
+    const parsed = parseTarget(state.raw!, target, exportValues(reader))
+    const labelled =
+      parsed.ok || state.label === undefined ? parsed : parseTarget(state.label, target, exportValues(reader))
+    return readingOf(labelled.ok ? labelled : parsed)
   }
-  if (field.type === 'radio') return readingOf(parseTarget(state.raw!, target, exportValues(reader)))
   if (field.type === 'dropdown') return readingOf(parseTarget(state.selected!.join(', '), target, exportValues(reader)))
   if (state.raw === undefined) return { kind: 'empty' }
   if (target.kind === 'field' && target.field.type === 'person' && reader.familyFirst) {
@@ -1962,13 +1946,7 @@ export async function extractPdfData({
   assertBindingFormats(form, parsed)
 
   const { model, fields, names } = await loadFormFields(pdf)
-  const fieldsByName = new Map<string, AcroField[]>()
-  for (const field of fields) {
-    const group = fieldsByName.get(field.name)
-    if (group) group.push(field)
-    else fieldsByName.set(field.name, [field])
-  }
-  const states = new Map(fields.map((field) => [field.name, readField(model, field, fieldsByName.get(field.name))]))
+  const states = new Map(fields.map((field) => [field.name, readField(model, field)]))
 
   // Fill refuses a binding with no PDF field, so a PDF that lacks one was not
   // filled from this layer.
@@ -2229,10 +2207,11 @@ export function selectPdfExtractionLayer(
     key = pdfKeys[0]!
   }
   const layer = all[key]!
-  if (layer.bindingsFrom !== undefined && !layer.bindings && !all[layer.bindingsFrom]) {
+  const problem = borrowedBindingsProblem(all, layer)
+  if (problem !== undefined) {
     throw new PdfExtractionError(
-      'unknown_bindings_source',
-      `Layer "${key}" takes its bindings from "${layer.bindingsFrom}", which is not a layer. Layers: ${Object.keys(all).join(', ')}.`,
+      Object.hasOwn(all, layer.bindingsFrom!) ? 'not_matching' : 'unknown_bindings_source',
+      `${problem}.`,
     )
   }
   const bindings = resolveLayerBindings(all, layer)

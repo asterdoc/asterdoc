@@ -9,7 +9,8 @@
  * Entries the specification types as text strings (a field's `/T`, `/TU`,
  * `/TM`, a text or choice field's `/V` and `/DV`, choice `/Opt` entries)
  * are decoded where they are read, with {@link decodeTextString}, and a
- * text value is encoded before it is stored, with {@link encodeTextString}.
+ * text value is encoded before it is stored, with {@link encodeTextString}. The
+ * name of a button's state is text for a person too: {@link decodeNameText}.
  */
 
 /**
@@ -128,6 +129,15 @@ export function decodeTextString(value: string): string {
   for (let index = 0; index < value.length; index++)
     text += String.fromCharCode(PDF_DOC_TO_UNICODE[value.charCodeAt(index) & 0xff]!)
   return text
+}
+
+/** The text a name shows: its bytes as UTF-8, or as Latin-1 when they are not UTF-8. */
+export function decodeNameText(name: string): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(stringBytes(name))
+  } catch {
+    return name
+  }
 }
 
 /**

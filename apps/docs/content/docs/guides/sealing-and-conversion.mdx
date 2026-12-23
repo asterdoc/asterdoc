@@ -133,7 +133,7 @@ const prep = await draft.prepareSeal({ adapter })
 prep.pdf           // the converted PDF the coordinates describe (pre-flatten)
 prep.signatureMap  // resolved fields
 prep.provenance    // per field: 'declared' | 'anchor' | 'marker'
-prep.warnings      // e.g. slots skipped for unfilled party indexes
+prep.warnings      // e.g. slots skipped for unfilled party indexes, kept on the sealed form as sealWarnings
 
 const signable = await draft.seal({ adapter })  // same map, canonicalized
 ```
@@ -148,17 +148,41 @@ Give each file layer, and its font, a `checksum` (`asterdoc fix` writes them). R
 signable.integrity
 // {
 //   contentHash: 'sha256:a3be...',
+//   recordHash: 'sha256:77d1...',
 //   sdkVersion: '0.12.0',
 //   uncovered: [],
 // }
 ```
 
 - `contentHash` is the `sha256:` digest of the RFC 8785 canonical JSON of the definition as stored, at the schema version it declares. `form.contentHash()` returns the same digest before you seal. An unchanged artifact keeps its hash across SDK releases.
-- `sdkVersion` is the `@asterdoc/core` version that sealed it. It is not part of the hash.
+- `recordHash` is the digest of everything the seal froze: the other values of `integrity`, the field values, parties, annexes, signers, signatories, target layer, context, `signatureMap` and `canonicalPdfHash`. Captures, witnesses and attestations come after the seal, so they are outside it.
+- `sdkVersion` is the `@asterdoc/core` version that sealed it. It is not part of `contentHash`.
 - `migratedFrom` is set when the definition was written for an earlier [schema version](/schemas#schema-versions) and upgraded in memory on load.
-- `uncovered` lists what the hash leaves out: a layer file or font with no checksum (`{ kind: 'layer', layer: 'pdf', path: 'w9.pdf' }`), a React module, or a renderer or adapter supplied at seal time. It is empty when the hash covers everything. Template and font bytes are covered through their checksums.
+- `uncovered` lists what `contentHash` leaves out: a layer file or font with no checksum (`{ kind: 'layer', layer: 'pdf', path: 'w9.pdf' }`), a React module, or a renderer or adapter supplied at seal time. It is empty when the hash covers everything. Template and font bytes are covered through their checksums.
 
 A runtime's definition (`draft.form`) is a frozen snapshot taken at `fill()`, so the definition a seal hashes cannot change under it. Writing to it throws; edit the authoring form and fill again.
+
+### Check a saved form
+
+`runtimeFormFromJSON()` compares a sealed form with its `contentHash` and `recordHash`, and throws `SealMismatchError` when a value was changed after the seal or a part of the seal is missing. `verifySeal()` does the same for a saved form and the PDF stored with it, and returns what differs:
+
+```ts
+import { verifySeal } from '@asterdoc/sdk'
+
+const check = await verifySeal(savedForm, storedPdfBytes, { recordHash: keptRecordHash })
+check.valid       // true when nothing differs
+check.mismatches  // [{ part: 'record', message: '...' }]
+```
+
+`part` is `seal` (the seal is missing or incomplete), `definition`, `record` or `pdf`.
+
+<Callout type="warn">
+The hashes find a change to a saved record. They are not a signature. Someone who can change the saved form can also compute new hashes for it, and then it loads. Keep `recordHash` and `canonicalPdfHash` where that person cannot write, such as an append-only log, and pass the `recordHash` you kept to `verifySeal()`.
+
+A saved form with its seal taken out is an unsealed form, and `runtimeFormFromJSON()` loads it as one. Where you expect a sealed form, check that `canonicalPdfHash` is there, or call `verifySeal()`: it reports that the form is not sealed.
+
+Witnesses are counted by their `id`. Two ids can hold the same person, and the framework does not compare people. Check who a witness is before you give them an id.
+</Callout>
 
 The durable record of a filing is its sealed canonical PDF and `canonicalPdfHash`. A later SDK can load, validate and extract the filing's artifact, but renders are not promised to be byte-identical across releases.
 

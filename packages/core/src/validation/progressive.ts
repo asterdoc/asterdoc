@@ -6,6 +6,7 @@ import type { ValidationError } from '@/types'
 import type { z } from 'zod'
 import { compile } from '@/inference'
 import { cachedForDefinition, frozenForDefinition } from '@/utils/definition-cache'
+import { ownValue } from '@/utils/own-value'
 import {
   canonicalizationError,
   canonicalizeAddressMember,
@@ -16,7 +17,7 @@ import {
 } from './canonicalize'
 import { unknownFieldsMessage } from './unknown-fields'
 import type { MaskInputForm } from '@asterdoc/format'
-import { jsonSchemaToZod, mapZodIssueToValidationError } from './data'
+import { addressMemberErrors, jsonSchemaToZod, mapZodIssueToValidationError } from './data'
 import { validatePartyForRole, validatePartyId } from './party'
 
 type JsonSchemaObject = Record<string, unknown>
@@ -135,7 +136,8 @@ function getFormFieldsSchema(form: Form): JsonSchemaObject | null {
 }
 
 type FieldTarget = (
-  { field: FormField; member?: undefined } | { field: FormField & { type: 'address' }; member: 'country' | 'region' }
+  | { field: FormField; member?: undefined }
+  | { field: FormField & { type: 'address' }; member: 'country' | 'region' | 'postalCode' }
 ) & { sensitive: boolean }
 
 function getFieldAtPath(fields: Record<string, FormField> | undefined, path: string[]): FieldTarget | undefined {
@@ -149,7 +151,11 @@ function getFieldAtPath(fields: Record<string, FormField> | undefined, path: str
       children = field.type === 'fieldset' ? field.fields : undefined
       continue
     }
-    if (field?.type === 'address' && index === path.length - 1 && (segment === 'country' || segment === 'region')) {
+    if (
+      field?.type === 'address' &&
+      index === path.length - 1 &&
+      (segment === 'country' || segment === 'region' || segment === 'postalCode')
+    ) {
       return { field, member: segment, sensitive: above || isSensitiveField(field) }
     }
     if (field) above ||= isSensitiveField(field)
@@ -174,6 +180,8 @@ function canonicalTarget(
       path,
       sensitive: target.sensitive,
     })
+  if (target.member === 'postalCode')
+    return { success: true, value: typeof input.value === 'string' ? input.value.toUpperCase() : input.value }
   if (target.field.codes !== true) return { success: true, value: input.value }
   return canonicalizeAddressMember(target.member, input.value, {
     locale: input.locale,
@@ -274,9 +282,7 @@ function collectUnknownKeysForObjectSchema(
 }
 
 function getPartyDefinition(form: Form, roleId: string): FormParty | null {
-  const formParties = form.parties ?? {}
-  const partyDef = formParties[roleId]
-  return partyDef ?? null
+  return ownValue(form.parties, roleId) ?? null
 }
 
 function normalizePartyInput(
@@ -409,6 +415,15 @@ export function validateFieldInput(
 
   const parsed = zodSchemaFor(form, targetSchema).safeParse(canonical.value)
   if (parsed.success) {
+    if (target && target.member === undefined) {
+      const missing = addressMemberErrors(
+        target.field,
+        parsed.data,
+        ['fields', ...fieldPathSegments].join('.'),
+        target.sensitive,
+      )
+      if (missing.length > 0) return failure(missing)
+    }
     if (scope && target) {
       const key = fieldPathSegments.join('.').replace(/\.(\d+)(?=\.|$)/g, '[$1]')
       const errors = fieldOwnershipRefusals(scope, target.field, parsed.data, key).map(({ key, verdict }) => ({
@@ -522,12 +537,11 @@ export function validatePartiesPatch(
     return failure([createValidationError('parties', 'Parties patch must be an object.')])
   }
 
-  const formParties = form.parties ?? {}
   const normalizedParties: Record<string, RuntimeParty | RuntimeParty[]> = {}
   const errors: ValidationError[] = []
 
   for (const [roleId, partyValue] of Object.entries(parties)) {
-    const formParty = formParties[roleId]
+    const formParty = ownValue(form.parties, roleId)
     if (!formParty) {
       errors.push(createValidationError(`parties.${roleId}`, `Unknown party role "${roleId}".`))
       continue

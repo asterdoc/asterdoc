@@ -18,6 +18,8 @@ import type {
   Attestation,
   AttestationTarget,
   RuntimeContentJSON,
+  RuntimeFormJSON,
+  RuntimeChecklistJSON,
   FormPhase,
   ChecklistPhase,
   DocumentPhase,
@@ -120,13 +122,19 @@ describe('Attestation', () => {
 describe('phase unions', () => {
   it('types a bundle content phase as the artifact phases, not any string', () => {
     expectTypeOf<RuntimeContentJSON['phase']>().toEqualTypeOf<
-      FormPhase | ChecklistPhase | DocumentPhase | BundlePhase | undefined
+      FormPhase | ChecklistPhase | DocumentPhase | BundlePhase
+    >()
+  })
+
+  it('types a bundle content as the saved form of the artifact it is', () => {
+    expectTypeOf<RuntimeContentJSON>().toEqualTypeOf<
+      RuntimeFormJSON | RuntimeChecklistJSON | RuntimeDocumentJSON | RuntimeBundleJSON
     >()
   })
 
   it('rejects an unknown content phase', () => {
     // @ts-expect-error a content phase is one of the artifact phases.
-    const bad: RuntimeContentJSON = { kind: 'form', artifact: {}, targetLayer: 'text', phase: 'archived' }
+    const bad: RuntimeContentJSON = { phase: 'archived', document: {}, targetLayer: 'text' }
     void bad
   })
 })

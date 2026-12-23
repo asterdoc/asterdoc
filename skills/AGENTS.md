@@ -105,9 +105,9 @@ Use relative links: `[fields](./fields.md)` between references, `[references/fie
 
 The skill states these in `SKILL.md`; repeat one in a reference only where it applies directly:
 
-- Schema version `2026-12-04`: `$schema` is `https://schema.asterdoc.com/2026-12-04.json` for every artifact kind.
+- Schema version `2026-12-22`: `$schema` is `https://schema.asterdoc.com/2026-12-22.json` for every artifact kind.
 - Validate files with `npx asterdoc validate <file>`.
-- Artifact name pattern `^[A-Za-z0-9]([A-Za-z0-9]|-[A-Za-z0-9])*$`. Field, party, def and rule ids `^[a-z][a-zA-Z0-9_]*$`.
+- Artifact name pattern `^[A-Za-z0-9]([A-Za-z0-9]|-[A-Za-z0-9])*$`. Field, party, def and rule ids `^[a-z][a-zA-Z0-9_]*$`, except names every object has (`constructor`, `toString`), which bundle content keys, checklist item ids and signature slot ids refuse too.
 - Use the most specific field type.
 - Templates name values as `{{fields.fieldName}}`; conditions are boolean. Signatures use the signing directives, bound to `signatures` slots.
 

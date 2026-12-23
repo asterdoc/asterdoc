@@ -383,7 +383,7 @@ export interface SignableFormJSON<F = unknown> {
    * The canonical PDF bytes are not serialized: persist them out of band, keyed by this hash.
    */
   canonicalPdfHash?: string
-  /** What the seal recorded about the definition it sealed. Present when the form was sealed. */
+  /** What the seal recorded about the definition and the record it sealed. Present when the form was sealed. */
   integrity?: SealIntegrity
 }
 
@@ -430,7 +430,7 @@ export interface ExecutedFormJSON<F = unknown> {
    * The canonical PDF bytes are not serialized: persist them out of band, keyed by this hash.
    */
   canonicalPdfHash?: string
-  /** What the seal recorded about the definition it sealed. Present when the form was sealed. */
+  /** What the seal recorded about the definition and the record it sealed. Present when the form was sealed. */
   integrity?: SealIntegrity
 }
 
@@ -584,27 +584,11 @@ export type BundlePhase = 'draft' | 'signable' | 'executed'
 /**
  * RuntimeContentJSON
  *
- * Serialized representation of a runtime content item within a bundle.
- * This is the JSON format for individual items (forms, checklists, documents).
+ * Serialized representation of a runtime content item within a bundle: the
+ * item's own `toJSON()`. The definition key it carries (`form`, `checklist`,
+ * `document` or `bundle`) says what the item is.
  */
-export interface RuntimeContentJSON {
-  /** The kind of artifact (form, checklist, document, bundle). */
-  kind: 'form' | 'checklist' | 'document' | 'bundle'
-  /** The artifact definition. */
-  artifact: unknown
-  /** The target layer for rendering. */
-  targetLayer: string
-  /** Runtime data (for forms and checklists). */
-  data?: unknown
-  /** Current phase of this content item. */
-  phase?: FormPhase | ChecklistPhase | DocumentPhase | BundlePhase
-  /** Captured evaluation context of a form, checklist, or nested bundle. */
-  context?: RuntimeContext
-  /** When a completed checklist was completed. */
-  completedAt?: string
-  /** When a final document was finalized. */
-  finalizedAt?: string
-}
+export type RuntimeContentJSON = RuntimeFormJSON | RuntimeChecklistJSON | RuntimeDocumentJSON | RuntimeBundleJSON
 
 /**
  * DraftBundleJSON
@@ -690,6 +674,7 @@ export type {
   AnchorLocateQuery,
   LocateHit,
   SealLocator,
+  DefinitionIntegrity,
   SealIntegrity,
   UncoveredContent,
 } from './signing.js'

@@ -69,7 +69,8 @@ describe('datetime', () => {
 
 describe('percentage', () => {
   test('rounds to the precision', () => {
-    expect(percentage(12.345)).toBe(12.35)
+    expect(percentage(12.345)).toBe(12.345)
+    expect(percentage(6.875)).toBe(6.875)
     expect(percentage.parse(12.345, { precision: 1 })).toBe(12.3)
   })
 
@@ -95,6 +96,8 @@ describe('percentage', () => {
   test('converts between decimals and percentages', () => {
     expect(percentage.fromDecimal(0.125)).toBe(12.5)
     expect(percentage.toDecimal(12.5)).toBe(0.125)
+    expect(percentage.fromDecimal(0.07)).toBe(7)
+    expect(percentage.toDecimal(8.25)).toBe(0.0825)
   })
 })
 

@@ -73,18 +73,20 @@ export interface Address {
    */
   locality: string
   /**
-   * State, province, or region.
+   * State, province, or region. Data validation requires it in the countries
+   * whose addresses always have one, such as US, CA and AU.
    * @minLength 1
    * @maxLength 100
    */
-  region: string
+  region?: string
   /**
-   * Postal or ZIP code.
+   * Postal or ZIP code. Data validation requires it in the countries whose
+   * addresses always have one, such as US, GB and DE.
    * @pattern ^[A-Z0-9\s-]+$
    * @minLength 3
    * @maxLength 20
    */
-  postalCode: string
+  postalCode?: string
   /**
    * ISO 3166-1 country code (e.g., "US", "GB") or full country name.
    * @minLength 2

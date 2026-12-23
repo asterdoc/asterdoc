@@ -29,6 +29,7 @@ import {
   formatDefinitionValue,
   formatFieldValue,
   formatPartyValue,
+  printedList,
   unwrapFormattedValue,
   type FieldFormattingOptions,
 } from '../text/field-formatter'
@@ -334,6 +335,12 @@ export class TemplateScope {
     return this.environment.resolveData(segments)
   }
 
+  isDeclared(node: Expr): boolean {
+    const { values } = this.environment
+    const context = values && pathContexts(node, this.frames, true)?.[0]
+    return !context || !('path' in context) || values.describe(context.path) !== undefined
+  }
+
   /** Where the rows of a list path sit in the artifact, when the list is a path it declares. */
   originOf(node: Expr): RowOrigin | undefined {
     const segments = referenceSegments(node)
@@ -369,6 +376,7 @@ export class TemplateScope {
       if (data !== undefined && !isPlainRecord(data) && !Array.isArray(data)) {
         return data === null ? '' : this.layerCased(String(data), node)
       }
+      if (Array.isArray(data) && this.declaredAt(node)?.kind === 'list') return printedList(data)
     }
     return this.layerCased(this.formatValue(this.evaluate(node, source, position), node), node)
   }
@@ -380,11 +388,15 @@ export class TemplateScope {
    */
   private layerCased(text: string, node: Expr): string {
     if (this.environment.format?.case !== 'upper') return text
-    const context = pathContexts(node, this.frames, true)?.[0]
-    const declared = context && 'path' in context ? this.environment.values?.describe(context.path) : undefined
+    const declared = this.declaredAt(node)
     return declared && CASE_KEEPING_KINDS.has(declared.kind)
       ? text
       : text.toLocaleUpperCase(this.environment.formatter.locale)
+  }
+
+  private declaredAt(node: Expr): DeclaredValue | undefined {
+    const context = pathContexts(node, this.frames, true)?.[0]
+    return context && 'path' in context ? this.environment.values?.describe(context.path) : undefined
   }
 
   private presentModified(node: Expr, source: string, position: TemplatePosition, modifiers: FormatModifiers): string {

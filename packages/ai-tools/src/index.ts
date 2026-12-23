@@ -204,7 +204,7 @@ export const toolDefinitions = {
   fill: {
     name: 'fill',
     description:
-      'Apply a seed payload to a form or checklist, reporting supplied-value acceptance separately from completeness. To fill a form for one party only, name its roles in as: a value in the part of another role is then refused.',
+      'Apply a seed payload to a form or checklist, reporting supplied-value acceptance separately from completeness. While complete is false, incomplete lists the open required items and the failing rules. To fill a form for one party only, name its roles in as: a value in the part of another role is then refused.',
     input_schema: FillInputSchema,
     output_schema: FillOutputSchema,
     execute: executeFill,
@@ -220,14 +220,15 @@ export const toolDefinitions = {
   update_fill: {
     name: 'update_fill',
     description:
-      'Merge, clear, or reset an existing form or checklist draft while preserving untouched data and evaluation context.',
+      'Merge, clear, or reset an existing form or checklist draft while preserving untouched data and evaluation context. While complete is false, incomplete lists the open required items and the failing rules.',
     input_schema: UpdateFillInputSchema,
     output_schema: UpdateFillOutputSchema,
     execute: executeUpdateFill,
   },
   render: {
     name: 'render',
-    description: 'Render a form, document, or checklist using its selected layer and configured renderer.',
+    description:
+      'Render a form, document, or checklist using its selected layer and configured renderer. A draft renders too: complete says whether the form is finished, and incomplete what is still open or fails a rule.',
     input_schema: RenderInputSchema,
     output_schema: RenderOutputSchema,
     execute: executeRender,

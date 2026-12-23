@@ -73,7 +73,7 @@ const filled = form.fill({
 a.percentage(input: number): number
 ```
 
-Pass a number for validation. Returns the validated number, rounded to the configured precision (two decimal places by default), or throws on error.
+Pass a number for validation. Returns the validated number with the digits given, or throws on error.
 
 ```ts
 const pct = a.percentage(75.5)
@@ -95,7 +95,7 @@ const pct = a.percentage(75.5)
 |--------|------|-------------|
 | `min` | `number?` | Minimum allowed value |
 | `max` | `number?` | Maximum allowed value |
-| `precision` | `number?` | Decimal places to round to (default: 2) |
+| `precision` | `number?` | Decimal places to round to. Without it, the number is not rounded |
 
 ## Conversion Helpers
 

@@ -1,3 +1,4 @@
+import type { ListJoiner } from './lists'
 import { resolveMessage, type MessageContext } from './messages'
 import { aboutInput, isMissing, issue, type Validation } from './shared'
 import type {
@@ -46,7 +47,7 @@ export interface SelectionFormattingContext extends MessageContext {
    */
   readonly formatEnum: (value: EnumOptionValue, options: EnumFormatOptions) => string
   /** Returns the locale's list joiner, or `undefined` when the runtime has none for it. */
-  readonly listFormat: (type: SelectionListType, style: SelectionListStyle) => Intl.ListFormat | undefined
+  readonly listFormat: (type: SelectionListType, style: SelectionListStyle) => ListJoiner | undefined
 }
 
 /**
@@ -71,6 +72,7 @@ export const BUILT_IN_SELECTION_MESSAGES: FormatterMessages = {
   'en-GB': { 'boolean.true': 'Yes', 'boolean.false': 'No', 'rating.scale': '{value} of {max}' },
   'de-DE': { 'boolean.true': 'Ja', 'boolean.false': 'Nein', 'rating.scale': '{value} von {max}' },
   'fr-FR': { 'boolean.true': 'Oui', 'boolean.false': 'Non', 'rating.scale': '{value} sur {max}' },
+  'es-ES': { 'boolean.true': 'Sí', 'boolean.false': 'No', 'rating.scale': '{value} de {max}' },
   'ar-SA': { 'boolean.true': 'نعم', 'boolean.false': 'لا', 'rating.scale': '{value} من {max}' },
 }
 

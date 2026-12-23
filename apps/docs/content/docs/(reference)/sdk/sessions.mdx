@@ -80,7 +80,11 @@ Commands cover the full lifecycle: `start`, `prefill`, `answer`, `revise`, `clea
 
 `answerParty` takes an `index` for a role that accepts more than one party (`max` above 1). Answer the indices in order, starting at 0: an index that skips a position rejects with `party-index-out-of-order`, and an index at or past `max` rejects with `invalid-value`. Answering an index again replaces that party. `answerAnnex` takes an `annexId` and an attachment (`{ name, mimeType, checksum? }`) and replaces any attachment already in that slot.
 
-A field locked by prefill rejects `answer`, `revise`, and `clear` with `field-locked`; the reason names the field. To show it as read-only before the user tries, read `locked` on the field's `fieldIndex` entry in the derived view.
+A field locked by prefill rejects `answer`, `revise`, `clear`, and a later `prefill` with `field-locked`; the reason names the field. A lock covers the values inside its path, and what holds a locked value cannot be replaced or cleared: with `items` locked, `items[0].name` is locked, and with `items[0].name` locked, `items` cannot be replaced.
+
+A `prefill` does not check visibility. When a prefilled field is hidden in the resulting state, its value is kept and the result names the field in `hiddenFields`. A row index past the `maxItems` of the list, or past 10,000 rows when the list states none, rejects with `field-not-found`.
+
+To show a locked field as read-only before the user tries, read `locked` on the field's `fieldIndex` entry in the derived view.
 
 `options` takes `expectedEventCount`, which rejects with `stale-state` when another writer appended first, and `now`, a clock for deterministic tests.
 

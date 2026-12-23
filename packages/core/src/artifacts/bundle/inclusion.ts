@@ -6,6 +6,7 @@ import type {
   Form,
   Party,
   Attestation,
+  PartySignatory,
   SignatureCapture,
   WitnessParty,
 } from '@asterdoc/types'
@@ -17,7 +18,9 @@ import { topologicalSortDefsKeys } from '@/logic/design-time/type-checking/build
 import { isScalarExpressionType } from '@/logic/shared/expression-types'
 import { defsDependencyExpressions, definitionExpressionLeaves } from '@/logic/shared/defs-dependencies'
 import type { RuntimeContext } from '../shared/runtime-context'
+import { contentReferences } from '@/logic/shared/content-references'
 import { formSensitivity, revealingReads, type FormSensitivity } from '@/logic/shared/sensitive-values'
+import { ownValue } from '@/utils/own-value'
 
 /** A member's resolved membership in a bundle. */
 export type BundleInclusionStatus = 'included' | 'excluded' | 'unresolved'
@@ -70,6 +73,7 @@ export interface BundleRuntimeMember {
   readonly witnesses?: readonly WitnessParty[]
   readonly captures?: readonly SignatureCapture[]
   readonly attestations?: readonly Attestation[]
+  readonly signatories?: Readonly<Record<string, Readonly<Record<string, readonly PartySignatory[]>>>>
   readonly context?: RuntimeContext
   readonly bundle?: Bundle
   readonly phase?: string
@@ -106,7 +110,7 @@ function bundleSensitivity(bundle: Bundle, contents: Record<string, BundleEvalua
   const bundles = new Map<string, BundleSensitivity>()
   const derived = new Map<string, boolean>()
   const memberOf = (key: string): BundleRuntimeMember | undefined => {
-    const member = Object.prototype.hasOwnProperty.call(contents, key) ? contents[key] : undefined
+    const member = ownValue(contents, key)
     return member && !('kind' in member) ? member : undefined
   }
   const formOf = (key: string): FormSensitivity | undefined => {
@@ -147,8 +151,7 @@ function bundleSensitivity(bundle: Bundle, contents: Record<string, BundleEvalua
   const reveals = (expression: string): boolean =>
     revealingReads(expression, isList).some((read) => route(read).reveals)
   const defDerived = (key: string): boolean => {
-    const definition =
-      bundle.defs && Object.prototype.hasOwnProperty.call(bundle.defs, key) ? bundle.defs[key] : undefined
+    const definition = ownValue(bundle.defs, key)
     if (!definition) return false
     const known = derived.get(key)
     if (known !== undefined) return known
@@ -190,7 +193,8 @@ function expressionValue(
     return { status: 'error', reason: `Invalid include expression "${expression}": ${parsed.error ?? 'syntax error'}` }
   }
   const knownRoots = new Set(['fields', 'parties', 'witnesses', 'forms', 'bundles', ...Object.keys(context)])
-  const unknownRoots = parsed.variables
+  const references = contentReferences(expression)
+  const unknownRoots = references
     .map((variable) => variable.split('.')[0]!)
     .filter((root, index, roots) => !knownRoots.has(root) && roots.indexOf(root) === index)
   if (unknownRoots.length > 0) {
@@ -206,7 +210,7 @@ function expressionValue(
     }
   }
 
-  const missing = parsed.variables.filter((variable) => !valueAtPath(context, variable).present)
+  const missing = references.filter((variable) => !valueAtPath(context, variable).present)
   if (missing.length > 0) {
     return {
       status: 'unresolved',
@@ -231,7 +235,7 @@ function buildRuntimeContext(member: BundleRuntimeMember): EvaluationContext | u
       fields: member.fields,
       parties: member.parties as Record<string, Party | Party[]> | undefined,
       witnesses: member.witnesses,
-      signing: signingStateOf(member.captures ?? [], member.attestations ?? []),
+      signing: signingStateOf(member.captures ?? [], member.attestations ?? [], member.signatories),
       context: member.context,
     })
   }
@@ -259,7 +263,7 @@ function buildBundleContext(
   const { reveals } = bundleSensitivity(bundle, contents)
 
   for (const item of bundle.contents) {
-    const member = contents[item.key]
+    const member = ownValue(contents, item.key)
     if (!member || 'kind' in member) continue
     const childContext = buildRuntimeContext(member)
     if (!childContext) continue
@@ -372,7 +376,7 @@ export function evaluateBundleInclusion(
       }
     }
 
-    const member = contents[item.key]
+    const member = ownValue(contents, item.key)
     const child = decision.status === 'included' ? nestedState(item, member) : undefined
     if (child) decision = { ...decision, nested: child }
     decisions.push(decision)
@@ -415,7 +419,11 @@ export function decisionForKey(state: BundleInclusionState, key: string): Bundle
 /** Throw a packet-boundary error when inclusion has not fully resolved. */
 export function assertBundleInclusionResolved(state: BundleInclusionState): void {
   if (state.resolved) return
-  const details = [...state.errors, ...state.unresolvedKeys.map((key) => `Content "${key}" has unresolved inclusion.`)]
+  const unresolved = state.unresolvedKeys.map((key) => {
+    const reason = state.decisions.find((decision) => decision.key === key)?.reason
+    return `Content "${key}" has unresolved inclusion.${reason ? ` ${reason}` : ''}`
+  })
+  const details = [...state.errors, ...unresolved]
   throw new Error(`Cannot produce a completed bundle packet: ${details.join('; ')}`)
 }
 
@@ -426,7 +434,7 @@ export function includedRuntimeContents<T>(
 ): Record<string, T> {
   const included: Record<string, T> = {}
   for (const key of state.includedKeys) {
-    if (key in contents) included[key] = contents[key]!
+    if (Object.hasOwn(contents, key)) included[key] = contents[key]!
   }
   return included
 }

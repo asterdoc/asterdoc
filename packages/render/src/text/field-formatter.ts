@@ -9,6 +9,8 @@ import type {
   Form,
   FormField,
   FormAnnex,
+  NumberField,
+  PercentageField,
   DefsSection,
   LayerBooleanFormat,
   LayerCase,
@@ -119,6 +121,20 @@ export class FormattedFieldValue {
 
 export function unwrapFormattedValue(value: unknown): unknown {
   return value instanceof FormattedFieldValue ? value.raw : value
+}
+
+/**
+ * The text of a list printed in one place: its items, already formatted by the
+ * list's item field, with a comma and a space between. A record has no text of
+ * its own.
+ */
+export function printedList(items: readonly unknown[]): string {
+  return items
+    .map((item) => {
+      if (Array.isArray(item)) return printedList(item)
+      return isMissing(item) || (isRecord(item) && !(item instanceof FormattedFieldValue)) ? '' : String(item)
+    })
+    .join(', ')
 }
 
 /** Raised when a declared artifact value cannot be presented. */
@@ -605,6 +621,24 @@ function formatLeaf(
   return cased(formatter, formatPresentLeaf(formatter, field, value, path, options), value, field.type, options)
 }
 
+const ALL_FRACTION_DIGITS = 20
+
+function decimalsOf(step: number): number {
+  const [mantissa = '', exponent = '0'] = String(step).split('e')
+  return Math.max(0, (mantissa.split('.')[1]?.length ?? 0) - Number(exponent))
+}
+
+/**
+ * The digit option a number or percentage field's value prints with: the
+ * author's limit, a percentage's `precision` or the decimals of a number's
+ * `step`, or else every digit given. A digit option set on the formatter wins.
+ */
+export function fieldDigits(field: NumberField | PercentageField): { defaultMaximumFractionDigits: number } {
+  const limit =
+    field.type === 'percentage' ? field.precision : field.step === undefined ? undefined : decimalsOf(field.step)
+  return { defaultMaximumFractionDigits: Math.min(limit ?? ALL_FRACTION_DIGITS, ALL_FRACTION_DIGITS) }
+}
+
 function formatPresentLeaf(
   formatter: Formatter,
   field: FormField,
@@ -719,7 +753,7 @@ function formatPresentLeaf(
           path,
           field.type,
           value,
-          () => formatter.safeFormatNumber(numberInput(value, path, field.type)),
+          () => formatter.safeFormatNumber(numberInput(value, path, field.type), fieldDigits(field)),
           options,
         )
       case 'percentage':
@@ -727,7 +761,7 @@ function formatPresentLeaf(
           path,
           field.type,
           value,
-          () => formatter.safeFormatPercentage(numberInput(value, path, field.type)),
+          () => formatter.safeFormatPercentage(numberInput(value, path, field.type), fieldDigits(field)),
           options,
         )
       case 'boolean':

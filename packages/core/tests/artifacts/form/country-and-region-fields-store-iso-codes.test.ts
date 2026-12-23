@@ -345,7 +345,7 @@ describe('design-time checks', () => {
     expect(
       validate({ ...definition, fields: { r: { type: 'region', country: 'US', default: 'CA-ON' } } }).issues?.[0]
         ?.message,
-    ).toContain('not a subdivision of US')
+    ).toContain('No subdivision in US has the code "CA-ON"')
     expect(
       validate({
         ...definition,

@@ -107,24 +107,58 @@ describe('@asterdoc/format contact values', () => {
     expect(custom.formatAddress(unknown)).toBe('SW1A 2AA London, 10 Downing Street, CA')
   })
 
+  it('names the member a country needs and prints an address without the members it does not have', () => {
+    const formatter = createFormatter()
+    const { region: _region, postalCode: _postalCode, ...base } = address
+    const line = { ...base, line2: undefined }
+
+    const us = formatter.safeFormatAddress({ ...line, country: 'United States' })
+    expect(us).toMatchObject({
+      status: 'incomplete',
+      issues: [
+        { path: 'region', message: 'region is required in an address in US.' },
+        { path: 'postalCode', message: 'postalCode is required in an address in US.' },
+      ],
+    })
+    expect(formatter.safeFormatAddress({ ...line, country: 'DE' })).toMatchObject({
+      status: 'incomplete',
+      issues: [{ path: 'postalCode', message: 'postalCode is required in an address in DE.' }],
+    })
+    expect(formatter.formatAddress({ ...line, country: 'HK' }, { layout: 'generic' })).toBe(
+      '10 Downing Street, London, HK',
+    )
+    expect(formatter.formatAddress({ ...line, country: 'SA' })).toBe('10 Downing Street, London, SA')
+    expect(formatter.formatAddress({ ...line, postalCode: '10115', country: 'DE' })).toBe(
+      '10 Downing Street, 10115 London, DE',
+    )
+  })
+
+  it('lays an address out by any name its country goes by', () => {
+    const formatter = createFormatter()
+    const printed = (country: string) => formatter.formatAddress({ ...address, line2: undefined, country })
+    for (const country of ['U.S.A.', 'usa', 'America', 'United States of America'])
+      expect(printed(country)).toBe(`10 Downing Street, London, Greater London SW1A 2AA, ${country}`)
+    expect(printed('Scotland')).toBe('10 Downing Street, London, Greater London, SW1A 2AA, Scotland')
+  })
+
   it('uses caller messages for an additional runtime locale', () => {
     const formatter = createFormatter({
-      locale: 'es-ES',
+      locale: 'nl-NL',
       messages: {
-        'es-ES': {
-          'phone.extension': 'extensión',
-          'organization.legalName': 'Nombre legal',
-          'organization.taxId': 'NIF',
+        'nl-NL': {
+          'phone.extension': 'toestel',
+          'organization.legalName': 'Officiële naam',
+          'organization.taxId': 'Btw-nummer',
         },
       },
     })
 
-    expect(formatter.formatPhone({ number: '+34911234567', extension: '9' })).toBe('+34911234567 extensión 9')
+    expect(formatter.formatPhone({ number: '+34911234567', extension: '9' })).toBe('+34911234567 toestel 9')
     expect(formatter.formatOrganization({ name: 'Acme', legalName: 'Acme S.L.', taxId: 'X1' })).toBe(
-      'Acme (Nombre legal: Acme S.L., NIF: X1)',
+      'Acme (Officiële naam: Acme S.L., Btw-nummer: X1)',
     )
     expect(
-      createFormatter({ locale: 'es-ES' }).safeFormatPhone({ number: '+34911234567', extension: '9' }),
+      createFormatter({ locale: 'nl-NL' }).safeFormatPhone({ number: '+34911234567', extension: '9' }),
     ).toMatchObject({
       success: false,
       status: 'unsupported',
@@ -165,12 +199,12 @@ describe('@asterdoc/format contact messages and option guards', () => {
   const organization = { name: 'Acme', legalName: 'Acme GmbH', taxId: 'X1' }
 
   it('reads contact messages from the fallback locale when the requested locale has none', () => {
-    const formatter = createFormatter({ locale: 'es-ES', fallbackLocale: 'en-US' })
+    const formatter = createFormatter({ locale: 'nl-NL', fallbackLocale: 'en-US' })
     expect(formatter.formatPhone(phone)).toBe('+34911234567 ext. 12')
     expect(formatter.formatOrganization(organization)).toBe('Acme (Legal name: Acme GmbH, Tax ID: X1)')
     expect(formatter.formatParty({ name: 'Acme', taxId: 'X1' })).toBe('Acme (Tax ID: X1)')
 
-    const withoutFallback = createFormatter({ locale: 'es-ES' })
+    const withoutFallback = createFormatter({ locale: 'nl-NL' })
     expect(withoutFallback.safeFormatPhone(phone)).toMatchObject({
       status: 'unsupported',
       issues: [expect.objectContaining({ code: 'missing_message', kind: 'phone' })],

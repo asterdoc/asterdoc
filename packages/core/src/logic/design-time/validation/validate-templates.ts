@@ -53,13 +53,16 @@ export function buildTemplateTypeEnvironment(artifact: TemplateArtifact): TypeEn
     const form = artifact as unknown as Form
     const acc = buildFormTypeAcc(form)
     registerPartyTypes(form.parties, acc, SIGNATORY_MEMBERS)
-    return createTypeEnv(acc)
+    return createTypeEnv(acc, undefined, Object.keys(form.parties ?? {}))
   }
   if (artifact.kind === 'checklist') {
     const acc: Record<string, ExprType> = { items: T.object }
     const items = (artifact as unknown as Checklist).items
     for (const item of Array.isArray(items) ? items : []) {
-      acc[`items.${item.id}`] = item.status?.kind === 'enum' ? T.string : T.boolean
+      acc[`items.${item.id}`] =
+        item.status?.kind === 'enum'
+          ? { kind: 'string', options: item.status.options.map((option) => option.value) }
+          : T.boolean
     }
     return createTypeEnv(acc)
   }

@@ -154,23 +154,23 @@ describe('@asterdoc/format geography and capture values', () => {
 
   it('accepts caller messages for another runtime locale while keeping its number/date locale', () => {
     const formatter = createFormatter({
-      locale: 'es-ES',
+      locale: 'nl-NL',
       messages: {
-        'es-ES': {
-          'identification.issueDate': 'emitido el {value}',
-          'identification.expiryDate': 'caduca el {value}',
-          'signature.type.signature': 'Firma',
-          'signature.method.drawn': 'dibujada',
-          'signature.on': 'el',
+        'nl-NL': {
+          'identification.issueDate': 'afgegeven op {value}',
+          'identification.expiryDate': 'geldig tot {value}',
+          'signature.type.signature': 'Handtekening',
+          'signature.method.drawn': 'getekend',
+          'signature.on': 'op',
         },
       },
     })
 
     expect(formatter.formatIdentification({ ...identification, issuer: undefined, expiryDate: undefined })).toBe(
-      'passport: A1 (emitido el 15 ene 2020)',
+      'passport: A1 (afgegeven op 15 jan 2020)',
     )
-    expect(formatter.formatSignature(signature)).toBe('Firma (dibujada) el 4 sept 2026')
-    expect(createFormatter({ locale: 'es-ES' }).safeFormatSignature(signature)).toMatchObject({
+    expect(formatter.formatSignature(signature)).toBe('Handtekening (getekend) op 4 sep 2026')
+    expect(createFormatter({ locale: 'nl-NL' }).safeFormatSignature(signature)).toMatchObject({
       success: false,
       status: 'unsupported',
     })
@@ -178,14 +178,20 @@ describe('@asterdoc/format geography and capture values', () => {
 })
 
 describe('@asterdoc/format capture messages and nested options', () => {
+  it('prints identification and signature words in Spanish, also for a Latin American locale', () => {
+    const formatter = createFormatter({ locale: 'es-MX' })
+    expect(formatter.formatIdentification(identification)).toMatch(/^passport: A1 \(expedido el 15 ene 2020\)$/)
+    expect(formatter.formatSignature(signature)).toMatch(/^Firma \(dibujada\) el 4 sept? 2026$/)
+  })
+
   const signature = { timestamp: '2026-09-04T15:30:00Z', method: 'drawn' as const }
   const identification = { type: 'passport', number: 'A1', issueDate: '2020-01-15' }
 
   it('reads signature and identification labels from the fallback locale', () => {
-    const formatter = createFormatter({ locale: 'es-ES', fallbackLocale: 'en-US' })
+    const formatter = createFormatter({ locale: 'nl-NL', fallbackLocale: 'en-US' })
     expect(formatter.formatSignature(signature)).toMatch(/^Signature \(drawn\) on /)
     expect(formatter.formatIdentification(identification)).toMatch(/^passport: A1 \(issued /)
-    expect(createFormatter({ locale: 'es-ES' }).safeFormatIdentification(identification)).toMatchObject({
+    expect(createFormatter({ locale: 'nl-NL' }).safeFormatIdentification(identification)).toMatchObject({
       status: 'unsupported',
       issues: [expect.objectContaining({ code: 'missing_message', kind: 'identification' })],
     })

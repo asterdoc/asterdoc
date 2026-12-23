@@ -4,9 +4,9 @@ description: Render Asterdoc artifacts to Word documents
 ---
 
 Render forms to DOCX (Word) documents with Asterdoc's dependency-light Open XML
-implementation. It supports placeholders, conditionals, loops, custom
-delimiters, split Word runs, and automatic field formatting. Every condition,
-loop source, and placeholder is an [artifact expression](/concepts/logic), so a
+implementation. It supports placeholders, conditionals, loops, table rows, split
+Word runs, and automatic field formatting. Every condition, loop source, and
+placeholder is an [artifact expression](/concepts/logic), so a
 condition means the same thing in a Word layer as in a field rule.
 
 ## Example
@@ -122,17 +122,9 @@ async function renderDocx(options: RenderDocxOptions): Promise<Uint8Array>
   { name: 'form', type: 'Form', description: 'Form schema for automatic field type detection and formatting', isOptional: true },
   { name: 'formatter', type: 'Formatter', description: 'Artifact value formatter. Defaults to en-US.', isOptional: true },
   { name: 'signatureOptions', type: 'DocxSignatureOptions', description: 'Options for signature and initials rendering', isOptional: true },
-  { name: 'options', type: 'DocxRenderOptions', description: 'DOCX-specific rendering options', isOptional: true },
   { name: 'expressions', type: 'TemplateExpressionOptions', description: 'The expression context (`context`), or configured `functions` and their `signatures`. Artifact renders supply the artifact context.', isOptional: true },
   { name: 'layer', type: 'string', description: 'Layer key, named in template errors', isOptional: true },
   { name: 'format', type: 'LayerFormat', description: "How the layer prints values, applied over `formatter`. `docxRenderer()` takes it from the layer. See [Format](/schemas/artifacts/shared/layer#format)", isOptional: true },
-]} />
-
-#### DocxRenderOptions
-
-<PropertiesTable properties={[
-  { name: 'cmdDelimiter', type: '[string, string]', description: 'Custom command delimiter. Defaults to ["{{", "}}"]', isOptional: true },
-  { name: 'processLineBreaks', type: 'boolean', description: 'Convert newlines to line breaks. Defaults to true.', isOptional: true },
 ]} />
 
 #### Returns
@@ -141,7 +133,7 @@ Returns a `Promise<Uint8Array>` containing the rendered DOCX document.
 
 ## Template Syntax
 
-DOCX templates use control paragraphs for blocks and `{{ }}` placeholders inside text. Every expression is an artifact expression:
+DOCX templates use commands for blocks and `{{ }}` placeholders inside text. Every expression is an artifact expression:
 
 ```
 Contract for {{fields.clientName}}
@@ -160,7 +152,29 @@ No discount.
 {{END-FOR line}}
 ```
 
-A `FOR` loop names its row (`line` above), and `index(line)`, `first(line)`, and `last(line)` give its position. A `FOR` paragraph inside a table row repeats the row. Text paragraphs can also use the text-template markers (`{{#if}}`, `{{#each}}`), where the row is `item`.
+A `FOR` loop names its row (`line` above), and `index(line)`, `first(line)`, and `last(line)` give its position. Text paragraphs can also use the text-template markers (`{{#if}}`, `{{#each}}`), where the row is `item`.
+
+Templates work in the body, headers, footers, footnotes, endnotes, and text boxes. Everything outside a placeholder or a command stays as Word wrote it.
+
+### Where a block starts and ends
+
+The opening command and its closer sit in the same place:
+
+- **Paragraphs:** each command alone in its own paragraph. The paragraphs between them repeat or drop out, and the command paragraphs are removed.
+- **Table rows:** each command alone in its own table row, in any one cell. The rows between them repeat or drop out, and the command rows are removed.
+
+| Description | Amount |
+|-------------|--------|
+| `{{FOR line IN fields.lines}}` | |
+| `{{line.description}}` | `{{line.amount}}` |
+| `{{END-FOR line}}` | |
+
+- **One cell:** each command alone in its own paragraph of that cell repeats the content of the cell. It adds no rows.
+- **One paragraph:** the whole block inside one paragraph, such as `Rent is {{IF fields.due}}due{{ELSE}}waived{{END-IF}}.`, prints in the text around it. A block that fills its paragraph repeats or removes the paragraph.
+
+A block that opens in one place and closes in another, such as two cells of one row, is an error that names both places. A picture, symbol, field or page break in a command paragraph is kept: before `{{IF}}` it is outside the block, after `{{IF}}` it is inside. A section break in that paragraph always stays.
+
+A placeholder inside a Word field code, such as `HYPERLINK "{{fields.url}}"`, is an error. Write the placeholder in the text.
 
 ### Supported Features
 
@@ -168,8 +182,8 @@ A `FOR` loop names its row (`line` above), and `index(line)`, `first(line)`, and
 |--------|-------------|
 | `{{fields.fieldName}}` | Insert a value, formatted for its type |
 | `{{fields.qty * fields.price}}` | Insert any expression |
-| `{{IF condition}}...{{ELSE}}...{{END-IF}}` | Conditional paragraphs; the condition must be boolean |
-| `{{FOR row IN list}}...{{END-FOR row}}` | Repeat paragraphs or table rows. The row name cannot be `fields`, `parties` or a computed value's name |
+| `{{IF condition}}...{{ELSE}}...{{END-IF}}` | Conditional content; the condition must be boolean |
+| `{{FOR row IN list}}...{{END-FOR row}}` | Repeat paragraphs, table rows, or text. The row name cannot be `fields`, `parties` or a computed value's name |
 | `{{signature(parties.client, "client-sign")}}` | Place a signing mark; `initials`, `signatureDate`, `capacity`, and `printedName` work the same way |
 
 The signing directives print as in [text templates](/sdk/renderers/text#signature-and-initials-directives), with underlines in place of the bracketed placeholders:
@@ -182,21 +196,25 @@ The signing directives print as in [text templates](/sdk/renderers/text#signatur
 | `capacity` | the signatory's `capacity`, else `________________` | the captured text, else the signatory's `capacity`, else underscores |
 | `printedName` | the signer's `person.name`, else `_______________________` | the captured text, else the signer's `person.name`, else underscores |
 
-`signatureOptions.placeholder` and `signatureOptions.captured` replace this text, as they do for text layers. For `capacity` and `printedName`, a known capacity or name wins over `placeholder`.
+`signatureOptions.placeholder` and `signatureOptions.captured` replace this text, as they do for text layers. A directive for a party the form declares and the data does not have prints nothing. For `capacity` and `printedName`, a known capacity or name wins over `placeholder`.
 
 The old comparison syntax (`===`, `!==`, and `$row` loop names) is no longer accepted: write `==` and `!=`, and name the row directly (`{{line.amount}}`).
 
 ### checkDocxTemplate()
 
-Checks every control command, expression, and [format modifier](/sdk/renderers/text#format-modifiers) in a Word package against a type environment. `validateLayers()` runs it on file-backed DOCX layers. Each diagnostic names the part and paragraph, such as `word/document.xml paragraph 12`.
+Checks every command, expression, unmatched `{{` or `}}`, and [format modifier](/sdk/renderers/text#format-modifiers) in a Word package against a type environment. `validateLayers()` runs it on file-backed DOCX layers. Each diagnostic names the part and paragraph, such as `word/document.xml paragraph 12`.
 
 ```ts
-function checkDocxTemplate(template: Uint8Array, env: TypeEnv, options?: DocxCheckOptions): TemplateDiagnostic[]
+function checkDocxTemplate(template: Uint8Array, env: TypeEnv, options?: TemplateCheckOptions): TemplateDiagnostic[]
 ```
 
-`options.values` checks modifiers against field types, as for text templates; `options.cmdDelimiter` names other command delimiters.
+`options.values` checks modifiers against field types, as for text templates. A package that cannot be read gives one diagnostic with code `package`.
 
-Placeholders take the same format modifiers as text templates, such as `{{ fields.dob | date.pattern="MM/DD/YYYY" }}`, in the body, headers, and footers. Word may split a placeholder across runs and turn `"` into curly quotes; both are read as written. Control commands take no modifiers.
+Placeholders take the same format modifiers as text templates, such as `{{ fields.dob | date.pattern="MM/DD/YYYY" }}`, in the body, headers, and footers. Word may split a placeholder across runs and turn `"` into curly quotes; both are read as written. Commands take no modifiers.
+
+A line break in a value prints as a line break. Characters that a Word document cannot hold, such as most control characters, are left out.
+
+A template whose parts unpack to more than 100 MB is refused, by the check and by the render.
 
 ## Automatic Formatting
 

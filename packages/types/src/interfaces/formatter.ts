@@ -50,7 +50,15 @@ type NumberOptionsBase = Omit<
 >
 
 /** Options for formatting a plain number. */
-export type NumberFormatOptions = NumberOptionsBase
+export interface NumberFormatOptions extends NumberOptionsBase {
+  /**
+   * The most fraction digits to print when neither the formatter nor the call
+   * sets `maximumFractionDigits` or a significant-digit option. Without it, a
+   * value exact within 6 fraction digits prints whole and a longer one rounds
+   * to 3, or to 2 for a percentage.
+   */
+  defaultMaximumFractionDigits?: number
+}
 
 /** Options for formatting a monetary amount. */
 export interface MoneyFormatOptions extends NumberOptionsBase {
@@ -66,7 +74,7 @@ export interface MoneyFormatOptions extends NumberOptionsBase {
 }
 
 /** Options for formatting a percentage-point value. */
-export type PercentageFormatOptions = NumberOptionsBase
+export type PercentageFormatOptions = NumberFormatOptions
 
 export type AddressLayoutPolicy = 'country' | 'generic'
 

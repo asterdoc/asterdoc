@@ -63,10 +63,11 @@ const FIELD_TYPE_TO_EXPR: Record<string, ExprType> = {
   list: T.array(T.unknown),
 }
 
-function enumOptionExprType(options: readonly EnumOption[]): ExprType {
-  const kinds = new Set(options.map((option) => typeof option.value))
-  if (kinds.size !== 1) return T.unknown
-  return kinds.has('number') ? T.number : T.string
+function enumOptionExprType(enumOptions: readonly EnumOption[]): ExprType {
+  const options = enumOptions.map((option) => option.value)
+  const kinds = new Set(options.map((option) => typeof option))
+  if (kinds.size !== 1) return { kind: 'unknown', options }
+  return { kind: kinds.has('number') ? 'number' : 'string', options }
 }
 
 function fieldExprType(field: FormField): ExprType {
@@ -189,10 +190,7 @@ export function isRowReferencePath(path: string): boolean {
  */
 export function withRowScopeTypes(env: TypeEnv, scope: ListRowScope): TypeEnv {
   const rows = new Map(Object.entries(rowScopeTypes(scope)))
-  return {
-    resolve: (path) => (isRowReferencePath(path) ? rows.get(path) : env.resolve(path)),
-    registry: env.registry,
-  }
+  return { ...env, resolve: (path) => (isRowReferencePath(path) ? rows.get(path) : env.resolve(path)) }
 }
 
 // ============================================================================

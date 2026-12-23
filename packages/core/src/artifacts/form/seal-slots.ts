@@ -1,5 +1,6 @@
 import type { Form, Layer, RuntimeParty, SignatureSlot, SigningField } from '@asterdoc/types'
 import { partySignerIds } from '@/primitives/party'
+import { ownValue } from '@/utils/own-value'
 
 /**
  * Signature-slot planning for seal().
@@ -40,6 +41,8 @@ export interface SlotPlan {
   flow: SigningField[]
   /** Slots skipped because their party index is unfilled. */
   skipped: string[]
+  /** Signers of a role that needs no signature, for whom the layer has no signature slot. */
+  unplaced: string[]
 }
 
 /** How a signature field's final position was determined. */
@@ -58,6 +61,14 @@ export interface SealPreparation {
   warnings: string[]
 }
 
+export function rolesWithSignatureSlot(slots: Readonly<Record<string, SignatureSlot>>): ReadonlySet<string> {
+  return new Set(
+    Object.values(slots)
+      .filter((slot) => slot.type === 'signature')
+      .map((slot) => slot.party.role),
+  )
+}
+
 interface PlanInput {
   formDef: Form
   slots: Record<string, SignatureSlot>
@@ -66,7 +77,7 @@ interface PlanInput {
 }
 
 const partyArrayFor = (partyValues: Record<string, RuntimeParty | RuntimeParty[]>, role: string): RuntimeParty[] => {
-  const parties = partyValues[role]
+  const parties = ownValue(partyValues, role)
   return Array.isArray(parties) ? parties : parties ? [parties] : []
 }
 
@@ -74,9 +85,11 @@ const partyArrayFor = (partyValues: Record<string, RuntimeParty | RuntimeParty[]
  * Validate slot declarations and split them by resolution strategy.
  *
  * Fails loud on authoring errors (unknown roles, required-signature parties
- * with no slots, required slots without signatories). Skips slots whose
- * party index has no filled party: multi-party templates legitimately
- * declare more slots than a given fill uses.
+ * with no signature slot, required slots without signatories) and on a signer who
+ * would have no place to sign: a slot binds one signer per party, so a party
+ * that must sign needs a signature slot at its index and no more than one signatory.
+ * Skips slots whose party index has no filled party: multi-party templates
+ * legitimately declare more slots than a given fill uses.
  */
 export function buildSlotPlan({ formDef, slots, partyValues, signatoryValues }: PlanInput): SlotPlan {
   const problems: string[] = []
@@ -93,8 +106,30 @@ export function buildSlotPlan({ formDef, slots, partyValues, signatoryValues }: 
   for (const [role, party] of Object.entries(formDef.parties ?? {})) {
     const requiresSignature = (party as { signature?: { required?: boolean } }).signature?.required
     if (!requiresSignature) continue
-    const hasSlot = Object.values(slots).some((slot) => slot.party.role === role)
-    if (!hasSlot) problems.push(`party role "${role}" requires a signature but no slot places it on this layer`)
+    if (!rolesWithSignatureSlot(slots).has(role)) {
+      problems.push(`party role "${role}" requires a signature but no signature slot places it on this layer`)
+    }
+  }
+
+  const hasPlace = (role: string, index: number, types: readonly SignatureSlot['type'][]): boolean =>
+    Object.values(slots).some(
+      (slot) => slot.party.role === role && (slot.party.index ?? 0) === index && types.includes(slot.type),
+    )
+  const unplaced: string[] = []
+  for (const [role, party] of Object.entries(formDef.parties ?? {})) {
+    const mustSign = party.signature?.required === true
+    if (mustSign && !rolesWithSignatureSlot(slots).has(role)) continue
+    for (const [index, filled] of partyArrayFor(partyValues, role).entries()) {
+      const signatories = signatoryValues[role]?.[filled.id] ?? []
+      const placed = hasPlace(role, index, mustSign ? ['signature'] : ['signature', 'initials'])
+      const without = signatories.slice(placed ? 1 : 0).map(({ signerId }) => `"${signerId}"`)
+      if (without.length === 0 && (placed || !mustSign)) continue
+      const problem = placed
+        ? `${role}[${index}] has ${signatories.length} signatories and one place to sign, so ${without.join(', ')} cannot sign`
+        : `${role}[${index}] has no signature slot on this layer${without.length > 0 ? `, so ${without.join(', ')} cannot sign` : ''}`
+      if (mustSign) problems.push(problem)
+      else unplaced.push(problem)
+    }
   }
 
   if (problems.length > 0) {
@@ -115,7 +150,7 @@ export function buildSlotPlan({ formDef, slots, partyValues, signatoryValues }: 
     }
   }
 
-  const plan: SlotPlan = { resolved: [], anchors: [], flow: [], skipped: [] }
+  const plan: SlotPlan = { resolved: [], anchors: [], flow: [], skipped: [], unplaced }
   const missingSignatories: string[] = []
   let signerIndex = 0
 

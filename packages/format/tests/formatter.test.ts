@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  currencyFractionDigits,
   FORMAT_KINDS,
   FormatConfigurationError,
   FormatError,
@@ -18,6 +19,7 @@ describe('@asterdoc/format numeric contract', () => {
       ['en-GB', '1,234.5', 'US$1,234.50', '8.25%'],
       ['de-DE', '1.234,5', '1.234,50 $', '8,25 %'],
       ['fr-FR', '1 234,5', '1 234,50 $US', '8,25 %'],
+      ['es-ES', '1234,5', '1234,50\u00a0US$', '8,25\u00a0%'],
       ['ar-SA', '١٬٢٣٤٫٥', '‏١٬٢٣٤٫٥٠ US$', '٨٫٢٥٪؜'],
     ] as const
 
@@ -27,6 +29,71 @@ describe('@asterdoc/format numeric contract', () => {
       expect(formatter.formatMoney({ amount: 1234.5, currency: 'USD' })).toBe(money)
       expect(formatter.formatPercentage(8.25)).toBe(percentage)
     }
+  })
+
+  it('prints a number or percentage exact within six fraction digits whole, and rounds a longer one', () => {
+    const formatter = createFormatter()
+    expect(formatter.formatPercentage(6.875)).toBe('6.875%')
+    expect(formatter.formatPercentage(0.07)).toBe('0.07%')
+    expect(formatter.formatPercentage(6.875, { minimumFractionDigits: 1 })).toBe('6.875%')
+    expect(formatter.formatNumber(0.0333)).toBe('0.0333')
+    expect(formatter.formatNumber(1.123456)).toBe('1.123456')
+    expect(formatter.formatNumber(1 / 3)).toBe('0.333')
+    expect(formatter.formatNumber(0.1 + 0.2)).toBe('0.3')
+    expect(formatter.formatPercentage(100 / 3)).toBe('33.33%')
+  })
+
+  it('prints up to the default maximum of fraction digits a caller gives, unless a digit option is set', () => {
+    const formatter = createFormatter()
+    const given = { defaultMaximumFractionDigits: 20 }
+    expect(formatter.formatNumber(0.123456789, given)).toBe('0.123456789')
+    expect(formatter.formatPercentage(0.1234567, given)).toBe('0.1234567%')
+    expect(formatter.formatPercentage(7, { defaultMaximumFractionDigits: 3 })).toBe('7%')
+    expect(formatter.formatPercentage(6.8756, { defaultMaximumFractionDigits: 3 })).toBe('6.876%')
+    expect(formatter.formatNumber(0.123456, { ...given, maximumFractionDigits: 2 })).toBe('0.12')
+    expect(formatter.formatNumber(0.123456, { ...given, maximumSignificantDigits: 1 })).toBe('0.1')
+    const fixed = createFormatter({ percentage: { minimumFractionDigits: 2, maximumFractionDigits: 2 } })
+    expect(fixed.formatPercentage(6.875, given)).toBe('6.88%')
+  })
+
+  it('prints fifteen significant digits of a fraction, so floating-point noise never prints', () => {
+    const formatter = createFormatter()
+    const all = { defaultMaximumFractionDigits: 20 }
+    expect(formatter.formatNumber(0.1 + 0.2, all)).toBe('0.3')
+    expect(formatter.formatNumber(1.1 * 3, { maximumFractionDigits: 20 })).toBe('3.3')
+    expect(formatter.formatPercentage(0.1 * 3, all)).toBe('0.3%')
+    expect(formatter.formatPercentage(4.35 * 100, all)).toBe('435%')
+    expect(formatter.formatNumber(0.123456 + 1e-17)).toBe('0.123456')
+    expect(formatter.formatNumber(1e-7 * 3, all)).toBe('0.0000003')
+  })
+
+  it('prints every digit of a typed fraction of up to fifteen digits, and of any whole number', () => {
+    const formatter = createFormatter()
+    const all = { defaultMaximumFractionDigits: 20 }
+    expect(formatter.formatNumber(1234567.12345678, all)).toBe('1,234,567.12345678')
+    expect(formatter.formatPercentage(0.0123456789012345, all)).toBe('0.0123456789012345%')
+    expect(formatter.formatNumber(9007199254740991, all)).toBe('9,007,199,254,740,991')
+    expect(formatter.formatNumber(-0.1 - 0.2, all)).toBe('-0.3')
+  })
+
+  it('writes each currency with its ISO 4217 fraction digits, whatever the runtime uses', () => {
+    const formatter = createFormatter({ money: { currencyDisplay: 'code' } })
+    const printed = ['USD', 'HUF', 'COP', 'JPY', 'IQD', 'KWD', 'CLF', 'UYW'].map((currency) =>
+      formatter.formatMoney({ amount: 12.5, currency }).replace(/\s/g, ' '),
+    )
+    expect(printed).toEqual([
+      'USD 12.50',
+      'HUF 12.50',
+      'COP 12.50',
+      'JPY 13',
+      'IQD 12.500',
+      'KWD 12.500',
+      'CLF 12.5000',
+      'UYW 12.5000',
+    ])
+    expect(currencyFractionDigits('jpy')).toBe(0)
+    expect(createFormatter().formatMoney({ amount: 12.5, currency: 'USD' }, { maximumFractionDigits: 0 })).toBe('$13')
+    expect(createFormatter().formatMoney({ amount: 12.5, currency: 'JPY' }, { minimumFractionDigits: 1 })).toBe('¥12.5')
   })
 
   it('keeps currency identity and percentage-point semantics explicit', () => {

@@ -13,9 +13,9 @@ import {
   type FillStateInput,
   type FillStateOutput,
   type FillTarget,
-  type RuleViolation,
   type ToolError,
 } from '../contracts'
+import { ruleViolation } from '../completion'
 import { artifactKind, asChecklistPayload, asFormPayload, contextOptions, contextSnapshot } from '../artifact'
 import { loadToolForm, artifactFileResolver } from '../form-loader'
 import { errorFromUnknown, validationErrors } from '../errors'
@@ -27,15 +27,6 @@ type CoreRules = {
   errors: RuleValidationResult[]
   warnings: RuleValidationResult[]
   notChecked?: RuleNotChecked[]
-}
-
-function ruleViolation(result: RuleValidationResult, fallback: string): RuleViolation {
-  return {
-    rule_id: result.ruleId,
-    message: result.message ?? `Rule ${result.ruleId} ${fallback}`,
-    ...(result.paths && { paths: [...result.paths] }),
-    ...(result.explanation && { values: result.explanation.values.map(({ path, value }) => ({ path, value })) }),
-  }
 }
 
 function rulesOutput(rules: CoreRules): FillStateOutput['rules'] {

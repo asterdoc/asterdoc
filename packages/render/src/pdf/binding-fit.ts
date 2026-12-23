@@ -72,19 +72,20 @@ import type {
   ValueFormat,
   ValuePart,
 } from '@asterdoc/types'
-import { acroFields, textFieldDrawing, widgetLayout, type AcroField } from './acroform'
+import { acroFields, drawnText, textDrawing, type AcroField } from './acroform'
 import { PdfFontSet, type PdfFont } from './drawing-fonts'
 import { layoutFieldText, MIN_FONT_SIZE, PdfFieldFillError, type FieldLayout } from './field-appearance'
 import { analyzePattern, REFERENCE_REPERTOIRE, type CharSet } from './pattern-bounds'
 import { bindingFonts, parseBinding, splitPartIndex, templateSlotPart, type PdfBindingPart } from '../layer-bindings'
 import { fieldDefinition } from '../layer-bindings'
 import { PdfModel } from './syntax'
+import { widgetLayout } from './widget-box'
 import { defaultFormatter } from '../default-formatter'
 import { formatterFor, mergeFormats } from '../presentation'
 import { pathSegments } from '../path'
 import { bindingDeclaration } from '../parts/rules'
 import { splitAmount } from '../parts/print'
-import { effectiveMask } from '../text/field-formatter'
+import { effectiveMask, fieldDigits } from '../text/field-formatter'
 
 /**
  * The text a typical value is made of: an English pangram with its word spaces,
@@ -468,13 +469,7 @@ function phoneSource(
   }
 }
 
-function stepDecimals(step: number): number {
-  const [mantissa = '', exponent] = String(step).split('e-')
-  const fraction = mantissa.split('.')[1]?.length ?? 0
-  return exponent === undefined ? fraction : fraction + Number(exponent)
-}
-
-const FRACTION_PROBE = 9
+const FRACTION_PROBE = 3
 
 function amountCandidates(min: number, max: number, fraction: number): number[] {
   const values = new Set([min, max])
@@ -510,11 +505,14 @@ function amountSource(
     }
   }
   if (min > max) return { kind: 'other' }
-  const fraction = field.type === 'number' && field.step !== undefined ? stepDecimals(field.step) : FRACTION_PROBE
+  const fraction =
+    field.type === 'number' && field.step !== undefined
+      ? fieldDigits(field).defaultMaximumFractionDigits
+      : FRACTION_PROBE
   const results = amountCandidates(min, max, fraction).map((amount) =>
     field.type === 'money'
       ? formatter.safeFormatMoney({ amount, currency: field.currency! }, format?.money)
-      : formatter.safeFormatNumber(amount),
+      : formatter.safeFormatNumber(amount, fieldDigits(field)),
   )
   const texts = results.map(printed)
   if (texts.some((text) => text === undefined)) return { kind: 'other' }
@@ -1028,11 +1026,11 @@ export async function checkPdfBindingFit({
 
   const issues: PdfBindingFitIssue[] = []
   for (const { field, binding, prints } of targets) {
-    const drawing = textFieldDrawing(field)
     const layouts = field.widgets
-      .map((widget) => widgetLayout(model, field, widget, drawing))
+      .map((widget) => widgetLayout(model, field, widget, textDrawing(widget)))
       .filter((layout): layout is NonNullable<typeof layout> => layout !== undefined)
     if (layouts.length === 0) continue
+    const comb = fewestCombBoxes(field)
 
     const sources = prints.flatMap((print) => print.sources)
     const unbounded = sources.filter(
@@ -1046,13 +1044,13 @@ export async function checkPdfBindingFit({
         paths,
         severity: 'warning',
         reason: 'unbounded',
-        message: `${paths.join(', ')} has no ${unbounded[0]!.bound} that bounds its length, so a long value can fail to fill the ${describe(layouts[0]!)}${drawing.comb ? ` with ${drawing.comb} comb boxes` : ''}`,
+        message: `${paths.join(', ')} has no ${unbounded[0]!.bound} that bounds its length, so a long value can fail to fill the ${describe(layouts[0]!)}${comb ? ` with ${comb} comb boxes` : ''}`,
       })
       continue
     }
     const free = sources.filter((source): source is Extract<SourceAnalysis, { kind: 'free' }> => source.kind === 'free')
     if (free.length > 0) {
-      const issue = freeTextLimit(field, binding, free, drawing.comb)
+      const issue = freeTextLimit(field, binding, free, comb)
       if (issue) issues.push(issue)
       continue
     }
@@ -1082,6 +1080,11 @@ const definitionKey = (path: string) =>
     .map((segment) => (/^\d+$/.test(segment) ? '[]' : segment))
     .join('.')
 
+function fewestCombBoxes(field: AcroField): number | undefined {
+  const combs = field.widgets.flatMap((widget) => textDrawing(widget).comb ?? [])
+  return combs.length > 0 ? Math.min(...combs) : undefined
+}
+
 /** The one value a binding prints alone, with no template text around it. */
 function soleSource<S>(print: BindingPrint<S>): S | undefined {
   return !print.template && print.sources.length === 1 ? print.sources[0] : undefined
@@ -1095,7 +1098,7 @@ function pdfLimits(targets: readonly { field: AcroField; prints: BindingPrint[] 
   const limits = new Map<string, number>()
   for (const { field, prints } of targets) {
     const own = field.maxLength
-    if (own === undefined || own <= 0 || textFieldDrawing(field).comb !== undefined || prints.length !== 1) continue
+    if (own === undefined || own <= 0 || fewestCombBoxes(field) !== undefined || prints.length !== 1) continue
     const source = soleSource(prints[0]!)
     if (source?.kind !== 'bounded' || source.source.maxLength === undefined) continue
     const key = definitionKey(source.source.path)
@@ -1158,7 +1161,8 @@ function checkLayout(
   }
   for (const { kind, text } of ownLimit ? [] : checks) {
     try {
-      layoutFieldText(layout, text, fonts.select(field.name, text))
+      const font = fonts.select(field.name, drawnText(field, text).text)
+      layoutFieldText(layout, font.text, font)
     } catch (error) {
       if (!(error instanceof PdfFieldFillError)) throw error
       return fitFailure(field, binding, print, layout, text, kind, error)

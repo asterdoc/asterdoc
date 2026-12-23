@@ -170,6 +170,7 @@ export type {
   FieldKeys,
   PartyRoleKeys,
   CaptureOptions,
+  PrepareForSigningOptions,
   SealOptions,
   FormBuilderInterface,
   SafeFillResult,

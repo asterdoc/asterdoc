@@ -235,3 +235,32 @@ describe('a write to one member of an address', async () => {
     expect(result).toMatchObject({ ok: false, code: 'field-not-found' })
   })
 })
+
+it('an address answer without the members its country needs is refused, and the session goes on', async () => {
+  const runtime = await createAsterdocRuntime(artifact)
+  const incomplete = { line1: '1 Main St', locality: 'Austin', country: 'US' }
+  const session = await started()
+  const refused = execute(
+    session,
+    runtime,
+    { kind: 'answer', fieldPath: 'postal', value: incomplete, source: 'user' },
+    USER,
+  )
+  expect(refused).toMatchObject({ ok: false, code: 'invalid-value' })
+  const complete = { ...incomplete, region: 'TX', postalCode: '78701' }
+  const answered = execute(
+    session,
+    runtime,
+    { kind: 'answer', fieldPath: 'postal', value: complete, source: 'user' },
+    USER,
+  )
+  if (!answered.ok) throw new Error(answered.reason)
+  expect(
+    execute(
+      answered.session,
+      runtime,
+      { kind: 'answer', fieldPath: 'birthCountry', value: 'Canada', source: 'user' },
+      USER,
+    ).ok,
+  ).toBe(true)
+})

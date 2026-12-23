@@ -622,7 +622,7 @@ describe('format modifiers on template placeholders', () => {
     const template =
       '{{ fields.due }} {{ fields.price }} {{ fields.qty }} {{ fields.note }} {{ total }} {{ coalesce(fields.approved, false) }} {{#each fields.lines}}{{ item.when }}/{{ item.cost }};{{/each}} {{ fields.lines[0].dates }}'
     expect(render(template)).toBe(
-      'Mar 5, 2024 $1,234.50 1,234.5 A & <B> $1,234.50 Yes Jan 2, 2024/$5.00;Nov 12, 2024/$7.00; 2024-07-08, 2024-09-10',
+      'Mar 5, 2024 $1,234.50 1,234.5 A & <B> $1,234.50 Yes Jan 2, 2024/$5.00;Nov 12, 2024/$7.00; Jul 8, 2024, Sep 10, 2024',
     )
     expect(check(template)).toEqual([])
   })

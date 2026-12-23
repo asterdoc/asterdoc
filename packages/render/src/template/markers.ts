@@ -5,6 +5,9 @@
  * closing tags, comments, and value placeholders (`{{ }}` escaped, `{{{ }}}`
  * raw). Everything inside a marker is an artifact expression, parsed
  * here once so rendering and checking read the same tree.
+ *
+ * A Word paragraph may also hold the DOCX commands `{{IF}}`, `{{ELSE}}`,
+ * `{{END-IF}}`, `{{FOR row IN list}}`, and `{{END-FOR row}}`.
  */
 
 import { parse, type Expr } from '@asterdoc/expr'
@@ -39,20 +42,27 @@ export interface FormatModifiers {
   problem?: TemplateDiagnostic
 }
 
+export type TextSpan = readonly [start: number, end: number]
+
 export interface TextNode {
   type: 'text'
   value: string
+  span?: TextSpan
+  marker?: number
 }
 
 export interface ValueNode {
   type: 'value'
   slot: ExpressionSlot
   escaped: boolean
+  span?: TextSpan
 }
 
 export interface BlockNode {
   type: 'if' | 'unless' | 'each'
   slot: ExpressionSlot
+  command?: string
+  name?: string
   children: TemplateNode[]
   inverse: TemplateNode[]
 }
@@ -266,19 +276,128 @@ export function blockSlot(source: string, position: TemplatePosition): Expressio
   }
 }
 
+const COMMAND = /^(?:FOR|IF|ELSE|END-FOR|END-IF)(?=\s|$)/
+
+export type DocxCommand =
+  | { kind: 'open'; text: string; block: 'IF' | 'FOR'; name?: string; slot: ExpressionSlot }
+  | { kind: 'else'; text: string }
+  | { kind: 'close'; text: string; block: 'IF' | 'FOR'; name?: string }
+  | { kind: 'invalid'; text: string; message: string }
+
+export function docxCommand(content: string, position: TemplatePosition): DocxCommand | undefined {
+  const text = content.trim()
+  const keyword = text.match(COMMAND)?.[0]
+  if (!keyword) return undefined
+  const rest = text.slice(keyword.length).trim()
+  const slotAt = (source: string) => {
+    const offset = content.length - content.trimStart().length + text.length - source.length
+    return blockSlot(source, positionFinder(content, position)(offset))
+  }
+  const invalid = (message: string): DocxCommand => ({ kind: 'invalid', text, message })
+  switch (keyword) {
+    case 'IF':
+      return rest
+        ? { kind: 'open', text, block: 'IF', slot: slotAt(rest) }
+        : invalid('IF needs a condition, such as {{IF fields.approved}}.')
+    case 'FOR': {
+      const loop = rest.match(/^(\S+)\s+IN\s+([\s\S]+)$/)
+      return loop
+        ? { kind: 'open', text, block: 'FOR', name: loop[1]!, slot: slotAt(loop[2]!) }
+        : invalid(`${text} is not a loop; name the row and the list, such as {{FOR line IN fields.lines}}.`)
+    }
+    case 'ELSE':
+      return rest ? invalid(`${text} is not a command; write {{ELSE}}.`) : { kind: 'else', text }
+    case 'END-IF':
+      return rest ? invalid(`${text} is not a command; write {{END-IF}}.`) : { kind: 'close', text, block: 'IF' }
+    default:
+      return /\s/.test(rest)
+        ? invalid(`${text} is not a command; write {{END-FOR}} with the row's name, such as {{END-FOR line}}.`)
+        : { kind: 'close', text, block: 'FOR', ...(rest && { name: rest }) }
+  }
+}
+
+export interface OpenCommand {
+  text: string
+  block: 'IF' | 'FOR'
+  name?: string
+}
+
+export function closingProblem(
+  command: Extract<DocxCommand, { kind: 'close' }>,
+  open: OpenCommand | undefined,
+): string | undefined {
+  if (!open) return `Unexpected ${command.text}: no block is open.`
+  if (command.block !== open.block) return `${command.text} cannot close ${open.text}; write END-${open.block}.`
+  if (command.name !== undefined && command.name !== open.name)
+    return `${command.text} cannot close ${open.text}; write END-FOR ${open.name}.`
+  return undefined
+}
+
+export function elseProblem(open: OpenCommand | undefined, hasElse: boolean): string | undefined {
+  if (open?.block !== 'IF') return 'ELSE belongs inside an IF block.'
+  return hasElse ? `${open.text} has a second ELSE; an IF takes one.` : undefined
+}
+
 const TAG = /\{\{\{[\s\S]*?\}\}\}|\{\{[\s\S]*?\}\}/g
+const STRING_LITERAL = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g
+
+function tagProblem(token: string): string | undefined {
+  const triple = token.startsWith('{{{')
+  if (triple && !token.endsWith('}}}')) return 'This {{{ has no closing }}}.'
+  const content = token.slice(triple ? 3 : 2, triple ? -3 : -2).replace(STRING_LITERAL, '')
+  if (triple && content.includes('}}')) return 'This {{{ has no closing }}}.'
+  return content.includes('{{') ? 'This {{ has no closing }}.' : undefined
+}
+
+class LooseBraces {
+  private depth = 0
+
+  find(text: string): { offset: number; message: string } | undefined {
+    for (const match of text.matchAll(/\{+|\}+/g)) {
+      const { length } = match[0]
+      if (match[0].startsWith('{')) {
+        if (length > 1)
+          return {
+            offset: match.index,
+            message: 'This {{ has no closing }}. To print the braces, write {{"{{"}}.',
+          }
+        this.depth++
+        continue
+      }
+      if (length > 1 && this.depth < 2)
+        return {
+          offset: match.index,
+          message: 'This }} has no opening {{. To print the braces, write {{"}"}} twice.',
+        }
+      this.depth = Math.max(0, this.depth - length)
+    }
+    return undefined
+  }
+}
+
+export interface ParseTemplateOptions {
+  paragraph?: boolean
+}
 
 /**
- * Parse a text template into nodes. Malformed or mismatched markers throw a
- * {@link TemplateError}; an expression that does not parse is kept on its
- * node, so validation can report every one of them.
+ * Parse a text template into nodes. Malformed, unmatched, or mismatched
+ * markers throw a {@link TemplateError}; an expression that does not parse is
+ * kept on its node, so validation can report every one of them.
  */
-export function parseTemplate(template: string, base?: TemplatePosition): TemplateNode[] {
-  const positionAt = positionFinder(template, base)
+export function parseTemplate(template: string, { paragraph = false }: ParseTemplateOptions = {}): TemplateNode[] {
+  const positionAt = positionFinder(template)
   const root: TemplateNode[] = []
-  const stack: Array<{ block: BlockNode; output: TemplateNode[]; tag: string; position: TemplatePosition }> = []
+  const stack: Array<{
+    block: BlockNode
+    output: TemplateNode[]
+    tag: string
+    command?: OpenCommand
+    position: TemplatePosition
+  }> = []
+  const braces = new LooseBraces()
   let output = root
   let cursor = 0
+  let marker = 0
   let skipLineBreak = false
 
   const fail = (message: string, offset: number): never => {
@@ -293,12 +412,16 @@ export function parseTemplate(template: string, base?: TemplatePosition): Templa
     return /^[\t ]*$/.test(template.slice(lineStart, start)) && /^[\t \r]*$/.test(template.slice(end, lineEnd))
   }
 
-  const pushText = (value: string) => {
-    let text = value
-    if (skipLineBreak) {
-      text = text.replace(/^[\t ]*\r?\n?/, '')
-      skipLineBreak = false
+  const pushText = (start: number, end: number) => {
+    const value = template.slice(start, end)
+    const loose = braces.find(value)
+    if (loose) fail(loose.message, start + loose.offset)
+    if (paragraph) {
+      output.push({ type: 'text', value, span: [start, end], marker })
+      return
     }
+    const text = skipLineBreak && end > start ? value.replace(/^[\t ]*\r?\n?/, '') : value
+    skipLineBreak = false
     if (text.length > 0) output.push({ type: 'text', value: text })
   }
 
@@ -309,23 +432,64 @@ export function parseTemplate(template: string, base?: TemplatePosition): Templa
     if (last.value.length === 0) output.pop()
   }
 
+  const openBlock = (block: BlockNode, tag: string, index: number, command?: OpenCommand) => {
+    if (block.slot.problem?.code === 'markers') fail(block.slot.problem.message, index)
+    output.push(block)
+    stack.push({ block, output, tag, position: positionAt(index), ...(command && { command }) })
+    output = block.children
+  }
+
   for (const match of template.matchAll(TAG)) {
     const index = match.index ?? 0
     const token = match[0]
     const end = index + token.length
-    if (index > cursor) pushText(template.slice(cursor, index))
-    else if (skipLineBreak) skipLineBreak = false
-    cursor = end
-
     const triple = token.startsWith('{{{')
+    pushText(cursor, index)
+    const problem = tagProblem(token)
+    if (problem) fail(problem, index)
+    cursor = end
+    marker = index
+
     const inner = token.slice(triple ? 3 : 2, triple ? -3 : -2)
-    const innerOffset = index + (triple ? 3 : 2) + (inner.length - inner.trimStart().length)
+    const innerStart = index + (triple ? 3 : 2)
+    const innerOffset = innerStart + (inner.length - inner.trimStart().length)
     const content = inner.trim()
 
     if (!triple && content.startsWith('!')) continue
 
+    const command = paragraph && !triple ? docxCommand(inner, positionAt(innerStart)) : undefined
+    if (command) {
+      const open = stack.at(-1)
+      if (command.kind === 'invalid') fail(command.message, index)
+      else if (command.kind === 'open') {
+        const { text, block, name, slot } = command
+        openBlock(
+          {
+            type: block === 'IF' ? 'if' : 'each',
+            slot,
+            command: text,
+            ...(name && { name }),
+            children: [],
+            inverse: [],
+          },
+          block,
+          index,
+          { text, block, ...(name && { name }) },
+        )
+      } else if (command.kind === 'else') {
+        const invalid = elseProblem(open?.command, output === open?.block.inverse)
+        if (invalid) fail(invalid, index)
+        output = open!.block.inverse
+      } else {
+        const invalid = closingProblem(command, open?.command)
+        if (invalid) fail(invalid, index)
+        output = stack.pop()!.output
+      }
+      continue
+    }
+
     const isBlockTag = !triple && (content.startsWith('#') || content.startsWith('/') || content === 'else')
-    if (isBlockTag && standalone(index, end)) {
+    if (isBlockTag && !paragraph && standalone(index, end)) {
       trimLineBefore()
       skipLineBreak = true
     }
@@ -339,22 +503,13 @@ export function parseTemplate(template: string, base?: TemplatePosition): Templa
         fail(`Unsupported block {{#${name}}}; use {{#if}}, {{#unless}}, or {{#each}}.`, index)
       const expressionOffset = innerOffset + 1 + name.length + (expression.length - expression.trimStart().length)
       const slot = blockSlot(expression, positionAt(expressionOffset))
-      if (slot.problem?.code === 'markers') fail(slot.problem.message, index)
-      const block: BlockNode = {
-        type: name as BlockNode['type'],
-        slot,
-        children: [],
-        inverse: [],
-      }
-      output.push(block)
-      stack.push({ block, output, tag: name, position: positionAt(index) })
-      output = block.children
+      openBlock({ type: name as BlockNode['type'], slot, children: [], inverse: [] }, name, index)
       continue
     }
 
     if (!triple && content === 'else') {
       const current = stack.at(-1)
-      if (!current) fail('Unexpected {{else}}', index)
+      if (!current || current.command) fail('Unexpected {{else}}', index)
       if (output === current!.block.inverse) fail('A block has more than one {{else}}', index)
       output = current!.block.inverse
       continue
@@ -363,17 +518,28 @@ export function parseTemplate(template: string, base?: TemplatePosition): Templa
     if (!triple && content.startsWith('/')) {
       const name = content.slice(1).trim()
       const current = stack.pop()
-      if (!current || current.tag !== name) fail(`Unexpected closing block {{/${name}}}`, index)
+      if (!current || current.command || current.tag !== name) fail(`Unexpected closing block {{/${name}}}`, index)
       output = current!.output
       continue
     }
 
-    output.push({ type: 'value', slot: valueSlot(inner, positionAt(innerOffset)), escaped: !triple })
+    output.push({
+      type: 'value',
+      slot: valueSlot(inner, positionAt(innerOffset)),
+      escaped: !triple,
+      ...(paragraph && { span: [index, end] as const }),
+    })
   }
 
-  if (cursor < template.length) pushText(template.slice(cursor))
+  pushText(cursor, template.length)
   const open = stack.at(-1)
-  if (open)
-    throw new TemplateError({ code: 'markers', message: `Unclosed block {{#${open.tag}}}`, position: open.position })
+  if (open) {
+    const message = open.command ? unclosedCommand(open.command.text) : `Unclosed block {{#${open.tag}}}`
+    throw new TemplateError({ code: 'markers', message, position: open.position })
+  }
   return root
+}
+
+export function unclosedCommand(text: string): string {
+  return `Unclosed DOCX control command: ${text}`
 }

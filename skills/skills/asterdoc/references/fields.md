@@ -25,7 +25,7 @@ Every field type takes `type` plus these optional properties, along with the pro
 | `sensitive` | boolean | Redact the value in explanations and errors. See [Sensitive values](#sensitive-values). |
 | `filledBy` | role id, list of role ids, or `null` | The party role that gives the field. Omitted, the field takes it from the nearest fieldset or list above it, then from the form. See [parties.md § Who gives each item](./parties.md#who-gives-each-item). |
 
-`default` is not common. Each type that accepts one lists it, and `fieldset` and `list` accept none.
+`default` is not common. Each type that accepts one lists it, and `fieldset` and `list` accept none. `validate` checks it as a fill checks a value, and refuses `""` on a field that is or can be required.
 
 ## Field Type Reference
 
@@ -45,7 +45,7 @@ Asterdoc has 26 field types. The fill value column is the exact JSON a payload c
 | `duration` | `"P1Y"`, `"PT30M"` (ISO 8601) | Lease terms, warranties |
 | `email` | `"jane@example.com"` | Email addresses |
 | `phone` | `{ "number": "+14155552671", "type"?: "mobile", "extension"?: "12" }` | Phone numbers |
-| `address` | `{ "line1", "line2"?, "locality", "region", "postalCode", "country" }` | Postal addresses |
+| `address` | `{ "line1", "line2"?, "locality", "region"?, "postalCode"?, "country" }` | Postal addresses |
 | `country` | `"CA"` (ISO 3166-1 alpha-2); input also takes `"CAN"` or `"Canada"` | Countries |
 | `region` | `"CA-ON"` (ISO 3166-2); input also takes `"Ontario"`, or `"ON"` when `country` is set | States, provinces |
 | `person` | `{ "name", "title"?, "firstName"?, "middleName"?, "lastName"?, "suffix"? }` | People |
@@ -72,11 +72,11 @@ Each section lists the properties a type adds to the common ones, its fill value
 |----------|------|-------------|
 | `minLength` | integer >= 0 | Minimum length |
 | `maxLength` | integer >= 0 | Maximum length |
-| `pattern` | string | Regular expression, 1-500 characters. A pattern that does not compile, or is open to catastrophic backtracking, is refused. |
+| `pattern` | string | Regular expression, 1-500 characters. It is read as a Unicode pattern: `\p{L}` matches letters, and `\-` is refused outside a class. A pattern that does not compile, is open to catastrophic backtracking, is too complex to check for it, or uses a backreference, a lookbehind or an inline modifier is refused. |
 | `mask` | string | `text` only. Input mask; see [Text masks](#text-masks) |
 | `default` | string | Default value |
 
-A `uuid` value must be a UUID. A `uri` value must be an absolute URL (`x.co` fails with `Invalid URL format`).
+A `uuid` value must be a UUID. A `uri` value must be an absolute URL (`x.co` fails with `Invalid URL format`). An address that can run code when it is opened is refused: `javascript:`, `data:`, `vbscript:` and `blob:`.
 
 ```json schema=fields
 "fullName": { "type": "text", "label": "Full legal name", "required": true, "minLength": 2, "maxLength": 100 },
@@ -119,7 +119,7 @@ The type checks the address format itself, so email takes no `pattern`.
 |----------|------|-------------|
 | `min` | number | Minimum value |
 | `max` | number | Maximum value |
-| `step` | number > 0 | A value must be a multiple of it. `0.01` allows cents; `1.234` then fails. |
+| `step` | number > 0 | A value must be a multiple of it. `0.01` allows cents; `1.234` then fails. Also the most decimals that print; without it, every digit of the value prints. |
 | `default` | number | Default value |
 
 #### money
@@ -143,7 +143,7 @@ The type checks the address format itself, so email takes no `pattern`.
 |----------|------|-------------|
 | `min` | number | Minimum value |
 | `max` | number | Maximum value |
-| `precision` | integer >= 0 | Descriptive only. Fill and render do not use it. |
+| `precision` | integer >= 0 | The most decimals that print (a maximum: `7` prints `7%`). Fill does not round or refuse by it. Without it, every digit prints. |
 | `default` | number | Default value |
 
 A percentage has no implied range: without bounds, `150` is accepted. Set `min: 0` and `max: 100` when the value is a share of a whole.
@@ -156,12 +156,12 @@ A percentage has no implied range: without bounds, `150` is accepted. Set `min: 
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `min` | number | Minimum value |
-| `max` | number | Maximum value. Also the scale the formatter prints ("4 of 5"). |
-| `step` | number > 0 | A value must be a multiple of it (`0.5` for half stars) |
+| `min` | number | Minimum value. Default 1 |
+| `max` | number | Maximum value. Default 5. Also the scale the formatter prints ("4 of 5"). |
+| `step` | number > 0 | A value must be a multiple of it (`0.5` for half stars). Default 1 |
 | `default` | number | Default value |
 
-A rating has no implied range. Set `min` and `max`; without `max` a rendered rating prints as a plain number.
+A rating with no `min`, `max` or `step` takes 1 to 5 in steps of 1. For a scale such as 0 to 10, state both `min` and `max`. Without a stated `max`, a rendered rating prints as a plain number.
 
 ```json schema=fields
 "satisfaction": { "type": "rating", "label": "Satisfaction", "min": 1, "max": 5, "step": 1 }
@@ -200,7 +200,7 @@ The value is `P[n]Y[n]M[n]W[n]DT[n]H[n]M[n]S` with at least one component: `P1Y`
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `enum` | `{ value: string \| number, label?: string }[]` | Required. At least one option, each with a distinct `value`. `label` is 1-200 characters. |
+| `enum` | `{ value: string \| number, label?: string }[]` | Required. At least one option, each with a distinct `value`. `label` is 1-1000 characters. |
 | `default` | string or number | Must equal one option's `value` |
 
 Fill with the option's `value`, not its label. The JSON type must match: with `{ "value": 2 }`, `"2"` fails. A string that equals one option's `value` after the spaces at its ends are removed is stored as that option's `value`: with the option `" TX"`, `"TX"` is stored as `" TX"`. A string that matches two options so is refused. A refusal quotes each option: `Must be one of: " TX", " NY"`.
@@ -253,7 +253,7 @@ Fill with an array of option values. Duplicates fail with `Array items must be u
 | `codes` | boolean | Store `country` as an ISO 3166-1 alpha-2 code and `region` as the ISO 3166-2 code after the dash (`ON`). Names and other codes are converted on input |
 | `default` | address object | Default value |
 
-`line1`, `locality`, `region`, `postalCode` and `country` are required; `line2` is optional. `country` is an ISO 3166-1 code (`US`, `GB`) or a country name; with `codes: true` it is stored as the alpha-2 code, and `region` as the code after the dash. In a country with no subdivision codes (`VA`), a region that is not a full code is stored as given. Every address value, including a `default`, requires `postalCode` to contain 3-20 characters of `A-Z`, digits, spaces and hyphens.
+`line1`, `locality` and `country` are required; `line2` is optional. `region` and `postalCode` depend on the country: AU, BR, CA, CN, IN, MX and US need `region` and `postalCode`; most European countries, GB, JP and KR need only `postalCode`; any other country, such as HK, AE, SG or IE, needs neither. Leave out a member the country does not use; never invent one. `country` is an ISO 3166-1 code (`US`, `GB`) or a country name; with `codes: true` it is stored as the alpha-2 code, and `region` as the code after the dash. In a country with no subdivision codes (`VA`), a region that is not a full code is stored as given. Every address value, including a `default`, that has a `postalCode` needs 3-20 characters of `A-Z`, digits, spaces and hyphens in it; fill turns lowercase letters into uppercase.
 
 ```json schema=fields
 "propertyAddress": {

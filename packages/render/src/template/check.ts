@@ -8,10 +8,9 @@
  * resolve only inside a loop.
  */
 
-import { unzipSync } from 'fflate'
 import { checkAst, formatType, T, type Diagnostic, type Expr, type ExprType, type TypeEnv } from '@asterdoc/expr'
 import { removedSyntaxHint, TemplateError, type TemplateDiagnostic, type TemplatePosition } from './errors'
-import { blockSlot, parseTemplate, type ExpressionSlot, type TemplateNode } from './markers'
+import { parseTemplate, type ExpressionSlot, type TemplateNode, type TextNode } from './markers'
 import { frameFor, LOOP_FUNCTION_NAMES, referenceSegments, withLoopFunctions } from './scope'
 import { loopAliasProblem } from './paths'
 import type { ValueFormat, ValuePart } from '@asterdoc/types'
@@ -19,15 +18,10 @@ import { inapplicableModifier, modifierFormat, PART_MODIFIER, type ModifierTarge
 import { mergeFormats } from '../presentation'
 import { printProblem } from '../parts/rules'
 import { contextTarget, pathContexts, printedBranches, sourceRows, staticKind, type RowContext } from './targets'
-import type { TemplateValueResolver } from './values'
+import type { DeclaredValue, TemplateValueResolver } from './values'
 import { DIRECTIVE_MODIFIER_RULE, SIGNING_DIRECTIVES } from '../text/template'
-import {
-  docxControlProblems,
-  DOCX_TEMPLATE_PARTS,
-  normalizeDelimiters,
-  normalizeInlineControls,
-  paragraphText,
-} from '../docx/render'
+import { templateParts, unpackDocx } from '../docx/package'
+import { readDocxPart, type DocxNode } from '../docx/structure'
 
 interface CheckFrame {
   kind: 'each' | 'named'
@@ -50,10 +44,6 @@ class CheckScope {
 
   push(frame: CheckFrame): CheckScope {
     return new CheckScope(this.env, this.values, this.format, [...this.frames, frame])
-  }
-
-  pop(): CheckScope {
-    return new CheckScope(this.env, this.values, this.format, this.frames.slice(0, -1))
   }
 
   frameFor(name: string): CheckFrame | undefined {
@@ -169,6 +159,15 @@ function checkDirective(
     })
   }
   for (const arg of node.args) found.push(...diagnosticsFor(slot, arg, scope).diagnostics)
+  const party = node.args.length === 2 ? diagnosticsFor(slot, node.args[0]!, scope).type : undefined
+  if (party && !['object', 'unknown', 'null'].includes(party.kind)) {
+    found.push({
+      code: 'type-mismatch',
+      message: `${node.callee} takes one party, got ${formatType(party)}; for a list, use it inside a party loop.`,
+      expression: slot.source,
+      position: slot.position,
+    })
+  }
   const location = diagnosticsFor(slot, node.args.at(-1)!, scope).type
   if (location.kind !== 'string' && location.kind !== 'unknown') {
     found.push({
@@ -263,13 +262,20 @@ function checkModifiers(slot: ExpressionSlot, scope: CheckScope, expressionCheck
     : []
 }
 
-/**
- * A placeholder whose declared value prints, under the layer's format and its
- * own modifiers, in a way some accepted value cannot: a +1-only phone part,
- * a `phone.region` style or part on a phone of another plan, a money part on
- * a field of any currency or sign, or a place format on an address stored
- * without codes.
- */
+function noPrintedForm(declared: DeclaredValue | undefined, type: ExprType, source: string): string | undefined {
+  const row = type.kind === 'array' ? type.element : type
+  let field = declared?.source === 'field' ? declared.field : undefined
+  while (field?.type === 'list') field = field.item
+  const record =
+    field?.type === 'fieldset' ||
+    declared?.kind === 'parties' ||
+    (declared?.kind === 'unknown' && row.kind === 'object')
+  if (!record) return undefined
+  return type.kind === 'array'
+    ? `${source} is a list of records, which has no printed form; loop over it and print the members of each row.`
+    : `${source} is a record, which has no printed form; print its members.`
+}
+
 function checkPrint(slot: ExpressionSlot, scope: CheckScope): TemplateDiagnostic[] {
   if (!slot.ast || !scope.values || slot.modifiers?.problem) return []
   if (slot.ast.kind === 'Call' && SIGNING_DIRECTIVES.has(slot.ast.callee)) return []
@@ -279,6 +285,9 @@ function checkPrint(slot: ExpressionSlot, scope: CheckScope): TemplateDiagnostic
   for (const branch of printedBranches(slot.ast)) {
     for (const context of pathContexts(branch, scope.frames) ?? []) {
       const declared = contextTarget(context, scope.values)?.declared
+      const unprintable = noPrintedForm(declared, checkAst(branch, scope.typeEnv()).type, slot.source)
+      if (unprintable)
+        return [{ code: 'print', message: unprintable, expression: slot.source, position: slot.position }]
       const problem = declared && printProblem(declared, part, format)
       if (problem) return [{ code: 'print', message: `${problem}.`, expression: slot.source, position: slot.position }]
     }
@@ -286,9 +295,36 @@ function checkPrint(slot: ExpressionSlot, scope: CheckScope): TemplateDiagnostic
   return []
 }
 
-function checkNodes(nodes: readonly TemplateNode[], scope: CheckScope, found: TemplateDiagnostic[]): void {
+function loopScope(scope: CheckScope, frame: CheckFrame | undefined, name: string | undefined): CheckScope {
+  const row = frame ?? { element: T.unknown, rows: UNKNOWN_ROWS }
+  return scope.push(name === undefined ? { ...row, kind: 'each' } : { ...row, kind: 'named', name })
+}
+
+function checkBlock(
+  { type, slot, name }: { type: 'if' | 'unless' | 'each'; slot: ExpressionSlot; name?: string },
+  scope: CheckScope,
+  found: TemplateDiagnostic[],
+): CheckScope {
+  const { diagnostics, frame } = checkSlot(slot, scope, type === 'each' ? 'loop' : 'condition')
+  found.push(...diagnostics)
+  if (type !== 'each') return scope
+  const shadow =
+    name === undefined ? undefined : loopAliasProblem(name, (known) => scope.env.resolve(known) !== undefined)
+  if (shadow) found.push({ code: 'loop-alias', message: shadow })
+  return loopScope(scope, frame, name)
+}
+
+function checkNodes(
+  nodes: readonly TemplateNode[],
+  scope: CheckScope,
+  found: TemplateDiagnostic[],
+  onText?: (node: TextNode, scope: CheckScope) => void,
+): void {
   for (const node of nodes) {
-    if (node.type === 'text') continue
+    if (node.type === 'text') {
+      onText?.(node, scope)
+      continue
+    }
     if (node.type === 'value') {
       const { diagnostics } = checkSlot(node.slot, scope, 'value')
       found.push(...diagnostics)
@@ -297,20 +333,8 @@ function checkNodes(nodes: readonly TemplateNode[], scope: CheckScope, found: Te
       if (diagnostics.length === 0 && modifierProblems.length === 0) found.push(...checkPrint(node.slot, scope))
       continue
     }
-    if (node.type === 'each') {
-      const { diagnostics, frame } = checkSlot(node.slot, scope, 'loop')
-      found.push(...diagnostics)
-      checkNodes(
-        node.children,
-        frame ? scope.push(frame) : scope.push({ kind: 'each', element: T.unknown, rows: UNKNOWN_ROWS }),
-        found,
-      )
-      checkNodes(node.inverse, scope, found)
-      continue
-    }
-    found.push(...checkSlot(node.slot, scope, 'condition').diagnostics)
-    checkNodes(node.children, scope, found)
-    checkNodes(node.inverse, scope, found)
+    checkNodes(node.children, checkBlock(node, scope, found), found, onText)
+    checkNodes(node.inverse, scope, found, onText)
   }
 }
 
@@ -352,92 +376,50 @@ export function checkTextTemplate(
   return found
 }
 
-export interface DocxCheckOptions extends TemplateCheckOptions {
-  /** Command delimiters, when the template does not use `{{` and `}}`. */
-  cmdDelimiter?: [string, string]
+function checkDocxNodes(nodes: readonly DocxNode[], scope: CheckScope, found: TemplateDiagnostic[]): void {
+  for (const node of nodes) {
+    if (node.type === 'element') checkDocxNodes(node.children, scope, found)
+    else if (node.type === 'block') {
+      const { block, location } = node
+      const inner: TemplateDiagnostic[] = []
+      const body = checkBlock(block, scope, inner)
+      found.push(...inner.map(({ position: _position, ...diagnostic }) => ({ ...diagnostic, location })))
+      checkDocxNodes(block.children, body, found)
+      checkDocxNodes(block.inverse, scope, found)
+    } else if (node.type === 'paragraph') {
+      const { content, location } = node
+      const inner: TemplateDiagnostic[] = []
+      const nested: TemplateDiagnostic[] = []
+      checkNodes(node.nodes, scope, inner, (text, textScope) => {
+        for (const piece of content.covered(text))
+          if (piece.type === 'fixed') checkDocxNodes([piece.node], textScope, nested)
+      })
+      found.push(...inner.map((diagnostic) => ({ ...diagnostic, location })), ...nested)
+    }
+  }
 }
-
-const textDecoder = new TextDecoder()
 
 /** Check every control command, expression, and format modifier in a Word template. */
 export function checkDocxTemplate(
   template: Uint8Array,
   env: TypeEnv,
-  options: DocxCheckOptions = {},
+  options: TemplateCheckOptions = {},
 ): TemplateDiagnostic[] {
-  const delimiters = options.cmdDelimiter ?? ['{{', '}}']
   const found: TemplateDiagnostic[] = []
-  for (const [part, bytes] of Object.entries(unzipSync(template))) {
-    if (!DOCX_TEMPLATE_PARTS.test(part)) continue
-    const xml = normalizeInlineControls(textDecoder.decode(bytes), delimiters)
-    const paragraphs = [...xml.matchAll(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g)]
-    const commands = paragraphs.map((match) => commandOf(match[0], delimiters))
-    for (const { index, message } of docxControlProblems(commands)) {
-      found.push({ code: 'markers', message, location: `${part} paragraph ${index + 1}` })
+  try {
+    for (const { part, source } of templateParts(unpackDocx(template))) {
+      const { content, problems, brokenRows } = readDocxPart(source, part)
+      found.push(...problems)
+      const scope = [...brokenRows].reduce(
+        (outer, name) => loopScope(outer, undefined, name),
+        new CheckScope(env, options.values, options.format),
+      )
+      checkDocxNodes([content], scope, found)
     }
-    let scope = new CheckScope(env, options.values, options.format)
-    const open: Array<'IF' | 'FOR'> = []
-    paragraphs.forEach((match, index) => {
-      const location = `${part} paragraph ${index + 1}`
-      const locate = (diagnostics: TemplateDiagnostic[]) =>
-        diagnostics.map((diagnostic) => ({ ...diagnostic, location }))
-      // A control command fills its paragraph, so the paragraph is its position.
-      const locateCommand = (diagnostics: TemplateDiagnostic[]) =>
-        diagnostics.map(({ position: _position, ...diagnostic }) => ({ ...diagnostic, location }))
-      const command = commands[index]
-      if (command !== undefined) {
-        const forMatch = command.match(/^FOR\s+(\S+)\s+IN\s+(.+)$/)
-        if (forMatch) {
-          const slot = blockSlot(forMatch[2]!, { line: 1, column: 1 })
-          const { diagnostics, frame } = checkSlot(slot, scope, 'loop')
-          found.push(...locateCommand(diagnostics))
-          const shadow = loopAliasProblem(forMatch[1]!, (name) => env.resolve(name) !== undefined)
-          if (shadow) found.push({ code: 'loop-alias', message: shadow, location })
-          scope = scope.push({
-            ...(frame ?? { element: T.unknown, rows: UNKNOWN_ROWS }),
-            kind: 'named',
-            name: forMatch[1]!,
-          })
-          open.push('FOR')
-          return
-        }
-        if (/^IF\s+/.test(command)) {
-          found.push(
-            ...locateCommand(
-              checkSlot(blockSlot(command.slice(3), { line: 1, column: 1 }), scope, 'condition').diagnostics,
-            ),
-          )
-          open.push('IF')
-          return
-        }
-        if (/^END-(?:FOR|IF)/.test(command)) {
-          if (open.pop() === 'FOR') scope = scope.pop()
-          return
-        }
-        if (command === 'ELSE') return
-      }
-      const text = paragraphText(match[0])
-      if (!text.includes(delimiters[0])) return
-      let nodes: TemplateNode[]
-      try {
-        nodes = parseTemplate(normalizeDelimiters(text, delimiters))
-      } catch (error) {
-        found.push(...locate(markerProblem(error)))
-        return
-      }
-      const inner: TemplateDiagnostic[] = []
-      checkNodes(nodes, scope, inner)
-      found.push(...locate(inner))
-    })
+  } catch (error) {
+    found.push(...markerProblem(error))
   }
   return found
-}
-
-function commandOf(paragraph: string, delimiters: [string, string]): string | undefined {
-  const value = paragraphText(paragraph).trim()
-  if (!value.startsWith(delimiters[0]) || !value.endsWith(delimiters[1])) return undefined
-  const inner = value.slice(delimiters[0].length, -delimiters[1].length).trim()
-  return /^(?:FOR\s|IF\s|ELSE$|END-(?:FOR|IF))/.test(inner) ? inner : undefined
 }
 
 /** A signing directive a template writes, such as `signature(parties.tenant, "tenant-sign")`. */

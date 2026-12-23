@@ -385,9 +385,50 @@ export const ValidateInputOutputSchema = z.object({
   error: ToolErrorSchema.optional(),
 })
 
+export const RuleViolationSchema = z.object({
+  rule_id: z.string().describe('Key of the violated rule in the artifact rules section; a stable code for the failure'),
+  message: z.string().describe('The rule message'),
+  paths: z
+    .array(z.string())
+    .optional()
+    .describe('Field paths the failure attaches to; absent, it is about the whole form'),
+  values: z
+    .array(z.object({ path: z.string(), value: z.string() }))
+    .optional()
+    .describe(
+      'The values the rule read, as printed. A sensitive value shows as [redacted] with its kind and length: ask the person to check it, never to read it back',
+    ),
+})
+
+export const IncompleteSchema = z.object({
+  open_required: z
+    .array(z.string())
+    .describe('The required items with no value that can be answered now, such as fields.email or parties.tenant'),
+  failing_rules: z
+    .array(RuleViolationSchema.omit({ values: true }))
+    .describe('The rules of the artifact that the values break. get_fill_state also shows the values each rule read'),
+  problems: z
+    .array(z.object({ path: z.string(), message: z.string() }))
+    .optional()
+    .describe('Anything else that keeps it open, such as a value of a field that does not apply'),
+  omitted: z
+    .number()
+    .optional()
+    .describe('Entries left out of these lists because there are many; get_fill_state shows every one'),
+})
+
+const CompletionShape = {
+  complete: z
+    .boolean()
+    .describe(
+      'true when every required item has a value and every rule passes. A draft that is not complete is not done',
+    ),
+  incomplete: IncompleteSchema.optional().describe('Only when complete is false: what keeps the draft open'),
+}
+
 export const FillOutputSchema = z.object({
   accepted: z.boolean(),
-  complete: z.boolean(),
+  ...CompletionShape,
   artifact_kind: z.enum(['form', 'document', 'bundle', 'checklist']).optional(),
   data: z
     .record(z.string(), z.unknown())
@@ -414,21 +455,6 @@ export const FillOutputSchema = z.object({
 
 /** Update returns the same lossless draft contract as fill. */
 export const UpdateFillOutputSchema = FillOutputSchema
-
-export const RuleViolationSchema = z.object({
-  rule_id: z.string().describe('Key of the violated rule in the artifact rules section; a stable code for the failure'),
-  message: z.string().describe('The rule message'),
-  paths: z
-    .array(z.string())
-    .optional()
-    .describe('Field paths the failure attaches to; absent, it is about the whole form'),
-  values: z
-    .array(z.object({ path: z.string(), value: z.string() }))
-    .optional()
-    .describe(
-      'The values the rule read, as printed. A sensitive value shows as [redacted] with its kind and length: ask the person to check it, never to read it back',
-    ),
-})
 
 export const RuleNotCheckedSchema = z.object({
   rule_id: z.string().describe('Key of the rule in the artifact rules section'),
@@ -563,6 +589,12 @@ export const FillStateOutputSchema = z.object({
 export const RenderOutputSchema = z.object({
   success: z.boolean(),
   artifact_kind: z.enum(['form', 'document', 'bundle', 'checklist']).optional(),
+  complete: CompletionShape.complete
+    .optional()
+    .describe(
+      'For a rendered form or checklist with values: true when every required item has a value and every rule passes. success says only that a file was made: with complete false the file is a draft, so do not hand it over as finished',
+    ),
+  incomplete: CompletionShape.incomplete,
   content: z.string().optional(),
   encoding: z.enum(['utf-8', 'base64']).optional(),
   mime_type: z.string().optional(),
@@ -660,6 +692,7 @@ export const ExtractOutputSchema = z.object({
 // adapter contracts from drifting away from the neutral wire format.
 export type ValidateArtifactOutput = z.infer<typeof ValidateArtifactOutputSchema>
 export type ValidateInputOutput = z.infer<typeof ValidateInputOutputSchema>
+export type Completion = Pick<z.infer<typeof FillOutputSchema>, 'complete' | 'incomplete'>
 export type FillOutput = z.infer<typeof FillOutputSchema>
 export type FillStateOutput = z.infer<typeof FillStateOutputSchema>
 export type RuleViolation = z.infer<typeof RuleViolationSchema>

@@ -643,14 +643,15 @@ describe('fill-state', () => {
         title: 'Unresolved runtime',
         fields: {
           amount: { type: 'number' },
+          count: { type: 'number' },
           dependent: {
             type: 'text',
-            visible: 'fields.amount / 0 > 1',
+            visible: 'fields.amount / fields.count > 1',
             required: true,
           },
         },
       } as any)
-      const draft = conditional.fill({ fields: { amount: 5 } } as any)
+      const draft = conditional.fill({ fields: { amount: 5, count: 0 } } as any)
       const state = draft.getFillState()
 
       expect(draft.runtimeState.resolved).toBe(false)

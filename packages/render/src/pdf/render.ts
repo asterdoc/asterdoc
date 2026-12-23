@@ -16,11 +16,13 @@ import {
   FormattedFieldValue,
   formatFieldData,
   formatValueAt,
+  printedList,
   validateFieldBindings,
   unwrapFormattedValue,
   withoutSensitiveValues,
 } from '../text/field-formatter'
 import { getPath } from '../path'
+import { isSensitivePath } from '../sensitive'
 import {
   artifactPath,
   assertBindingFormats,
@@ -40,10 +42,11 @@ import { formatFieldOptions, formatterFor, hasNewFormatOptions, mergeFormats } f
 import { bindingDeclaration } from '../parts/rules'
 import type { TemplateExpressionOptions } from '../template/context'
 import { printValuePart } from '../parts/print'
-import { acroFields, hasAcroFieldValue, setAcroFieldValue, type AcroField } from './acroform'
+import { acroFields, hasAcroFieldValue, type AcroField, type AcroForm } from './acroform'
 import { bindingTemplatePrinter } from './binding-template'
 import { PdfFontSet, type PdfFont } from './drawing-fonts'
 import { PdfFieldFillError } from './field-appearance'
+import { setAcroFieldValue } from './fill-field'
 import { applyPdfOverlays, type PdfOverlay } from './overlay'
 import { PdfModel } from './syntax'
 
@@ -77,8 +80,26 @@ export interface RenderPdfOptions {
   allowUnusedMissingFields?: boolean
 }
 
+export function printFailure(
+  form: Form | undefined,
+  error: PdfFieldFillError,
+  paths: readonly string[],
+): PdfFieldFillError {
+  const named = error.withPaths(paths)
+  return form && paths.some((path) => isSensitivePath(form, path)) ? named.withoutValue() : named
+}
+
+function isSigned(model: PdfModel, form: AcroForm): boolean {
+  const permissions = model.dict(model.dict(form.catalogRef)?.entries.get('Perms'))
+  return (
+    permissions?.entries.has('DocMDP') === true ||
+    form.fields.some((field) => field.type === 'signature' && hasAcroFieldValue(model, field))
+  )
+}
+
 export function assignedValue(type: AcroField['type'], value: unknown): unknown {
-  return type === 'checkbox' || type === 'radio' || type === 'dropdown' ? unwrapFormattedValue(value) : value
+  if (type === 'checkbox' || type === 'radio' || type === 'dropdown') return unwrapFormattedValue(value)
+  return Array.isArray(value) ? printedList(value) : value
 }
 
 function declaresFormat(binding: Bindings[string]): boolean {
@@ -118,7 +139,7 @@ const CASE_KEEPING_TYPES = new Set(['email', 'uri', 'uuid'])
 
 function bindingCased(value: unknown, format: ValueFormat | undefined, locale: string): unknown {
   if (format?.case !== 'upper' || value === null || value === undefined) return value
-  const text = String(value)
+  const text = Array.isArray(value) ? printedList(value) : String(value)
   if (text === '') return value
   return new FormattedFieldValue(unwrapFormattedValue(value), text.toLocaleUpperCase(locale))
 }
@@ -275,6 +296,7 @@ async function renderPdfWithValues({
     fieldFonts: bindingFonts(bindings),
   })
   let droppedXfa = false
+  let signed = false
 
   if (layer.fills) {
     // Ordinary PDFs can still receive coordinate overlays without AcroForm fields.
@@ -301,6 +323,7 @@ async function renderPdfWithValues({
 
     if (acroFormData) {
       const { acroForm, acroRef, catalogRef } = acroFormData
+      signed = isSigned(model, acroFormData)
       // Every filled value carries its own appearance, drawn in the font
       // chosen for it. A viewer told to regenerate appearances would redraw
       // them in the form's default font instead.
@@ -317,7 +340,7 @@ async function renderPdfWithValues({
         try {
           setAcroFieldValue(model, fonts, field, assignedValue(field.type, value))
         } catch (error) {
-          throw error instanceof PdfFieldFillError ? error.withPaths(bound.paths) : error
+          throw error instanceof PdfFieldFillError ? printFailure(form, error, bound.paths) : error
         }
       }
     }
@@ -325,5 +348,5 @@ async function renderPdfWithValues({
 
   applyPdfOverlays(model, overlays, (path) => values.read(path), fonts)
   fonts.finish()
-  return droppedXfa ? model.rewrite() : model.save()
+  return droppedXfa && !signed ? model.rewrite() : model.save()
 }

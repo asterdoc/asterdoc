@@ -1,12 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import {
-  findSubdivision,
-  isCountryCode,
-  resolveAddressRegion,
-  resolveCountry,
-  resolveRegion,
-  type PlaceOutcome,
-} from '@asterdoc/format'
+import { isCountryCode, resolveAddressRegion, resolveCountry, resolveRegion, type PlaceOutcome } from '@asterdoc/format'
 import { phoneProvider } from '@asterdoc/format/phone'
 import { regionsProvider as regions } from '@asterdoc/format/regions'
 import type { Form, FormField, LayerFormat } from '@asterdoc/types'
@@ -17,14 +10,6 @@ type Path = (string | number)[]
 
 function visit(field: FormField, path: Path, issues: StandardSchemaV1.Issue[]): void {
   switch (field.type) {
-    case 'country':
-      if (field.default !== undefined && !isCountryCode(field.default)) {
-        issues.push({
-          path: [...path, 'default'],
-          message: `Default ${JSON.stringify(field.default)} is not an ISO 3166-1 alpha-2 country code.`,
-        })
-      }
-      return
     case 'region': {
       if (field.country !== undefined && !isCountryCode(field.country)) {
         issues.push({
@@ -32,28 +17,12 @@ function visit(field: FormField, path: Path, issues: StandardSchemaV1.Issue[]): 
           message: `${JSON.stringify(field.country)} is not an ISO 3166-1 alpha-2 country code.`,
         })
       }
-      if (field.default === undefined) return
-      const subdivision = findSubdivision(field.default, regions)
-      if (!subdivision) {
-        issues.push({
-          path: [...path, 'default'],
-          message: `Default ${JSON.stringify(field.default)} is not an ISO 3166-2 subdivision code.`,
-        })
-      } else if (field.country !== undefined && subdivision.country !== field.country) {
-        issues.push({
-          path: [...path, 'default'],
-          message: `Default ${JSON.stringify(field.default)} is not a subdivision of ${field.country}.`,
-        })
-      }
       return
     }
     case 'address': {
       if (field.codes !== true || field.default === undefined) return
       const result = canonicalizeFieldValue(field, field.default, { mode: 'complete' })
-      if (!result.success) {
-        for (const issue of result.issues)
-          issues.push({ path: [...path, 'default', ...issue.path.split('.')], message: issue.message })
-      } else if (JSON.stringify(result.value) !== JSON.stringify(field.default)) {
+      if (result.success && JSON.stringify(result.value) !== JSON.stringify(field.default)) {
         issues.push({
           path: [...path, 'default'],
           message: 'An address with codes: true stores its country and region as codes; write the default with them.',
@@ -67,20 +36,6 @@ function visit(field: FormField, path: Path, issues: StandardSchemaV1.Issue[]): 
         issues.push({
           path: [...path, 'countryCode'],
           message: `+${countryCode} is not the country calling code of any country's phone plan.`,
-        })
-        return
-      }
-      if (countryCode === undefined || field.default === undefined) return
-      const parsed = phoneProvider.parse(field.default.number)
-      if (!parsed) {
-        issues.push({
-          path: [...path, 'default', 'number'],
-          message: `The default ${field.default.number} is not a valid phone number of the +${countryCode} plan this field takes.`,
-        })
-      } else if (parsed.countryCallingCode !== countryCode) {
-        issues.push({
-          path: [...path, 'default', 'number'],
-          message: `The default ${field.default.number} has country calling code +${parsed.countryCallingCode}; this field takes only +${countryCode} numbers.`,
         })
       }
       return
@@ -98,9 +53,9 @@ function visit(field: FormField, path: Path, issues: StandardSchemaV1.Issue[]): 
 
 /**
  * The country, region and phone codes a form's field definitions state: a
- * region's `country` constraint, a phone's `countryCode`, and the defaults of
- * `country`, `region`, `phone` and `codes: true` address fields must be codes
- * in the shipped lists.
+ * region's `country` constraint and a phone's `countryCode` must be codes in
+ * the shipped lists, and the default of a `codes: true` address must be
+ * written with codes.
  */
 export function validatePlaceDefinitions(form: Form): StandardSchemaV1.Issue[] {
   const issues: StandardSchemaV1.Issue[] = []

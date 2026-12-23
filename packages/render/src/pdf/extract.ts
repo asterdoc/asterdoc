@@ -161,7 +161,7 @@ export function fieldsFromPageRuns(pages: PageTextRuns[]): ExtractedField[] {
 
 /** Positioned, merged text runs for one page, with its geometry. */
 export interface PageTextRuns {
-  /** [x0, y0, x1, y1] MediaBox in points. */
+  /** [left, bottom, right, top] of the MediaBox, in points. */
   mediaBox: [number, number, number, number]
   runs: TextRun[]
 }
@@ -173,19 +173,14 @@ export interface PageTextRuns {
  */
 export async function pageTextRuns(pdf: Uint8Array): Promise<PageTextRuns[]> {
   const model = await PdfModel.load(pdf)
-  const pages = await loadPages(model)
-  const result: PageTextRuns[] = []
-  for (const page of pages) {
-    result.push({ mediaBox: page.mediaBox, runs: mergeRuns(await scanPage(model, page)) })
-  }
-  return result
+  return loadPages(model).map((page) => ({ mediaBox: page.mediaBox, runs: mergeRuns(scanPage(model, page)) }))
 }
 
 /** True when any page's text layer contains encoding characters. */
 export async function pdfContainsEncoding(pdf: Uint8Array): Promise<boolean> {
   const model = await PdfModel.load(pdf)
-  for (const page of await loadPages(model)) {
-    const runs = await scanPage(model, page)
+  for (const page of loadPages(model)) {
+    const runs = scanPage(model, page)
     for (const run of runs) {
       if (ALPHABET.some((character) => run.text.includes(character))) return true
     }
@@ -197,8 +192,8 @@ export async function pdfContainsEncoding(pdf: Uint8Array): Promise<boolean> {
 export async function extractAllText(pdf: Uint8Array): Promise<string> {
   const model = await PdfModel.load(pdf)
   const parts: string[] = []
-  for (const page of await loadPages(model)) {
-    const runs = await scanPage(model, page)
+  for (const page of loadPages(model)) {
+    const runs = scanPage(model, page)
     parts.push(runs.map((run) => run.text).join(''))
   }
   return parts.join('\n--- Page Break ---\n')

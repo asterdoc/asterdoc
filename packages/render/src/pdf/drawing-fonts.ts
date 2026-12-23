@@ -1,4 +1,5 @@
 import { zlibSync } from 'fflate'
+import { drawableText } from './drawable-text'
 import { PdfFieldFillError, type DrawingFont } from './field-appearance'
 import { standardFonts, type StandardFontName } from './standard-font'
 import { type PdfDict, type PdfModel, type PdfRef, type PdfValue } from './syntax'
@@ -345,12 +346,7 @@ export function parseSupplied(font: PdfFont): TrueTypeFont {
  *
  * @throws {PdfFieldFillError} naming `subject`.
  */
-export function refuseUndrawable(
-  subject: string,
-  text: string,
-  faces: readonly FontFace[],
-  standard: StandardFontName,
-): void {
+function refuseUndrawable(subject: string, text: string, faces: readonly FontFace[], standard: StandardFontName): void {
   const shaped = shapedCharacter(text)
   if (shaped) {
     throw new PdfFieldFillError(
@@ -372,6 +368,12 @@ export function refuseUndrawable(
   }
 }
 
+function drawnText(subject: string, text: string, faces: readonly FontFace[], standard: StandardFontName): string {
+  const drawn = drawableText(text, (character) => faces.some((face) => face.covers(character)))
+  refuseUndrawable(subject, drawn, faces, standard)
+  return drawn
+}
+
 /**
  * Text drawn in a chain of faces: each character in the first face that has
  * it. The ascent and descent are the largest of the faces the value uses.
@@ -379,11 +381,14 @@ export function refuseUndrawable(
 export class FaceRuns<F extends FontFace> {
   readonly ascent: number
   readonly descent: number
+  /** The value as it is drawn: a character no face has stands as one that shows the same. */
+  readonly text: string
 
   constructor(
     protected readonly faces: readonly F[],
     text: string,
   ) {
+    this.text = text
     const used = new Set<F>()
     for (const character of text) if (!LINE_BREAK.test(character)) used.add(this.face(character))
     const measured = used.size > 0 ? [...used] : [faces[0]!]
@@ -448,9 +453,8 @@ class DrawnRuns extends FaceRuns<DrawFace> implements DrawingFont {
       .join('\n')
   }
 
-  /** The font resources the runs of `text` name. */
-  resources(text: string): Array<[string, PdfRef]> {
-    const faces = new Set(this.runs(text).map((run) => run.face))
+  resources(): Array<[string, PdfRef]> {
+    const faces = new Set(this.runs(this.text).map((run) => run.face))
     return [...faces].map((face) => [face.resourceName, face.reference()])
   }
 }
@@ -483,6 +487,7 @@ export class PdfFontSet {
   private readonly standardFonts = new Map<StandardFontName, StandardFont>()
   private readonly overlayFonts = new Map<Uint8Array, EmbeddedTrueType>()
   private readonly drawn = new Set<DrawFace>()
+  private marks?: PdfRef
 
   private constructor(
     private readonly model: PdfModel,
@@ -537,8 +542,19 @@ export class PdfFontSet {
       ...(this.layer ? [this.layer] : []),
       this.standardFont(standard),
     ]
-    refuseUndrawable(subject, text, faces, standard)
-    return new DrawnRuns(faces, text, this.drawn)
+    return new DrawnRuns(faces, drawnText(subject, text, faces, standard), this.drawn)
+  }
+
+  zapfDingbats(): PdfRef {
+    this.marks ??= this.model.addObject({
+      kind: 'dict',
+      entries: new Map<string, PdfValue>([
+        ['Type', { kind: 'name', value: 'Font' }],
+        ['Subtype', { kind: 'name', value: 'Type1' }],
+        ['BaseFont', { kind: 'name', value: 'ZapfDingbats' }],
+      ]),
+    })
+    return this.marks
   }
 
   /** Write widths, Unicode maps and font subsets for every font this render drew with. */
@@ -580,11 +596,10 @@ export function measureRuns(
   subject: string,
   text: string,
   faces: MeasuringFaces,
-): DrawingFont & { covers(text: string): boolean } {
+): DrawingFont & { readonly text: string; covers(text: string): boolean } {
   const standard = fieldStandard(subject, faces)
   const chain: FontFace[] = [...(faces.layer ? [faces.layer] : []), standardFace(standard)]
-  refuseUndrawable(subject, text, chain, standard)
-  return new MeasuredRuns(chain, text)
+  return new MeasuredRuns(chain, drawnText(subject, text, chain, standard))
 }
 
 /** Measures text in a supplied font, the way filling and overlays draw it. */
@@ -607,13 +622,14 @@ export interface PdfFontMetrics {
  */
 export function pdfFontMetrics(font: PdfFont): PdfFontMetrics {
   const face = new ProgramFace(parseSupplied(font))
+  const drawn = (text: string) => [...drawableText(text, (character) => face.covers(character))]
   return {
     canDraw: (text) =>
       shapedScript(text) === undefined &&
-      [...text].every((character) => LINE_BREAK.test(character) || face.covers(character)),
+      drawn(text).every((character) => LINE_BREAK.test(character) || face.covers(character)),
     width: (text, size) => {
       let units = 0
-      for (const character of text) if (!LINE_BREAK.test(character)) units += face.advance(character)
+      for (const character of drawn(text)) if (!LINE_BREAK.test(character)) units += face.advance(character)
       return (units * size) / 1000
     },
   }

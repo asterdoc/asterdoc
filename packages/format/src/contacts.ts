@@ -2,6 +2,7 @@ import type { Address, Organization, Person } from '@asterdoc/types'
 
 import { FormatError } from './errors'
 import { resolveMessage, type MessageContext } from './messages'
+import { countryCodeOf, requiredAddressMembers } from './places'
 import { aboutInput, isMissing, isRecord, issue, statusForIssues, type Validation } from './shared'
 import type {
   AddressFormatOptions,
@@ -43,24 +44,6 @@ export class UnsupportedAddressLayoutError extends Error {
   }
 }
 
-const COUNTRY_ALIASES: Readonly<Record<string, string>> = {
-  US: 'US',
-  USA: 'US',
-  'UNITED STATES': 'US',
-  'UNITED STATES OF AMERICA': 'US',
-  GB: 'GB',
-  UK: 'GB',
-  'UNITED KINGDOM': 'GB',
-  'GREAT BRITAIN': 'GB',
-  DE: 'DE',
-  GERMANY: 'DE',
-  DEUTSCHLAND: 'DE',
-  FR: 'FR',
-  FRANCE: 'FR',
-  SA: 'SA',
-  'SAUDI ARABIA': 'SA',
-}
-
 const ORG_KEYS = new Set(['legalName', 'domicile', 'entityType', 'entityId', 'taxId'])
 const PERSON_KEYS = new Set(['title', 'firstName', 'middleName', 'lastName', 'suffix'])
 
@@ -97,6 +80,14 @@ export const BUILT_IN_CONTACT_MESSAGES: FormatterMessages = {
     'organization.taxId': 'N° fiscal',
     'organization.domicile': 'Domicile',
   },
+  'es-ES': {
+    'phone.extension': 'ext.',
+    'organization.legalName': 'Razón social',
+    'organization.entityType': 'Forma jurídica',
+    'organization.entityId': 'N.º de registro',
+    'organization.taxId': 'N.º de identificación fiscal',
+    'organization.domicile': 'Domicilio',
+  },
   'ar-SA': {
     'phone.extension': 'تحويلة',
     'organization.legalName': 'الاسم القانوني',
@@ -129,11 +120,6 @@ function stringMember(
   return value
 }
 
-export function normalizeCountry(value: string): string | undefined {
-  const normalized = value.trim().toUpperCase()
-  return COUNTRY_ALIASES[normalized] ?? (/^[A-Z]{2}$/.test(normalized) ? normalized : undefined)
-}
-
 export function validateAddress(value: unknown): Validation<NormalizedAddress> {
   if (isMissing(value)) {
     return { ok: false, status: 'missing', issues: [issue('address', 'missing_value', 'Address value is missing.')] }
@@ -150,9 +136,15 @@ export function validateAddress(value: unknown): Validation<NormalizedAddress> {
   const line1 = stringMember('address', value, 'line1', issues, { required: true, maxLength: 200 })
   const line2 = stringMember('address', value, 'line2', issues, { maxLength: 200 })
   const locality = stringMember('address', value, 'locality', issues, { required: true, maxLength: 200 })
-  const region = stringMember('address', value, 'region', issues, { required: true, maxLength: 100 })
-  const postalCode = stringMember('address', value, 'postalCode', issues, { required: true, maxLength: 20 })
+  const region = stringMember('address', value, 'region', issues, { maxLength: 100 })
+  const postalCode = stringMember('address', value, 'postalCode', issues, { maxLength: 20 })
   const country = stringMember('address', value, 'country', issues, { required: true, minLength: 2, maxLength: 100 })
+
+  const countryCode = country === undefined ? undefined : countryCodeOf(country)
+  for (const member of country === undefined ? [] : requiredAddressMembers(country)) {
+    if (isMissing(value[member]))
+      issues.push(issue('address', 'missing_member', `${member} is required in an address in ${countryCode}.`, member))
+  }
 
   if (postalCode !== undefined && !/^[A-Z0-9\s-]{3,20}$/.test(postalCode)) {
     issues.push(
@@ -174,10 +166,10 @@ export function validateAddress(value: unknown): Validation<NormalizedAddress> {
       line1: line1 as string,
       ...(line2 === undefined ? {} : { line2 }),
       locality: locality as string,
-      region: region as string,
-      postalCode: postalCode as string,
+      ...(region === undefined ? {} : { region }),
+      ...(postalCode === undefined ? {} : { postalCode }),
       country: country as string,
-      countryCode: normalizeCountry(country as string),
+      countryCode,
     },
   }
 }
@@ -413,6 +405,10 @@ function genericAddress(address: NormalizedAddress): string {
     .join(', ')
 }
 
+function onOneLine(...parts: readonly (string | undefined)[]): string {
+  return parts.filter((part) => part !== undefined && part.length > 0).join(' ')
+}
+
 function countryAddress(parts: readonly (string | undefined)[]): string {
   return parts.filter((part): part is string => typeof part === 'string' && part.length > 0).join(', ')
 }
@@ -424,7 +420,7 @@ const COUNTRY_LAYOUTS: Readonly<Record<string, (address: NormalizedAddress, cont
         address.line1,
         address.line2,
         address.locality,
-        `${address.region} ${address.postalCode}`,
+        onOneLine(address.region, address.postalCode),
         address.country,
       ]),
     GB: (address) =>
@@ -440,7 +436,7 @@ const COUNTRY_LAYOUTS: Readonly<Record<string, (address: NormalizedAddress, cont
       countryAddress([
         address.line1,
         address.line2,
-        `${address.postalCode} ${address.locality}`,
+        onOneLine(address.postalCode, address.locality),
         address.region,
         address.country,
       ]),
@@ -448,7 +444,7 @@ const COUNTRY_LAYOUTS: Readonly<Record<string, (address: NormalizedAddress, cont
       countryAddress([
         address.line1,
         address.line2,
-        `${address.postalCode} ${address.locality}`,
+        onOneLine(address.postalCode, address.locality),
         address.region,
         address.country,
       ]),
@@ -456,7 +452,7 @@ const COUNTRY_LAYOUTS: Readonly<Record<string, (address: NormalizedAddress, cont
       countryAddress([
         address.line1,
         address.line2,
-        `${address.postalCode} ${address.locality}`,
+        onOneLine(address.postalCode, address.locality),
         address.region,
         address.country,
       ]),

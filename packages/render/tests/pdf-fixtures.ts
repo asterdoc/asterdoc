@@ -48,6 +48,31 @@ export function assemblePdf(objects: FixtureObject[], trailerEntries = ''): Uint
   return output
 }
 
+export function streamObject(id: number, content: string | Uint8Array, entries = ''): FixtureObject {
+  const stream = typeof content === 'string' ? encoder.encode(content) : content
+  return { id, body: `<< ${entries} /Length ${stream.length} >>\nstream\n`, stream }
+}
+
+export function rawFormPdf(
+  fields: string[],
+  options: { roots?: number[]; annotations?: number[]; form?: string; catalog?: string; page?: string } = {},
+  extra: FixtureObject[] = [],
+): Uint8Array {
+  const all = fields.map((_, index) => index + 10)
+  const refs = (ids: number[]) => ids.map((id) => `${id} 0 R`).join(' ')
+  return assemblePdf([
+    { id: 1, body: `<< /Type /Catalog /Pages 2 0 R /AcroForm 4 0 R ${options.catalog ?? ''} >>` },
+    { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+    {
+      id: 3,
+      body: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Annots [${refs(options.annotations ?? all)}] ${options.page ?? ''} >>`,
+    },
+    { id: 4, body: `<< /Fields [${refs(options.roots ?? all)}] ${options.form ?? ''} >>` },
+    ...fields.map((body, index) => ({ id: index + 10, body: `<< ${body} >>` })),
+    ...extra,
+  ])
+}
+
 export function pagePdf(pageSizes: Array<[number, number]>): Uint8Array {
   const pageObjects = pageSizes.map(([width, height], index) => ({
     id: index + 3,
@@ -84,18 +109,28 @@ export function compressedCheckboxPdf(names: string[]): Uint8Array {
   const objectStream = encoder.encode(header + bodies.join(' ') + ' ')
   const compressedObjectStream = deflateSync(objectStream)
   const fields = fieldObjects.map(({ id }) => `${id} 0 R`).join(' ')
+  const [form, container, hidden] = [1, 2, 3].map((step) => fieldObjects.length + 3 + step) as [number, number, number]
+  const members = Uint8Array.from(fieldObjects.flatMap((_, index) => [2, container, index]))
 
-  return assemblePdf([
-    { id: 1, body: '<< /Type /Catalog /Pages 2 0 R /AcroForm 7 0 R >>' },
-    { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
-    { id: 3, body: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [${fields}] >>` },
-    { id: 7, body: `<< /Fields [${fields}] >>` },
-    {
-      id: 8,
-      body: `<< /Type /ObjStm /N ${fieldObjects.length} /First ${encoder.encode(header).length} /Filter /FlateDecode /Length ${compressedObjectStream.length} >>\nstream\n`,
-      stream: compressedObjectStream,
-    },
-  ])
+  return assemblePdf(
+    [
+      {
+        id: hidden,
+        body: `<< /Type /XRef /Size ${hidden + 1} /W [1 1 1] /Index [4 ${fieldObjects.length}] /Length ${members.length} >>\nstream\n`,
+        stream: members,
+      },
+      { id: 1, body: `<< /Type /Catalog /Pages 2 0 R /AcroForm ${form} 0 R >>` },
+      { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+      { id: 3, body: `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << >> /Annots [${fields}] >>` },
+      { id: form, body: `<< /Fields [${fields}] >>` },
+      {
+        id: container,
+        body: `<< /Type /ObjStm /N ${fieldObjects.length} /First ${encoder.encode(header).length} /Filter /FlateDecode /Length ${compressedObjectStream.length} >>\nstream\n`,
+        stream: compressedObjectStream,
+      },
+    ],
+    ` /XRefStm ${'%PDF-1.5\n'.length}`,
+  )
 }
 
 /** Build a real AcroForm PDF whose fixed text slots are controlled by the test. */

@@ -16,6 +16,7 @@ import { PROPOSAL_LOGO_SRC } from '../../components/src/examples/logo'
 import { PAPER_HEIGHT_PX, PAPER_WIDTH_PX } from '@asterdoc/react'
 import { proposalLogoImage } from '../../components/src/examples/pdf'
 import {
+  DEFAULT_FONT_FAMILY,
   FontResourceIdentityMismatchError,
   renderPdf,
   resolveFontResource,
@@ -56,7 +57,7 @@ describe('the proposal renders to PDF', () => {
 
     expect(result.bytes).toEqual(new Uint8Array([1, 2, 3]))
     expect(prepared?.element).toBeDefined()
-    expect(prepared?.fonts).toEqual([])
+    expect(new Set(prepared?.fonts.map((font) => font.family))).toEqual(new Set([DEFAULT_FONT_FAMILY]))
   })
 
   it('resolves application-owned font bytes once and carries their identity and CSS', async () => {

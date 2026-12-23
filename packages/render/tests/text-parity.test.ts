@@ -120,7 +120,7 @@ describe('text renderer behavior', () => {
 
   const escapingCases = [
     { mimeType: 'text/plain', expected: "Name: O'Brien <b> / Smith & Sons" },
-    { mimeType: 'text/markdown', expected: "Name: O'Brien <b> / Smith & Sons" },
+    { mimeType: 'text/markdown', expected: "Name: O'Brien &lt;b> / Smith & Sons" },
     { mimeType: undefined, expected: "Name: O'Brien <b> / Smith & Sons" },
     { mimeType: 'text/html', expected: 'Name: O&#x27;Brien &lt;b&gt; / Smith &amp; Sons' },
     { mimeType: 'TEXT/HTML', expected: 'Name: O&#x27;Brien &lt;b&gt; / Smith &amp; Sons' },
@@ -553,7 +553,7 @@ describe('text renderer behavior', () => {
   it('requires explicit boolean message recovery for additional locales', () => {
     const form = { fields: { enabled: { type: 'boolean' }, count: { type: 'number' } } } as unknown as Form
     const input = { form, template: '{{fields.enabled}}/{{fields.count}}', data: { enabled: true, count: 1234.5 } }
-    expect(() => renderText({ ...input, formatter: createFormatter({ locale: 'es-ES' }) })).toThrowError(
+    expect(() => renderText({ ...input, formatter: createFormatter({ locale: 'pt-BR' }) })).toThrowError(
       expect.objectContaining({
         status: 'unsupported',
         issues: expect.arrayContaining([expect.objectContaining({ code: 'missing_message', path: 'fields.enabled' })]),
@@ -562,11 +562,11 @@ describe('text renderer behavior', () => {
     expect(
       renderText({
         ...input,
-        formatter: createFormatter({ locale: 'es-ES', messages: { 'es-ES': { 'boolean.true': 'Sí' } } }),
+        formatter: createFormatter({ locale: 'pt-BR', messages: { 'pt-BR': { 'boolean.true': 'Sim' } } }),
       }),
-    ).toBe(`Sí/${new Intl.NumberFormat('es-ES').format(1234.5)}`)
-    expect(renderText({ ...input, formatter: createFormatter({ locale: 'es-ES', fallbackLocale: 'fr-FR' }) })).toBe(
-      `Oui/${new Intl.NumberFormat('es-ES').format(1234.5)}`,
+    ).toBe(`Sim/${new Intl.NumberFormat('pt-BR').format(1234.5)}`)
+    expect(renderText({ ...input, formatter: createFormatter({ locale: 'pt-BR', fallbackLocale: 'fr-FR' }) })).toBe(
+      `Oui/${new Intl.NumberFormat('pt-BR').format(1234.5)}`,
     )
   })
 })

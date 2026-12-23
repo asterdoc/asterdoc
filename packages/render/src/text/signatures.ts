@@ -176,8 +176,8 @@ function markdownDestination(value: string): string {
   return value.replace(/[\s()<>\\]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 }
 
-function contextError(name: string): string {
-  return `[${name} error: no party. Use it inside a party or signatories loop, or pass the party first.]`
+function placeholderMark(text: string, options: TextSignatureOptions): string | Markup {
+  return options.format === 'markdown' ? new Markup(text) : text
 }
 
 function renderMark(
@@ -217,12 +217,12 @@ function renderMark(
     const image = capture?.image ?? adopted?.image
     if (captured && image) {
       const alt = options.altText ?? (type === 'signature' ? 'Signature' : 'Initials')
-      return `![${markdownAlt(alt)}](${markdownDestination(image)})`
+      return new Markup(`![${markdownAlt(alt)}](${markdownDestination(image)})`)
     }
     const text = capturedContext
       ? resolveValue(capturedOption, capturedContext, capturedDefault)
       : resolveValue(placeholderOption, context, placeholderDefault)
-    return `_${text}_`
+    return new Markup(`_${text}_`)
   }
 
   return capturedContext
@@ -237,7 +237,7 @@ function createMarkDirective(
 ): SigningDirective {
   return (value, root, args) => {
     const context = resolveContext(value)
-    if (!context) return contextError(type === 'signature' ? 'Signature' : 'Initials')
+    if (!context) return undefined
     const locationId = args[0] as string
     const capture = context.signerId ? captureFor(root, context, locationId, type) : undefined
     return renderMark(type, capture, placeholderContext(root, context, locationId), options, signatureDefaults)
@@ -247,13 +247,13 @@ function createMarkDirective(
 function createDateDirective(options: TextSignatureOptions, signatureDefaults: SignatureDefaults): SigningDirective {
   return (value, root, args) => {
     const context = resolveContext(value)
-    if (!context) return contextError('SignatureDate')
+    if (!context) return undefined
     const locationId = args[0] as string
     const placeholder = placeholderContext(root, context, locationId)
     const capture = context.signerId ? captureFor(root, context, locationId, 'signature') : undefined
     if (!capture) {
       const text = resolveValue(options.placeholder?.signatureDate, placeholder, signatureDefaults.date)
-      if (options.format !== 'html') return text
+      if (options.format !== 'html') return placeholderMark(text, options)
       return new Markup(
         `<span class="signature-date-placeholder" ${markAttributes(context, locationId)}>${text}</span>`,
       )
@@ -272,7 +272,7 @@ function createCapacityDirective(
 ): SigningDirective {
   return (value, root, args) => {
     const context = resolveContext(value)
-    if (!context) return contextError('Capacity')
+    if (!context) return undefined
     const locationId = args[0] as string
     const placeholder = placeholderContext(root, context, locationId)
     const capture = context.signerId ? captureFor(root, context, locationId, 'capacity') : undefined
@@ -280,7 +280,10 @@ function createCapacityDirective(
       const fallback = capture.text ?? context.capacity ?? signatureDefaults.capacity
       return resolveValue(options.captured?.capacity, { ...placeholder, capture }, fallback)
     }
-    return context.capacity ?? resolveValue(options.placeholder?.capacity, placeholder, signatureDefaults.capacity)
+    return (
+      context.capacity ??
+      placeholderMark(resolveValue(options.placeholder?.capacity, placeholder, signatureDefaults.capacity), options)
+    )
   }
 }
 
@@ -290,7 +293,7 @@ function createPrintedNameDirective(
 ): SigningDirective {
   return (value, root, args) => {
     const context = resolveContext(value)
-    if (!context) return contextError('PrintedName')
+    if (!context) return undefined
     const locationId = args[0] as string
     const placeholder = placeholderContext(root, context, locationId)
     const capture = context.signerId ? captureFor(root, context, locationId, 'printed_name') : undefined
@@ -300,7 +303,10 @@ function createPrintedNameDirective(
     }
     return (
       placeholder.signer?.person.name ??
-      resolveValue(options.placeholder?.printedName, placeholder, signatureDefaults.printedName)
+      placeholderMark(
+        resolveValue(options.placeholder?.printedName, placeholder, signatureDefaults.printedName),
+        options,
+      )
     )
   }
 }
@@ -320,7 +326,7 @@ export function createSignatureDirectives(
 
 /** The signature format a text layer's MIME type implies. */
 function formatFor(mimeType: string | undefined): NonNullable<TextSignatureOptions['format']> {
-  const type = mimeType?.toLowerCase()
+  const type = mimeType?.split(';')[0]!.trim().toLowerCase()
   return type === 'text/html' ? 'html' : type === 'text/markdown' ? 'markdown' : 'text'
 }
 

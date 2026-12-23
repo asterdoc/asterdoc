@@ -229,7 +229,7 @@ describe('authoring validation of row references', () => {
     )
     expect(result.issues).toContainEqual(
       expect.objectContaining({
-        message: expect.stringMatching(/^Cannot compare number and string/),
+        message: "item.amount is number and 'x' is string, so they are never equal",
       }),
     )
   })

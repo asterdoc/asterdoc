@@ -43,6 +43,8 @@ import type { Browser, Page } from 'puppeteer'
 
 import {
   HostFontError,
+  REPORTED_TEXTS,
+  shortened,
   UnsupportedPdfContentError,
   type HostFontText,
   type PdfAdapter,
@@ -124,7 +126,8 @@ let shared: Promise<Browser> | undefined
  * preview by the browser's own settings rather than by the document.
  */
 async function chromium(): Promise<Browser> {
-  shared ??= (async () => {
+  if (shared !== undefined) return shared
+  const launched = (async () => {
     const executablePath = await chromiumExecutable()
     if (executablePath === undefined) {
       throw new Error(
@@ -149,15 +152,25 @@ async function chromium(): Promise<Browser> {
     // A browser outliving the process that started it would be a leaked Chrome
     // per render. `close` cannot be awaited from an exit handler, so the child
     // is signalled instead.
-    process.once('exit', () => {
+    const killOnExit = (): void => {
       browser.process()?.kill('SIGKILL')
+    }
+    process.once('exit', killOnExit)
+    browser.once('disconnected', () => {
+      process.off('exit', killOnExit)
+      browser.process()?.kill('SIGKILL')
+      forget()
     })
     return browser
   })().catch((error: unknown) => {
-    shared = undefined
+    forget()
     throw error
   })
-  return shared
+  const forget = (): void => {
+    if (shared === launched) shared = undefined
+  }
+  shared = launched
+  return launched
 }
 
 /** Closes the shared browser, if one was ever started. */
@@ -313,8 +326,6 @@ function applyInPage(
 
 const TEXT_RUN_ATTRIBUTE = 'data-asterdoc-text-run'
 const BAND_HOST_ATTRIBUTE = 'data-asterdoc-band-host'
-const REPORTED_TEXTS = 3
-const REPORTED_TEXT_LENGTH = 60
 
 interface TextRun {
   text: string
@@ -376,10 +387,6 @@ async function hostFontsByRun(page: Page, count: number): Promise<string[][]> {
   } finally {
     await session.detach()
   }
-}
-
-function shortened(text: string): string {
-  return text.length <= REPORTED_TEXT_LENGTH ? text : `${text.slice(0, REPORTED_TEXT_LENGTH - 1)}…`
 }
 
 /**

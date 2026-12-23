@@ -142,14 +142,14 @@ export type UncoveredContent =
   | { kind: 'annex'; part: string }
 
 /**
- * What a seal records about the definition it sealed.
+ * What a seal records about a definition.
  *
  * `contentHash` is the RFC 8785 canonical hash of the definition as stored,
  * at the schema version it declares. `sdkVersion` and `migratedFrom` sit
  * beside it and are not hashed, so an unchanged artifact keeps its hash
  * across SDK releases.
  */
-export interface SealIntegrity {
+export interface DefinitionIntegrity {
   /** `sha256:` digest of the stored definition's RFC 8785 canonical JSON. */
   contentHash: string
   /** The `@asterdoc/core` version that sealed. */
@@ -158,6 +158,24 @@ export interface SealIntegrity {
   migratedFrom?: string
   /** What the hash does not cover; empty when it covers everything. */
   uncovered: UncoveredContent[]
+}
+
+/**
+ * What a form's seal records: its definition, and the record that was sealed.
+ *
+ * `recordHash` detects a change to a saved form. It is not a signature:
+ * whoever can change the saved form can also compute a new hash for it, so
+ * keep a copy where the saved form cannot be edited and pass that to
+ * `verifySeal`.
+ */
+export interface SealIntegrity extends DefinitionIntegrity {
+  /**
+   * `sha256:` digest of the canonical JSON of the other values here, the field
+   * values, parties, annexes, signers, signatories, target layer, context,
+   * signature map and canonical PDF hash. Captures, witnesses and attestations come
+   * after the seal and are outside it.
+   */
+  recordHash: string
 }
 
 /** A rendered native layer supplied to a non-PDF sealing adapter. */

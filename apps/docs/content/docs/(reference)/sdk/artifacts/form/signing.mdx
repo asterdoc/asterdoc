@@ -114,6 +114,10 @@ interface PartySignatory {
   { name: 'capacity', type: 'string', description: 'Capacity in which they sign (CEO, Managing Member, Attorney-in-fact, etc.)', isOptional: true },
 ]} />
 
+A signatory signs for one party. A party with several signatories has signed when each of them has a `signature` capture. When `update()`, `setParty()` or `setAnnex()` changes data, the signatories of each party that stays the same are kept, and those of a party that changed are removed. Add them again for the new party.
+
+When you [seal](/guides/sealing-and-conversion), each party that must sign needs a `signature` slot at its index and no more than one signatory, because a slot takes one signer. An `initials` slot alone is not enough. `seal()` throws `SealConfigError` for a signer who would have no place to sign. In a role whose signature is not required, it is a warning in `sealWarnings`.
+
 ### Example: One Signer, Multiple Parties
 
 ```typescript
@@ -181,7 +185,9 @@ A slot takes one capture. Capturing the same role, party, signer, location, and 
 
 ### Finalizing
 
-`finalize()` moves a signable form to the executed phase. On a sealed form, every `signatureMap` field that is not `required: false` must have a capture first, or `finalize()` throws and lists the missing slots. `date_signed` fields are stamped when the document is signed, so they are not checked.
+`finalize()` moves a signable form to the executed phase. On a sealed form, every `signatureMap` field that is not `required: false` must have a capture first, or `finalize()` throws and lists the missing slots. `date_signed` fields are stamped when the document is signed, so they are not checked. On every form, sealed or not, `finalize()` also throws until `getOverallSignatureStatus().complete` is `true`: each required signature, witness and notary attestation is there.
+
+`runtimeFormFromJSON()` applies the same rules to a saved form. It refuses signers, signatories, captures, witnesses and attestations that the methods on this page would refuse, an executed form whose signatures are not complete, and a sealed form that [does not match its seal](/guides/sealing-and-conversion#check-a-saved-form).
 
 ## WitnessParty
 
@@ -222,7 +228,7 @@ const withNotary = withWitness.addWitness({
 
 ## Attestation
 
-An `Attestation` records a witness's attestation to one or more party signatures. It names its witness exactly once: by `witnessId` or inline as `witness`. `addAttestation` rejects an attestation that names no witness, or names it both ways.
+An `Attestation` records a witness's attestation to one or more party signatures. It names its witness exactly once: by `witnessId` or inline as `witness`. `addAttestation` rejects an attestation that names no witness, or names it both ways, one with no target or a target the form does not have, and a second one by the same witness for the same signer. A party with `witnesses: 2` needs two different witnesses.
 
 ```typescript
 type Attestation = {

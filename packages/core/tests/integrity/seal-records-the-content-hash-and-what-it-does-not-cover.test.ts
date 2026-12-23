@@ -77,7 +77,7 @@ const markdownDraft = async (definition: object) =>
     .addSignatory('client', 'client-0', { signerId: 'sg' })
 
 describe('a form seal records its definition', () => {
-  test('with the content hash, the SDK version, and nothing uncovered when every byte has a checksum', async () => {
+  test('with the content hash, the record hash, the SDK version, and nothing uncovered when every byte has a checksum', async () => {
     const draft = await pdfDraft({ layer: checksumOf(template), font: checksumOf(font) })
     expect((await draft).integrity).toBeUndefined()
     const sealed = await (await draft).seal()
@@ -85,6 +85,7 @@ describe('a form seal records its definition', () => {
       contentHash: await (await draft).contentHash(),
       sdkVersion: CORE_VERSION,
       uncovered: [],
+      recordHash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
     })
   })
 

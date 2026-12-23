@@ -1,6 +1,7 @@
 import { parse, type Expr } from '@asterdoc/expr'
 import type { Form, FormField } from '@asterdoc/types'
 import { IDENTIFIER_MEMBERS, isSensitiveField, redactedValue } from '@asterdoc/render'
+import { ownValue } from '@/utils/own-value'
 import { defsDependencyExpressions } from './defs-dependencies'
 
 type Fields = Record<string, FormField> | undefined
@@ -9,10 +10,6 @@ type Fields = Record<string, FormField> | undefined
 export const PRINTED_LIST_LIMIT = 10
 
 export { IDENTIFIER_MEMBERS, isSensitiveField, redactedValue }
-
-function own<T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
-  return record && Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined
-}
 
 /**
  * The field a dotted path below `fields.` names, walking fieldsets by key and
@@ -31,7 +28,7 @@ export function fieldAtSegments(fields: Fields, segments: readonly string[]): Fo
     }
     while (field?.type === 'list') field = field.item
     if (field) scope = field.type === 'fieldset' ? field.fields : undefined
-    field = own(scope, segment)
+    field = ownValue(scope, segment)
     if (!field) return undefined
   }
   return field
@@ -83,7 +80,7 @@ function partiesNode(form: Form): ValueNode {
 }
 
 function memberOf(node: ValueNode, key: string): ValueNode {
-  return own(node.members?.(), key) ?? leaf(node.sensitive)
+  return ownValue(node.members?.(), key) ?? leaf(node.sensitive)
 }
 
 function step(node: ValueNode, segment: string): ValueNode {
@@ -264,7 +261,7 @@ export function formSensitivity(
     const [root = '', ...rest] = row
       ? [...row.listPath.replace(/\[(\d+)\]/g, '.$1').split('.'), '0', ...after]
       : [first, ...after]
-    if (own(defs, root) !== undefined) return { node: leaf(false), derived: defDerived(root, visiting) }
+    if (ownValue(defs, root) !== undefined) return { node: leaf(false), derived: defDerived(root, visiting) }
     let node: ValueNode
     if (root === 'fields') node = fields
     else if (root === 'parties') node = parties
@@ -303,12 +300,12 @@ export function formSensitivity(
 
   return {
     nodeOf: (path, rows) => resolve(path, new Set(), rows),
-    isDerived: (key) => own(defs, key) !== undefined && defDerived(key, new Set()),
+    isDerived: (key) => ownValue(defs, key) !== undefined && defDerived(key, new Set()),
     reveals: (expression, rows) => readsReveal(expression, new Set(), rows),
     revealsInTemplate: (expression, roots) =>
       revealingReads(expression, isList).some((read) => {
         const root = read.split('.')[0] ?? ''
-        return own(defs, root) !== undefined || roots.has(root) ? pathReveals(read) : holdsSensitive()
+        return ownValue(defs, root) !== undefined || roots.has(root) ? pathReveals(read) : holdsSensitive()
       }),
     pathReveals,
     isList,

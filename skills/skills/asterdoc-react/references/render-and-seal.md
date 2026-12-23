@@ -42,7 +42,7 @@ file. An inline layer with a React MIME type fails validation.
 
 ```json
 {
-  "$schema": "https://schema.asterdoc.com/2026-12-04.json",
+  "$schema": "https://schema.asterdoc.com/2026-12-22.json",
   "kind": "form",
   "name": "service-agreement",
   "version": "1.0.0",
@@ -229,7 +229,7 @@ await writeFile('agreement.pdf', bytes)
 | `furniture` | `PageFurniture` | Header, footer, and stamp on every page |
 | `tokens` | `DocumentTokensInput` | A last token layer for this render, such as a tenant accent |
 | `partial` | `boolean` | Render a draft. See [Drafts](#drafts) |
-| `fonts` | `PdfFontResource[]` | Application font faces to embed |
+| `fonts` | `PdfFontResource[]` | Application font faces to embed. Default Geist (`DEFAULT_FONT_FAMILY`): Latin, Vietnamese, Cyrillic |
 | `resolveFrom` | `string` | Directory relative font paths and package specifiers resolve from. Default `process.cwd()` |
 | `applicationCss` | `string` | Compiled app CSS. Chromium only |
 | `formatter`, `progressive` | | Override the value formatter and its progressive policy. The default formatter carries the phone and regions lookup providers |
@@ -412,6 +412,7 @@ and `page` is a packet page. When two parts share a signer, map them with
 | `ArtifactFieldFormatError` | An incomplete value. Complete it, or render with `partial: true` |
 | `UnsupportedDirectionError` | An RTL document on Takumi. Use `adapter: 'chromium'` |
 | `MissingAdapterPeerError` | `puppeteer` or `tailwindcss` is missing for Chromium |
+| `MissingGlyphError` | Takumi has text no supplied face and not Geist can draw (Greek, CJK, `☐`, `→`). Its `characters` name them. Supply a face that covers them through `fonts` |
 | `HostFontError` | Chromium would draw text in a font of the rendering computer: a generic family, or a character no supplied face covers (Arabic or CJK under the default face). Supply a face that covers it through `fonts` and set the document in its family |
 | `PageFurnitureOverflowError` | A header or footer is taller than the margin. Raise `marginPx` or shorten the band |
 | `SealConfigError` | A required slot has no signatory, or a flow slot is not `signature`/`initials` |

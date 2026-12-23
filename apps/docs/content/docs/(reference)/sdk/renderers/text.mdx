@@ -142,7 +142,7 @@ function renderText(options: {
   { name: 'signatureOptions', type: 'TextSignatureOptions', description: 'Options for signature and initials rendering', isOptional: true },
   { name: 'expressions', type: 'TemplateExpressionOptions', description: 'The expression context (`context`), or configured `functions` and their `signatures`. Artifact renders supply the artifact context.', isOptional: true },
   { name: 'layer', type: 'string', description: 'Layer key, named in template errors', isOptional: true },
-  { name: 'mimeType', type: 'string', description: 'Layer media type. `text/html` enables HTML escaping and selects HTML signature output.', isOptional: true },
+  { name: 'mimeType', type: 'string', description: 'Layer media type. `text/html` and `text/markdown` escape values for that format and select its signature output. Parameters such as `; charset=utf-8` are ignored.', isOptional: true },
   { name: 'format', type: 'LayerFormat', description: "How the layer prints values, applied over `formatter`. `textRenderer()` takes it from the layer. See [Format](/schemas/artifacts/shared/layer#format)", isOptional: true },
 ]} />
 
@@ -152,7 +152,7 @@ Returns the rendered template as a `string`. A template that cannot render throw
 
 ### checkTextTemplate()
 
-Checks every expression in a template against a type environment, without rendering. `validate()` runs it on inline layers and `validateLayers()` on file layers.
+Checks every expression in a template against a type environment, without rendering. It also reports a `{{` with no closing `}}`, a `}}` with no opening `{{`, and a placeholder for a record or a list of records, which has no printed form. `validate()` runs it on inline layers and `validateLayers()` on file layers.
 
 ```ts
 function checkTextTemplate(template: string, env: TypeEnv, options?: TemplateCheckOptions): TemplateDiagnostic[]
@@ -182,10 +182,31 @@ A value placeholder can set how its value prints, after a single `|`:
 Modifiers are a comma-separated list of `key=literal`. Keys are paths into the layer [format](/schemas/artifacts/shared/layer#format): `locale`, `case`, `date.pattern`, `money.currencyDisplay`, `money.fractionDigits`, `money.useGrouping`, `phone.style`, `phone.region`, `country.display`, `region.display`, `choice.display`, `boolean.trueLabel`, `boolean.falseLabel`, `person.order`, and `text.mask`, plus `part`. `choice.display` applies only to a declared `enum` or `multiselect` field, whose options carry the labels. `case` on a placeholder applies to its whole printed text; `text.mask` needs a declared text field, and `text.mask=true` one with a mask. `part` prints one piece of a date, phone, or money value as plain digits, as a [PDF binding part](/schemas/artifacts/shared/layer#bindings) does: `{{ fields.dob | part="year" }}`. Values are string, number, or boolean literals. They merge over the caller's formatter and the layer's `format`, per property.
 
 - A path prints its raw value formatted with its field, computed value, party, or annex definition, including list items, fieldset members, and members of structured values (a money `amount` is a number), inside `{{#each}}` too. A computed expression formats by its type, and a loop over a conditional or `coalesce` reads the rows of the branch it takes.
+- A whole list prints its items joined with a comma and a space, each formatted by the list's `item` field: percentages print as `6.875%, 1%`. For another layout, use `{{#each}}`.
 - In a conditional or `coalesce`, each modifier must apply to at least one branch; the branch that prints takes those that apply to it.
-- They work in `{{ }}` and `{{{ }}}`, and apply before HTML escaping. Block markers take none.
+- They work in `{{ }}` and `{{{ }}}`, and apply before [escaping](#escaping). Block markers take none.
 - `||` is never a separator; the expression language refuses it as before.
 - Validation refuses an unknown key, a value the key does not take, and a key that does not apply to the value, such as `date.pattern` on a text field.
+
+## Escaping
+
+In an HTML or a Markdown layer, `{{ }}` prints a value as text, so a value cannot add a heading, a table cell, a tag or other markup to the document. `{{{ }}}` prints it as it is.
+
+| Layer | What `{{ }}` escapes |
+|-------|----------------------|
+| `text/html` | `&`, `<`, `>`, and quotes |
+| `text/markdown` | What Markdown would read as markup where the value stands: `*bold*`, `[a](b)`, `<b>`, a `\|` in a cell, `# ` at the start of a line. `O'Brien & Sons, Inc. (NY)` and `$1,234.50` print as they are |
+| Any other | Nothing |
+
+In a Markdown layer, the text around the placeholder decides how the value is written:
+
+- **Line breaks:** a line break in a value prints as a hard line break. In a table row, a heading or a code span, which cannot hold one, it prints as a space.
+- **Web and email addresses:** an address stays one address, and can become a link. One with characters that need escaping prints as `<https://example.com/_a>`.
+- **Code:** in a code span or a closed code fence, a value prints as it is. When the value holds backticks that would close the code, the code gets longer delimiters.
+- **HTML:** in an HTML block, a tag or a comment, a value is escaped as in an HTML layer, and a line break is white space.
+- **Link targets:** in `[site]({{fields.url}})`, characters that would end the link are percent-encoded. The value still chooses where the link goes.
+
+To print braces, write `{{"{{"}}`. Balanced braces, such as nested CSS rules or JSON, print as they are.
 
 ## Automatic Formatting
 
@@ -321,7 +342,7 @@ A capture counts only when its type matches: a `capacity` capture for `capacity`
 
 Before signing, for a signatory `Dana Lee` who signs as `Managing Member`, this prints `[SIGNATURE]`, then `Dana Lee, Managing Member`. For a signatory with no name or capacity, it prints `[PRINTED NAME], [CAPACITY]`.
 
-A template error rejects the layer at validation and render when a directive's location is not a string, or when it is used outside a party or signatories loop with no party given. A party argument that is not a party prints `[<Name> error: no party. Use it inside a party or signatories loop, or pass the party first.]`.
+A template error rejects the layer at validation and render when a directive's location is not a string, or when it is used outside a party or signatories loop with no party given. A directive for a party the form declares and the data does not have, such as an optional guarantor, prints nothing. A party argument that is not a party rejects the render with a `TemplateError`.
 
 ## Related
 

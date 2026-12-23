@@ -5,7 +5,8 @@ import { ORGANIZATION_MEMBERS } from '@/primitives/party'
 import { fieldInputGuidance } from '@/validation/input-guidance'
 import { formOwnership, outsideReads } from '@/validation/ownership'
 import { fitWarningProblems } from './boxes'
-import { notApplicableProblems, underNoProblems } from './engine'
+import { notApplicableProblems } from './engine'
+import { underNoProblems } from './under-no'
 import { referencedIds } from './dependency-graph'
 import { printedPartyMembers, unprintedNameProblems } from './printed-names'
 import { unprintedPartProblems } from './printed-parts'
@@ -308,6 +309,7 @@ export function fillBatch(form: Form, state: FillState, roles?: FillBatchRoles):
     issues,
     notApplicable,
     underNo: underNoProblems(state),
+    ...(state.underNoNotChecked && { underNoNotChecked: state.underNoNotChecked.map((key) => `fields.${key}`) }),
     unprintedNames,
     unprintedParts,
     fitWarnings,

@@ -70,6 +70,17 @@ export const BUILT_IN_CAPTURE_MESSAGES: FormatterMessages = {
     'signature.method.certificate': 'certificat',
     'signature.on': 'le',
   },
+  'es-ES': {
+    'identification.issueDate': 'expedido el {value}',
+    'identification.expiryDate': 'caduca el {value}',
+    'signature.type.signature': 'Firma',
+    'signature.type.initials': 'Iniciales',
+    'signature.method.drawn': 'dibujada',
+    'signature.method.typed': 'escrita',
+    'signature.method.uploaded': 'subida',
+    'signature.method.certificate': 'certificado',
+    'signature.on': 'el',
+  },
   'ar-SA': {
     'identification.issueDate': 'صدر في {value}',
     'identification.expiryDate': 'ينتهي في {value}',

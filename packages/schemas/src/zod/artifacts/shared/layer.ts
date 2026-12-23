@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ChecksumSchema } from '../../primitives/checksum'
+import { FREE_NAME_PATTERN, FREE_NAME_RULE } from '../../primitives/name'
 import { MaskSchema } from '../form/mask'
 
 /**
@@ -156,7 +157,10 @@ const LayerBaseSchema = z.object({
   title: z.string().min(1).max(200).describe('Human-readable title for this layer').optional(),
   description: z.string().min(1).max(2000).describe('Description of what this layer represents').optional(),
   signatures: z
-    .record(z.string().min(1).max(100).describe('Slot ID'), SignatureSlotSchema)
+    .record(
+      z.string().min(1).max(100).regex(FREE_NAME_PATTERN, FREE_NAME_RULE).describe('Slot ID'),
+      SignatureSlotSchema,
+    )
     .describe('Signature slots keyed by slot id')
     .optional(),
 })

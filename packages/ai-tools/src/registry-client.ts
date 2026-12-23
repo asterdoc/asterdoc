@@ -42,73 +42,64 @@ export interface FetchPolicy {
 }
 
 function hostnameOf(url: URL): string {
-  return url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  return url.hostname
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.+$/, '')
+    .toLowerCase()
 }
 
-function isIpv4(hostname: string): boolean {
-  const parts = hostname.split('.')
-  return parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)
+const SPECIAL_IPV4_RANGES: ReadonlyArray<readonly [string, number]> = [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.88.99.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
+]
+
+const LOCAL_NAMES = ['localhost', 'localdomain', 'local', 'internal', 'home.arpa', 'lan', 'corp', 'home', 'svc']
+
+function ipv4Number(hostname: string): number | undefined {
+  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname)) return undefined
+  return hostname.split('.').reduce((value, part) => value * 256 + Number(part), 0)
 }
 
-function isPrivateIpv4(hostname: string): boolean {
-  if (!isIpv4(hostname)) return false
-  const parts = hostname.split('.')
-  const a = Number(parts[0])
-  const b = Number(parts[1])
+function isSpecialIpv4(address: number): boolean {
+  return SPECIAL_IPV4_RANGES.some(([first, prefix]) => {
+    const size = 2 ** (32 - prefix)
+    return Math.floor(address / size) === Math.floor(ipv4Number(first)! / size)
+  })
+}
+
+function isSpecialIpv6(hostname: string): boolean {
+  const [first = 0, second = 0] = hostname.split(':', 2).map((group) => (group === '' ? 0 : Number.parseInt(group, 16)))
+  if (first < 0x2000 || first > 0x3fff) return true
+  if (first === 0x2001) return second < 0x200 || second === 0xdb8
+  return first === 0x2002 || (first === 0x3fff && second < 0x1000)
+}
+
+function isLocalHost(hostname: string): boolean {
+  if (hostname.includes(':')) return isSpecialIpv6(hostname)
+  const address = ipv4Number(hostname)
+  if (address !== undefined) return isSpecialIpv4(address)
   return (
-    a === 0 ||
-    a === 10 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19))
-  )
-}
-
-function isPrivateIpv6(hostname: string): boolean {
-  const normalized = hostname.toLowerCase()
-  if (!normalized.includes(':')) return false
-  // WHATWG URL canonicalizes IPv4-mapped addresses (for example
-  // ::ffff:127.0.0.1) to hexadecimal IPv6 notation. Treat the whole mapped
-  // range as private so an IPv4 loopback/private address cannot bypass the
-  // lexical egress policy.
-  if (normalized.startsWith('::ffff:')) return true
-  const mapped = normalized.match(/:(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/)
-  if (mapped && isPrivateIpv4(mapped[1]!)) return true
-  return (
-    normalized === '::' ||
-    normalized === '::1' ||
-    normalized.startsWith('fc') ||
-    normalized.startsWith('fd') ||
-    normalized.startsWith('fe8') ||
-    normalized.startsWith('fe9') ||
-    normalized.startsWith('fea') ||
-    normalized.startsWith('feb') ||
-    normalized.startsWith('ff')
-  )
-}
-
-function isLoopback(hostname: string): boolean {
-  return (
-    hostname === 'localhost' || hostname === 'localhost.localdomain' || hostname === '::1' || hostname === '127.0.0.1'
-  )
-}
-
-function isPrivateHost(hostname: string): boolean {
-  return (
-    isPrivateIpv4(hostname) ||
-    isPrivateIpv6(hostname) ||
-    hostname.endsWith('.local') ||
-    hostname.endsWith('.internal') ||
-    hostname === 'metadata.google.internal' ||
-    hostname === 'metadata.google'
+    !hostname.includes('.') ||
+    hostname === 'metadata.google' ||
+    LOCAL_NAMES.some((name) => hostname === name || hostname.endsWith(`.${name}`))
   )
 }
 
 function originAllowed(url: URL, origins: readonly string[] | undefined): boolean {
-  if (!origins || origins.length === 0) return true
+  if (!origins) return true
   return origins.some((origin) => {
     try {
       return new URL(origin).origin === url.origin
@@ -135,7 +126,7 @@ export function validateFetchUrl(
   }
 
   const hostname = hostnameOf(parsed)
-  const local = isLoopback(hostname) || isPrivateHost(hostname)
+  const local = isLocalHost(hostname)
   if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && policy.allowLocalDevelopment && local)) {
     throw new Error(`Only HTTPS URLs are allowed: ${url}`)
   }

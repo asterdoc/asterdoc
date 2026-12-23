@@ -15,6 +15,7 @@ import type { RuntimeChecklist } from '@/artifacts/checklist'
 import type { RuntimeDocument } from '@/artifacts/document'
 import type { RuntimeBundle } from '@/artifacts/bundle'
 import type { RendererRegistry } from './renderer-registry'
+import { ownValue } from '@/utils/own-value'
 import { getExtensionForMime, nestPartOutputs, normalizeMimeType, producedMimeType } from './part-mime'
 
 /**
@@ -107,7 +108,7 @@ export async function renderBundlePart(
   if (Object.keys(layers).length === 0) {
     throw new Error(`Content "${key}" declares no layer to render`)
   }
-  const layer = layers[targetLayer]
+  const layer = ownValue(layers, targetLayer)
   if (!layer) {
     throw new Error(`Layer "${targetLayer}" not found for content "${key}"`)
   }

@@ -194,6 +194,27 @@ describe('the first listing of data next', () => {
       expect(stdout).not.toContain('Problems in the data')
     })
 
+    it('names a value it could not check to the end, in the text and in the JSON', async () => {
+      const options = Array.from({ length: 40 }, (_, index) => ({ value: `v${index}` }))
+      const asked = (visible: string) => ({ type: 'enum', enum: options, visible })
+      const form = await file('chain.json', {
+        ...base,
+        name: 'chain',
+        fields: {
+          start: { type: 'boolean' },
+          a: asked('fields.start == true'),
+          b: asked('isNotEmpty(fields.a)'),
+          c: asked('isNotEmpty(fields.b)'),
+          d: asked('isNotEmpty(fields.c)'),
+          last: { type: 'text', label: 'Last', required: "fields.d == 'v0' and fields.d == 'v1'" },
+        },
+      })
+      const data = await file('data.json', { fields: { start: false, last: 'x' } })
+      const { stdout } = await next(form, '--data', data)
+      expect(stdout).toMatch(/Not checked for a "no" that leaves them out[^\n]*\n {2}- fields\.last\n/)
+      expect(JSON.parse((await next(form, '--data', data, '--json')).stdout).underNoNotChecked).toEqual(['fields.last'])
+    })
+
     it('does not warn under a "yes"', async () => {
       const data = await file('data.json', { fields: { removed: true, removedWhy: 'Overstay' } })
       const { stdout } = await next(await file('petition.json', petition), '--data', data)

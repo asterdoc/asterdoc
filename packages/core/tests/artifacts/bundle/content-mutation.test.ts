@@ -122,9 +122,10 @@ describe('bundle content mutation', () => {
   })
 
   test('loading names the kind and phase of content a signable bundle cannot hold', async () => {
-    const { formB, signable } = await fixture()
+    const { draft, signable } = await fixture()
+    const drafts = [draft.getContent('formA')!, draft.getContent('formB')!]
 
-    await expect(runtimeBundleFromJSON(signable.toJSON(), () => formB.fill())).rejects.toThrow(
+    await expect(runtimeBundleFromJSON(signable.toJSON(), () => drafts.shift()!)).rejects.toThrow(
       'Invalid signable bundle "packet": content "formA" is a form in draft phase, but an included member of a signable bundle requires signable phase',
     )
   })

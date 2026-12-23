@@ -17,12 +17,14 @@ A PDF layer is not a template: it maps PDF field names to data through `bindings
 
 | Marker | Effect |
 |--------|--------|
-| `{{expr}}` | Print the value, formatted for its type. HTML layers escape it |
-| `{{{expr}}}` | Print without HTML escaping |
+| `{{expr}}` | Print the value, formatted for its type. HTML and Markdown layers escape it: a value cannot add markup, except that a web or email address in a Markdown layer can become a link |
+| `{{{expr}}}` | Print without escaping |
 | `{{#if cond}}…{{else}}…{{/if}}` | Condition. `{{else}}` is optional |
 | `{{#unless cond}}…{{/unless}}` | Negated condition |
 | `{{#each list}}…{{else}}…{{/each}}` | Loop. `{{else}}` renders when the list is empty or missing |
 | `{{! note }}` | Comment. Prints nothing |
+
+A `{{` with no `}}`, or a `}}` with no `{{`, is an error. Balanced braces of CSS or JSON are not. To print the braces, write `{{"{{"}}`.
 
 A block marker that stands alone on its line removes that line from the output, so block markers on their own lines leave no blank lines.
 
@@ -58,7 +60,8 @@ For a date of 1990-06-15, an SSN masked `###-##-####` and a person Ada Lovelace,
 - `part` prints one piece of a date, phone or money value as plain digits, as a [PDF binding part](./pdf.md#binding-objects) does.
 - `text.mask` takes `true`, `false` or a mask string, and needs a declared text field. `choice.display` needs a declared `enum` or `multiselect` field.
 - They merge over the formatter and the layer's `format`, per property.
-- They work in `{{ }}` and `{{{ }}}`, before HTML escaping, and in DOCX placeholders. Block markers and DOCX commands take none.
+- They work in `{{ }}` and `{{{ }}}`, before escaping, and in DOCX placeholders. Block markers and DOCX commands take none.
+- A whole list, `{{ fields.rates }}`, prints its items joined with `, `, each formatted by the list's `item` field.
 - A modifier formats one value. On a list or fieldset, write it on a placeholder inside `{{#each}}`.
 - Validation refuses an unknown key, a value the key does not take, and a key that does not apply to the value: `date.pattern` on a text field fails with `date.pattern applies to dates, not to fields.note, a text value.`
 
@@ -136,7 +139,7 @@ Signature: {{signature("landlord-sig")}}
 {{/each}}
 ```
 
-For an optional party, guard the block: `{{#if parties.guarantor != null}}…{{/if}}`.
+A directive for an optional party the data does not have prints nothing. To drop the labels around it too, guard the block: `{{#if parties.guarantor != null}}…{{/if}}`.
 
 ## Directive output
 
@@ -154,7 +157,7 @@ A `text/html` layer prints signing marks as HTML (a `<span>`, or an `<img>` tag 
 
 ## DOCX commands
 
-A DOCX template takes the text markers inside a paragraph, plus these commands, each alone in its own paragraph. Each closer must match its block, and an IF takes at most one ELSE:
+A DOCX template takes the text markers inside a paragraph, plus these commands. Each closer must match its block, and an IF takes at most one ELSE:
 
 | Command | Effect |
 |---------|--------|
@@ -173,9 +176,11 @@ No pets.
 ```
 
 - A row name cannot be `fields`, `parties` or a computed value's name: validation and render refuse it.
-- To repeat table rows, put `{{FOR x IN list}}` and `{{END-FOR x}}` each alone in its own table row. The rows between them repeat, and the two marker rows are removed.
-- Templates work in the body, headers, footers, footnotes and endnotes.
-- `renderDocx({ options: { cmdDelimiter: ["<<", ">>"] } })` changes the delimiters when a template cannot use `{{ }}`.
+- Write each command alone in its own paragraph, or the whole block inside one paragraph: `Rent is {{IF fields.due}}due{{ELSE}}waived{{END-IF}}.`
+- To repeat table rows, put `{{FOR x IN list}}` and `{{END-FOR x}}` each alone in its own table row. The rows between them repeat, and the two marker rows are removed. A block that opens in one cell and closes in another is an error.
+- Templates work in the body, headers, footers, footnotes, endnotes and text boxes.
+- A placeholder inside a Word field code, such as `HYPERLINK "{{fields.url}}"`, is an error. Write it in the text.
+- A template that unpacks to more than 100 MB is refused.
 
 ## Validation
 
@@ -185,4 +190,4 @@ No pets.
 Template error at layer "md", line 1, column 3 in {{a}}: Unknown reference: a
 ```
 
-A failed expression at render time throws `TemplateError` with the same `layer`, `position` and `expression`.
+A failed expression at render time throws `TemplateError` with the same `layer`, `position` and `expression`. A file template is also checked when it renders: an expression that validation refuses, such as a reference to a field the form does not declare, throws `TemplateError` and nothing prints.

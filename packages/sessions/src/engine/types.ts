@@ -46,9 +46,11 @@ export type Command =
    */
   | { kind: 'start'; as?: string[]; given?: string[] }
   /**
-   * Apply host-supplied values, each checked against its field schema (not
-   * visibility: prefill precedes the answers visibility depends on), and lock
-   * `lockedPaths` (field paths the artifact defines) against change.
+   * Apply host-supplied values, each checked against its field schema, and
+   * lock `lockedPaths` (field paths the artifact defines) against change. A
+   * lock covers the path, everything inside it, and any value that contains it.
+   * A value for a field that is hidden is kept, because prefill precedes the
+   * answers visibility depends on, and the result names it in `hiddenFields`.
    */
   | { kind: 'prefill'; values: Record<string, unknown>; lockedPaths?: string[]; lockedPartyRoles?: string[] }
   | { kind: 'answer'; fieldPath: string; value: unknown; source: Source }
@@ -100,7 +102,13 @@ export type CommandErrorCode =
   | 'invalid-value'
 
 export type CommandResult =
-  | { ok: true; session: FormSession; emitted: SessionEvent[] }
+  | {
+      ok: true
+      session: FormSession
+      emitted: SessionEvent[]
+      /** For `prefill`: the fields given a value that are hidden with the values the session now holds. */
+      hiddenFields?: string[]
+    }
   | {
       ok: false
       code: CommandErrorCode
@@ -204,7 +212,10 @@ export type AnnexValidation = { ok: true; value: unknown } | { ok: false; issues
  * fake; production wires this to @asterdoc/core via a factory in derive.ts.
  */
 export interface ArtifactRuntime {
-  /** True iff the field exists in the artifact schema (regardless of visibility). */
+  /**
+   * True iff the field exists in the artifact schema (regardless of
+   * visibility). A row index past the list's `maxItems` names no field.
+   */
   hasField(fieldPath: string): boolean
   /** True iff the artifact defines a party role with this id. */
   hasParty(roleId: string): boolean

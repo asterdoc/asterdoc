@@ -1,4 +1,10 @@
-import { INVALID_PHONE, MISSING_FORMAT_PROVIDER, PHONE_PROVIDER_ENTRY_POINT, redactedValue } from '@asterdoc/format'
+import {
+  currencyFractionDigits,
+  INVALID_PHONE,
+  MISSING_FORMAT_PROVIDER,
+  PHONE_PROVIDER_ENTRY_POINT,
+  redactedValue,
+} from '@asterdoc/format'
 import type { FormatResult, Formatter, ValuePart } from '@asterdoc/types'
 import { ArtifactFieldFormatError } from '../text/field-formatter'
 import { UNSUPPORTED_PART } from './rules'
@@ -89,10 +95,6 @@ function phonePart(formatter: Formatter, value: unknown, part: ValuePart, path: 
   return part === 'areaCode' ? parsed.nationalNumber.slice(0, 3) : parsed.nationalNumber.slice(3)
 }
 
-function minorDigits(currency: string): number {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
-}
-
 const TWO_DECIMALS = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -112,7 +114,7 @@ function moneyPart(formatter: Formatter, value: unknown, part: ValuePart, path: 
   if (!checked(formatter.safeFormatMoney(value as { amount: number; currency: string }), path, 'money'))
     return undefined
   const { amount, currency } = value as { amount: number; currency: string }
-  if (minorDigits(currency) !== 2) {
+  if (currencyFractionDigits(currency) !== 2) {
     refuse(
       path,
       'money',
@@ -121,7 +123,7 @@ function moneyPart(formatter: Formatter, value: unknown, part: ValuePart, path: 
       aboutValue(
         currency,
         (shown) =>
-          `The money part "${part}" needs a currency with two minor digits, and ${shown} has ${minorDigits(currency)}.`,
+          `The money part "${part}" needs a currency with two minor digits, and ${shown} has ${currencyFractionDigits(currency)}.`,
       ),
     )
   }

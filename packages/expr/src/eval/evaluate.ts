@@ -95,8 +95,7 @@ function evaluateNode(node: Expr, ctx: EvaluationContext): Value {
       const scoped = resolveScopedMember(node, ctx)
       if (scoped) return scoped
       const obj = evaluate(node.object, ctx)
-      if (obj.kind === 'object') return obj.value.get(node.property) ?? NULL
-      return NULL // null-safe: missing/non-object parent yields null
+      return memberOf(obj, node.property)
     }
     case 'Index': {
       const obj = evaluate(node.object, ctx)
@@ -105,8 +104,7 @@ function evaluateNode(node: Expr, ctx: EvaluationContext): Value {
         return obj.value[idx.value.toNumber()] ?? NULL
       }
       // A key that is not an identifier, such as a hyphenated checklist item id.
-      if (obj.kind === 'object' && idx.kind === 'string') return obj.value.get(idx.value) ?? NULL
-      return NULL
+      return idx.kind === 'string' ? memberOf(obj, idx.value) : NULL
     }
     case 'Unary': {
       const operand = evaluate(node.operand, ctx)
@@ -123,6 +121,11 @@ function evaluateNode(node: Expr, ctx: EvaluationContext): Value {
     case 'Call':
       return evalCall(node, ctx)
   }
+}
+
+function memberOf(value: Value, name: string): Value {
+  if (value.kind === 'object') return value.value.get(name) ?? NULL
+  return value.kind === 'number' && value.value.isZero() && name === 'amount' ? value : NULL
 }
 
 /**

@@ -52,7 +52,7 @@ Other render options, such as `progressive` for missing values, are in [renderin
 | `overrides` | none | Replacement implementations per kind; see [Specialize a formatter](#specialize-a-formatter) |
 | `messages` | none | Extra package messages keyed by locale |
 
-Use a precise locale. The built-in messages cover `en-US`, `en-GB`, `de-DE`, `fr-FR` and `ar-SA`. A region label such as `EU` is not a policy: Intl reads `EU` as Basque.
+Use a precise locale. The built-in messages cover `en-US`, `en-GB`, `de-DE`, `fr-FR`, `es-ES` and `ar-SA`. A region label such as `EU` is not a policy: Intl reads `EU` as Basque.
 
 ## Lookup providers
 
@@ -177,7 +177,7 @@ The stored shape of each value is in [fields.md](./fields.md).
 | Kind | Rule |
 |------|------|
 | money | Always carries its currency. A bare amount gets no default currency. |
-| percentage | Percentage points: `8.25` prints as `8.25%`. |
+| number, percentage | Percentage points: `8.25` prints as `8.25%`. A field prints every digit of its value, or at most the decimals its `step` (number) or `precision` (percentage) allows; a format's fraction digits win. A computed value prints up to six decimals whole; a longer fraction prints three (a percentage two). A fraction prints at most 15 significant digits. |
 | date | A calendar date. The time zone never shifts it. |
 | datetime | A value with `Z` or an offset is an instant, printed in `timeZone`. |
 | time | A clock value. The host time zone never changes it. |

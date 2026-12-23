@@ -93,6 +93,7 @@ export type {
   FieldKeys,
   PartyRoleKeys,
   CaptureOptions,
+  PrepareForSigningOptions,
   SealOptions,
   // Document types
   DocumentInstance,
@@ -560,12 +561,24 @@ export type {
   AnchorLocateQuery,
   LocateHit,
   SealLocator,
+  DefinitionIntegrity,
   SealIntegrity,
   UncoveredContent,
 } from '@asterdoc/types'
 
 // Content hash and template integrity
-export { canonicalJson, contentHashOf, LayerChecksumError, verifyLayerChecksum, type ChecksumTarget } from './integrity'
+export {
+  canonicalJson,
+  contentHashOf,
+  LayerChecksumError,
+  SealMismatchError,
+  verifyLayerChecksum,
+  verifySeal,
+  type ChecksumTarget,
+  type SealMismatch,
+  type SealVerification,
+  type VerifySealOptions,
+} from './integrity'
 export { DefinitionNotJsonError } from './artifacts/shared/definition-origin'
 
 // ============================================================================

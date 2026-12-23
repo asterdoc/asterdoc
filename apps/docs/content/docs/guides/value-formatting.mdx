@@ -339,6 +339,8 @@ A development preview can use `defaultFormatter` from `@asterdoc/react-pdf/forma
 
 A format option never forces a published artifact to change. An artifact that sets none of the new options, with the same inputs, formatter and resources, prints the same PDF field values, text output and DOCX document text as before, and gives the same errors. New normalization runs only where an artifact opts in: a format option, a `country` or `region` field, `codes: true` on an address, or a `mask` on a text field.
 
+Number and percentage fields are the exception: they print every digit of the value, where they once stopped at three decimals (two for a percentage). Set `step` on a number field or `precision` on a percentage field to limit the decimals that print, or `maximumFractionDigits` in a format.
+
 ## Related
 
 - [Codes and masks](/guides/field-input): the fields that store codes and masked values

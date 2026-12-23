@@ -30,8 +30,14 @@ export type PrimitiveTypeKind =
   | 'null'
   | 'unknown' // unresolved; degrades type-checking to a warning
 
-/** A type in the language. Arrays carry their element type (`array<T>`). */
-export type ExprType = { readonly kind: PrimitiveTypeKind } | { readonly kind: 'array'; readonly element: ExprType }
+/**
+ * A type in the language. Arrays carry their element type (`array<T>`). A
+ * reference to a value with a closed set of options, such as an enum field,
+ * carries them in `options`, so a comparison with any other literal is reported.
+ */
+export type ExprType =
+  | { readonly kind: PrimitiveTypeKind; readonly options?: readonly (string | number)[] }
+  | { readonly kind: 'array'; readonly element: ExprType }
 
 /** Terse constructors, e.g. `T.array(T.string)`. */
 export const T = {
@@ -60,7 +66,7 @@ export function formatChoices(choices: readonly string[]): string {
   return quoted.length > 1 ? `one of ${quoted.join(', ')}` : quoted.join('')
 }
 
-/** Structural type equality. */
+/** Structural type equality. The options of a type do not count. */
 export function typesEqual(a: ExprType, b: ExprType): boolean {
   if (a.kind === 'array' && b.kind === 'array') {
     return typesEqual(a.element, b.element)
@@ -81,6 +87,7 @@ export type DiagnosticCode =
   | 'non-boolean-gate'
   | 'forbidden-operator' // '=' used as an operator, '||', '&&'
   | 'limit-exceeded'
+  | 'invalid-argument' // a literal argument or divisor that fails on every evaluation
   | 'invalid-aggregate' // a list path outside an aggregate, or an aggregate that does not read a list
 
 export interface Diagnostic {

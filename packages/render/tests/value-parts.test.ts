@@ -244,6 +244,7 @@ describe('parts of a value bound to a PDF', () => {
         'fields.loose accepts every currency; give the field a "currency" with two minor digits, such as "USD"',
       ],
       ['loose', { type: 'money', currency: 'JPY', min: 0 }, 'fields.loose takes JPY, which has 0 minor digits'],
+      ['loose', { type: 'money', currency: 'UYW', min: 0 }, 'fields.loose takes UYW, which has 4 minor digits'],
       ['loose', { type: 'money', currency: 'USD' }, 'fields.loose accepts amounts below zero; give the field "min": 0'],
     ]
     for (const [path, field, problem] of cases) {

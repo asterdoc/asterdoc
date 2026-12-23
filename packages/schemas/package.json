@@ -68,7 +68,6 @@
   },
   "dependencies": {
     "@asterdoc/types": "workspace:*",
-    "safe-regex": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -76,7 +75,6 @@
     "@asterdoc/typescript-config": "workspace:*",
     "@asterdoc/test-config": "workspace:*",
     "@types/node": "catalog:",
-    "@types/safe-regex": "^1.1.6",
     "bun": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

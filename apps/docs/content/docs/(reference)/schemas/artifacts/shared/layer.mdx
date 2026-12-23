@@ -131,7 +131,7 @@ File-backed layer with external file reference. Used when content is stored in a
   {
     name: 'bindingsFrom',
     type: 'string',
-    description: 'PDF layers only. Key of a sibling PDF layer whose bindings this layer reuses',
+    description: 'PDF layers only. Key of another PDF layer, with `bindings` of its own, whose bindings this layer reuses',
     isOptional: true,
   },
   {
@@ -340,7 +340,7 @@ type SignatureSlotPlacement =
     }
 ```
 
-`signatures` is the only place a layer declares signing fields.
+`signatures` is the only place a layer declares signing fields. A slot id is any text that is not a name every object has, such as `constructor`. When a layer declares slots, each party role that must sign needs a `signature` slot on it. An `initials` slot alone is refused.
 
 ## Examples
 

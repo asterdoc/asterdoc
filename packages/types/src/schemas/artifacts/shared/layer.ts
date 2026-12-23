@@ -75,7 +75,7 @@ export interface InlineLayer {
    * Only layers that print values declare one.
    */
   format?: LayerFormat
-  /** Signature slots keyed by slot id. */
+  /** Signature slots keyed by slot id, which is not a name every object already has, such as `toString`. */
   signatures?: Record<string, SignatureSlot>
 }
 
@@ -312,7 +312,7 @@ export interface FileLayer {
   bindings?: Bindings
   /** PDF layers only. Key of a sibling PDF layer whose bindings this layer reuses. */
   bindingsFrom?: string
-  /** Signature slots keyed by slot id. */
+  /** Signature slots keyed by slot id, which is not a name every object already has, such as `toString`. */
   signatures?: Record<string, SignatureSlot>
 }
 

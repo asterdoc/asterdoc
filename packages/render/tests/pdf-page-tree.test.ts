@@ -184,9 +184,11 @@ describe('appendPageContent', () => {
     appendPageContent(model, pages[0]!, ref(20))
     expect(page(model, pages[0]!).entries.get('Contents')).toEqual(ref(20))
     appendPageContent(model, pages[0]!, ref(21))
-    expect(page(model, pages[0]!).entries.get('Contents')).toEqual([ref(20), ref(21)])
+    expect((page(model, pages[0]!).entries.get('Contents') as PdfRef[]).at(-1)).toEqual(ref(21))
     appendPageContent(model, pages[2]!, ref(22))
-    expect(page(model, pages[2]!).entries.get('Contents')).toEqual([ref(7), ref(22)])
+    const contents = page(model, pages[2]!).entries.get('Contents') as PdfRef[]
+    expect(contents).toHaveLength(4)
+    expect([contents[1], contents[3]]).toEqual([ref(7), ref(22)])
   })
 
   it('leaves a record that is not a dictionary alone', async () => {

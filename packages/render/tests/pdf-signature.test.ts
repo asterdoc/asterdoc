@@ -59,7 +59,12 @@ describe('preparePdfSignature', () => {
     expect(text.slice(xref, xref + 4)).toBe('xref')
     const section = text.slice(xref, text.lastIndexOf('trailer'))
     const signatureObject = Number(/(\d+) 0 obj\n<< \/Type \/Sig/.exec(text)![1])
-    expect(section).toContain(`\n${signatureObject} 1\n`)
+    const listed = [...section.matchAll(/^(\d+) (\d+)$/gm)].flatMap(([, first, count]) =>
+      Array.from({ length: Number(count) }, (_, index) => Number(first) + index),
+    )
+    const written = [...text.slice(original.length).matchAll(/^(\d+) 0 obj$/gm)].map((match) => Number(match[1]))
+    expect(written).toContain(signatureObject)
+    expect(listed.sort()).toEqual(written.sort())
     expect(text.slice(text.lastIndexOf('trailer'))).toContain(`/Prev ${/startxref\s+(\d+)/.exec(latin1(original))![1]}`)
   })
 
@@ -182,6 +187,23 @@ describe('readPdfSignature', () => {
     const record = await readPdfSignature(signed)
     expect(record?.name).toBe('Ada Lovelace')
     expect(record?.coversWholeFile).toBe(true)
+  })
+
+  it('reads the new signature of a file that keeps an older one from before it was rewritten', async () => {
+    const { signed } = await sign(
+      assemblePdf([
+        { id: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+        { id: 2, body: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>' },
+        { id: 3, body: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] >>' },
+        { id: 4, body: '<< /Type /Sig /Name (Old) /ByteRange [0 900000 900100 500] /Contents <00> >>' },
+      ]),
+    )
+    expect(await readPdfSignature(signed)).toMatchObject({ name: 'Ada Lovelace', coversWholeFile: true })
+  })
+
+  it('still reports a signature whose range ends past the file when it is the only one', async () => {
+    const { signed } = await sign(pagePdf([[300, 300]]))
+    expect(await readPdfSignature(signed.slice(0, -1))).toMatchObject({ name: 'Ada Lovelace', coversWholeFile: false })
   })
 
   it('returns undefined for a PDF with no signature', async () => {

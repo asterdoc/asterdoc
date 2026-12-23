@@ -21,6 +21,7 @@ import type {
 } from '@asterdoc/types'
 import { createContext } from '@asterdoc/expr'
 import { resolveLayerBindings } from '@asterdoc/render'
+import { assertFileTemplateReads } from '../shared/file-template'
 import { buildRendererLayer, refuseRequire, resolveLayerKey, selectLayerRenderer } from '../shared/render-layer'
 import type { ArtifactInstanceOptions } from '../shared/render-layer'
 import { parseChecklist, parseChecklistItem, parseLayer, readChecklist } from '@/validation/artifact-parsers'
@@ -719,7 +720,7 @@ function createRuntimeChecklist<C extends Checklist>(config: RuntimeChecklistCon
 
       setTargetLayer<K extends keyof C['layers'] & string>(layer: K): DraftChecklist<C> {
         const layers = checklistDef.layers ?? {}
-        if (!layers[layer]) {
+        if (!Object.hasOwn(layers, layer)) {
           throw new Error(
             `Layer "${layer}" not found in checklist. Available layers: ${Object.keys(layers).join(', ') || 'none'}`,
           )
@@ -985,6 +986,7 @@ async function renderChecklistLayer<Output>(
     resolver,
     'artifact',
   )
+  await assertFileTemplateReads(checklistDef, key, layerSpec, template.content)
 
   return await renderer.render({
     kind: 'checklist',

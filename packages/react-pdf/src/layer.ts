@@ -267,11 +267,8 @@ function signingMarks(markers: readonly SigningMarker[]): SigningMarks {
 /**
  * Thrown when a seal's marker pass produced a PDF the markers did not reach.
  *
- * Almost always glyph coverage. A marker is eight braille codepoints, an engine
- * writes U+0000 for a codepoint no embedded font covers, and the document face
- * covers no braille. Without this check the loss is silent and the seal fails
- * two steps later as `locate` reporting every slot "not found", with nothing
- * naming a font.
+ * Without this check the loss is silent and the seal fails two steps later as
+ * `locate` reporting every slot "not found".
  */
 export class MissingSigningMarkerError extends Error {
   /** Slot ids whose marker did not reach the PDF, in the order the seal asked for them. */
@@ -280,10 +277,9 @@ export class MissingSigningMarkerError extends Error {
   constructor(slots: readonly string[]) {
     super(
       `The seal's marker pass rendered a PDF without ${slots.length === 1 ? 'the marker' : 'markers'} for ` +
-        `${slots.join(', ')}. A marker is eight braille codepoints and an engine writes U+0000 for any ` +
-        'codepoint its embedded fonts do not cover, so the likeliest cause is glyph coverage: render with ' +
-        '`signingMarkers: true` so the braille face is embedded. Otherwise the `Signature` block for that ' +
-        'party is missing from the tree, or its marker is not in the same text run as its rule.',
+        `${slots.join(', ')}. The \`Signature\` block for that party is missing from the composition, or its ` +
+        'marker is not in the same text run as its rule. An adapter of your own must also draw the marker, ' +
+        'eight braille characters, in the braille face `renderPdf` hands it in `fonts`.',
     )
     this.name = 'MissingSigningMarkerError'
     this.slots = slots

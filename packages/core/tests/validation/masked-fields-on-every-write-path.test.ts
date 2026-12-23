@@ -207,7 +207,7 @@ describe('validating a masked artifact', () => {
     expect(result.issues).toEqual([
       expect.objectContaining({
         path: ['fields', 'ein', 'default'],
-        message: expect.stringContaining('does not fit its mask'),
+        message: expect.stringContaining('does not fill the mask'),
       }),
     ])
     expect(validate(definition).issues).toBeUndefined()

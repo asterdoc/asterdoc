@@ -30,6 +30,7 @@ import type {
   SealAdapter,
   SealLocator,
   SealingRequest,
+  DefinitionIntegrity,
   SealIntegrity,
   SignatureSlot,
   DefsSection,
@@ -66,12 +67,27 @@ import {
 } from '@/artifacts/shared/definition-origin'
 import { digestOf } from '@/integrity/digest'
 import { contentHashOf, sealIntegrity, uncoveredByLayer } from '@/integrity/seal-integrity'
+import { recordHashOf, type SealedRecord } from '@/integrity/seal-record'
 import { flattenPdf, locate as locatePlacements } from '@asterdoc/render/pdf'
 import { extractPdfData, selectPdfExtractionLayer } from '@asterdoc/render/pdf'
 import type { PdfExtraction } from '@asterdoc/render/pdf'
 import { SealConfigError, buildSlotPlan, hasSignatureSlots } from './seal-slots'
 import { partySignerIds } from '@/primitives/party'
 import type { PlacementProvenance, SealPreparation } from './seal-slots'
+import {
+  attestationProblem,
+  captureProblem,
+  partiesOfRole,
+  reportedMapProblems,
+  signatoriesOfUnchangedParties,
+  signatoryProblem,
+  signerProblem,
+  witnessIdOf,
+  witnessProblem,
+  type SigningState,
+} from './signing-records'
+import { ownValue } from '@/utils/own-value'
+import { readSavedForm } from './saved-form'
 import {
   parseForm,
   readForm,
@@ -102,7 +118,6 @@ import { formWithRulesInScope, rulesNotChecked } from '@/validation/ownership'
 import { runFormTests, type FormTestReport } from './form-tests'
 import { formSensitivity } from '@/logic/shared/sensitive-values'
 import { TemplateError } from '@asterdoc/render/text'
-import { canonicalizationError, canonicalizeFieldValues } from '@/validation/canonicalize'
 import { toYAML } from '@/serialization/serialization'
 import { deepClone, deepReadonlyClone } from '@/utils/clone'
 import { derivedDefinition } from '@/utils/definition-cache'
@@ -135,6 +150,7 @@ import { buildFormContext, evaluateFormDefs, evaluateFormRules } from '@/logic'
 import { buildTemplateExpressionContext } from '@/logic/runtime/evaluation/context-builder'
 import { signingStateOf } from '@/logic/runtime/evaluation/signing-state'
 import type { RuntimeFormRenderOptions, RenderOptions, RendererLayer } from '@/types'
+import { assertFileTemplateReads } from '../shared/file-template'
 import { buildRendererLayer, refuseRenderOptions, refuseRequire, selectLayerRenderer } from '../shared/render-layer'
 import type { ArtifactInstanceOptions } from '../shared/render-layer'
 import type { RendererRegistry } from '@/rendering/renderer-registry'
@@ -161,6 +177,7 @@ import {
   getNextFillTarget,
   notApplicableProblems,
 } from '@/fill-state/engine'
+import { withValuesUnderNo } from '@/fill-state/under-no'
 import { unprintedNameProblems } from '@/fill-state/printed-names'
 import { unprintedPartProblems } from '@/fill-state/printed-parts'
 import { fillBatch } from '@/fill-state/batch'
@@ -169,7 +186,7 @@ import { dataFillScope, ownershipRefusals } from '@/fill-state/ownership-refusal
 import { defReads, fillScope, formOwnership, type FormOwnership } from '@/validation/ownership'
 import { evaluateFormContext } from '@/logic/runtime/evaluation/context-builder'
 import { effectiveFieldValues, emptyKeys, givenFieldValues, withEmpties, withoutEmpties } from './effective-values'
-import { captureRuntimeContext, restoreRuntimeContext, type RuntimeContext } from '../shared/runtime-context'
+import { captureRuntimeContext, type RuntimeContext } from '../shared/runtime-context'
 
 // ============================================================================
 // Type Inference for Form Payloads
@@ -251,7 +268,17 @@ export type FormPath<F extends Form> =
         : never
       : never)
 
-export interface SealOptions {
+/** Options for `prepareForSigning`. */
+export interface PrepareForSigningOptions {
+  /**
+   * Check only what the roles the draft was filled for (`context.as`) must
+   * answer, and keep those roles on the signed record. By default the whole
+   * form is checked. It changes nothing on a draft filled for every role.
+   */
+  partial?: boolean
+}
+
+export interface SealOptions extends PrepareForSigningOptions {
   /** Artifact value formatting used on every sealing render pass. */
   formatter?: Formatter
   /**
@@ -326,6 +353,12 @@ function mergePatchValues<T>(current: T, patch: unknown): T {
   return deepClone(patch) as T
 }
 
+function replaceEntries<T>(current: Record<string, T>, patch: unknown): Record<string, T> {
+  if (!isMergeRecord(patch)) return current
+  const given = Object.entries(patch).filter(([, value]) => value !== undefined)
+  return { ...current, ...(Object.fromEntries(given) as Record<string, T>) }
+}
+
 type FormPathSegment = string | number
 
 interface ResolvedFormPath {
@@ -392,7 +425,7 @@ function resolveFormPath(form: Form, path: string): ResolvedFormPath {
     if (segments.length !== 2 || typeof segments[1] !== 'string') {
       return invalidFormPath(path, 'annex paths address one configured annex.')
     }
-    const definition = form.annexes?.[segments[1]]
+    const definition = ownValue(form.annexes, segments[1])
     if (!definition) {
       return invalidFormPath(path, `unknown annex "${segments[1]}".`)
     }
@@ -403,7 +436,7 @@ function resolveFormPath(form: Form, path: string): ResolvedFormPath {
     return invalidFormPath(path, 'a field target is required after "fields".')
   }
 
-  const initialDefinition = form.fields?.[segments[1]]
+  const initialDefinition = ownValue(form.fields, segments[1])
   if (!initialDefinition) {
     return invalidFormPath(path, `unknown field "${segments[1]}".`)
   }
@@ -411,7 +444,7 @@ function resolveFormPath(form: Form, path: string): ResolvedFormPath {
 
   for (const segment of segments.slice(2)) {
     if (definition.type === 'fieldset' && typeof segment === 'string') {
-      const child: FormField | undefined = definition.fields[segment]
+      const child: FormField | undefined = ownValue(definition.fields, segment)
       if (!child) {
         return invalidFormPath(path, `unknown field "${segment}" in fieldset.`)
       }
@@ -442,7 +475,7 @@ function pathEntersValue(formDef: Form, key: string): boolean {
       continue
     }
     if (field !== undefined && field.type !== 'fieldset') return field.type !== 'list'
-    field = fields?.[segment]
+    field = ownValue(fields, segment)
     if (field === undefined) return false
     fields = field.type === 'fieldset' ? field.fields : undefined
   }
@@ -738,12 +771,12 @@ function assertKnownFillRoles(formDef: Form, context: RuntimeContext): void {
 function fieldOwnershipKey(form: Form, segments: readonly string[]): string | undefined {
   const [root, ...rest] = segments
   if (root === undefined) return undefined
-  let field = form.fields?.[root]
+  let field = ownValue(form.fields, root)
   if (field === undefined) return undefined
   let key = root
   for (const segment of rest) {
     if (field.type === 'fieldset') {
-      const child: FormField | undefined = field.fields[segment]
+      const child: FormField | undefined = ownValue(field.fields, segment)
       if (child === undefined) return undefined
       field = child
       key = `${key}.${segment}`
@@ -1330,7 +1363,17 @@ export interface DraftForm<F extends Form> extends RuntimeFormBase<F> {
   setTargetLayer<K extends keyof F['layers'] & string>(layer: K): DraftForm<F>
 
   // Phase Transitions (draft → signable)
-  prepareForSigning(): SignableForm<F>
+  /**
+   * Freeze the data and allow signatures. The whole form must be complete,
+   * also when the draft was filled for named roles (`context.as`), unless
+   * `partial` is set.
+   */
+  prepareForSigning(options?: PrepareForSigningOptions): SignableForm<F>
+  /**
+   * Freeze the data, write the canonical PDF and record both. The whole form
+   * must be complete, also when the draft was filled for named roles
+   * (`context.as`), unless `partial` is set.
+   */
   seal(options?: SealOptions): Promise<SignableForm<F>>
 
   /**
@@ -1381,9 +1424,15 @@ export interface SignableForm<F extends Form> extends RuntimeFormBase<F> {
   /**
    * What the seal recorded about the definition it sealed (when sealed): its
    * content hash, the SDK version, `migratedFrom`, and what the hash does not
-   * cover.
+   * cover, with the hash of the sealed record beside it.
    */
   readonly integrity: SealIntegrity | undefined
+  /**
+   * What the seal reported without failing, as `prepareSeal` does. Empty on a
+   * form that was not sealed, and on one loaded from JSON, which does not
+   * keep it.
+   */
+  readonly sealWarnings: readonly string[]
 
   // Capture Methods
   captureSignature(
@@ -1574,6 +1623,7 @@ interface RuntimeFormConfigBase<F extends Form> {
   canonicalPdfHash?: string
   canonicalPdfBytes?: Uint8Array
   integrity?: SealIntegrity
+  sealWarnings?: string[]
   context: RuntimeContext
 }
 
@@ -1599,6 +1649,16 @@ type RuntimeFormConfig<F extends Form> =
 interface CanonicalPdf {
   canonicalPdfBytes: Uint8Array
   canonicalPdfHash: string
+}
+
+async function sealedRecordHash(record: SealedRecord, definition: DefinitionIntegrity): Promise<string> {
+  try {
+    return await recordHashOf(record, definition)
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error
+    const problem = `the form data has no canonical JSON form: ${error.message}`
+    throw new SealConfigError(`Cannot seal: ${problem}`, [problem])
+  }
 }
 
 /** Flattens a converted PDF into the canonical document and hashes it. */
@@ -1647,7 +1707,7 @@ function withComputedDefs(formDef: Form, data: FormData): FormData {
     evaluateFormDefs(formDef, {
       fields: data.fields,
       parties: (data.parties ?? {}) as Record<string, Party | Party[]>,
-      signing: signingStateOf(data.captures ?? [], []),
+      signing: signingStateOf(data.captures ?? [], [], data.signatories),
     }),
   )
   if (state.defsValues.size === 0) return data
@@ -1682,6 +1742,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     canonicalPdfHash,
     canonicalPdfBytes: canonicalPdfBytesInput,
     integrity: integrityInput,
+    sealWarnings = [],
     context,
     origin,
   } = config
@@ -1708,7 +1769,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       ? effectiveFieldValues(formDef, givenFields, {
           parties: partyValues,
           witnesses,
-          signing: signingStateOf(captures, attestations),
+          signing: signingStateOf(captures, attestations, signatoryValues),
           context,
         })
       : { fields: givenFields, stored: givenFields, defaulted: [] }
@@ -1754,17 +1815,13 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
   // Helper functions
   const validateRoleId = (roleId: string): void => {
     const formParties = formDef.parties ?? {}
-    if (!(roleId in formParties)) {
+    if (!Object.hasOwn(formParties, roleId)) {
       const validRoles = Object.keys(formParties)
       throw new Error(`Role "${roleId}" not found in form. Valid roles: ${validRoles.join(', ') || 'none'}`)
     }
   }
 
-  const getPartiesInternal = (roleId: string): RuntimeParty[] => {
-    const p = partyValues[roleId]
-    if (!p) return []
-    return Array.isArray(p) ? p : [p]
-  }
+  const getPartiesInternal = (roleId: string): RuntimeParty[] => partiesOfRole(partyValues, roleId)
 
   /**
    * Validate a role's parties and give each its `<role>-<index>` id, so every
@@ -1775,6 +1832,11 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     if (!result.success) throw new FormValidationError(result.errors)
     return result.value[roleId]!
   }
+
+  const withParties = (parties: Record<string, RuntimeParty | RuntimeParty[]>) => ({
+    parties,
+    signatories: signatoriesOfUnchangedParties(signatoryValues, partyValues, parties),
+  })
 
   const ensureDraft = (operation: string): void => {
     if (phase !== 'draft') {
@@ -1807,78 +1869,25 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     }
   }
 
-  /**
-   * Rejects a capture whose (role, partyId, signerId, locationId, type) does
-   * not name a real signing slot: the role and party must exist, the signer
-   * must sign for that party (a listed signatory, or a Person with none
-   * signing as itself), and a sealed form's signatureMap must hold a field
-   * with that id, signer, and type.
-   */
-  const ensureCaptureSlot = (
-    operation: string,
-    role: string,
-    partyId: string,
-    signerId: string,
-    locationId: string,
-    type: SignatureCapture['type'],
-  ): void => {
-    const listed = signatoryValues[role]?.[partyId]
-    // A party that signs as itself has no registry entry; every listed
-    // signatory does.
-    if (!(signerId === partyId && !listed?.length) && !signerValues[signerId]) {
-      throw new Error(`Signer with ID "${signerId}" not found in registry`)
-    }
-    validateRoleId(role)
-    const party = getPartiesInternal(role).find((candidate) => candidate.id === partyId)
-    if (!party) {
-      throw new Error(`Cannot ${operation}: party "${partyId}" not found for role "${role}"`)
-    }
-    if (!partySignerIds(party, listed).includes(signerId)) {
-      throw new Error(
-        `Cannot ${operation}: signer "${signerId}" is not a signatory for party "${partyId}" in role "${role}"`,
-      )
-    }
-    if (signatureMap === undefined) return
-    const slot = signatureMap.find((field) => field.id === locationId)
-    if (!slot) {
-      throw new Error(`Cannot ${operation}: location "${locationId}" not found in signatureMap`)
-    }
-    if (slot.signerId !== signerId) {
-      throw new Error(
-        `Cannot ${operation}: location "${locationId}" belongs to signer "${slot.signerId}", not "${signerId}"`,
-      )
-    }
-    if (slot.type !== type) {
-      throw new Error(`Cannot ${operation}: location "${locationId}" is a ${slot.type} field, not ${type}`)
-    }
+  const signingState: SigningState = {
+    form: formDef,
+    parties: partyValues,
+    signers: signerValues,
+    signatories: signatoryValues,
+    signatureMap,
+    captures,
+    witnesses,
+    attestations,
   }
 
-  /**
-   * Rejects a second capture of the same (role, partyId, signerId,
-   * locationId, type) slot. A capture is never replaced: to correct one,
-   * capture again from the earlier form instance.
-   */
-  const ensureSlotUncaptured = (
-    operation: string,
-    role: string,
-    partyId: string,
-    signerId: string,
-    locationId: string,
-    type: SignatureCapture['type'],
-  ): void => {
-    const existing = captures.some(
-      (c) =>
-        c.role === role &&
-        c.partyId === partyId &&
-        c.signerId === signerId &&
-        c.locationId === locationId &&
-        c.type === type,
-    )
-    if (existing) {
-      throw new Error(
-        `Cannot ${operation}: location "${locationId}" already has a ${type} capture for signer "${signerId}"`,
-      )
-    }
+  const refuse = (operation: string, problem: string | undefined): void => {
+    if (problem !== undefined) throw new Error(`Cannot ${operation}: ${problem}`)
+  }
+
+  const withCapture = (operation: string, capture: SignatureCapture): RuntimeForm<F> => {
+    ensureSignable(operation)
+    refuse(operation, captureProblem(signingState, capture))
+    return createRuntimeForm({ ...config, captures: [...captures, capture] })
   }
 
   /**
@@ -1911,7 +1920,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         fields: fieldValues,
         parties: partyValues,
         witnesses,
-        signing: signingStateOf(captures, attestations),
+        signing: signingStateOf(captures, attestations, signatoryValues),
         context,
       })
       _runtimeState = runtimeStateFrom(result)
@@ -1982,7 +1991,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
           fields: fieldValues,
           parties: partyValues,
           witnesses,
-          signing: signingStateOf(captures, attestations),
+          signing: signingStateOf(captures, attestations, signatoryValues),
           context,
         },
         augmentedParties,
@@ -1990,6 +1999,14 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     }
     return { data, expressions }
   }
+
+  const withUnderNo = (state: Omit<FillState, 'underNo'>, runtimeState: FormRuntimeState): FillState =>
+    withValuesUnderNo(formDef, state, runtimeState, {
+      fields: fieldValues,
+      parties: partyValues,
+      witnesses,
+      context,
+    })
 
   const withLayerFit = (state: FillState, requested: string | undefined): FillState => {
     const layer = fillLayer(print, targetLayer, requested)
@@ -2058,6 +2075,28 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     if (!validation.rules.valid) throw new FormRuleViolationError(validation.rules)
   }
 
+  const formToSign = (options: { partial?: boolean }): DraftForm<F> => {
+    if (context.as === undefined || options.partial) return runtime as unknown as DraftForm<F>
+    const whole = createRuntimeForm<F>({
+      ...config,
+      phase: 'draft',
+      executedAt: undefined,
+      context: { asOf: context.asOf },
+    })
+    const { errors } = whole.validate()
+    if (errors.length === 0) return whole
+    const roles = context.as.map((role) => `"${role}"`).join(', ')
+    throw new FormValidationError([
+      ...errors,
+      {
+        field: 'context.as',
+        message:
+          `This draft was filled for ${roles} only, and signing checks the whole form. ` +
+          'Fill the other roles, or pass { partial: true } to sign what these roles answer',
+      },
+    ])
+  }
+
   /**
    * What both seal entry points check first: the form is complete and the
    * target layer exists.
@@ -2071,7 +2110,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     verb: string,
   ): { layerSpec: Layer; sealRenderer: SealRenderer | undefined } => {
     assertComplete()
-    const layerSpec = formDef.layers?.[targetLayer]
+    const layerSpec = ownValue(formDef.layers, targetLayer)
     if (!layerSpec) {
       const problem = `target layer "${targetLayer}" was not found`
       throw new SealConfigError(`Cannot ${verb}: ${problem}`, [problem])
@@ -2199,7 +2238,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     }
     map.sort((a, b) => a.signerIndex - b.signerIndex)
 
-    return { pdf, signatureMap: map, provenance, warnings: [...plan.skipped] }
+    return { pdf, signatureMap: map, provenance, warnings: [...plan.skipped, ...plan.unplaced] }
   }
 
   // Note: This object is typed as a union to allow all methods to be defined.
@@ -2249,6 +2288,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     },
     canonicalPdfHash,
     integrity: integrityView,
+    sealWarnings: Object.freeze([...sealWarnings]),
     get canonicalPdfBytes() {
       if (canonicalPdfBytes === undefined) return undefined
       canonicalPdfBytesView ??= deepReadonlyClone(canonicalPdfBytes)
@@ -2271,7 +2311,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     // ============================================================================
 
     getField<K extends FieldKeys<F>>(fieldId: K): ExtractFields<F>[K] | undefined {
-      return fieldsView[fieldId] as ExtractFields<F>[K] | undefined
+      return ownValue(fieldsView, fieldId) as ExtractFields<F>[K] | undefined
     },
 
     getAllFields(): ExtractFields<F> {
@@ -2307,7 +2347,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       validateRoleId(roleId)
       return createRuntimeForm({
         ...config,
-        parties: { ...partyValues, [roleId]: normalizeRoleParties(roleId, party) },
+        ...withParties({ ...partyValues, [roleId]: normalizeRoleParties(roleId, party) }),
       })
     },
 
@@ -2324,10 +2364,10 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       const nextParties = [...currentParties, party]
       return createRuntimeForm({
         ...config,
-        parties: {
+        ...withParties({
           ...partyValues,
           [roleId]: normalizeRoleParties(roleId, max > 1 ? nextParties : nextParties[0]),
-        },
+        }),
       })
     },
 
@@ -2388,22 +2428,23 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     // ============================================================================
 
     getSigner(signerId: string): Signer | undefined {
-      return signersView[signerId]
+      return ownValue(signersView, signerId)
     },
 
     hasSigner(signerId: string): boolean {
-      return signerValues[signerId] !== undefined
+      return ownValue(signerValues, signerId) !== undefined
     },
 
     getSignerAdoptedSignature(signerId: string): AdoptedSignature | undefined {
-      return signersView[signerId]?.adopted?.signature
+      return ownValue(signersView, signerId)?.adopted?.signature
     },
 
     addSigner(signerId: string, signer: Signer): RuntimeForm<F> {
       ensureDraft('addSigner')
-      if (signerValues[signerId]) {
+      if (ownValue(signerValues, signerId)) {
         throw new Error(`Signer with ID "${signerId}" already exists`)
       }
+      refuse('addSigner', signerProblem(signerId, signer))
       return createRuntimeForm({
         ...config,
         signers: { ...signerValues, [signerId]: signer },
@@ -2443,24 +2484,14 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 
     getSignatories<R extends PartyRoleKeys<F>>(roleId: R, partyId: string): PartySignatory[] {
       validateRoleId(roleId)
-      return deepReadonlyClone(signatoriesView[roleId]?.[partyId] ?? [])
+      return deepReadonlyClone(ownValue(signatoriesView[roleId], partyId) ?? [])
     },
 
     addSignatory<R extends PartyRoleKeys<F>>(roleId: R, partyId: string, signatory: PartySignatory): RuntimeForm<F> {
       ensureDraft('addSignatory')
       validateRoleId(roleId)
-      if (!signerValues[signatory.signerId]) {
-        throw new Error(`Signer with ID "${signatory.signerId}" not found in registry`)
-      }
-      if (!getPartiesInternal(roleId).some((party) => party.id === partyId)) {
-        throw new Error(`Cannot addSignatory: party "${partyId}" not found for role "${roleId}"`)
-      }
+      refuse('addSignatory', signatoryProblem(signingState, roleId, partyId, signatory))
       const currentSignatories = signatoryValues[roleId]?.[partyId] ?? []
-      if (currentSignatories.some((existing) => existing.signerId === signatory.signerId)) {
-        throw new Error(
-          `Cannot addSignatory: signer "${signatory.signerId}" is already a signatory for party "${partyId}" in role "${roleId}"`,
-        )
-      }
       const newSignatories: Record<string, Record<string, PartySignatory[]>> = {
         ...signatoryValues,
         [roleId]: {
@@ -2479,7 +2510,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     // ============================================================================
 
     getAnnex(annexId: string): unknown {
-      return annexesView[annexId]
+      return ownValue(annexesView, annexId)
     },
 
     setAnnex(annexId: string, annexData: Attachment): RuntimeForm<F> {
@@ -2505,8 +2536,8 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       const patchAnnexes = (patch as Record<string, unknown>).annexes as Record<string, unknown> | undefined
 
       let validatedFields = mergePatchValues(givenFields, patchFields)
-      let validatedParties = mergePatchValues(partyValues, patchParties)
-      let validatedAnnexes = mergePatchValues(annexValues, patchAnnexes)
+      let validatedParties = replaceEntries(partyValues, patchParties)
+      let validatedAnnexes = replaceEntries(annexValues, patchAnnexes)
       const patchStepError = (errors: ValidationError[]) =>
         valueStepError(
           formDef,
@@ -2527,18 +2558,18 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       if (patchParties !== undefined) {
         const partyResult = validateProgressivePartiesPatch(formDef, patchParties)
         if (!partyResult.success) throw patchStepError(partyResult.errors)
-        validatedParties = mergePatchValues(partyValues, partyResult.value)
+        validatedParties = replaceEntries(partyValues, partyResult.value)
       }
       if (patchAnnexes !== undefined) {
         const annexResult = validateProgressiveAnnexesPatch(formDef, patchAnnexes)
         if (!annexResult.success) throw patchStepError(annexResult.errors)
-        validatedAnnexes = mergePatchValues(annexValues, annexResult.value)
+        validatedAnnexes = replaceEntries(annexValues, annexResult.value)
       }
 
       const draft = createRuntimeForm<F>({
         ...config,
         fields: validatedFields,
-        parties: validatedParties,
+        ...withParties(validatedParties),
         annexes: validatedAnnexes,
         phase: 'draft',
         executedAt: undefined,
@@ -2570,7 +2601,10 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     getFillState(options?: FillTargetOptions): FillState {
       const state = getRuntimeState()
       return withLayerFit(
-        computeFillState(formDef, fieldValues, partyValues, annexValues, state, options, witnesses, context),
+        withUnderNo(
+          computeFillState(formDef, fieldValues, partyValues, annexValues, state, options, witnesses, context),
+          state,
+        ),
         options?.layer,
       )
     },
@@ -2580,7 +2614,10 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       return fillBatch(
         formDef,
         withLayerFit(
-          computeFillState(formDef, fieldValues, partyValues, annexValues, state, undefined, witnesses, context),
+          withUnderNo(
+            computeFillState(formDef, fieldValues, partyValues, annexValues, state, undefined, witnesses, context),
+            state,
+          ),
           options?.layer,
         ),
         { as: context?.as, given: context?.given },
@@ -2608,10 +2645,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       locationId: string,
       options?: CaptureOptions,
     ): RuntimeForm<F> {
-      ensureSignable('captureSignature')
-      ensureCaptureSlot('captureSignature', role, partyId, signerId, locationId, 'signature')
-      ensureSlotUncaptured('captureSignature', role, partyId, signerId, locationId, 'signature')
-      const capture: SignatureCapture = {
+      return withCapture('captureSignature', {
         role,
         partyId,
         signerId,
@@ -2620,10 +2654,6 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         timestamp: options?.timestamp ?? new Date().toISOString(),
         ...(options?.image && { image: options.image }),
         ...(options?.method && { method: options.method }),
-      }
-      return createRuntimeForm({
-        ...config,
-        captures: [...captures, capture],
       })
     },
 
@@ -2634,10 +2664,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       locationId: string,
       options?: CaptureOptions,
     ): RuntimeForm<F> {
-      ensureSignable('captureInitials')
-      ensureCaptureSlot('captureInitials', role, partyId, signerId, locationId, 'initials')
-      ensureSlotUncaptured('captureInitials', role, partyId, signerId, locationId, 'initials')
-      const capture: SignatureCapture = {
+      return withCapture('captureInitials', {
         role,
         partyId,
         signerId,
@@ -2646,10 +2673,6 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         timestamp: options?.timestamp ?? new Date().toISOString(),
         ...(options?.image && { image: options.image }),
         ...(options?.method && { method: options.method }),
-      }
-      return createRuntimeForm({
-        ...config,
-        captures: [...captures, capture],
       })
     },
 
@@ -2661,10 +2684,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       text: string,
       options?: Omit<CaptureOptions, 'text'>,
     ): RuntimeForm<F> {
-      ensureSignable('captureCapacity')
-      ensureCaptureSlot('captureCapacity', role, partyId, signerId, locationId, 'capacity')
-      ensureSlotUncaptured('captureCapacity', role, partyId, signerId, locationId, 'capacity')
-      const capture: SignatureCapture = {
+      return withCapture('captureCapacity', {
         role,
         partyId,
         signerId,
@@ -2673,10 +2693,6 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         text,
         timestamp: options?.timestamp ?? new Date().toISOString(),
         ...(options?.method && { method: options.method }),
-      }
-      return createRuntimeForm({
-        ...config,
-        captures: [...captures, capture],
       })
     },
 
@@ -2688,10 +2704,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       text: string,
       options?: Omit<CaptureOptions, 'text'>,
     ): RuntimeForm<F> {
-      ensureSignable('capturePrintedName')
-      ensureCaptureSlot('capturePrintedName', role, partyId, signerId, locationId, 'printed_name')
-      ensureSlotUncaptured('capturePrintedName', role, partyId, signerId, locationId, 'printed_name')
-      const capture: SignatureCapture = {
+      return withCapture('capturePrintedName', {
         role,
         partyId,
         signerId,
@@ -2700,10 +2713,6 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         text,
         timestamp: options?.timestamp ?? new Date().toISOString(),
         ...(options?.method && { method: options.method }),
-      }
-      return createRuntimeForm({
-        ...config,
-        captures: [...captures, capture],
       })
     },
 
@@ -2750,9 +2759,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 
     addWitness(witness: WitnessParty): RuntimeForm<F> {
       ensureSignable('addWitness')
-      if (witnesses.some((w) => w.id === witness.id)) {
-        throw new Error(`Witness with ID "${witness.id}" already exists`)
-      }
+      refuse('addWitness', witnessProblem(signingState, witness))
       return createRuntimeForm({
         ...config,
         witnesses: [...witnesses, witness],
@@ -2780,18 +2787,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 
     addAttestation(attestation: Attestation): RuntimeForm<F> {
       ensureSignable('addAttestation')
-      const byReference = attestation.witnessId !== undefined
-      const inline = attestation.witness !== undefined
-      if (byReference === inline) {
-        throw new Error(
-          byReference
-            ? 'An attestation names its witness once: pass witnessId or witness, not both'
-            : 'An attestation must name its witness: pass witnessId or witness',
-        )
-      }
-      if (byReference && !witnesses.some((w) => w.id === attestation.witnessId)) {
-        throw new Error(`Witness with ID "${attestation.witnessId}" not found`)
-      }
+      refuse('addAttestation', attestationProblem(signingState, attestation))
       return createRuntimeForm({
         ...config,
         attestations: [...attestations, attestation],
@@ -2824,18 +2820,20 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         const partyId = party.id
         const signerIds = partySignerIds(party, roleSignatories[partyId])
         const hasSignatory = signerIds.length > 0
-        const hasCapture = signerIds.some((signerId) =>
-          captures.some(
-            (c) => c.role === roleId && c.partyId === partyId && c.signerId === signerId && c.type === 'signature',
-          ),
-        )
+        const hasCapture =
+          hasSignatory &&
+          signerIds.every((signerId) =>
+            captures.some(
+              (c) => c.role === roleId && c.partyId === partyId && c.signerId === signerId && c.type === 'signature',
+            ),
+          )
         const partyAttestations = attestations.filter((a) =>
           a.attestsTo.some((t) => t.role === roleId && t.partyId === partyId),
         )
         const witnessFor = (attestation: Attestation) =>
           attestation.witness ?? witnesses.find((w) => w.id === attestation.witnessId)
         const witnessed = partyAttestations.length > 0
-        const witnessesComplete = partyAttestations.length >= witnessesRequired
+        const witnessesComplete = new Set(partyAttestations.map(witnessIdOf)).size >= witnessesRequired
         const hasNotary = partyAttestations.some((a) => witnessFor(a)?.notary === true)
         partyCompletion.push((!signatureRequired || hasCapture) && witnessesComplete && (!notarized || hasNotary))
         return { partyId, hasSignatory, hasCapture, witnessed }
@@ -2920,7 +2918,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         fields: fieldValues,
         parties: partyValues,
         witnesses,
-        signing: signingStateOf(captures, attestations),
+        signing: signingStateOf(captures, attestations, signatoryValues),
         context,
       })
       const notChecked = rulesNotChecked(formDef, context.as, context.given)
@@ -2994,7 +2992,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 
     renderProblems(layer?: string, options: { formatter?: Formatter } = {}): ValidationError[] {
       const key = layer ?? targetLayer
-      if (!formDef.layers?.[key]) {
+      if (!ownValue(formDef.layers, key)) {
         throw new Error(`Layer "${key}" not found. Available layers: ${Object.keys(formDef.layers ?? {}).join(', ')}`)
       }
       const { data, expressions } = renderPayload()
@@ -3007,7 +3005,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 
     setTargetLayer<K extends keyof F['layers'] & string>(layer: K): RuntimeForm<F> {
       const layers = formDef.layers ?? {}
-      if (!(layer in layers)) {
+      if (!Object.hasOwn(layers, layer)) {
         throw new Error(
           `Layer "${layer}" not found in form. Available layers: ${Object.keys(layers).join(', ') || 'none'}`,
         )
@@ -3034,8 +3032,10 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     // Phase Transitions
     // ============================================================================
 
-    prepareForSigning(): RuntimeForm<F> {
+    prepareForSigning(options: PrepareForSigningOptions = {}): RuntimeForm<F> {
       ensureDraft('prepareForSigning')
+      const target = formToSign(options)
+      if (target !== (runtime as unknown)) return target.prepareForSigning(options)
       assertComplete()
       return createRuntimeForm({
         ...config,
@@ -3050,6 +3050,8 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 
     async prepareSeal(options: SealOptions = {}): Promise<SealPreparation> {
       ensureDraft('prepareSeal')
+      const form = formToSign(options)
+      if (form !== (runtime as unknown)) return await form.prepareSeal(options)
       const target = sealTarget(options, 'prepare seal')
       if (!hasSignatureSlots(target.layerSpec)) {
         const problem = `layer "${targetLayer}" declares no signature slots (\`signatures\`)`
@@ -3060,33 +3062,48 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 
     async seal(options: SealOptions = {}): Promise<RuntimeForm<F>> {
       ensureDraft('seal')
+      const form = formToSign(options)
+      if (form !== (runtime as unknown)) return await form.seal(options)
       const { layerSpec, sealRenderer } = sealTarget(options, 'seal')
       const contentHash = await contentHashOf(storedForm())
 
-      const sealed = (signatureMap: SigningField[], canonical: CanonicalPdf) =>
-        createRuntimeForm({
-          ...config,
+      const sealed = async (signatureMap: SigningField[], canonical: CanonicalPdf, warnings: string[] = []) => {
+        const definition = sealIntegrity(
+          contentHash,
+          origin?.migratedFrom,
+          uncoveredByLayer(targetLayer, layerSpec, sealDrawing(layerSpec, options)),
+        )
+        const { canonicalPdfHash } = canonical
+        const record = {
           fields: fieldValues,
+          parties: partyValues,
+          annexes: annexValues,
+          signers: signerValues,
+          signatories: signatoryValues,
+          targetLayer,
+          context,
+          signatureMap,
+          canonicalPdfHash,
+        }
+        return createRuntimeForm({
+          ...config,
+          ...record,
           phase: 'signable',
           captures: [],
           witnesses: [],
           attestations: [],
-          signatureMap,
-          canonicalPdfHash: canonical.canonicalPdfHash,
           canonicalPdfBytes: canonical.canonicalPdfBytes,
-          integrity: sealIntegrity(
-            contentHash,
-            origin?.migratedFrom,
-            uncoveredByLayer(targetLayer, layerSpec, sealDrawing(layerSpec, options)),
-          ),
+          integrity: { ...definition, recordHash: await sealedRecordHash(record, definition) },
+          sealWarnings: warnings,
           executedAt: undefined,
         })
+      }
 
       // Slot mode: the layer declares `signatures`. The same plan
       // `prepareSeal` returns, flattened and hashed.
       if (hasSignatureSlots(layerSpec)) {
         const preparation = await planSlots(options, layerSpec, sealRenderer, 'seal')
-        return sealed(preparation.signatureMap, await canonicalizePdf(preparation.pdf))
+        return sealed(preparation.signatureMap, await canonicalizePdf(preparation.pdf), preparation.warnings)
       }
 
       // Undeclared-field mode: the layer places no slots, so the signature
@@ -3134,7 +3151,15 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         ...request,
         document: { content: document, mimeType: layerSpec.mimeType },
       })
-      return sealed(converted.signatureMap ?? [], await canonicalizePdf(converted.pdf))
+      const reported = converted.signatureMap ?? []
+      const unusable = reportedMapProblems(signingState, reported)
+      if (unusable.length > 0) {
+        throw new SealConfigError(
+          `Cannot seal: the signature map the adapter reported does not fit this form: ${unusable.join('; ')}`,
+          unusable,
+        )
+      }
+      return sealed(reported, await canonicalizePdf(converted.pdf))
     },
 
     finalize(): RuntimeForm<F> {
@@ -3159,7 +3184,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       if (!signatureMap) return undefined
       const field = signatureMap.find((f) => f.id === fieldId)
       if (!field) return undefined
-      return signersView[field.signerId]
+      return ownValue(signersView, field.signerId)
     },
 
     getFieldsForSigner(signerId: string): SigningField[] {
@@ -3203,7 +3228,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
         throw new Error('No layer key provided and no defaultLayer set.')
       }
 
-      const layerSpec = formDef.layers[key]
+      const layerSpec = ownValue(formDef.layers, key)
       if (!layerSpec) {
         throw new Error(`Layer "${key}" not found. Available layers: ${Object.keys(formDef.layers).join(', ')}`)
       }
@@ -3220,6 +3245,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       if (problems.length > 0) throw new RenderRefusedError(key, problems)
 
       const template = await buildRendererLayer(key, layerSpec, bindings, resolver, 'artifact', basePdf)
+      await assertFileTemplateReads(formDef, key, layerSpec, template.content)
 
       try {
         return (await renderer.render({
@@ -3319,71 +3345,53 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
 }
 
 /**
- * Check rehydrated parties against the form's roles and their
- * `<role>-<index>` ids, so a loaded form holds the same party shape a filled
- * one does.
- */
-function normalizeRehydratedParties(
-  formDef: Form,
-  parties: Record<string, RuntimeParty | RuntimeParty[]> | undefined,
-): Record<string, RuntimeParty | RuntimeParty[]> {
-  if (!parties || Object.keys(parties).length === 0) return {}
-  const result = validateProgressivePartiesPatch(formDef, parties)
-  if (!result.success) throw new FormValidationError(result.errors)
-  return result.value
-}
-
-function canonicalRehydratedFields(
-  formDef: Form,
-  fields: Record<string, unknown> | undefined,
-  phase: string,
-): Record<string, unknown> | undefined {
-  const result = canonicalizeFieldValues(formDef.fields, fields, {
-    mode: phase === 'draft' ? 'progressive' : 'complete',
-    path: 'fields',
-  })
-  if (!result.success) throw new FormValidationError(result.issues.map(canonicalizationError))
-  return result.value as Record<string, unknown> | undefined
-}
-
-/**
  * Load a RuntimeForm from JSON.
+ *
+ * The whole JSON is checked as the form's own methods check it: the values,
+ * parties and annexes, and the signers, signatories, captures, witnesses and
+ * attestations. A sealed form is compared with the hashes its seal recorded;
+ * they find a change, and are not a signature (see `verifySeal`).
  *
  * A resolver is behavior, not data, so it is not in the JSON: bind it here to
  * give the rehydrated form its file-backed layers back.
+ *
+ * @throws {TypeError} when the phase is unknown, or an executed form has no `executedAt`.
+ * @throws {SealMismatchError} when a sealed form is not what its seal recorded, or its seal is incomplete.
+ * @throws {FormValidationError} naming every other part that is not valid.
  */
 export async function runtimeFormFromJSON<F extends Form>(
   json: RuntimeFormJSON<F>,
   options?: ArtifactInstanceOptions,
 ): Promise<RuntimeForm<F>> {
   const { definition, origin } = restoreDefinition(json.form, options)
+  const read = await readSavedForm(definition, json)
+  if (!read.success) throw new FormValidationError(read.errors)
+  const { form: _form, defaulted, fields, phase, executedAt, ...saved } = read.value
+  assertKnownFillRoles(definition, saved.context)
   const print = await loadFormPrint(definition, options)
-  // Type assertion needed because TypeScript can't narrow the config type based on json.phase alone
-  // The RuntimeFormJSON union already constrains the valid combinations
-  const fields = canonicalRehydratedFields(definition, json.fields, json.phase)
   const config = {
+    ...saved,
     form: definition,
-    fields: json.phase === 'draft' && fields !== undefined ? givenFieldValues(fields, json.defaulted ?? []) : fields,
-    parties: normalizeRehydratedParties(definition, json.parties),
-    annexes: json.annexes,
-    signers: json.signers,
-    signatories: json.signatories,
-    targetLayer: json.targetLayer,
     resolver: options?.resolver,
     print,
     origin,
-    phase: json.phase,
-    captures: 'captures' in json ? json.captures : [],
-    witnesses: 'witnesses' in json ? json.witnesses : [],
-    attestations: 'attestations' in json ? json.attestations : [],
-    executedAt: 'executedAt' in json ? json.executedAt : undefined,
-    signatureMap: 'signatureMap' in json ? json.signatureMap : undefined,
-    canonicalPdfHash: 'canonicalPdfHash' in json ? json.canonicalPdfHash : undefined,
-    integrity: 'integrity' in json ? json.integrity : undefined,
-    context: restoreRuntimeContext(json.context),
-  } as RuntimeFormConfig<F>
-  assertKnownFillRoles(definition, config.context)
-  return createRuntimeForm(config)
+  }
+  if (phase === 'draft') {
+    return createRuntimeForm<F>({ ...config, phase, fields: givenFieldValues(fields, defaulted) })
+  }
+  const signable = createRuntimeForm<F>({ ...config, phase: 'signable', fields })
+  if (phase === 'signable') return signable
+  try {
+    signable.finalize()
+  } catch (error) {
+    throw new FormValidationError([
+      {
+        field: 'captures',
+        message: `Invalid executed form: ${error instanceof Error ? error.message : String(error)}`,
+      },
+    ])
+  }
+  return createRuntimeForm<F>({ ...config, phase, fields, executedAt: executedAt! })
 }
 
 // ============================================================================
@@ -3613,7 +3621,7 @@ function createFormInstance<F extends Form>(
         throw new Error('No layer key provided and no defaultLayer set.')
       }
 
-      const layerSpec = formDef.layers[key]
+      const layerSpec = ownValue(formDef.layers, key)
       if (!layerSpec) {
         throw new Error(`Layer "${key}" not found. Available layers: ${Object.keys(formDef.layers).join(', ')}`)
       }
@@ -3626,12 +3634,17 @@ function createFormInstance<F extends Form>(
         basePdf !== undefined ? preservedPdfFields(formDef, bindings, preserveRoles) : undefined
 
       const template = await buildRendererLayer(key, layerSpec, bindings, resolver, 'artifact', basePdf)
+      await assertFileTemplateReads(formDef, key, layerSpec, template.content)
 
       const parties = (formData.parties ?? {}) as Record<string, Party | Party[]>
       const expressions = {
         context: buildTemplateExpressionContext(
           formDef,
-          { fields: formData.fields, parties, signing: signingStateOf(formData.captures ?? [], []) },
+          {
+            fields: formData.fields,
+            parties,
+            signing: signingStateOf(formData.captures ?? [], [], formData.signatories),
+          },
           parties,
         ),
       }

@@ -405,10 +405,27 @@ function count(total: number, one: string, many: string): string {
   return `${total} ${total === 1 ? one : many}`
 }
 
+function toCheck(batch: FillBatch): string {
+  return [
+    ...(batch.rules.warnings.length > 0 ? [count(batch.rules.warnings.length, 'warning', 'warnings')] : []),
+    ...(batch.underNo.length > 0 ? [count(batch.underNo.length, 'value under a "no"', 'values under a "no"')] : []),
+  ].join(' and ')
+}
+
 function statusLine(result: NextResult, batch: FillBatch, roles: readonly string[]): string {
+  const check = toCheck(batch)
   if (batch.complete) {
-    if (batch.open.length === 0) return kleur.green('Complete: no target is open and every rule passes.')
-    const open = `Ready to render, with ${count(batch.open.length, 'optional target', 'optional targets')} still open`
+    if (batch.open.length === 0) {
+      if (check !== '') return kleur.yellow(`Complete: no target is open, but first check ${check}.`)
+      const skipped = result.notChecked.length
+      return kleur.green(
+        skipped === 0
+          ? 'Complete: no target is open and every rule passes.'
+          : `Complete: no target is open and every rule checked passes. ${count(skipped, 'rule was', 'rules were')} not checked.`,
+      )
+    }
+    const ready = check === '' ? 'Ready to render' : `Ready to render, but first check ${check}`
+    const open = `${ready}, with ${count(batch.open.length, 'optional target', 'optional targets')} still open`
     return roles.length > 0
       ? `${open}: first fill each one that belongs to a person you fill for and that you have a fact for.`
       : `${open}: fill each one you have a fact for first.`
@@ -425,7 +442,7 @@ function statusLine(result: NextResult, batch: FillBatch, roles: readonly string
       ? [count(batch.fitWarnings.length, 'value does not fit its box', 'values do not fit their boxes')]
       : []),
   ]
-  return `Not ready to render: ${reasons.join(', ')}.`
+  return `Not ready to render: ${reasons.join(', ')}.${check === '' ? '' : ` Also check ${check}.`}`
 }
 
 function waitingLine(batch: FillBatch): string {
@@ -660,6 +677,53 @@ async function printText(input: PrintInput, toFiles: boolean): Promise<void> {
       'When your task names no specific person, stay with no --as and fill each role the facts have, leaving out optional roles the facts do not have. Never fill a part just because the listing shows it.',
     )
   }
+  if (batch.fitWarnings.length > 0) {
+    before.push('')
+    before.push(
+      kleur.yellow(
+        `Fit warnings (the data is valid, but render refuses each value: it is too long for its box even at the minimum size. ${FIT_WARNING_GUIDANCE}):`,
+      ),
+    )
+    for (const warning of batch.fitWarnings) {
+      before.push(`  - ${formatRenderProblem({ field: warning.path, message: warning.message })}`)
+      const about = fieldDescriptionText(form, warning.path)
+      if (about !== '') before.push(`      The form says: ${about}`)
+    }
+  }
+  if (result.rules.length > 0) {
+    before.push('')
+    before.push('Rules not met yet (they say what else the form needs):')
+    for (const rule of result.rules) before.push(`  - ${rule.path}: ${rule.message}`)
+  }
+  if (batch.rules.warnings.length > 0) {
+    before.push('')
+    printRuleWarnings(
+      batch.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' })),
+      (line) => before.push(line),
+    )
+  }
+  if (batch.underNo.length > 0) {
+    before.push('')
+    before.push(
+      kleur.yellow(
+        'Values under a "no" (check each one: the form always asks for it after another answer, and may also take it after a "no". Keep it when its description takes it or does not say; take it out when the description is only for the other answer):',
+      ),
+    )
+    for (const problem of batch.underNo) {
+      before.push(`  - ${problem.path}: ${problem.message}`)
+      const about = fieldText(form, problem.path)
+      if (about !== '') before.push(`      The form says: ${about}`)
+    }
+  }
+  if (batch.underNoNotChecked) {
+    before.push('')
+    before.push(
+      kleur.yellow(
+        'Not checked for a "no" that leaves them out, because the check takes too much work (compare each value with the answers its question depends on):',
+      ),
+    )
+    for (const path of batch.underNoNotChecked) before.push(`  - ${path}`)
+  }
   const listing = batch.open.length > 0 ? openListing(input, batch, partRoles.length === 0) : undefined
   if (listing) {
     before.push('')
@@ -670,44 +734,6 @@ async function printText(input: PrintInput, toFiles: boolean): Promise<void> {
     )
   }
   const after: string[] = []
-  if (batch.fitWarnings.length > 0) {
-    after.push('')
-    after.push(
-      kleur.yellow(
-        `Fit warnings (the data is valid, but render refuses each value: it is too long for its box even at the minimum size. ${FIT_WARNING_GUIDANCE}):`,
-      ),
-    )
-    for (const warning of batch.fitWarnings) {
-      after.push(`  - ${formatRenderProblem({ field: warning.path, message: warning.message })}`)
-      const about = fieldDescriptionText(form, warning.path)
-      if (about !== '') after.push(`      The form says: ${about}`)
-    }
-  }
-  if (result.rules.length > 0) {
-    after.push('')
-    after.push('Rules not met yet (they say what else the form needs):')
-    for (const rule of result.rules) after.push(`  - ${rule.path}: ${rule.message}`)
-  }
-  if (batch.rules.warnings.length > 0) {
-    after.push('')
-    printRuleWarnings(
-      batch.rules.warnings.map((rule) => ({ ruleId: rule.ruleId, message: rule.message ?? 'Rule failed' })),
-      (line) => after.push(line),
-    )
-  }
-  if (batch.underNo.length > 0) {
-    after.push('')
-    after.push(
-      kleur.yellow(
-        'Values under a "no" (check each one: the form always asks for it after another answer, and may also take it after a "no". Keep it when its description takes it or does not say; take it out when the description is only for the other answer):',
-      ),
-    )
-    for (const problem of batch.underNo) {
-      after.push(`  - ${problem.path}: ${problem.message}`)
-      const about = fieldText(form, problem.path)
-      if (about !== '') after.push(`      The form says: ${about}`)
-    }
-  }
   if (batch.waiting.on.length > 0) {
     after.push('')
     after.push(waitingLine(batch))
@@ -818,6 +844,7 @@ export function createNextCommand(): Command {
               waiting: result.batch.waiting,
               warnings: result.batch.rules.warnings,
               underNo: result.batch.underNo,
+              ...(result.batch.underNoNotChecked && { underNoNotChecked: result.batch.underNoNotChecked }),
               fitWarnings: result.batch.fitWarnings,
             }),
             ...(result.notChecked.length > 0 && { rulesNotChecked: result.notChecked }),

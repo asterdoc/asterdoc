@@ -12,14 +12,24 @@ describe('safe-pattern', () => {
       expect(() => assertSafePattern('^[A-Z][a-z]*$')).not.toThrow()
     })
 
+    it.each(['(a+)+', '([a-zA-Z]+)*', '([a-z]+)*'])(
+      'accepts %s, where nothing after the repeat can fail, and answers at once',
+      (pattern) => {
+        const regex = createSafeRegex(pattern)
+        const start = performance.now()
+        for (const text of ['a'.repeat(9_999) + '!', '!'.repeat(9_999) + 'a', 'a!'.repeat(5_000)]) regex.test(text)
+        expect(performance.now() - start).toBeLessThan(1_000)
+      },
+    )
+
     it('should reject known ReDoS patterns', () => {
-      // Classic ReDoS: nested quantifiers detected by safe-regex
+      // Classic ReDoS: nested quantifiers
       expect(() => assertSafePattern('^(a+)+$')).toThrow(UnsafePatternError)
       expect(() => assertSafePattern('^(a*)*$')).toThrow(UnsafePatternError)
 
       // Evil regex patterns
       expect(() => assertSafePattern('(a+)+b')).toThrow(UnsafePatternError)
-      expect(() => assertSafePattern('([a-zA-Z]+)*')).toThrow(UnsafePatternError)
+      expect(() => assertSafePattern('([a-zA-Z]+)*$')).toThrow(UnsafePatternError)
     })
 
     it('should reject patterns that are too long', () => {
@@ -49,7 +59,7 @@ describe('safe-pattern', () => {
       expect(error?.message).toContain('invalid regular expression syntax')
     })
 
-    it('accepts the known-safe schema patterns that safe-regex flags', () => {
+    it('accepts the duration and time patterns of the form payload', () => {
       expect(() => assertSafePattern(ISO_8601_DURATION_PATTERN)).not.toThrow()
       expect(() => assertSafePattern(TIME_PATTERN)).not.toThrow()
     })
@@ -94,9 +104,10 @@ describe('safe-pattern', () => {
       expect(regex.test('123')).toBe(false)
     })
 
-    it('should support regex flags', () => {
-      const regex = createSafeRegex('^[a-z]+$', 'i')
-      expect(regex.test('ABC')).toBe(true)
+    it('compiles a Unicode regular expression, so a property class matches letters', () => {
+      const regex = createSafeRegex('^\\p{L}+$')
+      expect(regex.test('José')).toBe(true)
+      expect(regex.test('p{L}')).toBe(false)
     })
 
     it('should throw for unsafe patterns', () => {
@@ -144,8 +155,8 @@ describe('safe-pattern', () => {
 
     it('should reject patterns with potential backtracking', () => {
       // Nested quantifiers are flagged
-      expect(isSafePattern('(a+)+').safe).toBe(false)
-      expect(isSafePattern('([a-z]+)*').safe).toBe(false)
+      expect(isSafePattern('(a+)+$').safe).toBe(false)
+      expect(isSafePattern('([a-z]+)*$').safe).toBe(false)
     })
   })
 })

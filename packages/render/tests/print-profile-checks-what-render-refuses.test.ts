@@ -64,7 +64,12 @@ describe('a print profile and the bindings of its layer', () => {
     name: 'print',
     fields: { phone: { type: 'phone' }, name: { type: 'text' } },
   } as unknown as Form
-  const withBox = acroFieldsPdf([...boxes, { name: 'agree', rect: [20, 600, 34, 614], type: 'Btn' }])
+  const PUSH_BUTTON = 1 << 16
+  const withBox = acroFieldsPdf([
+    ...boxes,
+    { name: 'agree', rect: [20, 600, 34, 614], type: 'Btn', flags: PUSH_BUTTON },
+    { name: 'confirmed', rect: [20, 570, 34, 584], type: 'Btn' },
+  ])
 
   it.each([
     ['a value it can read', { phone: { number: '+12125551234' } }, false],
@@ -74,6 +79,23 @@ describe('a print profile and the bindings of its layer', () => {
     const profile = await readPdfPrintProfile({ template: withBox, form: phoneForm, bindings })
     const failures = pdfPrintFailures(profile, { data: { fields } })
     const rendered = await renderPdf({ template: withBox, form: phoneForm, data: { fields }, bindings }).then(
+      () => undefined,
+      (error: Error) => error,
+    )
+    expect(rendered !== undefined).toBe(refused)
+    expect(failures.map((failure) => failure.error.message)).toEqual(rendered ? [rendered.message] : [])
+  })
+
+  it.each([
+    ['empty text, which clears it', '', false],
+    ['the name of its state', 'Yes', false],
+    ['a value that names no state', 'maybe', true],
+  ])('refuses a checkbox value exactly when a render does: %s', async (_case, name, refused) => {
+    const bindings = { confirmed: 'name' }
+    const data = { fields: { name } }
+    const profile = await readPdfPrintProfile({ template: withBox, form: phoneForm, bindings })
+    const failures = pdfPrintFailures(profile, { data })
+    const rendered = await renderPdf({ template: withBox, form: phoneForm, data, bindings }).then(
       () => undefined,
       (error: Error) => error,
     )

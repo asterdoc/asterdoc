@@ -176,14 +176,35 @@ describe('validate() layer references', () => {
     const result = validate(artifact({ parties }))
     expect(result.issues).toEqual([
       {
-        message: 'Layer "md": party role "guarantor" requires a signature but no slot on this layer places it',
+        message:
+          'Layer "md": party role "guarantor" requires a signature but no signature slot on this layer places it',
         path: ['layers', 'md', 'signatures'],
       },
       {
-        message: 'Layer "pdf": party role "guarantor" requires a signature but no slot on this layer places it',
+        message:
+          'Layer "pdf": party role "guarantor" requires a signature but no signature slot on this layer places it',
         path: ['layers', 'pdf', 'signatures'],
       },
     ])
+  })
+
+  it('does not take a place for initials as the place of a party that must sign', () => {
+    const parties = { client: { label: 'Client', partyType: 'person', signature: { required: true } } }
+    const initials = {
+      party: { role: 'client' },
+      type: 'initials',
+      placement: { page: 1, x: 1, y: 1, width: 9, height: 9 },
+    }
+    const layer = { kind: 'inline', mimeType: 'text/markdown', text: 'x' }
+    const check = (signatures: object) =>
+      validate({ kind: 'form', name: 'lease', parties, layers: { md: { ...layer, signatures } } }).issues
+    expect(check({ initials })).toEqual([
+      {
+        message: 'Layer "md": party role "client" requires a signature but no signature slot on this layer places it',
+        path: ['layers', 'md', 'signatures'],
+      },
+    ])
+    expect(check({ initials, signature: { ...initials, type: 'signature' } })).toBeUndefined()
   })
 
   it('reports a flow slot that no directive in an inline template places', () => {

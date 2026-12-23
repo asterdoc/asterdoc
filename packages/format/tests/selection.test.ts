@@ -37,7 +37,7 @@ describe('@asterdoc/format selection values', () => {
   })
 
   it('keeps the locale words for true and false in every initial locale', () => {
-    const words = ['en-US', 'en-GB', 'de-DE', 'fr-FR', 'ar-SA'].map((locale) => {
+    const words = ['en-US', 'en-GB', 'de-DE', 'fr-FR', 'es-ES', 'ar-SA'].map((locale) => {
       const formatter = createFormatter({ locale })
       return [formatter.formatBoolean(true), formatter.formatBoolean(false)]
     })
@@ -46,6 +46,7 @@ describe('@asterdoc/format selection values', () => {
       ['Yes', 'No'],
       ['Ja', 'Nein'],
       ['Oui', 'Non'],
+      ['Sí', 'No'],
       ['نعم', 'لا'],
     ])
   })
@@ -89,6 +90,17 @@ describe('@asterdoc/format selection values', () => {
     expect(createFormatter({ locale: 'fr-FR' }).formatMultiselect(selected, { options })).toBe(
       'Plumbing, Wiring et Roofing',
     )
+  })
+
+  it('writes German and Arabic unit lists the same on every runtime and adds no bidi isolates', () => {
+    const options = ['a', 'b', 'c'].map((value) => ({ value }))
+    const list = (locale: string, values: string[], listType?: 'unit') =>
+      createFormatter({ locale }).formatMultiselect(values, { options, ...(listType && { listType }) })
+    expect(list('de-DE', ['a', 'b'], 'unit')).toBe('a und b')
+    expect(list('de-DE', ['a', 'b', 'c'], 'unit')).toBe('a, b und c')
+    expect(list('ar-SA', ['a', 'b', 'c'], 'unit')).toBe('a، وb، وc')
+    expect(list('ar-SA', ['a'])).toBe('a')
+    expect(list('ar-SA', ['a', 'b', 'c'])).toBe('a وb وc')
   })
 
   it('keeps an Arabic join reading right to left', () => {

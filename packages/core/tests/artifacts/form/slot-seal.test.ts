@@ -196,7 +196,7 @@ describe('Signature slots', () => {
 
     test('is absent when no slot uses anchor placement', async () => {
       const { adapter, requests } = capturing()
-      await (await filled({ 'client-date': absoluteSlot })).seal({ adapter })
+      await (await filled({ 'client-sig': { ...absoluteSlot, type: 'signature' } })).seal({ adapter })
 
       expect(requests).toHaveLength(1)
       expect(requests[0]).not.toHaveProperty('anchorFields')
@@ -206,7 +206,7 @@ describe('Signature slots', () => {
       const { adapter, requests } = capturing()
       await (
         await filled({
-          'client-date': absoluteSlot,
+          'client-sig': { ...absoluteSlot, type: 'signature' },
           'client-2-sig': { ...anchorSlot, party: { role: 'client', index: 3 } },
         })
       ).seal({ adapter })
@@ -251,7 +251,7 @@ describe('Signature slots', () => {
           },
         })
       ).seal({ adapter: pureConverter }),
-    ).rejects.toThrow(/requires a signature but no slot places it/)
+    ).rejects.toThrow(/requires a signature but no signature slot places it/)
   })
 
   test('a person with no signatory signs its slot as itself (signerId = party id)', async () => {
@@ -304,5 +304,91 @@ describe('Signature slots', () => {
         })
       ).seal(),
     ).rejects.toThrow(/without a converter/)
+  })
+
+  describe('a signer with no place to sign', () => {
+    const at = (role: string, index = 0): SignatureSlot => ({
+      party: { role, index },
+      type: 'signature',
+      placement: { page: 1, x: 72, y: 100 + 60 * index, width: 200, height: 50 },
+    })
+
+    test('is refused when a party that must sign has a second signatory', async () => {
+      const draft = (await filled({ 'client-sig': at('client') }))
+        .addSigner('spouse', { person: { name: 'Sam' } })
+        .addSignatory('client', 'client-0', { signerId: 'spouse' })
+      for (const attempt of ['seal', 'prepareSeal'] as const) {
+        const refused = draft[attempt]({ adapter: pureConverter })
+        await expect(refused).rejects.toBeInstanceOf(SealConfigError)
+        await expect(refused).rejects.toThrow(
+          'client[0] has 2 signatories and one place to sign, so "spouse" cannot sign',
+        )
+      }
+    })
+
+    test('is refused when a role has more parties that must sign than the layer has places', async () => {
+      const lease = await form.load(
+        form()
+          .name('lease')
+          .version('1.0.0')
+          .title('Lease')
+          .parties({ tenant: { label: 'Tenant', partyType: 'person', max: 3, signature: { required: true } } })
+          .inlineLayer('md', { mimeType: 'text/markdown', text: 'Lease', signatures: { one: at('tenant') } })
+          .defaultLayer('md')
+          .build(),
+      )
+      const tenants = (names: string[]) => lease.fill({ parties: { tenant: names.map((name) => ({ name })) } })
+      await expect(tenants(['Ann', 'Ben']).seal({ adapter: pureConverter })).rejects.toThrow(
+        'tenant[1] has no signature slot on this layer',
+      )
+      expect((await tenants(['Ann']).seal({ adapter: pureConverter })).signatureMap).toHaveLength(1)
+    })
+
+    test('is refused when a party that must sign has only a place for initials', async () => {
+      const refused = (await filled({ 'client-ini': { ...at('client'), type: 'initials' } })).seal({
+        adapter: pureConverter,
+      })
+      await expect(refused).rejects.toThrow(
+        'party role "client" requires a signature but no signature slot places it on this layer',
+      )
+      const second = (
+        await form.load(
+          form()
+            .name('lease')
+            .version('1.0.0')
+            .title('Lease')
+            .parties({ tenant: { label: 'Tenant', partyType: 'person', max: 2, signature: { required: true } } })
+            .inlineLayer('md', {
+              mimeType: 'text/markdown',
+              text: 'Lease',
+              signatures: { one: at('tenant'), two: { ...at('tenant', 1), type: 'initials' } },
+            })
+            .defaultLayer('md')
+            .build(),
+        )
+      ).fill({ parties: { tenant: [{ name: 'Ann' }, { name: 'Ben' }] } })
+      await expect(second.seal({ adapter: pureConverter })).rejects.toThrow(
+        'tenant[1] has no signature slot on this layer',
+      )
+    })
+
+    test('is not refused for initials only when the role need not sign', async () => {
+      const draft = await filled({ 'client-sig': at('client'), 'witness-ini': { ...at('witness'), type: 'initials' } })
+      expect((await draft.seal({ adapter: pureConverter })).sealWarnings).toEqual([])
+    })
+
+    test('is reported by seal() as prepareSeal() reports it when the role need not sign', async () => {
+      const draft = (await filled({ 'client-sig': at('client'), 'spare-sig': { ...at('client', 1), required: false } }))
+        .addSigner('w', { person: { name: 'Wanda Witness' } })
+        .addSignatory('witness', 'witness-0', { signerId: 'w' })
+      const expected = [
+        'slot "spare-sig" skipped: client[1] is not filled',
+        'witness[0] has no signature slot on this layer, so "w" cannot sign',
+      ]
+      const sealed = await draft.seal({ adapter: pureConverter })
+      expect(sealed.sealWarnings).toEqual(expected)
+      expect((await draft.prepareSeal({ adapter: pureConverter })).warnings).toEqual(expected)
+      expect(sealed.toJSON()).not.toHaveProperty('sealWarnings')
+    })
   })
 })

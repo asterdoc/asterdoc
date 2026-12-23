@@ -23,7 +23,7 @@ const EnumOptionSchema = z
     label: z
       .string()
       .min(1)
-      .max(200)
+      .max(1000)
       .describe('Human-readable label for the option in the artifact source language')
       .optional(),
   })
@@ -81,7 +81,9 @@ const NumberFieldSchema = BaseFieldSchema.extend({
   step: z
     .number()
     .positive()
-    .describe('Allowed increment: a value must be a multiple of step (e.g., 0.01 for cents)')
+    .describe(
+      'Allowed increment: a value must be a multiple of step (e.g., 0.01 for cents). It also limits the fraction digits printed; without step, a value prints the digits given',
+    )
     .optional(),
   default: z.number().describe('Default value').optional(),
 }).superRefine((field, ctx) => {
@@ -304,14 +306,19 @@ const MultiselectFieldSchema = BaseFieldSchema.extend({
 
 const PercentageFieldSchema = BaseFieldSchema.extend({
   type: z.literal('percentage'),
-  min: z.number().describe('Minimum value (default: 0)').optional(),
-  max: z.number().describe('Maximum value (default: 100)').optional(),
-  precision: CountSchema.describe('Decimal places (default: 2)').optional(),
+  min: z.number().describe('Minimum value in percentage points; no minimum when absent').optional(),
+  max: z.number().describe('Maximum value in percentage points; no maximum when absent').optional(),
+  precision: CountSchema.describe(
+    'Most fraction digits printed: 6.875 with precision 2 prints 6.88%, and 7 prints 7%. Without it, a value prints the digits given. It does not limit the stored value',
+  ).optional(),
   default: z.number().describe('Default value').optional(),
 }).superRefine((field, ctx) => {
   const issue = getOrderedBoundsIssue(field.min, field.max, 'min', 'max', (min, max) => min <= max)
   if (issue) ctx.addIssue({ code: 'custom', ...issue })
 })
+
+/** The bounds and step a rating field has when it states none. */
+export const RATING_DEFAULTS = { min: 1, max: 5, step: 1 } as const
 
 const RatingFieldSchema = BaseFieldSchema.extend({
   type: z.literal('rating'),
@@ -320,7 +327,13 @@ const RatingFieldSchema = BaseFieldSchema.extend({
   step: z.number().positive().describe('Increment step (e.g., 0.5 for half stars, default: 1)').optional(),
   default: z.number().describe('Default value').optional(),
 }).superRefine((field, ctx) => {
-  const issue = getOrderedBoundsIssue(field.min, field.max, 'min', 'max', (min, max) => min <= max)
+  const issue = getOrderedBoundsIssue(
+    field.min ?? RATING_DEFAULTS.min,
+    field.max ?? RATING_DEFAULTS.max,
+    'min',
+    'max',
+    (min, max) => min <= max,
+  )
   if (issue) ctx.addIssue({ code: 'custom', ...issue })
 })
 

@@ -109,7 +109,7 @@ Text input field for string values.
   {
     name: 'pattern',
     type: 'string',
-    description: 'Regular expression pattern for validation. It must compile and must not be open to catastrophic backtracking (ReDoS)',
+    description: 'Regular expression pattern for validation. It is read as a Unicode pattern (the u flag), must compile, and must not be open to catastrophic backtracking (ReDoS) or too complex to check for it. Backreferences, lookbehind and inline modifiers are refused',
     isOptional: true,
   },
   {
@@ -169,7 +169,7 @@ Numeric input field.
   {
     name: 'step',
     type: 'number',
-    description: 'Allowed increment: a value must be a multiple of step (for example 0.01 for cents)',
+    description: 'Allowed increment: a value must be a multiple of step (for example 0.01 for cents). It is also the limit on the decimals that print. Without it, every digit of the value prints',
     isOptional: true,
   },
   {
@@ -193,7 +193,7 @@ Single-select dropdown field.
   {
     name: 'enum',
     type: '{ value: string | number; label?: string }[]',
-    description: 'Available options for selection; each option value must be distinct',
+    description: 'Available options for selection; each option value must be distinct. A label has 1–1000 characters',
   },
   {
     name: 'default',
@@ -216,7 +216,7 @@ Multi-select field allowing multiple selections.
   {
     name: 'enum',
     type: '{ value: string | number; label?: string }[]',
-    description: 'Available options for selection; each option value must be distinct',
+    description: 'Available options for selection; each option value must be distinct. A label has 1–1000 characters',
   },
   {
     name: 'min',
@@ -360,7 +360,7 @@ Email address input field.
 
 ### UriField
 
-URI/URL input field.
+URI/URL input field. The value is an absolute address with any scheme, such as `https:`, `mailto:` or `urn:`, except the ones that can run code when the address is opened: `javascript:`, `data:`, `vbscript:` and `blob:`.
 
 <PropertiesTable properties={[
   {
@@ -383,7 +383,7 @@ URI/URL input field.
   {
     name: 'pattern',
     type: 'string',
-    description: 'Regular expression pattern for validation. It must compile and must not be open to catastrophic backtracking (ReDoS)',
+    description: 'Regular expression pattern for validation. It is read as a Unicode pattern (the u flag), must compile, and must not be open to catastrophic backtracking (ReDoS) or too complex to check for it. Backreferences, lookbehind and inline modifiers are refused',
     isOptional: true,
   },
   {
@@ -419,7 +419,7 @@ UUID input field.
   {
     name: 'pattern',
     type: 'string',
-    description: 'Regular expression pattern for validation. It must compile and must not be open to catastrophic backtracking (ReDoS)',
+    description: 'Regular expression pattern for validation. It is read as a Unicode pattern (the u flag), must compile, and must not be open to catastrophic backtracking (ReDoS) or too complex to check for it. Backreferences, lookbehind and inline modifiers are refused',
     isOptional: true,
   },
   {
@@ -468,7 +468,7 @@ Monetary amount input field.
 
 ### PercentageField
 
-Percentage input field (0-100 by default).
+Percentage input field. The value is in percentage points: `8.25` is 8.25%. It has no range of its own, since rates below 0 and above 100 are real: set `min: 0` and `max: 100` for a share of a whole.
 
 <PropertiesTable properties={[
   {
@@ -491,7 +491,7 @@ Percentage input field (0-100 by default).
   {
     name: 'precision',
     type: 'number',
-    description: 'Number of decimal places (a non-negative integer)',
+    description: 'The most decimal places to print (a non-negative integer). It is a maximum, not a fixed count: 7 prints as 7%. The stored value is not rounded, and a format option such as `maximumFractionDigits` wins. Without it, every digit of the value prints',
     isOptional: true,
   },
   {
@@ -504,7 +504,7 @@ Percentage input field (0-100 by default).
 
 ### RatingField
 
-Rating input field (1-5 by default).
+Rating input field: 1 to 5 in steps of 1, unless `min`, `max` or `step` say otherwise.
 
 <PropertiesTable properties={[
   {
@@ -515,19 +515,19 @@ Rating input field (1-5 by default).
   {
     name: 'min',
     type: 'number',
-    description: 'Minimum rating value',
+    description: 'Minimum rating value (default: 1)',
     isOptional: true,
   },
   {
     name: 'max',
     type: 'number',
-    description: 'Maximum rating value',
+    description: 'Maximum rating value (default: 5)',
     isOptional: true,
   },
   {
     name: 'step',
     type: 'number',
-    description: 'Rating increment step; must be greater than 0',
+    description: 'Rating increment step; must be greater than 0 (default: 1)',
     isOptional: true,
   },
   {

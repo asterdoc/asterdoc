@@ -5,7 +5,7 @@ ogTitle: update_fill — Asterdoc AI Tools
 ogDescription: Change an Asterdoc form or checklist draft while keeping untouched values and the evaluation context
 ---
 
-Changes an existing draft. It merges a patch, then clears paths, then resets paths. Values you do not touch stay as they were, and the draft keeps its `evaluation_context`. The output has the same shape as [`fill`](/ai-tools/fill).
+Changes an existing draft. It merges a patch, then clears paths, then resets paths. A party role or an annex in the patch replaces the one before completely. Values you do not touch stay as they were, and the draft keeps its `evaluation_context`. A patch that leaves a value without a part it needs, such as an address with no city, is refused, and `errors` names the part. The output has the same shape as [`fill`](/ai-tools/fill).
 
 Only forms and checklists are supported.
 
@@ -30,7 +30,8 @@ A path that the artifact does not declare fails the call.
 | Field | Type | Description |
 |-------|------|-------------|
 | `accepted` | `boolean` | Whether the update was applied |
-| `complete` | `boolean` | Whether the updated draft meets every requirement |
+| `complete` | `boolean` | Whether every required item has a value and every rule passes |
+| `incomplete` | `object` | Only when `complete` is `false`: what keeps the draft open. See [Why a draft is not complete](/ai-tools/fill#why-a-draft-is-not-complete) |
 | `artifact_kind` | `"form" \| "checklist"` | Artifact kind |
 | `data` | `object` | The updated draft payload with the values given, without defaults. Pass it to the next call |
 | `values` | `object` | Form only. The values the form holds: the given values and the default of each field that applies. Read these to confirm or show the form. Do not pass them back as `data`. |

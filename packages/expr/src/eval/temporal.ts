@@ -110,6 +110,9 @@ export function yearsBetween(from: string, to: string): number {
   return years
 }
 
+/** The units `dateDiff` counts in; the first is the default. */
+export const DATE_DIFF_UNITS = ['days', 'months', 'years'] as const
+
 /** Difference between two dates. Days truncate toward zero; months and years floor. */
 export function dateDiff(from: string, to: string, unit = 'days'): number {
   switch (unit) {

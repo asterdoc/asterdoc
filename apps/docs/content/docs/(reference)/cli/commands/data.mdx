@@ -324,9 +324,11 @@ The second line gives the state of the data:
 
 | Line starts with | Meaning |
 |------------------|---------|
-| `Complete` | No target is open and every rule passes. |
+| `Complete` | No target is open and every rule that was checked passes. |
 | `Ready to render` | No required target is open and every rule passes. Optional targets are still open. |
 | `Not ready to render` | A required target is open, a rule is not met, the data has a problem, or a value does not fit its box. |
+
+The line also counts the warnings and the values under a "no", for example `Ready to render, but first check 1 warning`. They do not stop a render. What the command found in the data prints in full next, before the list of open targets.
 
 Without `--data`, every open target is described in full. With `--data`, a required target and a target that an answer opened are described in full. An optional target that no answer opened is one line under `In short form`, because the first listing described it. `--full` describes each of those in full again.
 
@@ -376,7 +378,7 @@ Waiting: 2 more belong to a party that is not in the data: preparer. Add the par
 
 In a fill for other roles (`--as applicant`), the party and its items are not in the listing and are not counted.
 
-`--json` gives the same data as one object: `complete`, `problems`, `rules`, `summary`, `open`, `waiting` (`count`; `on`: the keys of the open targets that the others wait on, which can be a field or a party role; and `targets`: each waiting target in full, with what `opens` it), `warnings`, `underNo` and `fitWarnings`, and `rulesNotChecked` when a fill for named roles did not check a rule. Each entry of `open` is in full, and has `conditional: true` when an answer opened it, and `boxes` when a PDF text box prints it: each with the `path` it prints, the `layer`, the PDF `field` and the `capacity` (`size`, `characters`, `readableSize`, `charactersReadable`, `minimumSize`, `charactersAtMinimum`, and `lines`, `maxLength` or `comb` where the box has them).
+`--json` gives the same data as one object: `complete`, `problems`, `rules`, `summary`, `open`, `waiting` (`count`; `on`: the keys of the open targets that the others wait on, which can be a field or a party role; and `targets`: each waiting target in full, with what `opens` it), `warnings`, `underNo` and `fitWarnings`, `underNoNotChecked` when a value took too much work to check for a "no", and `rulesNotChecked` when a fill for named roles did not check a rule. Each entry of `open` is in full, and has `conditional: true` when an answer opened it, and `boxes` when a PDF text box prints it: each with the `path` it prints, the `layer`, the PDF `field` and the `capacity` (`size`, `characters`, `readableSize`, `charactersReadable`, `minimumSize`, `charactersAtMinimum`, and `lines`, `maxLength` or `comb` where the box has them).
 
 ### Examples
 

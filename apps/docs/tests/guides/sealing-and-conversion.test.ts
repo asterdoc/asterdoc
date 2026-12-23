@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test, vi } from 'vitest'
 import { createHash } from 'node:crypto'
-import { a, LayerChecksumError } from '@asterdoc/core'
+import { a, LayerChecksumError, runtimeFormFromJSON, SealMismatchError, verifySeal } from '@asterdoc/core'
 import { hostedSealAdapter } from '@asterdoc/sdk'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -131,9 +131,22 @@ describe('Sealing and Conversion Guide', () => {
       const signable = await seal(form)
       expect(signable.integrity).toEqual({
         contentHash: await form.contentHash(),
+        recordHash: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
         sdkVersion: expect.any(String),
         uncovered: [],
       })
+    })
+
+    test('a saved form is compared with its seal, and with the record hash kept elsewhere', async () => {
+      const signable = await seal(await signingForm(digest))
+      const kept = signable.integrity!.recordHash
+      const pdf = signable.canonicalPdfBytes!
+      const saved = signable.toJSON()
+      expect(await verifySeal(saved, pdf, { recordHash: kept })).toEqual({ valid: true, mismatches: [] })
+      const changed = { ...saved, parties: { signer: { id: 'signer-0', name: 'Bea' } } } as typeof saved
+      const check = await verifySeal(changed, pdf, { recordHash: kept })
+      expect(check.mismatches.map(({ part }) => part)).toEqual(['record'])
+      await expect(runtimeFormFromJSON(changed)).rejects.toBeInstanceOf(SealMismatchError)
     })
 
     test('a layer without a checksum is listed as uncovered', async () => {

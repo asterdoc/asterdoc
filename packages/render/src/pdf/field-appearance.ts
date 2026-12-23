@@ -1,7 +1,7 @@
 import type { FontMetrics } from './standard-font'
 
-/** Why a value could not be drawn in its PDF form field or overlay. */
-export type PdfFieldFillReason = 'overflow' | 'comb-length' | 'missing-glyph' | 'unsupported-script'
+/** Why a value could not be written to its PDF form field, or drawn in it or in an overlay. */
+export type PdfFieldFillReason = 'overflow' | 'comb-length' | 'missing-glyph' | 'unsupported-script' | 'unknown-option'
 
 /** What a {@link PdfFieldFillError} reports beyond the field and the reason. */
 export interface PdfFieldFillDetail {
@@ -11,13 +11,16 @@ export interface PdfFieldFillDetail {
   character?: string
   /** For `unsupported-script`, the script that needs glyph shaping. */
   script?: string
+  /** For `unknown-option`, the values the field can hold: the states of its buttons, or the values of its options. */
+  options?: readonly string[]
   /** The artifact paths the field prints, as fill data names them, such as `fields.fullName`. */
   paths?: readonly string[]
 }
 
 /**
- * Thrown when a value cannot be drawn faithfully in a PDF form field or a text
- * overlay, naming the field, the artifact paths it prints, and why.
+ * Thrown when a value cannot be written to a PDF form field, or cannot be drawn
+ * faithfully in it or in a text overlay, naming the field, the artifact paths
+ * it prints, and why.
  */
 export class PdfFieldFillError extends Error {
   /** Fully qualified name of the PDF form field, or the overlay that failed. */
@@ -26,6 +29,8 @@ export class PdfFieldFillError extends Error {
   readonly limit?: number
   readonly character?: string
   readonly script?: string
+  /** For `unknown-option`, the values the field can hold. */
+  readonly options?: readonly string[]
   /**
    * The artifact paths whose values the field prints, as fill data names
    * them: `fields.fullName`, `parties.client.lastName`. A template binding
@@ -34,17 +39,26 @@ export class PdfFieldFillError extends Error {
    */
   readonly paths?: readonly string[]
   private readonly problem: string
+  private readonly redactedProblem: string
 
-  constructor(field: string, reason: PdfFieldFillReason, detail: PdfFieldFillDetail, message: string) {
+  constructor(
+    field: string,
+    reason: PdfFieldFillReason,
+    detail: PdfFieldFillDetail,
+    message: string,
+    redactedMessage = message,
+  ) {
     const paths = detail.paths && detail.paths.length > 0 ? [...new Set(detail.paths)] : undefined
     super(`Cannot fill PDF field "${field}"${paths ? ` with ${paths.join(', ')}` : ''}: ${message}`)
     this.name = 'PdfFieldFillError'
     this.field = field
     this.reason = reason
     this.problem = message
+    this.redactedProblem = redactedMessage
     if (detail.limit !== undefined) this.limit = detail.limit
     if (detail.character !== undefined) this.character = detail.character
     if (detail.script !== undefined) this.script = detail.script
+    if (detail.options !== undefined) this.options = detail.options
     if (paths) this.paths = paths
   }
 
@@ -53,16 +67,28 @@ export class PdfFieldFillError extends Error {
    * whoever wrote the data can find the value that was refused.
    */
   withPaths(paths: readonly string[]): PdfFieldFillError {
+    return this.copy(paths, this.problem)
+  }
+
+  /** The same failure without the refused value in its message, for a value that is sensitive. */
+  withoutValue(): PdfFieldFillError {
+    return this.copy(this.paths ?? [], this.redactedProblem)
+  }
+
+  private copy(paths: readonly string[], problem: string): PdfFieldFillError {
+    const { limit, character, script, options } = this
     return new PdfFieldFillError(
       this.field,
       this.reason,
       {
-        ...(this.limit !== undefined && { limit: this.limit }),
-        ...(this.character !== undefined && { character: this.character }),
-        ...(this.script !== undefined && { script: this.script }),
+        ...(limit !== undefined && { limit }),
+        ...(character !== undefined && { character }),
+        ...(script !== undefined && { script }),
+        ...(options !== undefined && { options }),
         paths,
       },
-      this.problem,
+      problem,
+      this.redactedProblem,
     )
   }
 }
@@ -82,8 +108,6 @@ export const MIN_FONT_SIZE = 6
 
 /** Largest size automatic sizing chooses for a multiline field. */
 const AUTO_MULTILINE_MAX = 12
-const PADDING_X = 2
-const PADDING_Y = 1
 const LINE_SPACING = 1.15
 const SHRINK_STEP = 0.5
 
@@ -130,9 +154,19 @@ export interface FieldLayout {
   appearance: DefaultAppearance
   /** Quadding: 0 left, 1 centered, 2 right. */
   alignment: number
+  /** How far the box's border reaches in from each edge, in points; the text stays inside it. */
+  inset?: number
   /** Number of comb boxes, when the field is a comb field. */
   comb?: number
   multiline: boolean
+}
+
+const paddingX = (layout: FieldLayout) => Math.max(2, (layout.inset ?? 0) + 1)
+const paddingY = (layout: FieldLayout) => Math.max(1, layout.inset ?? 0)
+
+/** Whether a box has any space for text inside its border and padding. */
+export function hasTextArea(layout: FieldLayout): boolean {
+  return layout.width > 2 * paddingX(layout) && layout.height > 2 * paddingY(layout)
 }
 
 const format = (value: number) => String(Number(value.toFixed(3)))
@@ -143,8 +177,8 @@ function show(font: DrawingFont, size: number, x: number, y: number, text: strin
 
 function alignedX(layout: FieldLayout, lineWidth: number): number {
   if (layout.alignment === 1) return (layout.width - lineWidth) / 2
-  if (layout.alignment === 2) return layout.width - PADDING_X - lineWidth
-  return PADDING_X
+  if (layout.alignment === 2) return layout.width - paddingX(layout) - lineWidth
+  return paddingX(layout)
 }
 
 /** Baseline that centers one line of glyphs vertically in the field. */
@@ -199,7 +233,7 @@ export const sizeFloor = (layout: FieldLayout) =>
  * field height) reduced until a run `unitWidth` em wide fits `width`.
  */
 function oneLineSize(layout: FieldLayout, font: FontMetrics, unitWidth: number, width: number): number {
-  const heightFit = (layout.height - 2 * PADDING_Y) / ((font.ascent - font.descent) / 1000)
+  const heightFit = (layout.height - 2 * paddingY(layout)) / ((font.ascent - font.descent) / 1000)
   const widthFit = unitWidth > 0 ? width / unitWidth : Number.POSITIVE_INFINITY
   const size = Math.min(layout.appearance.size || Number.POSITIVE_INFINITY, heightFit, widthFit)
   const floor = sizeFloor(layout)
@@ -216,7 +250,7 @@ export function boxLines(layout: FieldLayout, font: FontMetrics, size: number): 
   if (!layout.multiline) return 1
   const glyphHeight = ((font.ascent - font.descent) / 1000) * size
   let lines = 0
-  while (2 * PADDING_Y + glyphHeight + lines * LINE_SPACING * size <= layout.height) lines++
+  while (2 * paddingY(layout) + glyphHeight + lines * LINE_SPACING * size <= layout.height) lines++
   return lines
 }
 
@@ -242,7 +276,7 @@ function combPlacement(layout: FieldLayout, boxes: number, text: string, font: F
 
 /** The lines a multi-line box draws `text` in at `size`, or undefined when they do not fit it. */
 function linesAt(layout: FieldLayout, text: string, font: FontMetrics, size: number): string[] | undefined {
-  const available = layout.width - 2 * PADDING_X
+  const available = layout.width - 2 * paddingX(layout)
   const lines = wrap(text, font, size, available)
   const fits =
     lines.every((line) => (font.width(line) / 1000) * size <= available) && lines.length <= boxLines(layout, font, size)
@@ -267,7 +301,10 @@ function placement(layout: FieldLayout, text: string, font: FontMetrics): Placem
     return combPlacement(layout, layout.comb, text, font)
   if (layout.multiline) return multilinePlacement(layout, text, font)
   const line = text.replace(/\r\n|\r|\n/g, ' ')
-  return { size: oneLineSize(layout, font, font.width(line) / 1000, layout.width - 2 * PADDING_X), lines: [line] }
+  return {
+    size: oneLineSize(layout, font, font.width(line) / 1000, layout.width - 2 * paddingX(layout)),
+    lines: [line],
+  }
 }
 
 /**
@@ -312,7 +349,7 @@ function drawCombed(layout: FieldLayout, boxes: number, { size, lines }: Placeme
 }
 
 function drawLines(layout: FieldLayout, { size, lines }: Placement, font: DrawingFont): string {
-  const firstBaseline = layout.height - PADDING_Y - (font.ascent / 1000) * size
+  const firstBaseline = layout.height - paddingY(layout) - (font.ascent / 1000) * size
   return lines
     .map((line, index) =>
       show(

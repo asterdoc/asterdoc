@@ -11,12 +11,10 @@ import { PdfModel } from '@asterdoc/render/pdf'
 import { validateFileTemplates } from '@/logic/design-time/validation/validate-templates'
 import { hasTemplateLayers, validate, validateArtifactSchema } from '@/validation/artifact'
 import { validateFileReferences } from '@/validation/file-references'
-import {
-  layerBindingPath,
-  validatePdfLayers,
-  type LayerValidationIssue,
-  type PdfModelLoader,
-} from '@/validation/pdf-layers'
+import { atPath, withInlineParts, type ArtifactPart } from '@/validation/inline-parts'
+import { validatePdfLayers, type LayerValidationIssue, type PdfModelLoader } from '@/validation/pdf-layers'
+import { layerBindingPath } from '@/validation/layer-binding-path'
+import { validateLayerLocaleWords } from '@/validation/locale-words'
 import { validatePlaceFormats } from '@/validation/place-definitions'
 import { validateValueFormats } from '@/validation/value-formats'
 import { validateListPresence } from '@/validation/list-presence'
@@ -194,6 +192,79 @@ function loadPdfModelOnce(): PdfModelLoader {
   }
 }
 
+function isWithin(issue: { path?: ReadonlyArray<unknown> }, path: ArtifactPart['path']): boolean {
+  return path.every((segment, index) => issue.path?.[index] === segment)
+}
+
+function withoutUnusableBorrowing(form: Form, partPath: ArtifactPart['path'], issues: readonly ReportedIssue[]): Form {
+  const reported = new Set(
+    issues
+      .filter(
+        (issue) => isWithin(issue, [...partPath, 'layers']) && issue.path?.[partPath.length + 2] === 'bindingsFrom',
+      )
+      .map((issue) => issue.path?.[partPath.length + 1]),
+  )
+  if (reported.size === 0) return form
+  const layers = Object.entries(form.layers ?? {}).map(([key, layer]) =>
+    reported.has(key) ? [key, { ...layer, bindingsFrom: undefined }] : [key, layer],
+  )
+  return { ...form, layers: Object.fromEntries(layers) }
+}
+
+interface PartFindings {
+  errors: StandardSchemaV1.Issue[]
+  warnings: LayerValidationIssue[]
+  loaded?: LayerLoad
+}
+
+async function checkPart(
+  { artifact, path }: ArtifactPart,
+  context: {
+    resolver: Resolver
+    loadPdfModel: PdfModelLoader
+    logic: boolean
+    definitionPassed: boolean
+    staticIssues: readonly StandardSchemaV1.Issue[]
+  },
+): Promise<PartFindings> {
+  const { resolver, loadPdfModel, staticIssues } = context
+  const fileIssues = await validateFileReferences(artifact, resolver)
+  if (!hasTemplateLayers(artifact)) return { errors: fileIssues, warnings: [] }
+  const templateIssues = context.logic ? await validateFileTemplates(artifact, resolver) : []
+  if (artifact.kind !== 'form') return { errors: [...fileIssues, ...templateIssues], warnings: [] }
+
+  const form = artifact as unknown as Form
+  const { issues: pdfIssues } = await validatePdfLayers(
+    withoutUnusableBorrowing(form, path, staticIssues),
+    resolver,
+    loadPdfModel,
+  )
+  const loaded = context.definitionPassed ? await loadFormEachLayer(form, { resolver }, loadPdfModel) : undefined
+  const printed = loaded
+    ? [
+        ...unreadLayerIssues(loaded, [...fileIssues, ...pdfIssues]),
+        ...testValueIssues(form, loaded),
+        ...noValueIssues(form, loaded),
+      ]
+    : []
+  const pdf = [...pdfIssues, ...printed]
+  return {
+    errors: [...fileIssues, ...templateIssues, ...pdf.filter((issue) => issue.severity === 'error')],
+    warnings: [
+      ...pdf.filter((issue) => issue.severity === 'warning'),
+      ...validatePlaceFormats(form),
+      ...validateValueFormats(form),
+      ...validateListPresence(form),
+      ...validateLayerLocaleWords(form).map((issue) => ({
+        ...issue,
+        severity: 'warning' as const,
+        code: 'locale-words' as const,
+      })),
+    ],
+    ...(loaded && { loaded }),
+  }
+}
+
 /**
  * Validate an artifact and the files it refers to. `validate()` checks inline
  * layers; this also reads each file through the resolver, and a file that
@@ -220,7 +291,14 @@ function loadPdfModelOnce(): PdfModelLoader {
  *   names family-first, since a person given only a name cannot be reordered.
  * - for a form, a warning for each list with `minItems` of 1 or more, and
  *   each multiselect with `min` of 1 or more, that is not `required`: an
- *   absent value passes, because the least count applies to a given value.
+ *   absent value passes, because the least count applies to a given value;
+ * - for a form, a warning for each layer whose locale has no built-in words for
+ *   a value it prints, such as yes and no.
+ *
+ * An inline part of a bundle, at any depth, gets these checks too, with its
+ * files read through the same resolver, and its issues carry its path in the
+ * bundle. A path or registry part is not read. `includeTests` runs the tests
+ * of a form given on its own, not of the forms in a bundle.
  *
  * @example
  * ```typescript
@@ -253,41 +331,29 @@ export async function validateLayers<T = unknown>(
     }
   }
 
-  const canRunRuntime = skipDefinitionChecks ? definitionValid : staticIssues.length === 0
   const reader = readOnce(resolver)
   const loadPdfModel = loadPdfModelOnce()
-  const fileIssues = await validateFileReferences(artifact, reader)
-  const templateIssues =
-    validateOptions.logic === false || !hasTemplateLayers(artifact) ? [] : await validateFileTemplates(artifact, reader)
-  const isForm = hasTemplateLayers(artifact) && artifact.kind === 'form'
-  const pdfLayers = isForm
-    ? await validatePdfLayers(artifact as unknown as Form, reader, loadPdfModel)
-    : { issues: [], checked: [] }
-  const loaded =
-    isForm && canRunRuntime
-      ? await loadFormEachLayer(artifact as unknown as Form, { resolver: reader }, loadPdfModel)
-      : undefined
-  const unread = loaded ? unreadLayerIssues(loaded, [...fileIssues, ...pdfLayers.issues]) : []
-  const testFonts = loaded ? testValueIssues(artifact as unknown as Form, loaded) : []
-  const defaults = loaded ? noValueIssues(artifact as unknown as Form, loaded) : []
-  const pdf = [...pdfLayers.issues, ...unread, ...testFonts, ...defaults]
-  const errors = [
-    ...staticIssues,
-    ...fileIssues,
-    ...templateIssues,
-    ...pdf.filter((issue) => issue.severity === 'error'),
-  ]
-  const places =
-    hasTemplateLayers(artifact) && artifact.kind === 'form' ? validatePlaceFormats(artifact as unknown as Form) : []
-  const formats =
-    hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateValueFormats(artifact as unknown as Form) : []
-  const presence =
-    hasTemplateLayers(artifact) && artifact.kind === 'form' ? validateListPresence(artifact as unknown as Form) : []
-  const warnings = [...pdf.filter((issue) => issue.severity === 'warning'), ...places, ...formats, ...presence]
+  const errors: StandardSchemaV1.Issue[] = [...staticIssues]
+  const warnings: LayerValidationIssue[] = []
+  let loaded: LayerLoad | undefined
+  for (const part of withInlineParts(artifact)) {
+    const found = await checkPart(part, {
+      resolver: reader,
+      loadPdfModel,
+      logic: validateOptions.logic !== false,
+      definitionPassed: skipDefinitionChecks
+        ? definitionValid
+        : !staticIssues.some((issue) => isWithin(issue, part.path)),
+      staticIssues,
+    })
+    errors.push(...atPath(found.errors, part.path))
+    warnings.push(...atPath(found.warnings, part.path))
+    if (part.artifact === artifact) loaded = found.loaded
+  }
 
   let testReport: FormTestReport | undefined
   let testLoadError: Error | undefined
-  if (includeTests && isForm && canRunRuntime && loaded) {
+  if (includeTests && loaded) {
     const testCount = (artifact as unknown as Form).tests?.length ?? 0
     if (testCount > 0) {
       if (loaded.failures.size > 0) {

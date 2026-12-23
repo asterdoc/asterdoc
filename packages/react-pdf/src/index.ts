@@ -17,6 +17,7 @@ export {
   MissingAdapterPeerError,
   FontResourceIdentityMismatchError,
   HostFontError,
+  MissingGlyphError,
   UnsupportedApplicationTypographyError,
   UnsupportedDirectionError,
   UnsupportedPdfContentError,
@@ -73,11 +74,11 @@ export {
   resolveFontResource,
   resolveFontResources,
   FontResourceError,
-  pdfFonts,
   type PdfFontFile,
   type PdfFontResource,
   type PdfImage,
 } from './resources'
+export { pdfFonts } from './takumi-fonts'
 export {
   preparePdfTree,
   recordOnce,

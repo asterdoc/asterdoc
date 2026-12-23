@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { FREE_NAME_PATTERN, FREE_NAME_RULE } from '../../primitives/name'
 
 // --- Status spec for checklist items (template-time) ---
 
@@ -68,6 +69,7 @@ export const ChecklistItemSchema = z
       .string()
       .min(1)
       .max(128)
+      .regex(FREE_NAME_PATTERN, FREE_NAME_RULE)
       .describe('Unique identifier for the checklist item (e.g., "task-1", "step-a"). Used to link to runtime status.'),
     title: z.string().min(1).max(500).describe('Title or label for the checklist item'),
     description: z.string().min(1).max(2000).describe('Detailed description or instructions for the item').optional(),

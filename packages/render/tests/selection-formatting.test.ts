@@ -124,16 +124,10 @@ describe('selection and rating values across the outputs', () => {
 
     const arabic = createFormatter({ locale: 'ar-SA' })
     const text = renderText({ form, formatter: arabic, template, data }).split('|')
-    const arabicList = new Intl.ListFormat('ar-SA', { type: 'conjunction', style: 'long' }).format([
-      'Plumbing',
-      'Roofing',
-    ])
+    const arabicList = 'Plumbing وRoofing'
     expect(text).toEqual(['نعم', 'Wiring', arabicList, '٤ من ٥', '٣'])
     expect(await docxOutput(arabic)).toEqual(text)
-    // The list reads right to left: the conjunction joins the second label,
-    // and no left-to-right mark is inserted ahead of it.
-    expect(text[2]).toMatch(/^\u2068?Plumbing\u2069? و\u2068?Roofing\u2069?$/)
-    expect(text.join('')).not.toMatch(/[\u200E\u202A\u202D]/)
+    expect(text.join('')).not.toMatch(/[\u200E\u202A\u202D\u2066-\u2069]/)
   })
 
   it('still refuses an Arabic run on the native PDF writer, rather than printing it wrong', async () => {

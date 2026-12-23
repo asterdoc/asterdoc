@@ -1,7 +1,10 @@
-import { isDict, isName, type PdfDict, type PdfModel } from './syntax'
+import { isDict, isName, type PdfDict, type PdfModel, type PdfObject, type PdfRef } from './syntax'
 import { containsEncoding } from './encoding'
 import { buildFontDecoder, type FontDecoder } from './fonts'
-import { decodeStream, type PdfPage } from './pages'
+import { PdfLimitError } from './limits'
+import { pageContent } from './page-content'
+import type { PdfPage } from './pages'
+import { rectangle } from './rectangle'
 import { byteString } from './text-string'
 
 /** One text-showing run, in content-stream order. */
@@ -182,6 +185,7 @@ function tokenize(content: Uint8Array): Token[] {
       // Inline image: skip to EI bounded by whitespace.
       const match = /\sEI(?=[\s\0]|$)/.exec(source.slice(position))
       position = match ? position + match.index + match[0].length : source.length
+      sink.push({ kind: 'operator', value: operator })
       continue
     }
     if (operator.length > 0) sink.push({ kind: 'operator', value: operator })
@@ -202,31 +206,55 @@ interface GraphicsState {
   rise: number
 }
 
-/** Interpret a page's content stream and emit text runs in stream order. */
-export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[]> {
-  const runs: TextRun[] = []
-  const fontCache = new Map<PdfDict, FontDecoder>()
+const MAX_FORM_TOKENS = 20_000_000
 
-  const fontFor = async (resources: PdfDict | undefined, name: string): Promise<FontDecoder | undefined> => {
+interface Extent {
+  left: number
+  bottom: number
+  right: number
+  top: number
+}
+
+interface ScanEvents {
+  run(run: TextRun): void
+  unreadable?(): void
+  picture?(): void
+  path?(use: 'fill' | 'stroke', extents: readonly Extent[]): void
+}
+
+type Interpret = (content: Uint8Array, resources: PdfDict | undefined) => void
+
+function contentScanner(model: PdfModel, events: ScanEvents): Interpret {
+  const fontCache = new Map<PdfDict, FontDecoder>()
+  const formTokens = new Map<PdfObject, Token[]>()
+  const drawing = new Set<PdfObject>()
+  let drawnTokens = 0
+
+  const tokensOf = (record: PdfObject & { value: PdfDict; stream: Uint8Array }): Token[] => {
+    let tokens = formTokens.get(record)
+    if (!tokens) {
+      tokens = tokenize(model.decode(record.value, record.stream))
+      formTokens.set(record, tokens)
+    }
+    drawnTokens += tokens.length + 1
+    if (drawnTokens > MAX_FORM_TOKENS) throw new PdfLimitError('parsing', 'a page draws the same forms too many times')
+    return tokens
+  }
+
+  const fontFor = (resources: PdfDict | undefined, name: string): FontDecoder | undefined => {
     const fonts = resources ? model.dict(resources.entries.get('Font')) : undefined
     const dict = fonts ? model.dict(fonts.entries.get(name)) : undefined
     if (!dict) return undefined
     let cached = fontCache.get(dict)
     if (!cached) {
-      cached = await buildFontDecoder(model, dict)
+      cached = buildFontDecoder(model, dict)
       fontCache.set(dict, cached)
     }
     return cached
   }
 
-  const interpret = async (
-    content: Uint8Array,
-    resources: PdfDict | undefined,
-    base: Matrix,
-    depth: number,
-  ): Promise<void> => {
+  const interpret = (tokens: Token[], resources: PdfDict | undefined, base: Matrix, depth: number): void => {
     if (depth > 8) return
-    const tokens = tokenize(content)
     const state: GraphicsState = {
       ctm: base,
       font: undefined,
@@ -240,6 +268,7 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
     const saved: GraphicsState[] = []
     let textMatrix: Matrix = IDENTITY
     let lineMatrix: Matrix = IDENTITY
+    let path: Extent[] = []
     const operands: Token[] = []
 
     const numbers = (count: number): number[] => {
@@ -252,9 +281,33 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
       textMatrix = lineMatrix
     }
 
+    const extend = (count: number, starts: boolean): void => {
+      if (!events.path) return
+      includePoints(numbers(count), starts)
+    }
+
+    const includePoints = (points: readonly number[], starts: boolean): void => {
+      for (let index = 0; index + 1 < points.length; index += 2) {
+        const [, , , , x, y] = multiply([1, 0, 0, 1, points[index]!, points[index + 1]!], state.ctm)
+        const extent = starts && index === 0 ? undefined : path.at(-1)
+        if (!extent) path.push({ left: x, bottom: y, right: x, top: y })
+        else {
+          extent.left = Math.min(extent.left, x)
+          extent.bottom = Math.min(extent.bottom, y)
+          extent.right = Math.max(extent.right, x)
+          extent.top = Math.max(extent.top, y)
+        }
+      }
+    }
+
     const show = (bytes: number[]): void => {
-      if (!state.font || bytes.length === 0) return
+      if (bytes.length === 0) return
+      if (!state.font) {
+        if (state.fontSize !== 0) events.unreadable?.()
+        return
+      }
       const glyphs = state.font.decode(bytes)
+      if (glyphs.some((glyph) => glyph.unicode === '')) events.unreadable?.()
       const trm = multiply(
         multiply([state.fontSize * state.horizontalScale, 0, 0, state.fontSize, 0, state.rise], textMatrix),
         state.ctm,
@@ -267,7 +320,7 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
         advance += ((glyph.width / 1000) * state.fontSize + state.charSpacing + word) * state.horizontalScale
       }
       const scale = Math.hypot(multiply(textMatrix, state.ctm)[0]!, multiply(textMatrix, state.ctm)[1]!)
-      runs.push({
+      events.run({
         text,
         x: trm[4],
         y: trm[5],
@@ -312,7 +365,7 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
           const size = numbers(1)[0] ?? 0
           const name = operands.at(-2)
           state.fontSize = size
-          if (name?.kind === 'name') state.font = await fontFor(resources, name.value)
+          if (name?.kind === 'name') state.font = fontFor(resources, name.value)
           break
         }
         case 'Td': {
@@ -385,9 +438,12 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
           if (name?.kind !== 'name') break
           const xobjects = resources ? model.dict(resources.entries.get('XObject')) : undefined
           const record = xobjects ? model.record(xobjects.entries.get(name.value)) : undefined
-          if (!record?.stream || !isDict(record.value)) break
+          if (!record?.stream || !isDict(record.value) || drawing.has(record)) break
           const subtype = model.resolve(record.value.entries.get('Subtype'))
-          if (!isName(subtype) || subtype.value !== 'Form') break
+          if (!isName(subtype) || subtype.value !== 'Form') {
+            events.picture?.()
+            break
+          }
           const matrixValues = model.resolve(record.value.entries.get('Matrix'))
           const matrix: Matrix =
             Array.isArray(matrixValues) &&
@@ -396,10 +452,57 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
               ? (matrixValues as Matrix)
               : IDENTITY
           const formResources = model.dict(record.value.entries.get('Resources')) ?? resources
-          const bytes = await decodeStream(model, record.value, record.stream)
-          await interpret(bytes, formResources, multiply(matrix, state.ctm), depth + 1)
+          drawing.add(record)
+          interpret(
+            tokensOf(record as PdfObject & { value: PdfDict; stream: Uint8Array }),
+            formResources,
+            multiply(matrix, state.ctm),
+            depth + 1,
+          )
+          drawing.delete(record)
           break
         }
+        case 'BI':
+        case 'sh':
+          events.picture?.()
+          break
+        case 'm':
+          extend(2, true)
+          break
+        case 'l':
+          extend(2, false)
+          break
+        case 'c':
+          extend(6, false)
+          break
+        case 'v':
+        case 'y':
+          extend(4, false)
+          break
+        case 're': {
+          if (!events.path) break
+          const [x = 0, y = 0, width = 0, height = 0] = numbers(4)
+          includePoints([x, y, x + width, y, x + width, y + height, x, y + height], true)
+          break
+        }
+        case 'S':
+        case 's':
+          events.path?.('stroke', path)
+          path = []
+          break
+        case 'f':
+        case 'F':
+        case 'f*':
+        case 'B':
+        case 'B*':
+        case 'b':
+        case 'b*':
+          events.path?.('fill', path)
+          path = []
+          break
+        case 'n':
+          path = []
+          break
         default:
           break
       }
@@ -407,6 +510,58 @@ export async function scanPage(model: PdfModel, page: PdfPage): Promise<TextRun[
     }
   }
 
-  await interpret(page.content, page.resources, IDENTITY, 0)
+  return (content, resources) => interpret(tokenize(content), resources, IDENTITY, 0)
+}
+
+/** Interpret a page's content stream and emit text runs in stream order. */
+export function scanPage(model: PdfModel, page: PdfPage): TextRun[] {
+  const runs: TextRun[] = []
+  contentScanner(model, { run: (run) => runs.push(run) })(pageContent(model, page.dict), page.resources)
   return runs
+}
+
+const BOX_SHARE = 0.8
+
+export interface AppearanceContent {
+  text: string
+  readable: boolean
+  drawsMore: boolean
+}
+
+export function scanAppearance(
+  model: PdfModel,
+  appearance: PdfRef,
+  defaultResources: PdfDict | undefined,
+): AppearanceContent {
+  const found: AppearanceContent = { text: '', readable: true, drawsMore: false }
+  const record = model.record(appearance)
+  if (!record?.stream || !isDict(record.value)) return found
+  const { entries } = record.value
+  const [left, bottom, right, top] = rectangle(model, entries.get('BBox')) ?? [0, 0, 0, 0]
+  const isBoxPart = (use: 'fill' | 'stroke') => (extent: Extent) => {
+    const across = extent.right - extent.left >= BOX_SHARE * (right - left)
+    const up = extent.top - extent.bottom >= BOX_SHARE * (top - bottom)
+    return use === 'fill' ? across && up : across || up
+  }
+  const scan = contentScanner(model, {
+    run: ({ text }) => {
+      found.text += text
+    },
+    unreadable: () => {
+      found.readable = false
+    },
+    picture: () => {
+      found.drawsMore = true
+    },
+    path: (use, extents) => {
+      if (!extents.every(isBoxPart(use))) found.drawsMore = true
+    },
+  })
+  const own = model.dict(entries.get('Resources'))?.entries
+  const inherited = own?.has('Font') ? undefined : defaultResources?.entries
+  scan(model.decode(record.value, record.stream), {
+    kind: 'dict',
+    entries: new Map([...(inherited ?? []), ...(own ?? [])]),
+  })
+  return found
 }

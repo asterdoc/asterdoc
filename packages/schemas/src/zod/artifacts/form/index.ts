@@ -11,7 +11,7 @@ import { FormTestCaseSchema } from './test-case'
 import { FilledBySchema } from './filled-by'
 
 // Re-export all form-related schemas
-export { FormFieldSchema, FieldsetFieldSchema, FORM_FIELD_TYPES } from './field'
+export { FormFieldSchema, FieldsetFieldSchema, FORM_FIELD_TYPES, RATING_DEFAULTS } from './field'
 export type { FormFieldType } from './field'
 export { ListFieldSchema } from './list'
 export { FormAnnexSchema } from './annex'

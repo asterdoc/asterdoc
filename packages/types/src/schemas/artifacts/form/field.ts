@@ -55,7 +55,7 @@ export type EnumOptionValue = string | number
 export interface EnumOption {
   /** Internal option value submitted by the field. */
   value: EnumOptionValue
-  /** Optional human-readable label in the artifact source language. */
+  /** Optional human-readable label in the artifact source language, up to 1000 characters. */
   label?: string
 }
 
@@ -165,7 +165,11 @@ export interface NumberField extends BaseField {
   min?: number
   /** Maximum allowed value. */
   max?: number
-  /** Allowed increment: a value must be a multiple of `step` (for example 0.01 for cents). */
+  /**
+   * Allowed increment: a value must be a multiple of `step` (for example 0.01
+   * for cents). It also limits the fraction digits printed; without it, a
+   * value prints the digits given.
+   */
   step?: number
   /** Default value for the field. */
   default?: number
@@ -427,11 +431,14 @@ export interface MultiselectField extends BaseField {
 export interface PercentageField extends BaseField {
   /** Discriminator for percentage field type. */
   type: 'percentage'
-  /** Minimum allowed percentage. */
+  /** Minimum value in percentage points. No minimum when absent. */
   min?: number
-  /** Maximum allowed percentage. */
+  /** Maximum value in percentage points. No maximum when absent. */
   max?: number
-  /** Number of decimal places. */
+  /**
+   * Most fraction digits printed: 6.875 with `precision: 2` prints 6.88%.
+   * Without it, a value prints the digits given. It does not limit the value.
+   */
   precision?: number
   /** Default value for the field. */
   default?: number
@@ -443,11 +450,11 @@ export interface PercentageField extends BaseField {
 export interface RatingField extends BaseField {
   /** Discriminator for rating field type. */
   type: 'rating'
-  /** Minimum rating value. */
+  /** Minimum rating value. @default 1 */
   min?: number
-  /** Maximum rating value. */
+  /** Maximum rating value. @default 5 */
   max?: number
-  /** Rating increment step. */
+  /** Rating increment step. @default 1 */
   step?: number
   /** Default value for the field. */
   default?: number

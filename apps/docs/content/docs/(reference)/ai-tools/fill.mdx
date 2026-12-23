@@ -29,7 +29,8 @@ Party IDs follow the pattern `<role>-<index>`, such as `tenant-0`.
 | Field | Type | Description |
 |-------|------|-------------|
 | `accepted` | `boolean` | Whether the supplied values passed validation |
-| `complete` | `boolean` | Whether the draft meets every requirement |
+| `complete` | `boolean` | Whether every required item has a value and every rule passes |
+| `incomplete` | `object` | Only when `complete` is `false`: what keeps the draft open. See [Why a draft is not complete](/ai-tools/fill#why-a-draft-is-not-complete) |
 | `artifact_kind` | `"form" \| "checklist"` | Artifact kind |
 | `data` | `object` | The draft payload with the values given, without defaults. Pass it to [`update_fill`](/ai-tools/update-fill), [`get_fill_state`](/ai-tools/get-fill-state), or [`render`](/ai-tools/render). |
 | `values` | `object` | Form only. The values the form holds: the given values and the default of each field that applies. Read these to confirm or show the form. Do not pass them back as `data`. |
@@ -95,6 +96,19 @@ const result = await executeFill({
 })
 ```
 
+## Why a draft is not complete
+
+`fill`, [`update_fill`](/ai-tools/update-fill) and [`render`](/ai-tools/render) answer `complete: false` with `incomplete`:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `open_required` | `string[]` | The required items with no value that can be answered now, such as `fields.weight` or `parties.landlord` |
+| `failing_rules` | `{ rule_id, message, paths? }[]` | The rules of the artifact that the values break |
+| `problems` | `{ path, message }[]` | Anything else, such as a value of a field that does not apply. Absent when there is none |
+| `omitted` | `number` | Each list holds at most 20 entries. The number left out, when there are more |
+
+[`get_fill_state`](/ai-tools/get-fill-state) shows every entry, the values each rule read and the next target to ask for.
+
 ## Example responses
 
 ### Accepted but not complete
@@ -103,6 +117,10 @@ const result = await executeFill({
 {
   "accepted": true,
   "complete": false,
+  "incomplete": {
+    "open_required": ["parties.landlord", "fields.weight", "fields.isVaccinated"],
+    "failing_rules": []
+  },
   "artifact_kind": "form",
   "data": {
     "fields": { "petName": "Buddy", "species": "dog" },

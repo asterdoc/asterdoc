@@ -64,7 +64,7 @@ export interface IntegerExpression extends BaseExpression {
 
 /**
  * Percentage expression.
- * Evaluates to a percentage value (0-100).
+ * Evaluates to a percentage in percentage points: 8.25 is 8.25%.
  */
 export interface PercentageExpression extends BaseExpression {
   type: 'percentage'
@@ -156,10 +156,10 @@ export interface AddressExpressionValue {
   line2?: string
   /** Expression for city/locality */
   locality: string
-  /** Expression for state/region */
-  region: string
-  /** Expression for postal/ZIP code */
-  postalCode: string
+  /** Expression for state/region (optional) */
+  region?: string
+  /** Expression for postal/ZIP code (optional) */
+  postalCode?: string
   /** Expression for country */
   country: string
 }

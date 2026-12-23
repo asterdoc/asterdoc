@@ -38,15 +38,15 @@ export interface MessageContext {
 
 /**
  * Resolves a package-owned message, trying the requested locale and then the
- * formatter's explicit fallback locale. A message neither carries is a missing
- * resource the caller must supply.
+ * formatter's explicit fallback locale. In each, `substitute` is read when the
+ * locale has no `key`, as for a plural form a locale does not spell out. A
+ * message neither carries is a missing resource the caller must supply.
  */
-export function resolveMessage(context: MessageContext, key: string): string {
-  const message = findMessage(context.messages, context.locale, key)
-  if (message !== undefined) return message
-  if (context.fallbackLocale !== undefined) {
-    const fallbackMessage = findMessage(context.messages, context.fallbackLocale, key)
-    if (fallbackMessage !== undefined) return fallbackMessage
+export function resolveMessage(context: MessageContext, key: string, substitute: string = key): string {
+  const locales = context.fallbackLocale === undefined ? [context.locale] : [context.locale, context.fallbackLocale]
+  for (const locale of locales) {
+    const message = findMessage(context.messages, locale, key) ?? findMessage(context.messages, locale, substitute)
+    if (message !== undefined) return message
   }
   throw new MissingMessageError(key, context.locale)
 }

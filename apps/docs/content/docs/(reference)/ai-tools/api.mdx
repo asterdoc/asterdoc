@@ -127,7 +127,7 @@ asterdocTools({
 | `defaultRegistryUrl` | `string` | Registry used when a call omits `registry_url`. An explicit input always wins. |
 | `fetch` | `typeof fetch` | Custom fetch for auth headers or test mocks |
 | `allowLocalDevelopment` | `boolean` | Allow loopback and private-network hosts, including over HTTP. Off by default; otherwise only public HTTPS URLs are fetched. |
-| `approvedOrigins` | `string[]` | Origin allowlist for every registry, artifact, instruction, and layer request |
+| `approvedOrigins` | `string[]` | Origin allowlist for every registry, artifact, instruction, and layer request. An empty list allows none; without it, every public origin is allowed |
 | `maxRedirects` | `number` | Maximum validated redirects per request. Default `3`. |
 | `context` | `ToolExecutionContext` | Request-scoped cache and signal. Create one per request with `createToolExecutionContext()`. |
 | `signal` | `AbortSignal` | Abort all work for the call |

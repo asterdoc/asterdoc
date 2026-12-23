@@ -11,22 +11,34 @@ import type {
 import { defaultFormatter } from '../default-formatter'
 import { requestExpressions } from '../template/context'
 import { ArtifactFieldFormatError, withoutSensitiveValues } from '../text/field-formatter'
-import { acroFields, choiceDrawing, choiceOptions, textFieldDrawing, widgetLayout } from './acroform'
+import {
+  acroFields,
+  buttonChoices,
+  choiceDrawing,
+  choiceOptions,
+  drawnText,
+  textDrawing,
+  type AcroWidget,
+  type ButtonChoice,
+} from './acroform'
 import { measureRuns, measuringFaces, parseSupplied, type MeasuringFaces, type PdfFont } from './drawing-fonts'
 import { layoutFieldText, PdfFieldFillError, type DefaultAppearance, type FieldLayout } from './field-appearance'
+import { assertSelectable, selectedState } from './field-value'
 import { bindingFonts, PdfBindingKeyError } from '../layer-bindings'
-import { assignedValue, layerValues } from './render'
+import { assignedValue, layerValues, printFailure } from './render'
 import { PdfModel } from './syntax'
+import { widgetLayout } from './widget-box'
 
 export interface FieldProfile {
   name: string
-  type: 'text' | 'dropdown' | 'other'
+  type: 'text' | 'dropdown' | 'button' | 'other'
   flags: number
-  /** The field's `MaxLen`, when it sets one. */
+  /** The least `MaxLen` of its widgets, when they set one. */
   maxLength?: number
   options: Array<{ value: string; display: string }>
-  /** One per widget with a usable rectangle; a dropdown's layout is taken per value. */
-  widgets: Array<(value: { multiline: boolean; comb?: number }) => FieldLayout & { appearance: DefaultAppearance }>
+  choices: ButtonChoice[]
+  /** One per widget with a usable rectangle; how it draws a value follows from the value. */
+  widgets: Array<Pick<AcroWidget, 'flags' | 'maxLength'> & { layout: FieldLayout & { appearance: DefaultAppearance } }>
   textLayouts: Array<FieldLayout & { appearance: DefaultAppearance }>
 }
 
@@ -77,16 +89,11 @@ export async function readPdfPrintProfile({
   const acro = acroFields(model)
   const fields = new Map<string, FieldProfile>()
   for (const field of acro?.fields ?? []) {
-    const type = field.type === 'text' || field.type === 'dropdown' ? field.type : 'other'
-    const drawing = textFieldDrawing(field)
-    const usable = field.widgets.filter((widget) => widgetLayout(model, field, widget, drawing) !== undefined)
-    const layouts = usable.map((widget) => {
-      const base = widgetLayout(model, field, widget, drawing)!
-      return (value: { multiline: boolean; comb?: number }) => ({
-        ...base,
-        multiline: value.multiline,
-        comb: value.comb,
-      })
+    const selects = field.type === 'checkbox' || field.type === 'radio'
+    const type = field.type === 'text' || field.type === 'dropdown' ? field.type : selects ? 'button' : 'other'
+    const widgets = field.widgets.flatMap((widget) => {
+      const layout = widgetLayout(model, field, widget, textDrawing(widget))
+      return layout ? [{ flags: widget.flags, maxLength: widget.maxLength, layout }] : []
     })
     fields.set(field.name, {
       name: field.name,
@@ -94,8 +101,9 @@ export async function readPdfPrintProfile({
       flags: field.flags,
       ...(field.maxLength !== undefined && field.maxLength > 0 && { maxLength: field.maxLength }),
       options: type === 'dropdown' ? choiceOptions(model, field) : [],
-      widgets: layouts,
-      textLayouts: layouts.map((layout) => layout(drawing)),
+      choices: selects ? buttonChoices(model, field) : [],
+      widgets,
+      textLayouts: widgets.map(({ layout }) => layout),
     })
   }
   const layer = layerValues({ form, bindings, formatter: defaultFormatter, format })
@@ -137,7 +145,7 @@ export interface PdfPrintData {
 function failureOf(form: Form, raw: unknown, paths: readonly string[], field?: string): PdfPrintFailure | undefined {
   const error = withoutSensitiveValues(form, raw)
   if (error instanceof PdfFieldFillError) {
-    const named = error.withPaths(paths)
+    const named = printFailure(form, error, paths)
     return { field: named.field, paths: named.paths ?? [], message: named.message, error: named }
   }
   if (error instanceof ArtifactFieldFormatError)
@@ -148,8 +156,8 @@ function failureOf(form: Form, raw: unknown, paths: readonly string[], field?: s
 
 /**
  * Each value of `data` that a render of this layer would refuse: a format the
- * value cannot take, a character no font of the layer can draw, a script that
- * needs shaping, a value that does not fit its box at the minimum size, or
+ * value cannot take, a value no option or state of the field has, a character
+ * no font of the layer can draw, a script that needs shaping, a value that does not fit its box at the minimum size, or
  * more characters than a comb field has boxes. It measures with the code
  * rendering draws with, and reads no file. An empty list means the data prints.
  */
@@ -172,12 +180,19 @@ export function pdfPrintFailures(
     try {
       const value = bound.value(values)
       if (!field || field.type === 'other' || value === null || value === undefined) continue
+      if (field.type === 'button') {
+        selectedState(field.name, field.choices, assignedValue('checkbox', value))
+        continue
+      }
       const assigned = assignedValue(field.type, value)
-      const drawn = field.type === 'text' ? undefined : choiceDrawing(field.flags, field.options, assigned).drawn
-      const text = drawn ? drawn.text : String(assigned)
-      const layouts = drawn ? field.widgets.map((layout) => layout(drawn)) : field.textLayouts
-      for (const layout of layouts) {
-        layoutFieldText(layout, text, measureRuns(field.name, text, profile.faces))
+      if (field.type === 'dropdown') assertSelectable(field.name, field.flags, field.options, assigned)
+      for (const widget of field.widgets) {
+        const { text, multiline, comb } =
+          field.type === 'text'
+            ? drawnText(widget, String(assigned))
+            : choiceDrawing(widget.flags, field.options, assigned).drawn
+        const font = measureRuns(field.name, text, profile.faces)
+        layoutFieldText({ ...widget.layout, multiline, comb }, font.text, font)
       }
     } catch (error) {
       const failure = failureOf(profile.form, error, bound.paths, bound.field)

@@ -1,9 +1,12 @@
 import { z } from 'zod'
 import type { Form, FormField } from '@asterdoc/types'
+import { countryCodeOf, requiredAddressMembers } from '@asterdoc/format'
 import { compile, type InferFormPayload } from '@/inference'
 import { PHONE_NUMBER_PATTERN } from '@/inference/composite-shapes'
 import { deepClone } from '@/utils/clone'
+import { isSensitiveField } from '@/logic/shared/sensitive-values'
 import { cachedForDefinition } from '@/utils/definition-cache'
+import { MAX_PATTERN_INPUT_LENGTH } from '@asterdoc/schemas'
 import { createSafeRegex } from '@/utils/safe-pattern'
 import { compareFormattedTemporal } from '@/utils/temporal-compare'
 import { datetime, time } from '@/primitives'
@@ -20,6 +23,14 @@ import {
   type CanonicalizationMode,
 } from './canonicalize'
 import { unknownFieldsAt } from './unknown-fields'
+
+const SCRIPT_SCHEMES: ReadonlySet<string> = new Set(['javascript:', 'data:', 'vbscript:', 'blob:'])
+
+function scriptScheme(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !URL.canParse(value)) return undefined
+  const { protocol } = new URL(value)
+  return SCRIPT_SCHEMES.has(protocol) ? protocol : undefined
+}
 
 /**
  * Build a Zod schema from a compiled JSON Schema
@@ -91,7 +102,10 @@ export function jsonSchemaToZod(jsonSchema: Record<string, unknown>): z.ZodType 
     if (format === 'email') {
       schema = z.email()
     } else if (format === 'uri' || format === 'url') {
-      schema = z.url()
+      schema = z.url().refine((value) => scriptScheme(value) === undefined, {
+        error: ({ input }) =>
+          `A ${scriptScheme(input)} address can run code when it is opened, so it is refused; write the address of a page or a resource, such as https://example.com`,
+      })
     } else if (format === 'uuid') {
       schema = z.uuid()
     } else if (format === 'date') {
@@ -113,8 +127,7 @@ export function jsonSchemaToZod(jsonSchema: Record<string, unknown>): z.ZodType 
       schema = (schema as z.ZodString).max(maxLength)
     }
     if (pattern !== undefined) {
-      // Use safe regex to prevent ReDoS attacks from malicious patterns
-      schema = (schema as z.ZodString).regex(createSafeRegex(pattern))
+      schema = (schema as z.ZodString).max(MAX_PATTERN_INPUT_LENGTH, { abort: true }).regex(createSafeRegex(pattern))
     }
 
     if (format === 'date' || format === 'date-time' || format === 'time') {
@@ -226,10 +239,14 @@ function isRecordValue(value: unknown): value is Record<string, unknown> {
 
 const PATTERN_MESSAGES = new Map([
   [
-    `/${PHONE_NUMBER_PATTERN}/`,
+    PHONE_NUMBER_PATTERN,
     'Must be the full international number with no spaces or marks: +, the country code, the national number, such as +14155552671',
   ],
 ])
+
+function patternSource(pattern: unknown): string {
+  return String(pattern).replace(/^\/|\/[a-z]*$/g, '')
+}
 
 function quotedOption(value: unknown): string {
   return typeof value === 'string' ? JSON.stringify(value) : String(value)
@@ -270,7 +287,8 @@ export function mapZodIssueToValidationError(
       message = 'Invalid URL format'
     } else if (formatIssue.format === 'regex') {
       message =
-        PATTERN_MESSAGES.get(String((issue as { pattern?: unknown }).pattern)) ?? 'Does not match required pattern'
+        PATTERN_MESSAGES.get(patternSource((issue as { pattern?: unknown }).pattern)) ??
+        'Does not match required pattern'
     }
   } else if (issue.code === 'invalid_value') {
     const valueIssue = issue as { values?: unknown[] }
@@ -334,6 +352,40 @@ function fieldAtPayloadPath(
   return current
 }
 
+const ADDRESS_MEMBER_WORDS = { region: 'region', postalCode: 'postal code' } as const
+
+/**
+ * An error for each address that lacks a region or postal code its country's
+ * addresses always have. Which members an address needs depends on its
+ * country, so the compiled schema leaves both optional. The error of a
+ * sensitive address does not name the country.
+ */
+export function addressMemberErrors(
+  field: FormField,
+  value: unknown,
+  path: string,
+  inherited = false,
+): ValidationError[] {
+  const sensitive = inherited || isSensitiveField(field)
+  if (field.type === 'list')
+    return Array.isArray(value)
+      ? value.flatMap((item, index) => addressMemberErrors(field.item, item, `${path}.${index}`, sensitive))
+      : []
+  if (!isRecordValue(value)) return []
+  if (field.type === 'fieldset')
+    return Object.entries(field.fields).flatMap(([key, child]) =>
+      addressMemberErrors(child, value[key], `${path}.${key}`, sensitive),
+    )
+  if (field.type !== 'address' || typeof value.country !== 'string') return []
+  const where = sensitive ? 'its country' : countryCodeOf(value.country)
+  return requiredAddressMembers(value.country)
+    .filter((member) => value[member] === undefined)
+    .map((member) => ({
+      field: `${path}.${member}`,
+      message: `Missing required field: ${path}.${member}. An address in ${where} needs a ${ADDRESS_MEMBER_WORDS[member]}.`,
+    }))
+}
+
 const MASKED_PATTERN_MESSAGE =
   'Does not match required pattern (evaluated against the stored value without mask literals)'
 
@@ -377,7 +429,14 @@ export function validateFormData<F extends Form>(
   // Validate the data
   const result = zodSchema.safeParse(dataCopy)
 
-  if (result.success) {
+  const values = dataCopy.fields
+  const addressErrors = isRecordValue(values)
+    ? Object.entries(form.fields ?? {}).flatMap(([key, field]) =>
+        addressMemberErrors(field, values[key], `fields.${key}`),
+      )
+    : []
+
+  if (result.success && addressErrors.length === 0) {
     return {
       success: true,
       data: dataCopy as InferFormPayload<F>,
@@ -385,7 +444,7 @@ export function validateFormData<F extends Form>(
     }
   }
 
-  const errors = result.error.issues.map((issue) => {
+  const errors = (result.error?.issues ?? []).map((issue) => {
     const error = mapZodIssueToValidationError(issue)
     if (issue.code === 'unrecognized_keys') {
       return {
@@ -414,6 +473,6 @@ export function validateFormData<F extends Form>(
   return {
     success: false,
     data: null,
-    errors,
+    errors: [...errors, ...addressErrors],
   }
 }

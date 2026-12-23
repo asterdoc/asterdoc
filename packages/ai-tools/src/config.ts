@@ -5,7 +5,7 @@ export interface AsterdocToolsConfig {
   fetch?: typeof globalThis.fetch
   /** Opt into loopback and other local-development addresses. */
   allowLocalDevelopment?: boolean
-  /** Optional origin allowlist applied to every registry, artifact, instruction, and layer request. */
+  /** Origin allowlist applied to every registry, artifact, instruction, and layer request. An empty list allows none; leave it out to allow every public origin. */
   approvedOrigins?: readonly string[]
   /** Maximum number of validated redirects followed for one request. */
   maxRedirects?: number

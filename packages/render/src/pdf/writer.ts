@@ -12,7 +12,8 @@
  * through it without an import cycle.
  */
 
-import type { PdfDict, PdfModel, PdfObject, PdfValue } from './syntax'
+import type { PdfDict, PdfObject, PdfValue } from './objects'
+import type { PdfModel } from './syntax'
 
 /** Latin-1 bytes for a PDF token or dictionary, which is how a PDF file is written. */
 export function encodeLatin1(value: string): Uint8Array {
@@ -44,9 +45,15 @@ function serializeString(value: string): string {
     .replace(/\n/g, '\\n')})`
 }
 
+export function serializeNumber(value: number): string {
+  const text = String(value)
+  return text.includes('e') ? value.toFixed(10) : text
+}
+
 export function serializePdfValue(value: PdfValue): string {
   if (value === null) return 'null'
-  if (typeof value === 'boolean' || typeof value === 'number') return String(value)
+  if (typeof value === 'number') return serializeNumber(value)
+  if (typeof value === 'boolean') return String(value)
   if (typeof value === 'string') return serializeString(value)
   if (Array.isArray(value)) return `[${value.map(serializePdfValue).join(' ')}]`
   if (value.kind === 'name') return serializeName(value.value)
@@ -94,6 +101,37 @@ function serializeObjects(objects: readonly PdfObject[], start: number): Body {
   return { chunks, offsets, end: offset }
 }
 
+/** Where an object stands in a file. */
+export interface ObjectPlace {
+  offset: number
+  generation: number
+}
+
+function xrefTable(places: ReadonlyMap<number, ObjectPlace>, startsFile: boolean): string {
+  const lines = new Map<number, string>(
+    [...places].map(([object, { offset, generation }]) => [
+      object,
+      `${String(offset).padStart(10, '0')} ${String(generation).padStart(5, '0')} n \n`,
+    ]),
+  )
+  if (startsFile) lines.set(0, '0000000000 65535 f \n')
+  const numbers = [...lines.keys()].sort((left, right) => left - right)
+  let table = 'xref\n'
+  for (let first = 0; first < numbers.length;) {
+    let after = first + 1
+    while (after < numbers.length && numbers[after] === numbers[after - 1]! + 1) after++
+    table += `${numbers[first]} ${after - first}\n`
+    for (; first < after; first++) table += lines.get(numbers[first]!)!
+  }
+  return table
+}
+
+function writtenPlaces(objects: readonly PdfObject[], body: Body, origin: number): Map<number, ObjectPlace> {
+  return new Map(
+    objects.map(({ object, generation }) => [object, { offset: body.offsets.get(object)! - origin, generation }]),
+  )
+}
+
 function trailerSection(trailer: ReadonlyMap<string, PdfValue>, xrefOffset: number): string {
   return `trailer\n${serializePdfValue({ kind: 'dict', entries: new Map(trailer) })}\nstartxref\n${xrefOffset}\n%%EOF\n`
 }
@@ -117,19 +155,10 @@ export function writePdf(objects: readonly PdfObject[], trailer: ReadonlyMap<str
   const header = encodeLatin1('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n')
   const body = serializeObjects(objects, header.length)
   const size = objects.reduce((highest, record) => Math.max(highest, record.object), 0) + 1
-  const generations = new Map(objects.map((record) => [record.object, record.generation]))
-  let table = `xref\n0 ${size}\n0000000000 65535 f \n`
-  for (let number = 1; number < size; number++) {
-    const at = body.offsets.get(number)
-    table +=
-      at === undefined
-        ? '0000000000 65535 f \n'
-        : `${String(at).padStart(10, '0')} ${String(generations.get(number) ?? 0).padStart(5, '0')} n \n`
-  }
   const entries = new Map(trailer)
   entries.set('Size', size)
-  table += trailerSection(entries, body.end)
-  return concat([header, ...body.chunks, encodeLatin1(table)])
+  const table = xrefTable(writtenPlaces(objects, body, 0), true)
+  return concat([header, ...body.chunks, encodeLatin1(table + trailerSection(entries, body.end))])
 }
 
 /**
@@ -138,20 +167,22 @@ export function writePdf(objects: readonly PdfObject[], trailer: ReadonlyMap<str
  * `trailer` is the complete update trailer, including `/Size`, `/Root` and
  * `/Prev`. An update's trailer repeats every entry of the one before it, so a
  * caller that drops `/Info`, `/ID` or `/Encrypt` changes how the file reads.
+ * `origin` is where the `%PDF-` header stands in a file with bytes before it,
+ * whose offsets count from the header. `kept` is where the objects of a file
+ * whose own cross-reference table is damaged stand: the update then lists every
+ * object, and `trailer` names no `/Prev`.
  */
 export function appendPdfUpdate(
   base: Uint8Array,
   objects: readonly PdfObject[],
   trailer: ReadonlyMap<string, PdfValue>,
+  { origin = 0, kept }: { origin?: number; kept?: ReadonlyMap<number, ObjectPlace> } = {},
 ): Uint8Array {
   const separator = encodeLatin1(base.at(-1) === 0x0a ? '' : '\n')
   const body = serializeObjects(objects, base.length + separator.length)
-  let xref = 'xref\n'
-  for (const record of [...objects].sort((a, b) => a.object - b.object)) {
-    xref += `${record.object} 1\n${String(body.offsets.get(record.object)).padStart(10, '0')} ${String(record.generation).padStart(5, '0')} n \n`
-  }
-  xref += trailerSection(trailer, body.end)
-  return concat([base, separator, ...body.chunks, encodeLatin1(xref)])
+  const places = new Map([...(kept ?? []), ...writtenPlaces(objects, body, origin)])
+  const table = xrefTable(places, kept !== undefined)
+  return concat([base, separator, ...body.chunks, encodeLatin1(table + trailerSection(trailer, body.end - origin))])
 }
 
 /**
@@ -164,20 +195,16 @@ export function collectRefs(
   seen: Set<number>,
   excluded: ReadonlySet<number> = new Set(),
 ): void {
-  if (value === null || value === undefined || typeof value !== 'object') return
-  if (Array.isArray(value)) {
-    for (const entry of value) collectRefs(model, entry, seen, excluded)
-    return
-  }
-  if (value.kind === 'ref') {
-    if (seen.has(value.object) || excluded.has(value.object)) return
-    seen.add(value.object)
-    const record = model.objects.get(value.object)
-    if (record) collectRefs(model, record.value, seen, excluded)
-    return
-  }
-  if (value.kind === 'dict') {
-    for (const entry of value.entries.values()) collectRefs(model, entry, seen, excluded)
+  const waiting: Array<PdfValue | undefined> = [value]
+  while (waiting.length > 0) {
+    const next = waiting.pop()
+    if (next === null || typeof next !== 'object') continue
+    if (Array.isArray(next)) for (const entry of next) waiting.push(entry)
+    else if (next.kind === 'dict') for (const entry of next.entries.values()) waiting.push(entry)
+    else if (next.kind === 'ref' && !seen.has(next.object) && !excluded.has(next.object)) {
+      seen.add(next.object)
+      waiting.push(model.objects.get(next.object)?.value)
+    }
   }
 }
 

@@ -346,3 +346,48 @@ describe('the step to 2026-12-04', () => {
     expect(step?.summary).toContain("The field's countryCode alone says which numbers are allowed")
   })
 })
+
+describe('the step to 2026-12-22', () => {
+  const step = MIGRATION_STEPS.find((candidate) => candidate.to === '2026-12-22')
+  const text = { type: 'text', label: 'Name' }
+  const apply = (parts: Record<string, unknown>) => step?.apply({ kind: 'form', name: 'x', ...parts } as never)
+
+  it('comes from 2026-12-04 and changes nothing in an artifact it converts', () => {
+    expect(step?.from).toBe('2026-12-04')
+    const parts = {
+      fields: {
+        stars: { type: 'rating', max: 10 },
+        rows: { type: 'list', item: { type: 'fieldset', fields: { a: text } } },
+      },
+      parties: { owner: { label: 'Owner' } },
+      defs: { total: { type: 'number', value: '1' } },
+    }
+    expect(apply(structuredClone(parts))).toEqual({ kind: 'form', name: 'x', ...parts })
+  })
+
+  it.each([
+    ['a field', { fields: { constructor: text } }, 'fields = "constructor"'],
+    [
+      'a field of a list row',
+      { fields: { rows: { type: 'list', item: { type: 'fieldset', fields: { toString: text } } } } },
+      'fields.rows.item.fields = "toString"',
+    ],
+    ['a party role', { parties: { constructor: { label: 'Builder' } } }, 'parties = "constructor"'],
+    ['a definition', { defs: { valueOf: { type: 'number', value: '1' } } }, 'defs = "valueOf"'],
+    ['a layer', { layers: { constructor: { kind: 'inline' } } }, 'layers = "constructor"'],
+    [
+      'a signature slot',
+      { layers: { md: { kind: 'inline', signatures: { constructor: {} } } } },
+      'layers.md.signatures = "constructor"',
+    ],
+    ['a bundle content key', { contents: [{ type: 'path', key: 'toString' }] }, 'contents.0.key = "toString"'],
+    ['a checklist item', { items: [{ id: 'a' }, { id: '__proto__' }] }, 'items.1.id = "__proto__"'],
+  ])('refuses %s with a name every object already has, and names it', (_what, parts, at) => {
+    expect(() => apply(parts)).toThrow(`Cannot convert ${at}`)
+  })
+
+  it('refuses a rating no value fits under the default bounds', () => {
+    expect(() => apply({ fields: { stars: { type: 'rating', min: 6 } } })).toThrow('state both min and max')
+    expect(() => apply({ fields: { stars: { type: 'rating', min: 6, max: 10 } } })).not.toThrow()
+  })
+})

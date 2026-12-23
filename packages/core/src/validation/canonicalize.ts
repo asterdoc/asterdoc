@@ -84,7 +84,7 @@ function placeIssue(path: string, outcome: PlaceFailure, sensitive: boolean): Ca
 
 /**
  * Whether a field, or a field nested in it, stores a canonical form (place
- * codes, or a masked value without its literals) or is checked against a
+ * codes, a postal code in capital letters, or a masked value without its literals) or is checked against a
  * constraint the schema cannot state: a phone's country calling code, or takes
  * a phone number given with no country calling code.
  */
@@ -95,12 +95,11 @@ export function hasCanonicalValues(field: FormField): boolean {
     case 'phone':
     case 'country':
     case 'region':
+    case 'address':
       return true
     case 'enum':
     case 'multiselect':
       return field.enum.some((option) => typeof option.value === 'string' && option.value !== option.value.trim())
-    case 'address':
-      return field.codes === true
     case 'fieldset':
       return Object.values(field.fields).some(hasCanonicalValues)
     case 'list':
@@ -108,6 +107,10 @@ export function hasCanonicalValues(field: FormField): boolean {
     default:
       return false
   }
+}
+
+function withPostalCode(value: Record<string, unknown>): Record<string, unknown> {
+  return typeof value.postalCode === 'string' ? { ...value, postalCode: value.postalCode.toUpperCase() } : value
 }
 
 function canonicalAddress(
@@ -256,8 +259,13 @@ function canonicalize(
       if (field.countryCode !== undefined) checkedPhone(field.countryCode, phone, path, issues, sensitive)
       return phone
     }
-    case 'address':
-      return isRecord(value) ? canonicalAddress(mergedOver(current, value), options, path, issues, sensitive) : value
+    case 'address': {
+      if (!isRecord(value)) return value
+      const address = withPostalCode(value)
+      return field.codes === true
+        ? canonicalAddress(mergedOver(current, address), options, path, issues, sensitive)
+        : address
+    }
     case 'fieldset': {
       if (!isRecord(value)) return value
       const next = { ...value }
@@ -280,7 +288,8 @@ function canonicalize(
 /**
  * The canonical form of a field value: a `country` field's ISO 3166-1
  * alpha-2 code, a `region` field's full ISO 3166-2 code, a `codes: true`
- * address's country and region codes, a masked `text` field's token
+ * address's country and region codes, any address's postal code in capital
+ * letters, a masked `text` field's token
  * characters without the mask's literals, and the stored option of an `enum`
  * or `multiselect` value that equals exactly one option after trimming the
  * spaces at its ends (`"TX"` for the option `" TX"`), and a `phone` number
@@ -426,7 +435,7 @@ function collectNames(
     case 'region':
       return add(path, regionWords(value, locale))
     case 'address': {
-      if (!isRecord(value)) return
+      if (!isRecord(value) || field.codes !== true) return
       add(join(path, 'country'), countryWords(value.country, locale))
       if (isCountryCode(value.country) && typeof value.region === 'string') {
         add(join(path, 'region'), regionWords(`${value.country}-${value.region}`, locale))

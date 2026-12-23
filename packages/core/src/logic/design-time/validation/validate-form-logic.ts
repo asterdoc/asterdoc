@@ -444,7 +444,8 @@ export function validateFormDefs(form: Form, options: LogicValidationOptions = {
   // Phase 2: Type checking
   // Only proceed if syntax and variable validation passed (or collecting all errors)
   if (collectAllErrors || issues.length === 0) {
-    const typeEnv = createTypeEnv(referenceTypes)
+    const roles = Object.keys(form.parties ?? {})
+    const typeEnv = createTypeEnv(referenceTypes, undefined, roles)
 
     // Check typed definitions before their values flow into other gates.
     if (collectAllErrors || issues.length === 0) {
@@ -464,7 +465,12 @@ export function validateFormDefs(form: Form, options: LogicValidationOptions = {
     // Rules support direct top-level field references, so they use a slightly
     // wider environment than field/annex conditions.
     if (collectAllErrors || issues.length === 0) {
-      typeCheckRuleExpressions(form.rules, createTypeEnv(ruleReferenceTypes), issues, collectAllErrors)
+      typeCheckRuleExpressions(
+        form.rules,
+        createTypeEnv(ruleReferenceTypes, undefined, roles),
+        issues,
+        collectAllErrors,
+      )
     }
     if (collectAllErrors || issues.length === 0) {
       typeCheckPartyExpressions(form.parties, typeEnv, issues, collectAllErrors)

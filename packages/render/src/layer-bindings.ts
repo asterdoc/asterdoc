@@ -25,6 +25,26 @@ function isPdfLayer(layer: LayerBindingsSpec): boolean {
   return layer.mimeType?.toLowerCase() === 'application/pdf'
 }
 
+export function borrowedBindingsProblem(
+  layers: Record<string, LayerBindingsSpec>,
+  layer: LayerBindingsSpec,
+): string | undefined {
+  const from = layer.bindingsFrom
+  if (from === undefined || layer.bindings || !isPdfLayer(layer)) return undefined
+  const source = Object.hasOwn(layers, from) ? layers[from] : undefined
+  if (source && source !== layer && isPdfLayer(source) && source.bindings) return undefined
+  const reason =
+    source === layer
+      ? 'a layer cannot take its own bindings'
+      : !source
+        ? 'no layer has that name'
+        : 'that layer is not a PDF layer with bindings of its own'
+  const key = Object.keys(layers).find((name) => layers[name] === layer)
+  const bound = Object.keys(layers).filter((name) => isPdfLayer(layers[name]!) && layers[name]!.bindings)
+  const listed = bound.length > 0 ? bound.map((name) => `"${name}"`).join(', ') : 'none'
+  return `${key === undefined ? 'The layer' : `Layer "${key}"`} takes its bindings from "${from}", but ${reason}, so its boxes would print empty; PDF layers with bindings: ${listed}`
+}
+
 /**
  * The bindings a layer fills with: its own, or else those of the sibling layer
  * its `bindingsFrom` names. The reference is one hop: the sibling's own
@@ -32,23 +52,19 @@ function isPdfLayer(layer: LayerBindingsSpec): boolean {
  * format; the layer's `format` is always its own.
  *
  * Only PDF layers have bindings, which map AcroForm field names to Asterdoc
- * paths; any other layer, or a source that is not a PDF layer, gives none.
+ * paths; any other layer gives none.
  *
- * Throws when `bindingsFrom` names a layer that does not exist.
+ * Throws when `bindingsFrom` names a layer that does not exist, the layer
+ * itself, or a layer that is not a PDF layer with bindings of its own.
  */
 export function resolveLayerBindings(
   layers: Record<string, LayerBindingsSpec>,
   layer: LayerBindingsSpec,
 ): Bindings | undefined {
   if (!isPdfLayer(layer)) return undefined
-  if (layer.bindings || !layer.bindingsFrom) return layer.bindings
-  const source = layers[layer.bindingsFrom]
-  if (!source) {
-    throw new Error(
-      `bindingsFrom "${layer.bindingsFrom}" references unknown layer. Available: ${Object.keys(layers).join(', ')}`,
-    )
-  }
-  return isPdfLayer(source) ? source.bindings : undefined
+  const problem = borrowedBindingsProblem(layers, layer)
+  if (problem !== undefined) throw new Error(problem)
+  return layer.bindings ?? (layer.bindingsFrom === undefined ? undefined : layers[layer.bindingsFrom]!.bindings)
 }
 
 /** One path a PDF binding value reads. */

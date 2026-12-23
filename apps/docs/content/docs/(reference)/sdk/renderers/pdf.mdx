@@ -133,7 +133,9 @@ async function renderPdf(options: RenderPdfOptions): Promise<Uint8Array>
 ]} />
 
 A `PdfOverlay` is either text or an image placed at `page` (one-based), `x`,
-and `y` (PDF points from the bottom-left corner). A text overlay carries `text`
+and `y` (PDF points from the bottom-left corner of the page, as `inspectPdf`
+measures it, before any page rotation and whichever corners the PDF names). It draws in the page's default state,
+whatever scale the page's own content leaves active. A text overlay carries `text`
 or a `field` path to read from the data (with or without the `fields.` prefix), plus optional `fontSize`, `width`,
 `height`, `color`, and `font`. Overlay text follows the same font order and failure
 rules as field values, after the overlay's own `font` when it names one, so one
@@ -179,8 +181,8 @@ async function inspectAcroFormFields(
   { name: 'value', type: 'string | boolean | string[]', description: 'Current field value', isOptional: true },
   { name: 'required', type: 'boolean', description: 'Whether field is marked required', isOptional: true },
   { name: 'page', type: 'number', description: 'One-based page the field widget is on', isOptional: true },
-  { name: 'rect', type: '[number, number, number, number]', description: 'Widget rectangle in PDF points', isOptional: true },
-  { name: 'maxLen', type: 'number | null', description: 'Maximum text length, when the field declares one', isOptional: true },
+  { name: 'rect', type: '[number, number, number, number]', description: 'Widget rectangle in PDF points: left, bottom, right, top', isOptional: true },
+  { name: 'maxLen', type: 'number | null', description: 'Maximum text length, when the field declares one. The least one, when the widgets of a field declare several', isOptional: true },
   { name: 'multiline', type: 'boolean', description: 'Text fields only: whether the field prints several lines. A binding template may hold a line break only for a multi-line field', isOptional: true },
 ]} />
 
@@ -200,7 +202,7 @@ async function extractPdfData(options: ExtractPdfDataOptions): Promise<PdfExtrac
   { name: 'format', type: 'LayerFormat', description: "The PDF layer's declared format, applied over `formatter` as when filling. `selectPdfExtractionLayer` returns it with the bindings", isOptional: true },
 ]} />
 
-Returns `{ data, report }`. Each `recovered` report entry carries `lossy`: `true` when the format the value was printed with drops detail, so the value is the person's answer but may differ from the one filled. Failures throw `PdfExtractionError` with a `code`. An encrypted PDF throws `PdfEncryptedError`.
+Returns `{ data, report }`. Each `recovered` report entry carries `lossy`: `true` when the format the value was printed with drops detail, so the value is the person's answer but may differ from the one filled. Failures throw `PdfExtractionError` with a `code`. An encrypted PDF throws `PdfEncryptedError`, and one built to exhaust its reader throws `PdfLimitError`.
 
 ## Inspecting PDF Fields
 
@@ -229,7 +231,7 @@ bytes directly.
 | Function | Description |
 |----------|-------------|
 | `inspectPdf(pdf)` | Returns `{ pageCount, pages }`, with each page's one-based number, `width`, and `height` in PDF points |
-| `flattenPdf(pdf)` | Burns AcroForm field appearances into the pages and removes the interactive controls. A widget a viewer does not show (Hidden or NoView) is removed without being drawn. A PDF with no AcroForm returns unchanged |
+| `flattenPdf(pdf)` | Burns AcroForm field appearances into the pages and removes the interactive controls. A value the file brings no appearance for is drawn as filling draws it. In a file that asks viewers to draw its values (`/NeedAppearances`), so is a value whose appearance is blank or shows other text; an appearance that holds more than text, such as a barcode, stays as it is. A value with no appearance, or a blank one, that cannot be drawn fails with `PdfFieldFillError`, naming the field. A widget with no space for text shows no value. A widget a viewer does not show (Hidden or NoView) is removed without being drawn. A PDF with no AcroForm returns unchanged |
 | `selectPdfPages(pdf, pages)` | Returns a new PDF with only the given one-based pages, in source order. Dropped pages, and form fields that sit only on them, are not in the file. Pages must be unique positive integers that exist |
 | `mergePdfs(pdfs)` | Concatenates PDFs into one, keeping every page in order. A single source returns unchanged |
 
@@ -249,6 +251,18 @@ Every function that reads or writes a PDF, from `renderPdf` to `mergePdfs`,
 refuses an encrypted PDF with `PdfEncryptedError`, whose `code` is
 `encrypted_pdf`. An encrypted file stores its strings and streams enciphered,
 so a filled or copied value would be unreadable. Remove the encryption first.
+
+A file built to exhaust its reader is refused with `PdfLimitError`, whose `code`
+is `pdf_limit` and whose `limit` is `decompressed-size`, `parsing` or `nesting`.
+One stream may decompress to 64 MiB. The streams one call reads may hold 256 MiB
+together, or 16 times the size of the file when that is more. Images are never decompressed, so scanned pages do not count.
+`mergePdfs` reports it as a `PdfMergeError`, which names the source.
+
+Many government forms carry an Adobe usage-rights signature, which holds only
+while the file stays as Adobe signed it. A changed file leaves it out, so Adobe
+Reader shows no warning about it. A certification signature is kept: the change
+is appended after the bytes it covers, and a viewer reports whether the
+certification allows that change.
 
 ### Digital signature fields
 
@@ -367,12 +381,17 @@ Filling draws each value the way the form's designer set up the field:
 - **Comb:** one character per box across the field's `MaxLen` boxes, so a TIN lands one digit per box.
 - **Multiline:** text wraps within the field and keeps explicit line breaks.
 - **Choice:** a combo box shows the selected option's display text; a list box shows every selected value, one per line.
+- **Box:** the background, border, comb dividers, and rotation the field declares, with the text inside the border.
 
-A value that does not fit is reduced in size, down to `MIN_FONT_SIZE` (6 points). Below that, filling fails instead of clipping the value. Checkbox and radio fields are unchanged.
+A value that does not fit is reduced in size, down to `MIN_FONT_SIZE` (6 points). Below that, filling fails instead of clipping the value.
+
+A checkbox, radio group, or dropdown takes only a value it has a state or option for. A checkbox with one on state takes `true` and `false`, or the name of its state. A checkbox field whose widgets have different on states, such as a Yes box and a No box, is a choice: `inspectAcroFormFields` lists it as `radio`, and it takes the name of one state. A button whose field gives it a text (`/Opt`) takes that text too, when no other button shows the same one. Any other value fails with the reason `unknown-option`. A combo box a person can type in, and a dropdown that lists no options, take any text.
+
+A password field shows an asterisk for each character. The PDF still stores the value itself, so anyone with the file can read it.
 
 ## Checking bindings before filling
 
-`validate()` fails a binding whose value is not a known Asterdoc path, and `validateLayers()` fails a binding whose key is not an AcroForm field in the template. Both errors name the layer and the key. `form.load` refuses such a key too, with the `PdfBindingKeyError` a render throws. `validateLayers()` also fails a binding to a text or choice field with more than one widget, naming the field and its pages, since a value would print in each widget. `inspectAcroFormFields` lists every widget of a field in `widgets`.
+`validate()` fails a binding whose value is not a known Asterdoc path, and `validateLayers()` fails a binding whose key is not an AcroForm field in the template. Both errors name the layer and the key. `form.load` refuses such a key too, with the `PdfBindingKeyError` a render throws. `validateLayers()` also fails a binding to a text or choice field with more than one widget, naming the field and its pages, since a value would print in each widget. `inspectAcroFormFields` lists every widget of a field in `widgets`. A binding to a checkbox, radio group, or dropdown fails when the bound field can hold a value the PDF field has no state or option for, such as an enum option that is not among the dropdown's options; the error lists both sets of values. `checkPdfBindingChoices` runs that check on its own.
 
 `validateLayers()`, `asterdoc validate`, and the `validate_artifact` AI tool also check each binding of a form's PDF layer to a text field before any data exists. The check builds values the bound field accepts and lays them out with the same code filling uses, in the fonts filling would choose: the layer's declared TrueType font, then the standard font of the binding or the layer (Helvetica unless the artifact chooses Courier). The font a PDF field itself names is not used. A value that passes this check can still be too wide for its box, or need a character no font has. `validate()` reads no layer: the render check, `draft.renderProblems(layer)`, checks each actual value, and `render()`, `prepareSeal()` and `seal()` run it first and throw `RenderRefusedError` with its report.
 
@@ -426,6 +445,8 @@ An artifact may choose `"Helvetica"` or `"Courier"`. The choice is in the artifa
 
 A standard font cannot draw a character outside Windows Latin 1, such as Chinese, Arabic, Cyrillic, Greek, Polish ł, Czech č, Turkish ğ or Vietnamese ễ. The render check reports such a value, and a render refuses it with the same report.
 
+A typographic character the fonts lack is drawn as one that shows the same: a narrow no-break space as a space, a minus sign or no-break hyphen as a hyphen, a letter with a separate accent as the composed letter, and a zero-width character as nothing. The value the PDF field stores keeps the characters as given, so extraction reads them back.
+
 ### A layer font
 
 A layer can declare its own TrueType font (`.ttf`) instead, as a design choice. It is read through the same resolver as the layer's PDF, so it travels with the artifact. Each character draws in it when it has the glyph, else in the field's standard font, so one value can mix the two. It is embedded as a subset of the glyphs drawn, so a large font adds kilobytes to the output. Only TrueType-outline fonts are supported; an OpenType font with CFF outlines, a font collection, or a WOFF file is refused.
@@ -468,6 +489,7 @@ Cannot fill PDF field "form1[0].Page1[0].NativeName[0]" with fields.nameInNative
 | `comb-length` | The value has more characters than the comb field has boxes | `limit`: the number of boxes |
 | `missing-glyph` | No available font can draw a character | `character`: the character. Declare a TrueType font on the PDF layer that has it. |
 | `unsupported-script` | The value is in a script that needs shaping | `script`: the script, such as `Arabic`; `character`: its first character in the value. No font corrects this. |
+| `unknown-option` | The checkbox, radio group, or dropdown has no state or option for the value | `options`: the values it can hold |
 
 ### Checking values before a render
 
@@ -550,7 +572,7 @@ A layer that sets only `money.currencyDisplay` and `date.pattern`, with no bindi
 
 An address in a country with no address layout prints in the generic layout (`line1, line2, locality, region, postalCode, country`) on every layer, in place of failing the render. A layout the formatter supplies for that country through `countryLayouts` comes first. An invalid address is still refused.
 
-Filling a template that carries an XFA form beside its AcroForm, as many government forms do, removes the XFA form and the catalog's `NeedsRendering` entry from the output. A viewer that reads XFA would otherwise show the XFA form's own data in place of the filled fields. That output is written whole, not as an incremental update, so no XFA bytes and no earlier revision stay in the file. A template without XFA is still filled as an incremental update.
+Filling a template that carries an XFA form beside its AcroForm, as many government forms do, removes the XFA form and the catalog's `NeedsRendering` entry from the output. A viewer that reads XFA would otherwise show the XFA form's own data in place of the filled fields. That output is written whole, not as an incremental update, so no XFA bytes and no earlier revision stay in the file. The one exception is a certified or signed template: it is updated incrementally, so the bytes its signature covers stay. A template without XFA is still filled as an incremental update, also when its cross-reference table is damaged: the update adds a table that lists every object, and the bytes a signature covers stay.
 
 Formatting applies to indexed fields, computed values, parties, and field overlays. Invalid values and unknown binding sources reject with field diagnostics. Checkboxes and selection controls retain their raw value identity.
 

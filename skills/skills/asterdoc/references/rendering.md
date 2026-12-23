@@ -135,9 +135,9 @@ const text = renderText({
 
 | Function | Import | Options besides `template`, `data`, `form`, `formatter` |
 |----------|--------|--------------------------------------------------------|
-| `renderText` (sync, `string`) | `@asterdoc/render/text` | `mimeType` (`text/html` escapes values), `progressive`, `signatureOptions: TextSignatureOptions`, `expressions`, `layer` |
-| `renderPdf` (async) | `@asterdoc/render/pdf` | `bindings`, `font`, `layerFont`, `format`, `overlays` |
-| `renderDocx` (async) | `@asterdoc/render/docx` | `signatureOptions: DocxSignatureOptions`, `options: { cmdDelimiter, processLineBreaks }`, `expressions`, `layer` |
+| `renderText` (sync, `string`) | `@asterdoc/render/text` | `mimeType` (`text/html` and `text/markdown` escape values), `progressive`, `signatureOptions: TextSignatureOptions`, `expressions`, `layer` |
+| `renderPdf` (async) | `@asterdoc/render/pdf` | `bindings`, `layerFont`, `standardFont`, `format`, `overlays` |
+| `renderDocx` (async) | `@asterdoc/render/docx` | `signatureOptions: DocxSignatureOptions`, `expressions`, `layer`, `format` |
 
 `renderPdf({ overlays })` draws text or images at `page`, `x`, `y` (PDF points from the bottom-left corner), for example on a flat PDF with no form fields. A text overlay takes `text` or a `field` path, plus optional `fontSize`, `width`, `height` and `color`.
 
@@ -151,7 +151,7 @@ All from `@asterdoc/render/pdf`:
 | Page count and sizes | `inspectPdf(pdf)` → `{ pages: [{ width, height }] }` |
 | Check that bound values fit their fields | `checkPdfBindingFit({ template, form, bindings })` |
 | Read a filled PDF back into data | `extractPdfData(...)`, or `form.extract(pdf)` ([pdf.md](./pdf.md)) |
-| Flatten form fields into page content | `flattenPdf(pdf)` |
+| Flatten form fields into page content | `flattenPdf(pdf)`. A value it cannot draw fails with `PdfFieldFillError`, naming the field |
 | Merge PDFs in order | `mergePdfs([a, b])` |
 | Keep some pages | `selectPdfPages(pdf, [1, 3])` (1-based) |
 | Find text or signing markers | `locate(pdf, queries)` |
@@ -193,4 +193,4 @@ Text, PDF, and DOCX rendering ship in the CLI. React layers require the project 
 | `UnregisteredLayerRendererError` | React layer without a renderer | Pass `renderers` (the `asterdoc-react` skill) |
 | `Unsupported render layer MIME type: x` | No engine for the MIME type | Use a type from [layers.md](./layers.md#mime-type-and-engine) |
 | `TemplateError` | An expression failed at render | Fix the expression at the reported layer, line and column ([templates.md](./templates.md)) |
-| `PdfFieldFillError` (`overflow`, `comb-length`, `missing-glyph`, `unsupported-script`) | A value does not fit or cannot be drawn | See [pdf.md](./pdf.md) |
+| `PdfFieldFillError` (`overflow`, `comb-length`, `missing-glyph`, `unsupported-script`, `unknown-option`) | A value does not fit, cannot be drawn, or is no state or option of the PDF field | See [pdf.md](./pdf.md) |

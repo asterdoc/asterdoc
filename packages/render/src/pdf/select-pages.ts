@@ -11,8 +11,9 @@
  */
 
 import type { BinaryContent } from '@asterdoc/types'
+import { assertTreeDepth } from './limits'
 import { pageRecords, selfContainedPage, type PageRecord } from './page-tree'
-import { isDict, isName, isRef, PdfModel, type PdfObject, type PdfRef, type PdfValue } from './syntax'
+import { dropUsageRights, isDict, isName, isRef, PdfModel, type PdfObject, type PdfRef, type PdfValue } from './syntax'
 import { collectRefs, renumber, writePdf } from './writer'
 
 /** Return a PDF containing the requested one-based pages in source order. */
@@ -46,6 +47,7 @@ export async function selectPdfPages(template: BinaryContent, requestedPages: re
   const CATALOG = 1
   const PAGE_TREE = 2
   const pageTree: PdfRef = { kind: 'ref', object: PAGE_TREE, generation: 0 }
+  dropUsageRights(model, catalog.value)
   const catalogEntries = new Map(catalog.value.entries)
   catalogEntries.delete('Pages')
   const pageDictionaries = kept.map((page) => selfContainedPage(page))
@@ -140,18 +142,19 @@ function droppedObjects(
 
   // A field goes when it has kids and every one of them went.
   const visited = new Set<number>()
-  const prune = (value: PdfValue | undefined): boolean => {
+  const prune = (value: PdfValue | undefined, depth: number): boolean => {
     if (!isRef(value)) return false
     if (excluded.has(value.object)) return true
     if (visited.has(value.object)) return false
+    assertTreeDepth(depth, 'form field tree')
     visited.add(value.object)
     const kids = model.resolve(model.dict(value)?.entries.get('Kids'))
     if (!Array.isArray(kids) || kids.length === 0) return false
-    const gone = kids.map(prune).every(Boolean)
+    const gone = kids.map((kid) => prune(kid, depth + 1)).every(Boolean)
     if (gone) excluded.add(value.object)
     return gone
   }
   const fields = model.resolve(model.dict(acroForm)?.entries.get('Fields'))
-  if (Array.isArray(fields)) fields.forEach(prune)
+  if (Array.isArray(fields)) fields.forEach((field) => prune(field, 1))
   return excluded
 }

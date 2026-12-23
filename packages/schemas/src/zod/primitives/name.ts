@@ -13,8 +13,22 @@
  */
 export const ARTIFACT_NAME_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9]|-[A-Za-z0-9])*$/
 
-/** A camelCase identifier used for artifact-owned keys. */
-export const IDENTIFIER_PATTERN = /^[a-z][a-zA-Z0-9_]*$/
+/**
+ * A camelCase identifier used for artifact-owned keys. The names every
+ * JavaScript object already has, such as `constructor` and `toString`, are
+ * refused, because a value under one cannot be told from a missing value.
+ */
+export const IDENTIFIER_PATTERN =
+  /^(?!(?:constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString|valueOf)$)[a-z][a-zA-Z0-9_]*$/
+
+const EVERY_OBJECT_HAS =
+  'constructor|hasOwnProperty|isPrototypeOf|propertyIsEnumerable|toLocaleString|toString|valueOf|__defineGetter__|__defineSetter__|__lookupGetter__|__lookupSetter__|__proto__'
+
+export const FREE_NAME_RULE = 'A name every object already has, such as "constructor" or "toString", cannot be used'
+
+export const FREE_NAME_PATTERN = new RegExp(`^(?!(?:${EVERY_OBJECT_HAS})$)`)
+
+export const CONTENT_KEY_PATTERN = new RegExp(`${FREE_NAME_PATTERN.source}[a-zA-Z][a-zA-Z0-9_-]*$`)
 
 /**
  * Registry namespace pattern

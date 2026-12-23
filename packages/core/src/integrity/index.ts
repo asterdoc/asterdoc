@@ -1,3 +1,5 @@
 export { canonicalJson } from './canonical-json'
 export { LayerChecksumError, verifyLayerChecksum, type ChecksumTarget } from './checksum'
 export { contentHashOf } from './seal-integrity'
+export { SealMismatchError, type SealMismatch } from './seal-record'
+export { verifySeal, type SealVerification, type VerifySealOptions } from './verify-seal'

@@ -436,8 +436,12 @@ describe('Formal Signing', () => {
         .addSigner('landlord-signer', createLandlordSigner())
         .addSignatory('landlord', 'landlord-0', { signerId: 'landlord-signer' })
 
+    const landlordOnly = sealOptions({
+      signatureMap: defaultSignatureMap().filter((field) => field.signerId === 'landlord-signer'),
+    })
+
     test('refuses to retarget a sealed form, so no stale hash or map survives', async () => {
-      const sealed = await (await buildDraft()).seal(sealOptions())
+      const sealed = await (await buildDraft()).seal(landlordOnly)
       expect(sealed.canonicalPdfHash).toBe(await expectedHash())
 
       expect(() => sealed.setTargetLayer('markdown')).toThrow('Cannot setTargetLayer: form is sealed on layer "text"')
@@ -446,21 +450,6 @@ describe('Formal Signing', () => {
     })
 
     test('refuses to retarget an executed form', async () => {
-      const landlordOnly = sealOptions({
-        signatureMap: [
-          {
-            id: 'sig-landlord-0',
-            signerIndex: 0,
-            signerId: 'landlord-signer',
-            type: 'signature',
-            page: 1,
-            x: 100,
-            y: 500,
-            width: 200,
-            height: 50,
-          },
-        ],
-      })
       const sealed = await (await buildDraft()).seal(landlordOnly)
       const executed = sealed.captureSignature('landlord', 'landlord-0', 'landlord-signer', 'sig-landlord-0').finalize()
       // ExecutedForm's type omits setTargetLayer; JS callers still reach the runtime method.
@@ -692,7 +681,11 @@ describe('Formal Signing', () => {
       })
       // No signers or signatories: each person signs as itself.
 
-      await expect(draft.seal(sealOptions())).resolves.toBeDefined()
+      const signatureMap = defaultSignatureMap()
+        .filter((field) => field.type === 'signature')
+        .map((field) => ({ ...field, signerId: field.signerId.replace('-signer', '-0') }))
+      const sealed = await draft.seal(sealOptions({ signatureMap }))
+      expect(sealed.signatureMap?.map((field) => field.signerId)).toEqual(['landlord-0', 'tenant-0'])
     })
   })
 
@@ -966,6 +959,7 @@ describe('Formal Signing', () => {
             required: true,
             label: 'Landlord Signature',
           },
+          ...defaultSignatureMap().filter((field) => field.id === 'sig-tenant-0'),
         ],
       })
 
@@ -1159,6 +1153,7 @@ describe('Formal Signing', () => {
               width: 200,
               height: 20,
             },
+            ...defaultSignatureMap().filter((field) => field.id === 'sig-tenant-0'),
             {
               id: 'name-tenant-0',
               signerIndex: 1,

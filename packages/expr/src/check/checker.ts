@@ -11,7 +11,11 @@
 import type { Expr } from '../ast/nodes'
 import { staticPath } from '../ast/paths'
 import { extractReferences } from '../analyze/references'
+import { Decimal } from '../decimal/decimal'
 import { isAggregateName, type AggregateName } from '../eval/aggregate'
+import { EvaluationError } from '../eval/errors'
+import { assertArgument } from '../eval/functions'
+import { NULL, toValue, valueEquals, valueToString, Values, type Value } from '../eval/values'
 import { parse } from '../parser/parser'
 import { arityMismatch, DEFAULT_REGISTRY, type FnSignature, type Registry, type ReturnSpec } from '../registry/registry'
 import { formatChoices, formatType, typesEqual, T, type Diagnostic, type ExprType, type Span } from '../types'
@@ -22,6 +26,8 @@ export interface TypeEnv {
   /** Type of a reference path (`fields.age`, `isAdult`), or undefined if unknown. */
   resolve(path: string): ExprType | undefined
   readonly registry: Registry
+  /** The party roles the artifact declares. When absent, role arguments are not checked. */
+  readonly roles?: readonly string[]
 }
 
 export interface CheckResult {
@@ -47,6 +53,63 @@ const AGGREGATE_ELEMENT_KINDS: Readonly<Record<Exclude<AggregateName, 'count'>, 
   max: ['number', 'money', 'date', 'datetime', 'time'],
   any: ['boolean'],
   all: ['boolean'],
+}
+
+const TEMPORAL_KINDS: ReadonlySet<string> = new Set(['date', 'datetime', 'time', 'duration'])
+
+function literalValue(node: Expr): Value | undefined {
+  switch (node.kind) {
+    case 'NumberLiteral':
+      return Values.number(Decimal.fromString(node.value))
+    case 'StringLiteral':
+      return Values.string(node.value)
+    case 'BooleanLiteral':
+      return Values.boolean(node.value)
+    case 'NullLiteral':
+      return NULL
+    case 'Unary': {
+      const operand = node.op === 'neg' ? literalValue(node.operand) : undefined
+      return operand?.kind === 'number' ? Values.number(operand.value.neg()) : undefined
+    }
+    case 'ArrayLiteral': {
+      const elements = node.elements.map(literalValue)
+      return elements.every((element) => element !== undefined) ? Values.array(elements) : undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+function canBeEqual(left: ExprType, right: ExprType): boolean {
+  const kinds = [left.kind, right.kind]
+  if (left.kind === right.kind || kinds.includes('unknown') || kinds.includes('null')) return true
+  if (kinds.includes('string')) return kinds.some((kind) => TEMPORAL_KINDS.has(kind))
+  return kinds.every((kind) => kind === 'money' || kind === 'object')
+}
+
+const MAX_LISTED_OPTIONS = 10
+
+function listOptions(options: readonly (string | number)[]): string {
+  const listed = options.slice(0, MAX_LISTED_OPTIONS).map((option) => quote(toValue(option)))
+  return options.length > MAX_LISTED_OPTIONS
+    ? `${listed.join(', ')} and ${options.length - MAX_LISTED_OPTIONS} more`
+    : listed.join(', ')
+}
+
+function quote(value: Value): string {
+  return value.kind === 'string' ? `'${value.value}'` : valueToString(value)
+}
+
+function describe(node: Expr, type: ExprType): string {
+  const path = staticPath(node)
+  if (path !== null) return path
+  const literal = literalValue(node)
+  if (literal && literal.kind !== 'array') return quote(literal)
+  return `the ${formatType(type)} value`
+}
+
+function withoutOptions(type: ExprType): ExprType {
+  return type.kind === 'array' ? T.array(withoutOptions(type.element)) : { kind: type.kind }
 }
 
 /** Statically known members of a money value that is not itself a reference path. */
@@ -115,7 +178,7 @@ class Checker {
     const types = node.elements.map((el) => this.infer(el))
     const first = types[0]!
     const uniform = types.every((t) => typesEqual(t, first))
-    return T.array(uniform ? first : T.unknown)
+    return T.array(uniform ? withoutOptions(first) : T.unknown)
   }
 
   private inferRef(path: string, span: Span): ExprType {
@@ -260,11 +323,71 @@ class Checker {
     return T.number
   }
 
+  private reportNarrowNot(left: Expr, right: ExprType, op: string): boolean {
+    if (left.kind !== 'Unary' || left.op !== 'not') return false
+    if (right.kind === 'boolean' || right.kind === 'unknown') return false
+    const operand = staticPath(left.operand) ?? 'the value after it'
+    const opposite = op === '==' ? `, or use !=` : op === 'in' ? `, or use not in` : ''
+    this.error(
+      'type-mismatch',
+      `'not' applies only to ${operand}, so this compares a boolean and ${formatType(right)}. Put the comparison in parentheses: not (… ${op} …)${opposite}`,
+      left.span,
+    )
+    return true
+  }
+
+  private reportForeignLiteral(literalNode: Expr, compared: Expr, type: ExprType): boolean {
+    const literal = literalValue(literalNode)
+    if (!literal || literal.kind === 'null' || type.kind === 'array') return false
+    if (type.options && !type.options.some((option) => valueEquals(toValue(option), literal))) {
+      const empty = literal.kind === 'string' && literal.value === ''
+      this.error(
+        'type-mismatch',
+        `${quote(literal)} is not an option of ${describe(compared, type)}; its options are ${listOptions(type.options)}` +
+          (empty ? '. An unanswered field is null: test it with isEmpty()' : ''),
+        literalNode.span,
+      )
+      return true
+    }
+    if (literal.kind === 'string' && (type.kind === 'date' || type.kind === 'datetime')) {
+      return this.reportInvalidLiteral(type.kind, literal.value, literalNode.span)
+    }
+    return false
+  }
+
+  private reportInvalidLiteral(kind: ExprType['kind'], value: string, span: Span): boolean {
+    const validate = { date: validateDate, datetime: validateDatetime, duration: validateDateDuration }[kind as string]
+    try {
+      validate?.(value)
+      return false
+    } catch (error) {
+      this.error('type-mismatch', (error as EvaluationError).message, span)
+      return true
+    }
+  }
+
+  private checkEquality(left: Expr, l: ExprType, right: Expr, r: ExprType, span: Span): void {
+    if (this.reportForeignLiteral(right, left, l) || this.reportForeignLiteral(left, right, r)) return
+    if (canBeEqual(l, r)) return
+    const list = l.kind === 'array' ? left : r.kind === 'array' ? right : undefined
+    this.error(
+      'type-mismatch',
+      `${describe(left, l)} is ${formatType(l)} and ${describe(right, r)} is ${formatType(r)}, so they are never equal` +
+        (list ? `. Test a list with 'in', such as x in ${staticPath(list) ?? 'the list'}` : ''),
+      span,
+    )
+  }
+
   private inferBinary(node: Extract<Expr, { kind: 'Binary' }>): ExprType {
     const l = this.infer(node.left)
     const r = this.infer(node.right)
     const op = node.op
-    if (op === '==' || op === '!=') return T.boolean
+    const compares = ['==', '!=', '<', '<=', '>', '>='].includes(op)
+    if (compares && this.reportNarrowNot(node.left, r, op)) return T.boolean
+    if (op === '==' || op === '!=') {
+      this.checkEquality(node.left, l, node.right, r, node.span)
+      return T.boolean
+    }
     if (op === '<' || op === '<=' || op === '>' || op === '>=') {
       const ok =
         (NUMERIC(l) && NUMERIC(r)) ||
@@ -288,12 +411,18 @@ class Checker {
         node.span,
       )
     }
+    const divisor = op === '/' || op === '%' ? literalValue(node.right) : undefined
+    if (divisor?.kind === 'number' && divisor.value.isZero()) {
+      this.error('invalid-argument', 'Division by zero', node.right.span)
+    }
     return T.number
   }
 
   private inferMembership(node: Extract<Expr, { kind: 'Membership' }>): ExprType {
     const element = this.infer(node.element)
     const coll = this.infer(node.collection)
+    const member = coll.kind === 'array' ? coll.element : coll
+    if (this.reportNarrowNot(node.element, member, 'in')) return T.boolean
     if (coll.kind !== 'array' && coll.kind !== 'string' && coll.kind !== 'unknown') {
       this.error('type-mismatch', `'in' requires an array or string, got ${formatType(coll)}`, node.collection.span)
     }
@@ -310,6 +439,10 @@ class Checker {
         `'in' element expects ${formatType(coll.element)}, got ${formatType(element)}`,
         node.element.span,
       )
+    } else if (node.collection.kind === 'ArrayLiteral') {
+      for (const item of node.collection.elements) this.reportForeignLiteral(item, node.element, element)
+    } else if (coll.kind === 'array') {
+      this.reportForeignLiteral(node.element, node.collection, coll.element)
     }
     return T.boolean
   }
@@ -318,7 +451,18 @@ class Checker {
     this.infer(node.test)
     const a = this.infer(node.consequent)
     const b = this.infer(node.alternate)
-    return typesEqual(a, b) ? a : T.unknown
+    return typesEqual(a, b) ? withoutOptions(a) : T.unknown
+  }
+
+  private checkLiteralArgument(callee: string, index: number, node: Expr): void {
+    const value = literalValue(node)
+    if (!value) return
+    try {
+      assertArgument(callee, index, value)
+    } catch (error) {
+      if (!(error instanceof EvaluationError)) throw error
+      this.error('invalid-argument', error.message, node.span)
+    }
   }
 
   private inferCall(node: Extract<Expr, { kind: 'Call' }>): ExprType {
@@ -360,6 +504,8 @@ class Checker {
           `contains expects ${formatType(haystack.element)}, got ${formatType(needle)}`,
           node.args[1]!.span,
         )
+      } else if (haystack?.kind === 'array') {
+        if (node.args[1]) this.reportForeignLiteral(node.args[1], node.args[0]!, haystack.element)
       }
     }
     const arity = arityMismatch(node.callee, sig, argTypes.length)
@@ -383,18 +529,25 @@ class Checker {
           argNode.span,
         )
       }
+      if (
+        param?.role &&
+        this.env.roles &&
+        argNode?.kind === 'StringLiteral' &&
+        !this.env.roles.includes(argNode.value)
+      ) {
+        const declared =
+          this.env.roles.length > 0 ? `the roles are ${this.env.roles.join(', ')}` : 'it declares no roles'
+        this.error(
+          'invalid-argument',
+          `${node.callee}: the artifact has no party role ${JSON.stringify(argNode.value)}; ${declared}`,
+          argNode.span,
+        )
+      }
       if (param && argNode?.kind === 'StringLiteral') {
-        try {
-          if (param.type.kind === 'date') validateDate(argNode.value)
-          else if (param.type.kind === 'datetime') validateDatetime(argNode.value)
-          else if (param.type.kind === 'duration') validateDateDuration(argNode.value)
-        } catch (error) {
-          this.error(
-            'type-mismatch',
-            error instanceof Error ? error.message : `Invalid ${param.type.kind}`,
-            argNode.span,
-          )
-        }
+        this.reportInvalidLiteral(param.type.kind, argNode.value, argNode.span)
+      }
+      if (argNode && param && assignable(param.type, at) && sig === DEFAULT_REGISTRY.get(node.callee)) {
+        this.checkLiteralArgument(node.callee, i, argNode)
       }
     })
     return resolveReturn(sig.returns, argTypes)
@@ -407,14 +560,18 @@ function resolveReturn(spec: ReturnSpec, argTypes: readonly ExprType[]): ExprTyp
   // commonOfArgs
   const known = argTypes.filter((t) => t.kind !== 'null' && t.kind !== 'unknown')
   const first = known[0]
-  if (first && known.every((t) => typesEqual(t, first))) return first
+  if (first && known.every((t) => typesEqual(t, first))) return withoutOptions(first)
   return T.unknown
 }
 
 /** Build a simple TypeEnv from a path->type map (host adapters build richer ones). */
-export function createTypeEnv(paths: Record<string, ExprType>, registry: Registry = DEFAULT_REGISTRY): TypeEnv {
+export function createTypeEnv(
+  paths: Record<string, ExprType>,
+  registry: Registry = DEFAULT_REGISTRY,
+  roles?: readonly string[],
+): TypeEnv {
   const map = new Map(Object.entries(paths))
-  return { resolve: (p) => map.get(p), registry }
+  return { resolve: (p) => map.get(p), registry, ...(roles && { roles }) }
 }
 
 /** Infer the type of a parsed expression, collecting diagnostics. */

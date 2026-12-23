@@ -104,8 +104,8 @@ Chain methods to build an Address value incrementally:
     { name: 'line1', params: 'value: string', description: 'Set primary street address' },
     { name: 'line2', params: 'value: string | undefined', description: 'Set secondary address (apt, suite)' },
     { name: 'locality', params: 'value: string', description: 'Set city or town' },
-    { name: 'region', params: 'value: string', description: 'Set state, province, or region' },
-    { name: 'postalCode', params: 'value: string', description: 'Set postal or ZIP code' },
+    { name: 'region', params: 'value: string | undefined', description: 'Set state, province, or region' },
+    { name: 'postalCode', params: 'value: string | undefined', description: 'Set postal or ZIP code' },
     { name: 'country', params: 'value: string', description: 'Set country code (ISO 3166-1 alpha-2)' },
     { name: 'from', params: 'value: Address', description: 'Initialize from existing Address' },
     { name: 'build', params: '', description: 'Build and validate', terminal: true },
@@ -126,8 +126,8 @@ Chain methods to build an Address value incrementally:
   { name: 'line1', type: 'string', description: 'Primary street address line.' },
   { name: 'line2', type: 'string?', description: 'Secondary address line (apartment, suite, unit).' },
   { name: 'locality', type: 'string', description: 'City, town, or locality name.' },
-  { name: 'region', type: 'string', description: 'State, province, or region.' },
-  { name: 'postalCode', type: 'string', description: 'Postal code or ZIP code.' },
+  { name: 'region', type: 'string?', description: 'State, province, or region, where the country uses one.' },
+  { name: 'postalCode', type: 'string?', description: 'Postal code or ZIP code, where the country uses one.' },
   { name: 'country', type: 'string', description: 'Country code (ISO 3166-1 alpha-2 recommended).' },
 ]} />
 
@@ -137,10 +137,12 @@ The Address primitive validates:
 
 - `line1` must be 1–200 characters
 - `locality` must be 1–200 characters
-- `region` must be 1–100 characters
-- `postalCode` must be 3–20 uppercase letters, digits, spaces, or hyphens
+- `region` is optional and 1–100 characters
+- `postalCode` is optional and 3–20 letters, digits, spaces, or hyphens; letters become uppercase
 - `country` must be 2–100 characters
 - `line2` is optional and at most 200 characters
+
+It does not check which members the country needs. An [address field does, on fill](/schemas/primitives/address#members-a-country-needs).
 
 ```ts
 // Valid

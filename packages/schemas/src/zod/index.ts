@@ -34,12 +34,13 @@ export {
 export { FormFieldSchema, FormAnnexSchema, FormPartySchema } from './module'
 
 // Field types
-export { FieldsetFieldSchema, FORM_FIELD_TYPES } from './artifacts/form/field'
+export { FieldsetFieldSchema, FORM_FIELD_TYPES, RATING_DEFAULTS } from './artifacts/form/field'
 export type { FormFieldType } from './artifacts/form/field'
 export { ListFieldSchema } from './artifacts/form/list'
 export { FormTestCaseSchema } from './artifacts/form/test-case'
 export {
   FieldPatternSchema,
+  MAX_PATTERN_INPUT_LENGTH,
   MAX_PATTERN_LENGTH,
   describePatternProblem,
   findPatternProblem,

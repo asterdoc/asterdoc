@@ -93,7 +93,7 @@ describe('validateFormPayload composite shapes', () => {
     })
     expect(result.success).toBe(false)
     expect(errorsOf(result).map((error) => error.field)).toEqual(
-      expect.arrayContaining(['fields.addr.line1', 'fields.addr.locality', 'fields.addr.region']),
+      expect.arrayContaining(['fields.addr.line1', 'fields.addr.locality', 'fields.addr.country', 'fields.addr']),
     )
   })
 

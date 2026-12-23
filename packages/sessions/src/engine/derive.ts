@@ -1,6 +1,6 @@
 import { project } from '../event-log/projector'
 import type { ProjectedSession } from '../event-log/types'
-import { fillStateOf, templateFieldPath } from './payload'
+import { fillStateOf, lockCovering, templateFieldPath } from './payload'
 import type { ArtifactRuntime, FillStateSnapshot, FormSession } from './types'
 
 /**
@@ -86,7 +86,7 @@ export type FieldIndexEntry = {
   fieldPath: string
   required: boolean
   status: 'answered' | 'deferred' | 'skipped' | 'pending' | 'hidden'
-  /** True when prefill locked this field; `answer`, `revise`, and `clear` reject it with `field-locked`. */
+  /** True when a prefill lock covers this field, a value inside it or one that contains it; `answer`, `revise`, and `clear` reject it with `field-locked`. */
   locked: boolean
   /**
    * For a `hidden` field of a role with no party in the session: the roles.
@@ -371,7 +371,7 @@ function buildFieldIndex(
       fieldPath: f.fieldPath,
       required: f.required,
       status,
-      locked: projected.lockedPaths.has(f.fieldPath),
+      locked: lockCovering(projected.lockedPaths, f.fieldPath) !== undefined,
       ...(waitsOn !== undefined ? { waitsOn: [...waitsOn] } : {}),
       ...(f.type !== undefined ? { type: f.type } : {}),
       ...(valuePreview !== undefined ? { valuePreview } : {}),

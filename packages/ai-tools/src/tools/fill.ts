@@ -9,6 +9,7 @@ import {
   asChecklistPayload,
   asFormPayload,
 } from '../artifact'
+import { draftCompletion } from '../completion'
 import { loadToolForm, artifactFileResolver } from '../form-loader'
 import { errorFromUnknown, validationErrors } from '../errors'
 import { ownershipErrors, refusedFill, roleInputError } from '../ownership'
@@ -46,7 +47,7 @@ export async function executeFill(
       const display = placeDisplayNames(instance.fields, draft.fields)
       return {
         accepted: true,
-        complete: draft.isValid(),
+        ...draftCompletion(draft),
         artifact_kind: 'form',
         data: formDraftPayload(draft),
         values: formDraftValues(draft),
@@ -76,7 +77,7 @@ export async function executeFill(
       const draft = result.data
       return {
         accepted: true,
-        complete: draft.isValid(),
+        ...draftCompletion(draft),
         artifact_kind: 'checklist',
         data: asChecklistPayload(draft.getAllItems()),
         evaluation_context: contextSnapshot(draft.context),

@@ -193,7 +193,7 @@ describe('Codes and masks guide', () => {
 
     test('a masked default is accepted in either form and stored canonical', async () => {
       const definition = (value: string) => ({
-        $schema: 'https://schema.asterdoc.com/2026-12-04.json',
+        $schema: 'https://schema.asterdoc.com/2026-12-22.json',
         kind: 'form' as const,
         name: 'masked-default',
         version: '1.0.0',
@@ -201,9 +201,9 @@ describe('Codes and masks guide', () => {
       })
       expect((await a.form.load(definition('123-45-6789'))).fill({}).fields.ssn).toBe('123456789')
       expect((await a.form.load(definition('123456789'))).fill({}).fields.ssn).toBe('123456789')
-      expect(validate(definition('12-345')).issues?.[0]?.message).toContain('has a default that does not fit its mask')
+      expect(validate(definition('12-345')).issues?.[0]?.message).toContain('does not fill the mask')
       const bad = await a.form.load(definition('12-345'))
-      expect(() => bad.fill({})).toThrow('has a default that does not fit its mask')
+      expect(() => bad.fill({})).toThrow('does not fill the mask')
     })
   })
 

@@ -132,14 +132,21 @@ function fieldNames(model: PdfModel, fields: readonly PdfValue[]): Set<string> {
   return names
 }
 
+function startsAt(haystack: Uint8Array, needle: Uint8Array, index: number): boolean {
+  return needle.every((byte, offset) => haystack[index + offset] === byte)
+}
+
 function indexOf(haystack: Uint8Array, needle: string, from: number): number {
   const bytes = encodeLatin1(needle)
-  outer: for (let index = from; index <= haystack.length - bytes.length; index++) {
-    for (let offset = 0; offset < bytes.length; offset++) {
-      if (haystack[index + offset] !== bytes[offset]) continue outer
-    }
-    return index
-  }
+  for (let index = from; index <= haystack.length - bytes.length; index++)
+    if (startsAt(haystack, bytes, index)) return index
+  return -1
+}
+
+function lastIndexOf(haystack: Uint8Array, needle: string): number {
+  const bytes = encodeLatin1(needle)
+  for (let index = haystack.length - bytes.length; index >= 0; index--)
+    if (startsAt(haystack, bytes, index)) return index
   return -1
 }
 
@@ -207,7 +214,7 @@ export async function preparePdfSignature(
   editableArray(model, firstPage.record, firstPage.record.value, 'Annots').push(widgetRef)
 
   const bytes = model.save()
-  const objectStart = indexOf(bytes, `\n${signatureRef.object} 0 obj\n`, pdf.length - 1)
+  const objectStart = lastIndexOf(bytes, `\n${signatureRef.object} 0 obj\n`)
   if (objectStart === -1) throw new Error('Signature dictionary not found in the saved PDF')
   const byteRangeKey = indexOf(bytes, `/ByteRange ${BYTE_RANGE_TEXT}`, objectStart)
   const contentsKey = indexOf(bytes, '/Contents <', objectStart)
@@ -264,7 +271,8 @@ function textEntry(dict: PdfDict, key: string): string | undefined {
 
 /**
  * The newest signature in `pdf`: the signature dictionary whose byte range
- * reaches furthest into the file. Every value comes from that dictionary, so
+ * reaches furthest into the file. One whose range ends past the file comes
+ * last: it is left from before the file was rewritten. Every value comes from that dictionary, so
  * other objects (an annotation's `/Contents`, a field's `/Name`) never stand in
  * for it. Returns `undefined` when the file holds no signature.
  */
@@ -275,9 +283,10 @@ export async function readPdfSignature(pdf: Uint8Array): Promise<PdfSignatureRec
   for (const record of model.objects.values()) {
     if (!isSignatureDictionary(record.value)) continue
     const [, , offset, length] = record.value.entries.get('ByteRange') as number[]
-    if (offset! + length! > newestEnd) {
+    const end = offset! + length! <= pdf.length ? offset! + length! : 0
+    if (end > newestEnd) {
       newest = record.value
-      newestEnd = offset! + length!
+      newestEnd = end
     }
   }
   if (!newest) return undefined

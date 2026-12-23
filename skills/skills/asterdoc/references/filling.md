@@ -113,7 +113,8 @@ if (!result.success) console.error(result.error.message); // "Form data validati
 |-------------|--------|
 | Object (address, money, fieldset) | Deep-merged into the stored value |
 | List | Replaces the stored list |
-| Party role | Replaces the role's parties. `update()` assigns ids `<role>-<index>`. |
+| Party role | Replaces the role's parties, with nothing kept from the party before. `update()` assigns ids `<role>-<index>`. The signatories of a party that changed are removed: add them again. |
+| Annex | Replaces the attachment, its `checksum` included. |
 | `null` | The field is left empty on purpose, as `clear()` does: it gets no default. |
 
 `clear()` and `reset()` take a schema path: `fields.<id>`, a nested path such as `fields.employer.since`, or `annexes.<id>`. `clear()` leaves a field empty on purpose: it gets no default, through later changes too, and a cleared required field is missing. `reset()` removes the value given or the choice to leave it empty, so a field that applies has its declared default again. `givenFields` and `toJSON()` hold a cleared field as `null`. An unknown path throws `Invalid form path "fields.<id>": unknown field "<id>".`
@@ -280,7 +281,7 @@ A sealed form serializes `signatureMap` and `canonicalPdfHash`, not `canonicalPd
 import { a, createAsterdocRuntime, execute, deriveView, sessionPayload, type FormSession } from "@asterdoc/sdk";
 
 const definition = {
-  $schema: "https://schema.asterdoc.com/2026-12-04.json",
+  $schema: "https://schema.asterdoc.com/2026-12-22.json",
   kind: "form",
   name: "intake",
   fields: {
@@ -317,7 +318,7 @@ Only one of `next`, `nextParty`, and `nextAnnex` is set at a time. Continue unti
 
 | Part | Detail |
 |------|--------|
-| Commands | `start` (`as?`, `given?`: the party roles of the session, fixed at start), `prefill` (`values` by field path, `lockedPaths?`; each value checked against its field schema; visibility is not checked), `answer` and `revise` (`fieldPath`, `value`, `source`), `clear`, `defer`/`undefer`, `skip`/`unskip`, `answerParty` (`roleId`, `index?`, `value`; indices in order from 0 for a role with `max` above 1), `answerAnnex` (`annexId`, `value`), `clearAnnex`, `present`, `validate`, `render`, `abandon` |
+| Commands | `start` (`as?`, `given?`: the party roles of the session, fixed at start), `prefill` (`values` by field path, `lockedPaths?`; each value checked against its field schema; visibility is not checked, and `hiddenFields` of the result names the fields that are hidden; a lock covers the values inside its path), `answer` and `revise` (`fieldPath`, `value`, `source`), `clear`, `defer`/`undefer`, `skip`/`unskip`, `answerParty` (`roleId`, `index?`, `value`; indices in order from 0 for a role with `max` above 1), `answerAnnex` (`annexId`, `value`), `clearAnnex`, `present`, `validate`, `render`, `abandon` |
 | Coercion | Only inputs with one reading: `"36"` to 36, yes/no to a boolean, structured list and composite values (JSON strings are not parsed), `"25"` or `"25 EUR"` to money (the field's `currency` when none is given; never an invented one). Dates are not parsed: use `YYYY-MM-DD`. A phone number needs a leading `+`, unless `await createAsterdocRuntime(definition, { defaultCallingCode: "+1" })` supplies one. |
 | Actor | `{ kind: "user" }`, `{ kind: "agent", model }`, `{ kind: "system", reason }` |
 | Error codes | `field-not-found`, `field-not-visible`, `field-locked`, `invalid-value`, `stale-state`, `party-not-found`, `party-index-out-of-order`, `annex-not-found`, `session-not-active`, `session-already-started`, `invalid-roles` (a bad role list at `start`), `field-not-owned`, `party-not-owned`, `annex-not-owned` (a value in the part of a role the session is not for), and others on `CommandErrorCode` |

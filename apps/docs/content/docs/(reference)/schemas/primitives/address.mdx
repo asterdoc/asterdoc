@@ -28,11 +28,13 @@ An Address is a structured primitive that represents a postal address.
     name: 'region',
     type: 'string',
     description: 'State, province, or region, 1–100 characters. In an address field with `codes: true`, the ISO 3166-2 code after the dash (`ON` for Ontario).',
+    isOptional: true,
   },
   {
     name: 'postalCode',
     type: 'string',
-    description: 'Postal or ZIP code: 3–20 uppercase letters, digits, spaces, or hyphens.',
+    description: 'Postal or ZIP code: 3–20 uppercase letters, digits, spaces, or hyphens. A field turns lowercase letters into uppercase on input.',
+    isOptional: true,
   },
   {
     name: 'country',
@@ -40,6 +42,10 @@ An Address is a structured primitive that represents a postal address.
     description: 'ISO country code or full country name, 2–100 characters. In an address field with `codes: true`, the ISO 3166-1 alpha-2 code (`CA`).',
   },
 ]} />
+
+## Members a country needs
+
+The shape leaves `region` and `postalCode` optional, because many countries do not use them. An address field checks the address's `country`: AU, BR, CA, CN, IN, MX and US need `region` and `postalCode`; most European countries, GB, JP and KR need only `postalCode`; any other country, such as HK, AE, SG or IE, needs neither. A missing member is reported by name and country, such as `Missing required field: fields.home.postalCode. An address in DE needs a postal code.` In an expression or a template, a member the address leaves out is absent, like `line2`.
 
 ## Examples
 

@@ -13,6 +13,8 @@ import type { ArtifactRuntime, FillRoles, FillStateSnapshot } from './types'
 /** How a runtime coerces answers, and what it loads the form's PDF layers with. */
 export type AsterdocRuntimeOptions = CoercionOptions & Pick<ArtifactInstanceOptions, 'resolver'>
 
+const DEFAULT_MAX_ROWS = 10_000
+
 /**
  * Build an ArtifactRuntime backed by @asterdoc/core.
  *
@@ -41,6 +43,9 @@ export async function createAsterdocRuntime(
   // index all come from it, so they cannot disagree about list items.
   const fieldList = walkFields(instance.fields)
   const knownFieldPaths = new Set(fieldList.map((f) => f.fieldPath))
+  const maxRows = new Map(
+    fieldList.flatMap((f) => (f.maxItems !== undefined ? [[f.fieldPath, f.maxItems] as const] : [])),
+  )
   const coercionTargets = new Map<string, CoercionTarget>(
     fieldList.flatMap((f) => (f.target ? [[f.fieldPath, f.target] as const] : [])),
   )
@@ -60,7 +65,14 @@ export async function createAsterdocRuntime(
   const annexLabels = new Map(annexList.map((a) => [a.annexId, a.label]))
 
   function hasField(fieldPath: string): boolean {
-    return knownFieldPaths.has(templateFieldPath(fieldPath))
+    return knownFieldPaths.has(templateFieldPath(fieldPath)) && rowsFit(fieldPath)
+  }
+
+  function rowsFit(fieldPath: string): boolean {
+    return [...fieldPath.matchAll(/\[(\d+)\]/g)].every((match) => {
+      const rows = maxRows.get(templateFieldPath(fieldPath.slice(0, match.index))) ?? DEFAULT_MAX_ROWS
+      return Number(match[1]) < rows
+    })
   }
 
   const codedAddressPaths = new Set(
@@ -75,7 +87,7 @@ export async function createAsterdocRuntime(
     if (dot <= 0) return undefined
     const owner = fieldPath.slice(0, dot)
     const member = fieldPath.slice(dot + 1)
-    return codedAddressPaths.has(templateFieldPath(owner)) && addressMembers.has(member)
+    return codedAddressPaths.has(templateFieldPath(owner)) && rowsFit(owner) && addressMembers.has(member)
       ? { fieldPath: owner, member }
       : undefined
   }
@@ -292,6 +304,7 @@ type FieldEntry = {
   fieldPath: string
   required: boolean
   type?: string
+  maxItems?: number
   /** The field's definition, which value coercion reads. */
   target?: CoercionTarget
 }
@@ -328,6 +341,7 @@ function entryOf(fieldPath: string, def: Record<string, unknown> | null): FieldE
     fieldPath,
     required: def?.required === true,
     ...(type !== undefined ? { type } : {}),
+    ...(type === 'list' && typeof def?.maxItems === 'number' ? { maxItems: def.maxItems } : {}),
     ...(def && type !== undefined ? { target: def as unknown as CoercionTarget } : {}),
   }
 }

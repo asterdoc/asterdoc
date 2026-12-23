@@ -1,5 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec'
-import { canonicalizeMasked, formatMasked, parseMask, type ParsedMask } from '@asterdoc/format'
+import { formatMasked, parseMask, type ParsedMask } from '@asterdoc/format'
 import {
   fieldDefinition,
   mergeFormats,
@@ -10,33 +10,8 @@ import {
 } from '@asterdoc/render'
 import type { Form, FormField, ValueFormat } from '@asterdoc/types'
 import { createSafeRegex } from '@/utils/safe-pattern'
-import { layerBindingPath, type LayerValidationIssue } from './pdf-layers'
-
-function maskDefaultIssues(fields: Record<string, FormField>, path: string[]): StandardSchemaV1.Issue[] {
-  return Object.entries(fields).flatMap(([key, field]): StandardSchemaV1.Issue[] => {
-    const at = [...path, key]
-    if (field.type === 'fieldset') return maskDefaultIssues(field.fields, [...at, 'fields'])
-    if (field.type === 'list') return maskDefaultIssues({ item: field.item as FormField }, at)
-    if (field.type !== 'text' || field.mask === undefined || field.default === undefined) return []
-    const read = canonicalizeMasked(field.mask, field.default)
-    return read.success
-      ? []
-      : [
-          {
-            message: `Field "${at.join('.')}" has a default that does not fit its mask: ${read.message}`,
-            path: [...at, 'default'],
-          },
-        ]
-  })
-}
-
-/**
- * Each masked text field whose `default` does not fill its mask, written with
- * or without the mask's literals.
- */
-export function validateMaskDefaults(form: Form): StandardSchemaV1.Issue[] {
-  return maskDefaultIssues(form.fields ?? {}, ['fields'])
-}
+import { layerBindingPath } from './layer-binding-path'
+import type { LayerValidationIssue } from './pdf-layers'
 
 function formattedMaskExample(parsed: ParsedMask): string | undefined {
   let digit = 0

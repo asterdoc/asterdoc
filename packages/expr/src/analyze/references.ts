@@ -40,12 +40,18 @@ export function extractReferences(ast: Expr): References {
         }
         return
       }
-      case 'Index':
+      case 'Index': {
+        const path = staticPath(node)
+        if (path !== null) {
+          paths.add(path)
+          return
+        }
         // Literal indices are fixed; an evaluated index makes the dependency dynamic.
         if (node.index.kind !== 'NumberLiteral' && node.index.kind !== 'StringLiteral') fullyStatic = false
         visit(node.object)
         visit(node.index)
         return
+      }
       case 'Unary':
         visit(node.operand)
         return

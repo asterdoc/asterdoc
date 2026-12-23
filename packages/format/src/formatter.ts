@@ -22,6 +22,8 @@ import { REGIONS_ENTRY_POINT } from './places'
 import {
   BUILT_IN_TEMPORAL_MESSAGES,
   dateTimeDefaults,
+  formatDateTimeText,
+  withHourCycle,
   formatDurationValue,
   validateDate,
   validateDatetime,
@@ -60,6 +62,8 @@ import {
   validateSelectionOptions,
   type SelectionFormattingContext,
 } from './selection'
+import { currencyFractionDigits } from './currency'
+import { createListJoiner, type ListJoiner } from './lists'
 import { MissingMessageError, type MessageContext } from './messages'
 import { FormatConfigurationError, FormatError, UnsupportedLocaleError } from './errors'
 import { isMissing, isRecord, issue, type Validation } from './shared'
@@ -172,8 +176,8 @@ interface CachedByBucket {
   timeZone: Intl.DateTimeFormat
   duration: Intl.NumberFormat
   durationPlural: Intl.PluralRules
-  durationList: Intl.ListFormat
-  selectionList: Intl.ListFormat
+  durationList: ListJoiner
+  selectionList: ListJoiner
 }
 
 type FormatterCaches = { readonly [B in FormatterCacheBucket]: BoundedCache<CachedByBucket[B]> }
@@ -468,42 +472,12 @@ const VALUE_CHECKS: { readonly [K in FormatKind]: (value: unknown, options: Call
     rating: (value) => checked(validateRating(value)),
   }
 
-function buildPercentageIntlOptions(options: Record<string, unknown>): Record<string, unknown> {
-  const percentageOptions: Record<string, unknown> = {
-    ...options,
-    style: 'percent',
-  }
-  if (
-    percentageOptions.minimumFractionDigits === undefined &&
-    percentageOptions.maximumFractionDigits === undefined &&
-    percentageOptions.maximumSignificantDigits === undefined &&
-    percentageOptions.minimumSignificantDigits === undefined
-  ) {
-    percentageOptions.maximumFractionDigits = 2
-  }
-  return percentageOptions
-}
-
-const DIGIT_OPTIONS = [
-  'minimumFractionDigits',
-  'maximumFractionDigits',
-  'minimumSignificantDigits',
-  'maximumSignificantDigits',
-] as const
-
-const currencyDigitCache = new Map<string, { minimumFractionDigits: number; maximumFractionDigits: number }>()
-
-/** The fraction digits a currency is written with, such as 2 for USD and 0 for JPY. */
-function currencyFractionDigits(currency: string): { minimumFractionDigits: number; maximumFractionDigits: number } {
-  const cached = currencyDigitCache.get(currency)
-  if (cached) return cached
-  const { minimumFractionDigits = 2, maximumFractionDigits = 2 } = new Intl.NumberFormat('en', {
-    style: 'currency',
-    currency,
-  }).resolvedOptions()
-  const digits = { minimumFractionDigits, maximumFractionDigits }
-  currencyDigitCache.set(currency, digits)
-  return digits
+function hasPlainDigits(options: Record<string, unknown>): boolean {
+  return (
+    options.minimumSignificantDigits === undefined &&
+    options.maximumSignificantDigits === undefined &&
+    (options.notation === undefined || options.notation === 'standard')
+  )
 }
 
 function withFractionDigits(options: Record<string, unknown>): Record<string, unknown> {
@@ -521,17 +495,25 @@ function withFractionDigits(options: Record<string, unknown>): Record<string, un
   return { ...digits, minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }
 }
 
+function currencyDigitOptions(options: Record<string, unknown>, currency: string): Record<string, unknown> {
+  if (!hasPlainDigits(options)) return {}
+  const digits = currencyFractionDigits(currency)
+  const minimum = options.minimumFractionDigits as number | undefined
+  const maximum = options.maximumFractionDigits as number | undefined
+  return {
+    minimumFractionDigits: minimum ?? Math.min(digits, maximum ?? digits),
+    maximumFractionDigits: maximum ?? Math.max(digits, minimum ?? digits),
+  }
+}
+
 function buildMoneyIntlOptions(options: Record<string, unknown>, currency: string): Record<string, unknown> {
   const currencyDisplay = (options.currencyDisplay as MoneyFormatOptions['currencyDisplay'] | undefined) ?? 'symbol'
   const { currencyDisplay: _currencyDisplay, currencySign, ...numberOptions } = withFractionDigits(options)
-  if (currencyDisplay === 'none') {
-    // Dropping the symbol does not change the amount: it keeps the
-    // currency's own fraction digits unless the caller sets digits.
-    const setsDigits = DIGIT_OPTIONS.some((key) => numberOptions[key] !== undefined)
-    return setsDigits ? { ...numberOptions } : { ...currencyFractionDigits(currency), ...numberOptions }
-  }
+  const digits = currencyDigitOptions(numberOptions, currency)
+  if (currencyDisplay === 'none') return { ...numberOptions, ...digits }
   return {
     ...numberOptions,
+    ...digits,
     style: 'currency',
     currency,
     currencyDisplay,
@@ -539,14 +521,52 @@ function buildMoneyIntlOptions(options: Record<string, unknown>, currency: strin
   }
 }
 
+const COMPUTED_FRACTION_DIGITS = 6
+const SIGNIFICANT_DIGITS = 15
+
+function withoutFloatNoise(value: number): number {
+  return Number.isInteger(value) ? value : Number(value.toPrecision(SIGNIFICANT_DIGITS))
+}
+
+function decimalParts(value: number): { mantissa: string; exponent: number; fractionDigits: number } {
+  const [mantissa = '0', exponentText = '0'] = String(value).split('e')
+  const exponent = Number(exponentText)
+  const fraction = mantissa.split('.')[1]?.length ?? 0
+  return { mantissa, exponent, fractionDigits: Math.max(0, fraction - exponent) }
+}
+
+function defaultFractionDigits(kind: 'number' | 'percentage', value: number): number {
+  if (decimalParts(value).fractionDigits <= COMPUTED_FRACTION_DIGITS) return COMPUTED_FRACTION_DIGITS
+  return kind === 'percentage' ? 2 : 3
+}
+
+function buildPlainIntlOptions(
+  kind: 'number' | 'percentage',
+  options: Record<string, unknown>,
+  value: number,
+): Record<string, unknown> {
+  const { defaultMaximumFractionDigits, ...rest } = options
+  const built = kind === 'percentage' ? { ...rest, style: 'percent' } : rest
+  if (!hasPlainDigits(rest) || rest.maximumFractionDigits !== undefined) return built
+  const digits = (defaultMaximumFractionDigits as number | undefined) ?? defaultFractionDigits(kind, value)
+  return {
+    ...built,
+    maximumFractionDigits: Math.max((rest.minimumFractionDigits as number | undefined) ?? 0, digits),
+  }
+}
+
 function numericIntlOptions(
   kind: NumericFormatKind,
   options: Record<string, unknown>,
-  currency: string,
+  value: number | MoneyValue,
 ): Record<string, unknown> {
-  if (kind === 'money') return buildMoneyIntlOptions(options, currency)
-  if (kind === 'percentage') return buildPercentageIntlOptions(options)
-  return options
+  if (typeof value === 'object') return buildMoneyIntlOptions(options, value.currency)
+  return buildPlainIntlOptions(kind === 'percentage' ? 'percentage' : 'number', options, value)
+}
+
+function percentFraction(points: number): number {
+  const { mantissa, exponent } = decimalParts(points)
+  return Number(`${mantissa}e${exponent - 2}`)
 }
 
 /** Builds an Intl object, reporting a constructor failure as an option error. */
@@ -584,7 +604,7 @@ function createDateTimeFormat(
     policy.locale,
     () =>
       new Intl.DateTimeFormat(policy.locale, {
-        ...options,
+        ...withHourCycle(options, policy.locale),
         calendar: policy.calendar,
         timeZone,
         ...(policy.numberingSystem === undefined ? {} : { numberingSystem: policy.numberingSystem }),
@@ -730,7 +750,11 @@ class FormatterImpl implements Formatter {
     const { options, policy } = this.resolve(kind, this.config[kind] as CallOptions, false)
     const intl = intlOptions(options)
     if (kind === 'number' || kind === 'money' || kind === 'percentage') {
-      createNumberFormat(kind, policy, numericIntlOptions(kind, intl, 'USD'))
+      createNumberFormat(
+        kind,
+        policy,
+        numericIntlOptions(kind, intl, kind === 'money' ? { amount: 0, currency: 'USD' } : 0),
+      )
     } else if (kind === 'date' || kind === 'datetime' || kind === 'time') {
       createDateTimeFormat(kind, policy, policy.timeZone, dateTimeDefaults(kind, intl as never))
     } else if (kind === 'duration') {
@@ -893,22 +917,15 @@ class FormatterImpl implements Formatter {
       case 'datetime': {
         const value = parsed as ParsedDateValue | ParsedDatetimeValue
         const timeZone = value.mode === 'instant' ? policy.timeZone : 'UTC'
-        return this.dateTimeFormat(
-          kind,
-          kind,
-          policy,
-          timeZone,
-          dateTimeDefaults(kind, intlOptions(options) as never),
-        ).format(value.date)
+        const intl = dateTimeDefaults(kind, intlOptions(options) as never)
+        const format = this.dateTimeFormat(kind, kind, policy, timeZone, intl)
+        return formatDateTimeText(format, value.date, policy.locale, intl)
       }
-      case 'time':
-        return this.dateTimeFormat(
-          'time',
-          kind,
-          policy,
-          'UTC',
-          dateTimeDefaults('time', intlOptions(options) as never),
-        ).format((parsed as ParsedTimeValue).date)
+      case 'time': {
+        const intl = dateTimeDefaults('time', intlOptions(options) as never)
+        const format = this.dateTimeFormat('time', kind, policy, 'UTC', intl)
+        return formatDateTimeText(format, (parsed as ParsedTimeValue).date, policy.locale, intl)
+      }
       case 'duration':
         return formatDurationValue(parsed as ParsedDurationValue, intlOptions(options), {
           ...this.messageContext(policy.locale),
@@ -921,10 +938,8 @@ class FormatterImpl implements Formatter {
               () => new Intl.PluralRules(policy.locale, pluralOptions),
             ),
           listFormat: () =>
-            this.cached(
-              'durationList',
-              { locale: policy.locale },
-              () => new Intl.ListFormat(policy.locale, { style: 'long', type: 'unit' }),
+            this.cached('durationList', { locale: policy.locale }, () =>
+              createListJoiner(policy.locale, 'unit', 'long'),
             ),
         })
       case 'address':
@@ -970,10 +985,11 @@ class FormatterImpl implements Formatter {
   }
 
   private formatNumeric(kind: NumericFormatKind, value: number | MoneyValue, call: ResolvedCall): string {
-    const money = kind === 'money' ? (value as MoneyValue) : undefined
-    const options = numericIntlOptions(kind, intlOptions(call.options), money?.currency ?? 'USD')
-    const amount = money === undefined ? (value as number) : money.amount
-    return this.numberFormat(kind, kind, call.policy, options).format(kind === 'percentage' ? amount / 100 : amount)
+    const printed = typeof value === 'object' ? value : withoutFloatNoise(value)
+    const options = numericIntlOptions(kind, intlOptions(call.options), printed)
+    const format = this.numberFormat(kind, kind, call.policy, options)
+    if (typeof printed === 'object') return format.format(printed.amount)
+    return format.format(kind === 'percentage' ? percentFraction(printed) : printed)
   }
 
   private captureContext(policy: CallPolicy): CaptureFormattingContext {
@@ -1005,10 +1021,10 @@ class FormatterImpl implements Formatter {
     locale: string,
     type: SelectionListType,
     style: SelectionListStyle,
-  ): Intl.ListFormat | undefined {
+  ): ListJoiner | undefined {
     if (typeof Intl.ListFormat !== 'function' || Intl.ListFormat.supportedLocalesOf([locale]).length === 0)
       return undefined
-    return this.cached('selectionList', { locale, type, style }, () => new Intl.ListFormat(locale, { type, style }))
+    return this.cached('selectionList', { locale, type, style }, () => createListJoiner(locale, type, style))
   }
 
   private evaluate(kind: FormatKind | string, value: unknown, options: unknown): FormatResult {

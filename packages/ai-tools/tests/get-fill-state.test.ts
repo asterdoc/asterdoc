@@ -97,7 +97,8 @@ describe('get_fill_state rule results', () => {
       name: 'unresolved-runtime',
       fields: {
         amount: { type: 'number' as const },
-        dependent: { type: 'text' as const, visible: 'fields.amount / 0 > 1', required: true },
+        months: { type: 'number' as const },
+        dependent: { type: 'text' as const, visible: 'fields.amount / fields.months > 1', required: true },
       },
       layers: { text: { kind: 'inline' as const, mimeType: 'text/plain', text: '{{fields.amount}}' } },
       defaultLayer: 'text',
@@ -105,7 +106,7 @@ describe('get_fill_state rule results', () => {
     const state = await executeGetFillState({
       source: 'artifact',
       artifact: unresolved,
-      data: { fields: { amount: 5 } },
+      data: { fields: { amount: 5, months: 0 } },
     })
 
     expect(state.rules).toEqual({ valid: false, errors: [], warnings: [] })
@@ -121,12 +122,17 @@ describe('get_fill_state rule results', () => {
       name: 'waiting-runtime',
       fields: {
         amount: { type: 'number' as const },
-        dependent: { type: 'text' as const, visible: 'fields.amount / 0 > 1', required: true },
+        months: { type: 'number' as const },
+        dependent: { type: 'text' as const, visible: 'fields.amount / fields.months > 1', required: true },
       },
       layers: { text: { kind: 'inline' as const, mimeType: 'text/plain', text: '{{fields.amount}}' } },
       defaultLayer: 'text',
     }
-    const state = await executeGetFillState({ source: 'artifact', artifact: waiting })
+    const state = await executeGetFillState({
+      source: 'artifact',
+      artifact: waiting,
+      data: { fields: { months: 0 } },
+    })
 
     expect(state.errors ?? []).toEqual([])
     expect(FillStateOutputSchema.safeParse(state).success).toBe(true)

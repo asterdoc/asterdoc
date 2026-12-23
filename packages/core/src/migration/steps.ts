@@ -1,6 +1,7 @@
 import { joinedBindingTemplate, PdfBindingSyntaxError } from '@asterdoc/render'
-import type { SchemaVersion } from '@asterdoc/schemas'
+import { describePatternProblem, findPatternProblem, RATING_DEFAULTS, type SchemaVersion } from '@asterdoc/schemas'
 import { UnconvertibleValueError } from './errors'
+import { asUnicodePattern } from './unicode-pattern'
 
 /** A parsed artifact as a plain JSON object. */
 export type ArtifactObject = Record<string, unknown>
@@ -70,6 +71,85 @@ function joinedBindingsToTemplates(artifact: ArtifactObject): ArtifactObject {
   return artifact
 }
 
+const NAMED_PARTS = ['fields', 'parties', 'annexes', 'defs', 'rules', 'layers'] as const
+
+function refuseObjectMemberName(name: unknown, path: readonly string[]): void {
+  if (typeof name !== 'string' || !(name in Object.prototype)) return
+  throw new UnconvertibleValueError(
+    path,
+    name,
+    'every object already has a member of this name, so it can no longer name a part of an artifact. Rename it here and wherever the artifact, its templates and its stored data use it.',
+  )
+}
+
+function refuseObjectMemberNames(named: unknown, path: readonly string[]): void {
+  if (!isRecord(named)) return
+  for (const name of Object.keys(named)) refuseObjectMemberName(name, path)
+}
+
+function refuseListedObjectMemberNames(listed: unknown, member: string, path: string): void {
+  if (!Array.isArray(listed)) return
+  for (const [index, entry] of listed.entries()) {
+    if (isRecord(entry)) refuseObjectMemberName(entry[member], [path, String(index), member])
+  }
+}
+
+function compilesWithoutTheUnicodeFlag(pattern: string): boolean {
+  try {
+    new RegExp(pattern)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function unicodePattern(pattern: string, path: readonly string[]): string {
+  const converted = asUnicodePattern(pattern)
+  const problem = findPatternProblem(converted)
+  if (!problem) return converted
+  const subject = converted === pattern ? 'the pattern' : `the pattern, now written ${JSON.stringify(converted)},`
+  throw new UnconvertibleValueError(
+    path,
+    pattern,
+    problem === 'invalid' && compilesWithoutTheUnicodeFlag(pattern)
+      ? 'a pattern is now read as a Unicode regular expression, and this one uses an escape or a repeat that has no equal there, such as an octal escape. Write it another way.'
+      : `${describePatternProblem(problem, subject)}.`,
+  )
+}
+
+function convertField(field: unknown, path: readonly string[]): void {
+  if (!isRecord(field)) return
+  if (field.type === 'list') return convertField(field.item, [...path, 'item'])
+  if (field.type === 'fieldset') return convertFields(field.fields, [...path, 'fields'])
+  if (typeof field.pattern === 'string') field.pattern = unicodePattern(field.pattern, [...path, 'pattern'])
+  if (field.type !== 'rating') return
+  const min = typeof field.min === 'number' ? field.min : RATING_DEFAULTS.min
+  const max = typeof field.max === 'number' ? field.max : RATING_DEFAULTS.max
+  if (min <= max) return
+  throw new UnconvertibleValueError(
+    path,
+    { min: field.min, max: field.max },
+    `a rating runs from ${RATING_DEFAULTS.min} to ${RATING_DEFAULTS.max} unless it states other bounds, so no value fits this one; state both min and max.`,
+  )
+}
+
+function convertFields(fields: unknown, path: readonly string[]): void {
+  refuseObjectMemberNames(fields, path)
+  if (!isRecord(fields)) return
+  for (const [key, field] of Object.entries(fields)) convertField(field, [...path, key])
+}
+
+function namesRatingsAndPatterns(artifact: ArtifactObject): ArtifactObject {
+  for (const part of NAMED_PARTS) refuseObjectMemberNames(artifact[part], [part])
+  for (const [key, layer] of Object.entries(isRecord(artifact.layers) ? artifact.layers : {})) {
+    if (isRecord(layer)) refuseObjectMemberNames(layer.signatures, ['layers', key, 'signatures'])
+  }
+  refuseListedObjectMemberNames(artifact.contents, 'key', 'contents')
+  refuseListedObjectMemberNames(artifact.items, 'id', 'items')
+  convertFields(artifact.fields, ['fields'])
+  return artifact
+}
+
 /**
  * Every migration step, in version order. Each step leads from one published
  * version to the next, so a chain exists from every version to the current one.
@@ -114,5 +194,12 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     summary:
       "phone.region on a layer or binding names the numbering plan a box is written in and refuses no number, so it can sit on a phone field that accepts every plan; reading a national number back on such a field assumes the region's calling code and marks the value lossy. The field's countryCode alone says which numbers are allowed. Nothing in the file changes.",
     apply: (artifact) => artifact,
+  },
+  {
+    from: '2026-12-04',
+    to: '2026-12-22',
+    summary:
+      'An address may leave out region and postalCode where its country does not use them, an option label may have 1000 characters, and a rating field with no min, max or step takes 1 to 5 in steps of 1. A field pattern is read as a Unicode regular expression: an escape it does not need, such as \\- outside a class, is rewritten to the same meaning, \\p{L} names a character property, and a character such as an emoji counts as one. Nothing else in the file changes. An artifact does not convert, and must be corrected by hand, when it uses a name that every object already has, such as constructor or toString, when a rating states one bound outside the other default, or when a pattern has a backreference, a lookbehind or an inline modifier, can run for seconds, or is too complex to check.',
+    apply: namesRatingsAndPatterns,
   },
 ]

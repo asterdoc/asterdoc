@@ -77,6 +77,7 @@ Tools return failures in the result instead of throwing. Check `accepted` / `val
 |--------|---------|
 | `accepted` | Every value in this call was valid. `false` returns no `data`: fix `errors[]` and call again with the previous draft. |
 | `complete` | The draft has every required value and passes its rules. |
+| `incomplete` | Only while `complete` is `false`: `open_required` (paths such as `fields.weight`), `failing_rules` (`{ rule_id, message, paths? }`), and `problems` for anything else. At most 20 entries each; `omitted` counts the rest. |
 
 This loop runs as is with the `execute*` functions; an agent makes the same calls through its adapter.
 
@@ -112,10 +113,12 @@ const second = await executeUpdateFill({
 })
 // { accepted: true, complete: true, data: { …, parties: { tenant: { name: 'Jane Smith', id: 'tenant-0' } } } }
 
-// 4. Render. A draft renders whether or not it is complete, but a form or
-//    checklist with no values is refused (missing_data) unless blank: true.
+// 4. Render. A draft renders whether or not it is complete, and the result
+//    carries complete and incomplete: never hand over a file with complete
+//    false as finished. A form or checklist with no values is refused
+//    (missing_data) unless blank: true.
 const doc = await executeRender({ ...source, data: second.data, layer: 'markdown', evaluation_context: second.evaluation_context })
-// { success: true, encoding: 'utf-8', mime_type: 'text/markdown', content: '# Pet Addendum…' }
+// { success: true, complete: true, encoding: 'utf-8', mime_type: 'text/markdown', content: '# Pet Addendum…' }
 ```
 
 ### Fill for named party roles
@@ -245,7 +248,7 @@ Every adapter factory takes `AsterdocToolsConfig`:
 | Option | Default | Use |
 |--------|---------|-----|
 | `defaultRegistryUrl` | none | Registry for calls that omit `registry_url`. Without it, those calls return `missing_registry_url`. |
-| `approvedOrigins` | none | Origin allowlist for every registry, artifact, instruction and layer fetch. Matches complete origins, including scheme and port. |
+| `approvedOrigins` | none | Origin allowlist for every registry, artifact, instruction and layer fetch. Matches complete origins, including scheme and port. An empty list allows none. |
 | `allowLocalDevelopment` | `false` | Allow loopback and private hosts; plain HTTP remains limited to local hosts. Otherwise only public HTTPS URLs are fetched. |
 | `fetch` | global `fetch` | Add auth headers, or mock in tests. |
 | `maxRedirects` | `3` | Validated redirects per request. |

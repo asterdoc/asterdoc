@@ -43,6 +43,31 @@ function asIndex(v: Value, fn: string, name: string): number {
   return Number(asWholeNumber(v, fn, name))
 }
 
+function asWeights(v: Value): bigint[] {
+  if (v.kind !== 'array') {
+    throw new EvaluationError('type-error', `weightedMod expects an array of weights, got ${v.kind}`)
+  }
+  if (v.value.length === 0) throw new EvaluationError('type-error', 'weightedMod needs at least one weight')
+  return v.value.map((weight) => asWholeNumber(weight, 'weightedMod', 'weights'))
+}
+
+function asModulus(v: Value): bigint {
+  const modulus = asWholeNumber(v, 'weightedMod', 'modulus')
+  if (modulus < 1n) throw new EvaluationError('type-error', `weightedMod modulus must be positive, got ${modulus}`)
+  return modulus
+}
+
+function asRoundDigits(v: Value): number {
+  const digits = asNumber(v, 'round').toNumber()
+  if (!Number.isInteger(digits) || digits < 0) {
+    throw new EvaluationError('type-error', `round digits must be a non-negative integer, got ${valueToString(v)}`)
+  }
+  if (digits > MAX_DECIMAL_SCALE) {
+    throw new EvaluationError('limit-exceeded', `round digits must be at most ${MAX_DECIMAL_SCALE}`)
+  }
+  return digits
+}
+
 function isEmptyValue(v: Value): boolean {
   if (v.kind === 'null') return true
   if (v.kind === 'string') return v.value.length === 0
@@ -50,31 +75,66 @@ function isEmptyValue(v: Value): boolean {
   return false
 }
 
-function hasUnboundedRegexSyntax(pattern: string): boolean {
-  let escaped = false
-  let inClass = false
-  for (let i = 0; i < pattern.length; i++) {
-    const ch = pattern[i]!
-    if (escaped) {
-      if (!inClass && /[1-9]/.test(ch)) return true
-      escaped = false
-      continue
-    }
-    if (ch === '\\') {
-      escaped = true
-      continue
-    }
-    if (ch === '[') {
-      inClass = true
-      continue
-    }
-    if (ch === ']' && inClass) {
-      inClass = false
-      continue
-    }
-    if (!inClass && ('+*?{|'.includes(ch) || (ch === '(' && pattern[i + 1] === '?'))) return true
+const MAX_MATCH_PATTERN_LENGTH = 512
+const MAX_MATCH_INPUT_LENGTH = 10_000
+
+const MATCH_SYNTAX = 'literals, classes, escapes, anchors, wildcards, and a fixed count such as [0-9]{5}'
+
+function compileMatchPattern(pattern: string): RegExp {
+  if (pattern.length > MAX_MATCH_PATTERN_LENGTH) {
+    throw new EvaluationError('limit-exceeded', `A matches pattern has at most ${MAX_MATCH_PATTERN_LENGTH} characters`)
   }
-  return false
+  let compiled: RegExp
+  try {
+    compiled = new RegExp(pattern)
+  } catch {
+    throw new EvaluationError('type-error', `Invalid pattern: ${JSON.stringify(pattern)}`)
+  }
+  const positions = countMatchPositions(pattern)
+  if (positions === undefined) {
+    throw new EvaluationError(
+      'limit-exceeded',
+      `matches cannot use the pattern ${JSON.stringify(pattern)}: a pattern holds only ${MATCH_SYNTAX}`,
+    )
+  }
+  if (positions > MAX_MATCH_PATTERN_LENGTH) {
+    throw new EvaluationError(
+      'limit-exceeded',
+      `The counts of a matches pattern add up to at most ${MAX_MATCH_PATTERN_LENGTH} characters, got ${positions}`,
+    )
+  }
+  return compiled
+}
+
+const MATCH_ELEMENT = /(\\[^1-9k]|\[(?:\\[^]|[^\]\\])*\]|\((?!\?)|[^\\[(+*?{|])(?:\{(\d+)\})?/y
+
+function countMatchPositions(pattern: string): number | undefined {
+  const element = new RegExp(MATCH_ELEMENT)
+  let positions = 0
+  while (element.lastIndex < pattern.length) {
+    const match = element.exec(pattern)
+    if (!match) return undefined
+    const [, source, count] = match
+    if (source === ')' && count !== undefined) return undefined
+    positions += count === undefined ? 1 : Number(count)
+  }
+  return positions
+}
+
+const ARGUMENT_RULES: Readonly<Record<string, Readonly<Record<number, (value: Value) => unknown>>>> = {
+  matches: { 1: (value) => compileMatchPattern(asString(value, 'matches')) },
+  substring: {
+    1: (value) => asIndex(value, 'substring', 'start'),
+    2: (value) => asIndex(value, 'substring', 'end'),
+  },
+  charAt: { 1: (value) => asIndex(value, 'charAt', 'index') },
+  weightedMod: { 1: asWeights, 2: asModulus },
+  round: { 1: asRoundDigits },
+}
+
+/** Throw the `EvaluationError` that `fn` fails with when its argument at `index` is `value`, if it does. */
+export function assertArgument(fn: string, index: number, value: Value): void {
+  ARGUMENT_RULES[fn]?.[index]?.(value)
 }
 
 export const BUILTIN_IMPLS: Readonly<Record<string, Impl>> = {
@@ -95,23 +155,14 @@ export const BUILTIN_IMPLS: Readonly<Record<string, Impl>> = {
   upper: (args) => Values.string(asString(arg(args, 0), 'upper').toUpperCase()),
   matches: (args) => {
     const value = asString(arg(args, 0), 'matches')
-    const pattern = asString(arg(args, 1), 'matches')
-    if (pattern.length > 512 || value.length > 10_000) {
-      throw new EvaluationError('limit-exceeded', 'Pattern or input exceeds the supported match limit')
+    const pattern = compileMatchPattern(asString(arg(args, 1), 'matches'))
+    if (value.length > MAX_MATCH_INPUT_LENGTH) {
+      throw new EvaluationError(
+        'limit-exceeded',
+        `matches tests at most ${MAX_MATCH_INPUT_LENGTH} characters, got ${value.length}`,
+      )
     }
-    let re: RegExp
-    try {
-      re = new RegExp(pattern)
-    } catch {
-      throw new EvaluationError('type-error', `Invalid pattern: ${JSON.stringify(pattern)}`)
-    }
-    // Repetition, alternation, assertions, and backreferences are outside the
-    // bounded subset. The remaining literals, classes, anchors, and wildcards
-    // execute in linear work relative to the bounded input and pattern lengths.
-    if (hasUnboundedRegexSyntax(pattern)) {
-      throw new EvaluationError('limit-exceeded', 'Pattern uses syntax outside the bounded matching subset')
-    }
-    return Values.boolean(re.test(value))
+    return Values.boolean(pattern.test(value))
   },
   isEmpty: (args) => Values.boolean(isEmptyValue(arg(args, 0))),
   isNotEmpty: (args) => Values.boolean(!isEmptyValue(arg(args, 0))),
@@ -145,14 +196,7 @@ export const BUILTIN_IMPLS: Readonly<Record<string, Impl>> = {
   },
   weightedMod: (args) => {
     const value = asString(arg(args, 0), 'weightedMod')
-    const weightsArg = arg(args, 1)
-    if (weightsArg.kind !== 'array')
-      throw new EvaluationError('type-error', `weightedMod expects an array of weights, got ${weightsArg.kind}`)
-    if (weightsArg.value.length === 0) throw new EvaluationError('type-error', 'weightedMod needs at least one weight')
-    const weights = weightsArg.value.map((weight) => asWholeNumber(weight, 'weightedMod', 'weights'))
-    const modulus = asWholeNumber(arg(args, 2), 'weightedMod', 'modulus')
-    if (modulus < 1n) throw new EvaluationError('type-error', `weightedMod modulus must be positive, got ${modulus}`)
-    const result = weightedDigitSum(value, weights, modulus)
+    const result = weightedDigitSum(value, asWeights(arg(args, 1)), asModulus(arg(args, 2)))
     return result === undefined ? NULL : Values.number(Decimal.fromInt(result))
   },
   coalesce: (args) => {
@@ -163,18 +207,7 @@ export const BUILTIN_IMPLS: Readonly<Record<string, Impl>> = {
   // --- number (exact decimal) ---
   round: (args) => {
     const value = asNumber(arg(args, 0), 'round')
-    const digitsArg = args[1]
-    const digits = digitsArg && digitsArg.kind === 'number' ? digitsArg.value.toNumber() : 0
-    if (!Number.isInteger(digits) || digits < 0) {
-      throw new EvaluationError(
-        'type-error',
-        `round digits must be a non-negative integer, got ${digitsArg ? valueToString(digitsArg) : digits}`,
-      )
-    }
-    if (digits > MAX_DECIMAL_SCALE) {
-      throw new EvaluationError('limit-exceeded', `round digits must be at most ${MAX_DECIMAL_SCALE}`)
-    }
-    return Values.number(value.round(digits))
+    return Values.number(value.round(args[1] === undefined ? 0 : asRoundDigits(args[1])))
   },
   floor: (args) => Values.number(asNumber(arg(args, 0), 'floor').floor()),
   ceil: (args) => Values.number(asNumber(arg(args, 0), 'ceil').ceil()),

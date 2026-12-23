@@ -419,6 +419,7 @@ const forManager = form.fill(data, { context: { as: ['manager'], given: ['employ
 - A default applies only to a field that can hold a value in the fill.
 - A role the form does not declare throws a `TypeError` that starts with `Unknown fill role` or `Unknown given role`. `given` with no `as`, and a role in both lists, throw a `TypeError` that starts with `Invalid context.given.`
 - The draft keeps the roles: `update()` and the other draft methods use them, `toJSON()` writes them in `context`, and `runtimeFormFromJSON()` restores them.
+- `prepareForSigning()` and `seal()` check the whole form, not only the parts of the roles in `as`. Pass `partial: true` to sign one role's part on its own.
 - On a form with no `filledBy`, the roles change nothing.
 - `safeFill`, `parseData` and `safeParseData` take the same options.
 
@@ -568,13 +569,13 @@ Created by `form.fill()`. Mutable data and signer configuration.
   { name: 'getField', type: '(fieldId: string) => T | undefined', description: 'Get a field value', isMethod: true },
   { name: 'getAllFields', type: '() => Record<string, unknown>', description: 'Get all field values', isMethod: true },
   { name: 'getParty', type: '(roleId: string) => RuntimeParty | RuntimeParty[] | undefined', description: 'Get party for role', isMethod: true },
-  { name: 'setParty', type: '(roleId: string, party: Party | Party[]) => DraftForm', description: 'Replace the role\'s parties, validated and given their `<role>-<index>` ids', isMethod: true },
+  { name: 'setParty', type: '(roleId: string, party: Party | Party[]) => DraftForm', description: 'Replace the role\'s parties, validated and given their `<role>-<index>` ids. A party that changes loses its signatories', isMethod: true },
   { name: 'addParty', type: '(roleId: string, party: Party) => DraftForm', description: 'Append a party with the next `<role>-<index>` id', isMethod: true },
   { name: 'removeParty', type: '(roleId: string, index: number) => DraftForm', description: 'Remove a party; later parties take their new ids and keep their signatories', isMethod: true },
   { name: 'addSigner', type: '(signerId: string, signer: Signer) => DraftForm', description: 'Add signer to registry', isMethod: true },
   { name: 'removeSigner', type: '(signerId: string) => DraftForm', description: 'Remove a signer from the registry', isMethod: true },
   { name: 'addSignatory', type: '(roleId, partyId, signatory) => DraftForm', description: 'Link a registered signer to a filled party. Throws for an unknown party or a signer already linked to it', isMethod: true },
-  { name: 'update', type: '(patch: Partial<Payload>) => DraftForm', description: 'Merge a patch into current data and return a new DraftForm', isMethod: true },
+  { name: 'update', type: '(patch: Partial<Payload>) => DraftForm', description: 'Merge a patch into current data and return a new DraftForm. A party role or an annex in the patch replaces the one before completely, and a party that changes loses its signatories', isMethod: true },
   { name: 'safeUpdate', type: '(patch: Partial<Payload>) => SafeFillResult', description: 'Safely merge a patch (returns result object)', isMethod: true },
   { name: 'clear', type: '(path: FormPath) => DraftForm', description: 'Leave a field empty on purpose: it gets no default, through later changes too. A cleared required field is missing. On an annex or a list row, remove it', isMethod: true },
   { name: 'reset', type: '(path: FormPath) => DraftForm', description: 'Remove the value given, or the choice to leave the field empty, so the default applies again while the field applies', isMethod: true },
@@ -583,7 +584,7 @@ Created by `form.fill()`. Mutable data and signer configuration.
   { name: 'getAvailableFillTargets', type: '(options?: FillTargetOptions) => FillTarget[]', description: 'Get available fill targets in dependency order, required before optional by default', isMethod: true },
   { name: 'setAnnex', type: '(annexId: string, annex: Attachment) => DraftForm', description: 'Set an annex attachment', isMethod: true },
   { name: 'setTargetLayer', type: '(layer: string) => DraftForm', description: 'Change the target layer', isMethod: true },
-  { name: 'prepareForSigning', type: '() => SignableForm', description: 'Transition to signable phase', isMethod: true },
+  { name: 'prepareForSigning', type: '(options?: { partial?: boolean }) => SignableForm', description: 'Transition to signable phase. The whole form must be valid, also for a draft filled for named roles; `partial: true` checks only the part of the roles in `context.as`', isMethod: true },
   { name: 'seal', type: '(options?: SealOptions) => Promise<SignableForm>', description: 'Render, place signature fields, flatten, and hash the target layer for formal e-signing. See [Seal options](#seal-options)', isMethod: true },
   { name: 'prepareSeal', type: '(options?: SealOptions) => Promise<SealPreparation>', description: 'Resolve the signature map and the converted PDF it describes, without flattening, hashing, or changing phase. Requires a layer with `signatures`', isMethod: true },
   { name: 'render', type: '(options?: RuntimeFormRenderOptions) => Promise<Output>', description: 'Render with embedded data', isMethod: true },
@@ -601,7 +602,8 @@ Created by `draft.prepareForSigning()` or `draft.seal()`. Frozen data, signature
   { name: 'isFormal', type: 'boolean', description: 'True if created via seal()' },
   { name: 'signatureMap', type: 'SigningField[] | undefined', description: 'Signature field coordinates (formal only)' },
   { name: 'canonicalPdfHash', type: 'string | undefined', description: 'PDF hash (formal only)' },
-  { name: 'integrity', type: 'SealIntegrity | undefined', description: 'What the seal recorded about the definition (formal only): `contentHash`, `sdkVersion`, `migratedFrom` when it was upgraded, and `uncovered`, the content outside the hash (a layer file or font with no checksum, a React module, a renderer or adapter supplied at seal time). Kept through `toJSON()` and `finalize()`' },
+  { name: 'integrity', type: 'SealIntegrity | undefined', description: 'What the seal recorded (formal only): `contentHash` of the definition, `recordHash` of everything the seal froze, `sdkVersion`, `migratedFrom` when it was upgraded, and `uncovered`, the content outside the hash (a layer file or font with no checksum, a React module, a renderer or adapter supplied at seal time). Kept through `toJSON()` and `finalize()`, and checked by `runtimeFormFromJSON()`. See [Check a saved form](/guides/sealing-and-conversion#check-a-saved-form)' },
+  { name: 'sealWarnings', type: 'string[]', description: 'What the seal reported without failing, such as a slot skipped for a party that is not filled, or a signatory with no place to sign. Not part of `toJSON()`' },
   { name: 'captures', type: 'SignatureCapture[]', description: 'Captured signatures' },
   { name: 'witnesses', type: 'WitnessParty[]', description: 'Declared witnesses' },
   { name: 'attestations', type: 'Attestation[]', description: 'Witness attestations' },
@@ -687,7 +689,7 @@ const signable = await draft
 
 signable.signatureMap      // signature field coordinates
 signable.canonicalPdfHash  // 'sha256:...'
-signable.integrity         // { contentHash: 'sha256:...', sdkVersion: '0.12.0', uncovered: [] }
+signable.integrity         // { contentHash: 'sha256:...', recordHash: 'sha256:...', sdkVersion: '0.12.0', uncovered: [] }
 ```
 
 ## Related

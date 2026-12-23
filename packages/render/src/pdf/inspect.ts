@@ -2,16 +2,19 @@ import type { BinaryContent, Bindings } from '@asterdoc/types'
 import { parseBindings } from '../layer-bindings'
 import {
   acroFields,
+  buttonChoices,
+  buttonState,
   choiceOptions,
-  isRadioValue,
-  radioStates,
-  shownRadioState,
-  textFieldDrawing,
+  isSelectedState,
+  storedValue,
+  textDrawing,
   textValue,
   type PdfFieldType,
 } from './acroform'
 import { documentPages } from './page-tree'
+import { rectangle } from './rectangle'
 import { isDict, isRef, PdfModel } from './syntax'
+import { decodeNameText } from './text-string'
 
 export type { PdfFieldType } from './acroform'
 
@@ -19,7 +22,7 @@ export type { PdfFieldType } from './acroform'
 export interface PdfFieldOption {
   /** The value the PDF stores for the option. A binding must write this value. */
   value: string
-  /** The text a viewer shows for the option. For a radio group it is the value. */
+  /** The text a viewer shows for the option. For a radio group: the text its `/Opt` gives the button, which a binding may write too, else the value. */
   label: string
 }
 
@@ -71,11 +74,9 @@ export interface PdfInfo {
 export async function inspectPdf(template: BinaryContent): Promise<PdfInfo> {
   const model = await PdfModel.load(template)
   const pages = documentPages(model).map(({ inherited }, index): PdfPageInfo => {
-    const box = model.resolve(inherited.get('MediaBox'))
-    if (!Array.isArray(box) || box.length !== 4 || !box.every((item) => typeof item === 'number')) {
-      throw new Error(`PDF page ${index + 1} has no readable MediaBox`)
-    }
-    const [left, bottom, right, top] = box as [number, number, number, number]
+    const box = rectangle(model, inherited.get('MediaBox'))
+    if (!box) throw new Error(`PDF page ${index + 1} has no readable MediaBox`)
+    const [left, bottom, right, top] = box
     return { page: index + 1, width: right - left, height: top - bottom }
   })
   return { pageCount: pages.length, pages }
@@ -96,28 +97,21 @@ export async function inspectAcroFormFields(
     const { type, flags } = field
     if (type === 'button' && !options.includeButton) continue
     if (type === 'signature' && !options.includeSignature) continue
-    const rawValue = model.resolve(field.dict.entries.get('V'))
+    const rawValue = storedValue(model, field)
     let fieldValue: string | boolean | string[] | undefined
-    if (type === 'checkbox') {
-      const state = textValue(rawValue)
-      fieldValue = state !== undefined && state !== 'Off'
+    if (type === 'checkbox') fieldValue = isSelectedState(buttonState(model, field))
+    else if (type === 'radio') {
+      const state = buttonState(model, field)
+      fieldValue = state === undefined ? undefined : decodeNameText(state)
     } else if (type === 'dropdown') {
       const selected = Array.isArray(rawValue) ? rawValue : rawValue === undefined ? [] : [rawValue]
       fieldValue = selected.map(textValue).filter((item): item is string => item !== undefined)
     } else if (Array.isArray(rawValue))
       fieldValue = rawValue.map(textValue).filter((item): item is string => item !== undefined)
-    else {
-      const stored = textValue(rawValue)
-      const namesNoButton = type === 'radio' && stored !== undefined && !isRadioValue(model, field, stored)
-      fieldValue = namesNoButton ? shownRadioState(model, field) : stored
-    }
+    else fieldValue = textValue(rawValue)
 
     const widgets = field.widgets.map((widget): PdfFieldWidget => {
-      const rectangle = model.resolve(widget.dict.entries.get('Rect'))
-      const rect =
-        Array.isArray(rectangle) && rectangle.length === 4 && rectangle.every((item) => typeof item === 'number')
-          ? (rectangle as [number, number, number, number])
-          : undefined
+      const rect = rectangle(model, widget.dict.entries.get('Rect'))
       const page = pageOfWidget(widget)
       return { ...(page !== undefined && { page }), ...(rect && { rect }) }
     })
@@ -127,7 +121,7 @@ export async function inspectAcroFormFields(
       type === 'dropdown'
         ? choiceOptions(model, field).map(({ value, display }) => ({ value, label: display }))
         : type === 'radio'
-          ? radioStates(model, field).map((state) => ({ value: state, label: state }))
+          ? buttonChoices(model, field).map(({ value, label }) => ({ value, label }))
           : undefined
 
     result.push({
@@ -142,7 +136,9 @@ export async function inspectAcroFormFields(
       page,
       rect,
       maxLen: type === 'text' ? (field.maxLength ?? null) : undefined,
-      ...(type === 'text' && { multiline: textFieldDrawing(field).multiline }),
+      ...(type === 'text' && {
+        multiline: (field.widgets.length > 0 ? field.widgets : [field]).every((item) => textDrawing(item).multiline),
+      }),
       widgets,
     })
   }

@@ -50,7 +50,11 @@ const IntegerExpressionSchema = BaseExpressionSchema.extend({
 
 const PercentageExpressionSchema = BaseExpressionSchema.extend({
   type: z.literal('percentage'),
-  value: z.string().min(1).max(2000).describe('Expression that evaluates to a percentage (0-100)'),
+  value: z
+    .string()
+    .min(1)
+    .max(2000)
+    .describe('Expression that evaluates to a percentage in percentage points (8.25 is 8.25%)'),
 })
 
 const RatingExpressionSchema = BaseExpressionSchema.extend({
@@ -100,8 +104,8 @@ const AddressExpressionSchema = BaseExpressionSchema.extend({
       line1: ExpressionString,
       line2: OptionalExpressionString,
       locality: ExpressionString,
-      region: ExpressionString,
-      postalCode: ExpressionString,
+      region: OptionalExpressionString,
+      postalCode: OptionalExpressionString,
       country: ExpressionString,
     })
     .strict()

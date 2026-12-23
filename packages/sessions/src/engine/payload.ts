@@ -73,6 +73,18 @@ export function relatedPaths(a: string, b: string): boolean {
   return a === b || inside(a, b) || inside(b, a)
 }
 
+/**
+ * The lock that keeps `path` from changing, if one does. A lock covers the path
+ * it names and everything inside it, and keeps a value that contains it from
+ * being replaced. A lock on `items[].name` covers the name of every row.
+ */
+export function lockCovering(lockedPaths: Iterable<string>, path: string): string | undefined {
+  for (const lock of lockedPaths) {
+    if (relatedPaths(path, lock) || relatedPaths(templateFieldPath(path), lock)) return lock
+  }
+  return undefined
+}
+
 type PathSegment = string | number
 
 /** Parse the session engine's field path form without changing domain keys. */

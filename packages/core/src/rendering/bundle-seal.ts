@@ -35,22 +35,22 @@
  */
 
 import { flattenPdf, inspectPdf, mergePdfs } from '@asterdoc/render/pdf'
-import { parseArtifactCoordinate, type SchemaVersion } from '@asterdoc/schemas'
+import type { SchemaVersion } from '@asterdoc/schemas'
 import type {
   BinaryContent,
   Bundle,
-  BundleContentItem,
   Checklist,
+  DefinitionIntegrity,
   Document,
   Form,
   Layer,
   SealAdapter,
-  SealIntegrity,
   SealLocator,
   SigningField,
   UncoveredContent,
 } from '@asterdoc/types'
-import type { DraftForm } from '@/artifacts/form'
+import type { DraftForm, PrepareForSigningOptions } from '@/artifacts/form'
+import { contentIdentityProblem, type ArtifactIdentity } from '@/artifacts/bundle/content-identity'
 import { SealConfigError, hasSignatureSlots } from '@/artifacts/form/seal-slots'
 import type { DraftChecklist } from '@/artifacts/checklist'
 import type { DraftDocument } from '@/artifacts/document'
@@ -97,7 +97,7 @@ export interface PacketPart {
   /** The part's own bytes. */
   content: BinaryContent
   /** What the seal recorded about the part's definition. Absent for an annex, which has none. */
-  integrity?: SealIntegrity
+  integrity?: DefinitionIntegrity
 }
 
 /**
@@ -168,7 +168,7 @@ export interface SealedBundle {
    * version, `migratedFrom`, and everything in the packet the hashes do not
    * cover, across every part, each naming its part: every annex is listed.
    */
-  integrity: SealIntegrity
+  integrity: DefinitionIntegrity
 }
 
 /** What `sealBundle` needs. */
@@ -176,7 +176,7 @@ export interface SealedBundle {
  * `context.asOf` is the one clock include conditions read for `today()` and
  * `now()`; it defaults to the current instant.
  */
-export interface BundleSealOptions extends RuntimeCreationOptions {
+export interface BundleSealOptions extends RuntimeCreationOptions, PrepareForSigningOptions {
   /**
    * Renderers keyed by layer MIME type, reaching every part's render and every
    * part's seal.
@@ -236,7 +236,7 @@ type DraftEntry = DraftForm<Form> | DraftChecklist<Checklist> | DraftDocument<Do
 async function partIntegrity(
   entry: DraftEntry,
   drawing: { renderer: boolean; adapter: boolean },
-): Promise<SealIntegrity> {
+): Promise<DefinitionIntegrity> {
   const layer = entryArtifact(entry)?.layers?.[entry.targetLayer]
   return sealIntegrity(
     await entry.contentHash(),
@@ -260,9 +260,7 @@ async function bundleContentHash(
 }
 
 /** The artifact a draft entry carries, whatever kind it is. */
-function entryArtifact(
-  entry: DraftEntry,
-): { name?: string; edition?: { key: string }; version?: string; layers?: Record<string, Layer> } | undefined {
+function entryArtifact(entry: DraftEntry): (ArtifactIdentity & { layers?: Record<string, Layer> }) | undefined {
   if ('form' in entry) return (entry as DraftForm<Form>).form
   if ('checklist' in entry) return (entry as DraftChecklist<Checklist>).checklist
   if ('document' in entry) return (entry as DraftDocument<Document>).document
@@ -282,23 +280,6 @@ function sealableForm(entry: DraftEntry): DraftForm<Form> | undefined {
   const layer = draft.form.layers?.[draft.targetLayer]
   if (!layer) return undefined
   return hasSignatureSlots(layer) ? draft : undefined
-}
-
-/**
- * The artifact a bundle item names, when the item names one this can compare.
- *
- * A registry item names its artifact by address, edition and version. The
- * address's last segment is the artifact's name, so `@asterdoc/irs/w-9` names
- * `w-9`. A path item names a file rather than an identity, so there is nothing
- * to compare.
- */
-function declaredArtifact(item: BundleContentItem): { name?: string; edition?: string; version?: string } | undefined {
-  if (item.type === 'inline') {
-    const { name, edition, version } = item.artifact
-    return { name, edition: edition?.key, version }
-  }
-  if (item.type !== 'registry') return undefined
-  return { name: parseArtifactCoordinate(item.slug)?.name, edition: item.edition, version: item.version }
 }
 
 /** The file signatures the packet can recognise, by the type they mean. */
@@ -375,7 +356,7 @@ function partFailure(key: string, action: string, error: unknown): BundleSealErr
  * when the bundle has no canonical JSON form (an unpaired surrogate).
  */
 export async function sealBundle(stored: Bundle, options: BundleSealOptions): Promise<SealedBundle> {
-  const { contents, renderers, adapter, locate } = options
+  const { contents, renderers, adapter, locate, partial } = options
   const { artifact: bundle, migratedFrom } = upgradeArtifact(stored)
   const contentHash = await bundleContentHash(stored, bundle, migratedFrom)
 
@@ -395,7 +376,7 @@ export async function sealBundle(stored: Bundle, options: BundleSealOptions): Pr
   const declared = [...inclusion.includedKeys]
   const items = new Map(bundle.contents.map((content) => [content.key, content]))
   for (const key of declared) {
-    if (!(key in contents)) problems.push(`bundle content "${key}" has no entry`)
+    if (!Object.hasOwn(contents, key)) problems.push(`bundle content "${key}" has no entry`)
   }
   for (const key of Object.keys(contents)) {
     if (!allDeclared.includes(key)) {
@@ -417,22 +398,8 @@ export async function sealBundle(stored: Bundle, options: BundleSealOptions): Pr
       if (mismatch) problems.push(`content for "${key}" does not match its own declaration: ${mismatch}`)
       continue
     }
-    const wanted = declaredArtifact(item)
-    if (!wanted?.name) continue
-    const supplied = entryArtifact(entry)
-    if (supplied?.name !== wanted.name) {
-      problems.push(
-        `content for "${key}" is the artifact "${supplied?.name ?? 'unnamed'}" but the bundle declares "${wanted.name}"`,
-      )
-    } else if (wanted.edition !== undefined && supplied.edition?.key !== wanted.edition) {
-      problems.push(
-        `content for "${key}" is "${wanted.name}" edition ${supplied.edition?.key ?? 'unstated'} but the bundle declares edition ${wanted.edition}`,
-      )
-    } else if (wanted.version !== undefined && supplied.version !== wanted.version) {
-      problems.push(
-        `content for "${key}" is "${wanted.name}" version ${supplied.version ?? 'unstated'} but the bundle declares version ${wanted.version}`,
-      )
-    }
+    const mismatch = contentIdentityProblem(item, entryArtifact(entry))
+    if (mismatch) problems.push(`content for "${key}" ${mismatch}`)
   }
   if (problems.length > 0) {
     throw new BundleSealError(
@@ -445,7 +412,7 @@ export async function sealBundle(stored: Bundle, options: BundleSealOptions): Pr
   // seal, everything else through ordinary assembly. Each is asked separately
   // so a failure names the part it belongs to.
   const sealedParts = new Map<string, { pdf: Uint8Array; map: SigningField[] }>()
-  const integrities = new Map<string, SealIntegrity>()
+  const integrities = new Map<string, DefinitionIntegrity>()
   const warnings: string[] = []
   const renderedParts = new Map<string, { content: BinaryContent; mimeType: string; filename: string }>()
 
@@ -454,7 +421,7 @@ export async function sealBundle(stored: Bundle, options: BundleSealOptions): Pr
     const form = isAssemblyBytesEntry(entry) ? undefined : sealableForm(entry)
     if (form) {
       try {
-        const preparation = await form.prepareSeal({ renderers, adapter, locate })
+        const preparation = await form.prepareSeal({ renderers, adapter, locate, partial })
         sealedParts.set(key, { pdf: preparation.pdf, map: preparation.signatureMap })
         integrities.set(
           key,

@@ -247,12 +247,7 @@ describe('extracted data through the normal fill path', () => {
     if (filled.success) return
     expect(
       (filled.error as unknown as { errors: Array<{ field: string }> }).errors.map((error) => error.field),
-    ).toEqual([
-      'fields.mailingAddress.locality',
-      'fields.mailingAddress.region',
-      'fields.mailingAddress.postalCode',
-      'fields.mailingAddress.country',
-    ])
+    ).toEqual(['fields.mailingAddress.locality', 'fields.mailingAddress.country'])
   })
 })
 

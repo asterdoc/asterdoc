@@ -277,7 +277,7 @@ function createRuntimeDocument<D extends Document>(config: RuntimeDocumentConfig
 
       setTargetLayer<K extends keyof D['layers'] & string>(layer: K): DraftDocument<D> {
         const layers = doc.layers ?? {}
-        if (!layers[layer]) {
+        if (!Object.hasOwn(layers, layer)) {
           throw new Error(
             `Layer "${layer}" not found in document. Available layers: ${Object.keys(layers).join(', ') || 'none'}`,
           )
@@ -428,7 +428,7 @@ function createDocumentInstance<D extends Document>(
       let resolvedTargetLayer: string
 
       if (targetLayer !== undefined) {
-        if (!layers[targetLayer]) {
+        if (!Object.hasOwn(layers, targetLayer)) {
           throw new Error(
             `Layer "${targetLayer}" not found in document. Available layers: ${layerKeys.join(', ') || 'none'}`,
           )

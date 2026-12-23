@@ -15,8 +15,8 @@ const PET_ADDENDUM_DATA = {
     isVaccinated: true,
   },
   parties: {
-    tenant: { id: 'tenant-1', name: 'Jane Doe' },
-    landlord: { id: 'landlord-1', name: 'Acme Properties LLC', legalName: 'Acme Properties LLC' },
+    tenant: { id: 'tenant-0', name: 'Jane Doe' },
+    landlord: { id: 'landlord-0', name: 'Acme Properties LLC', legalName: 'Acme Properties LLC' },
   },
 }
 

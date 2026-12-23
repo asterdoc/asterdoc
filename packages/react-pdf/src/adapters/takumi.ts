@@ -18,11 +18,12 @@
  */
 
 import { fromJsx } from '@takumi-rs/helpers/jsx'
-import { measure, render } from 'takumi-pdf'
+import { PdfRenderer } from 'takumi-pdf'
 
 import { UnsupportedPdfContentError, type PdfAdapter, type PdfRenderResult, type PreparedPdfInput } from '../adapter'
 import { PDF_RESET_STYLESHEET } from '../reset'
-import { imageFormat, pdfFonts } from '../resources'
+import { defaultFontFiles, imageFormat } from '../resources'
+import { drawableTrees, fontLoaders, fontSubsets } from '../takumi-fonts'
 import { preparePdfTree, recordOnce } from '../tree'
 import { measureFurnitureBands, translateFurniture } from './takumi-furniture'
 
@@ -74,10 +75,14 @@ export const takumiAdapter: PdfAdapter = {
     // The faces are the prepared input's, loaded rather than resolved again:
     // the Chromium adapter is handed the same list as `@font-face` rules, and
     // two adapters that looked their own files up could embed different ones.
-    const fonts = await pdfFonts(input.fonts)
+    const files = [...new Set([...input.fonts, ...(await defaultFontFiles())])]
+    const subsets = await fontSubsets(files)
+    const fonts = fontLoaders(subsets)
+    const { header, footer, stamp } = furniture
+    const drawn = drawableTrees({ document: prepared.node, header, footer, stamp }, subsets)
 
     const size = { width: input.geometry.widthPx, height: input.geometry.heightPx }
-    const fontFamilies = [...new Set(input.fonts.map((font) => font.family)), 'sans-serif']
+    const fontFamilies = [...new Set(files.map((font) => font.family)), 'sans-serif']
     const stylesheets = [PDF_RESET_STYLESHEET, ...treeStylesheets, ...furniture.stylesheets]
 
     // Measured with the same faces, images and stylesheets the page is
@@ -85,22 +90,25 @@ export const takumiAdapter: PdfAdapter = {
     // measured wrong: a running head carrying a mark whose bytes the measure
     // never saw lays out short and then overprints the first line of the page.
     const images = input.images.map((image) => ({ src: image.src, data: image.data }))
-    const bands = await measureFurnitureBands(furniture, input.geometry, async (band) => {
-      const measured = await measure(band, { size, fonts, fontFamilies, images, stylesheets })
-      return measured.height
-    })
-
-    const bytes = await render(prepared.node, {
-      size,
-      margin: input.geometry.marginPx,
-      ...bands,
-      fonts,
-      // The generic comes from the family's own registration: a serif that fell
-      // back to a sans would be a different document.
-      fontFamilies,
-      images,
-      stylesheets,
-    })
+    const engine = new PdfRenderer()
+    let bytes: Uint8Array
+    try {
+      const bands = await measureFurnitureBands(drawn, input.geometry, async (band) => {
+        const measured = await engine.measure(band, { size, fonts, fontFamilies, images, stylesheets })
+        return measured.height
+      })
+      bytes = await engine.render(drawn.document, {
+        size,
+        margin: input.geometry.marginPx,
+        ...bands,
+        fonts,
+        fontFamilies,
+        images,
+        stylesheets,
+      })
+    } finally {
+      engine.free()
+    }
 
     return {
       bytes,

@@ -9,6 +9,7 @@ import { DefsSectionSchema } from '../expressions/defs-section'
 import { addDuplicateIdentityIssues } from '../shared/unique'
 import { ARTIFACT_ADDRESS_PATTERN } from '../../primitives/artifact-coordinate'
 import { EditionKeySchema } from '../../primitives/artifact-selectors'
+import { CONTENT_KEY_PATTERN, FREE_NAME_RULE } from '../../primitives/name'
 import { ARTIFACT_VERSION_PATTERN } from '../../primitives/version'
 
 /**
@@ -20,7 +21,7 @@ const ContentItemBaseSchema = z.object({
     .string()
     .min(1)
     .max(100)
-    .regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/)
+    .regex(CONTENT_KEY_PATTERN, `Expected a letter, then letters, digits, hyphens or underscores. ${FREE_NAME_RULE}`)
     .describe('Unique identifier for this content item, used to reference it in defs expressions'),
   include: CondExprSchema.optional(),
 })

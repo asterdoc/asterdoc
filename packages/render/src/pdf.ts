@@ -11,6 +11,8 @@ export type {
 export { flattenPdf } from './pdf/flatten'
 export { mergePdfs, PdfMergeError } from './pdf/merge'
 export { PdfEncryptedError, PdfModel } from './pdf/syntax'
+export { PdfLimitError } from './pdf/limits'
+export type { PdfLimit } from './pdf/limits'
 export { selectPdfPages } from './pdf/select-pages'
 export { renderPdf } from './pdf/render'
 export { pdfPartFailures, pdfPrintFailures, readPdfPrintProfile } from './pdf/print-profile'
@@ -60,5 +62,7 @@ export type {
   PdfExtractionStatus,
   PdfUnboundField,
 } from './pdf/read-form'
+export { checkPdfBindingChoices } from './pdf/binding-choices'
+export type { CheckPdfBindingChoicesOptions, PdfBindingChoiceIssue } from './pdf/binding-choices'
 export { checkPdfBindingFit, TYPICAL_TEXT } from './pdf/binding-fit'
 export type { CheckPdfBindingFitOptions, PdfBindingFitIssue, PdfBindingFitReason } from './pdf/binding-fit'

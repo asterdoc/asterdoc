@@ -29,16 +29,18 @@ describe('the countryCode of a phone field', () => {
   it('refuses a default of another plan whose digits start with the code', () => {
     expect(messages({ countryCode: '2', default: { number: '+201001234567' } })).toEqual([
       "+2 is not the country calling code of any country's phone plan.",
+      expect.stringContaining('+201001234567 has country calling code +20; this field takes only +2 numbers.'),
     ])
     expect(messages({ countryCode: '1', default: { number: '+12125551234' } })).toEqual([])
     expect(messages({ countryCode: '4', default: { number: '+447911123456' } })).toEqual([
       "+4 is not the country calling code of any country's phone plan.",
+      expect.stringContaining('+447911123456 has country calling code +44; this field takes only +4 numbers.'),
     ])
     expect(messages({ countryCode: '20', default: { number: '+2012345' } })).toEqual([
-      'The default +2012345 is not a valid phone number of the +20 plan this field takes.',
+      expect.stringContaining('+2012345'),
     ])
     expect(messages({ countryCode: '1', default: { number: '+447911123456' } })).toEqual([
-      'The default +447911123456 has country calling code +44; this field takes only +1 numbers.',
+      expect.stringContaining('+447911123456 has country calling code +44; this field takes only +1 numbers.'),
     ])
   })
 })

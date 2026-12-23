@@ -8,7 +8,10 @@ import type { ZodError, ZodType } from 'zod'
 
 /** Zod issues as Standard Schema issues, with each issue's path kept as Zod reports it. */
 export function zodIssues(error: ZodError): StandardSchemaV1.Issue[] {
-  return error.issues.map((issue) => ({ message: issue.message, path: issue.path }))
+  return error.issues.map((issue) => {
+    const reason = issue.code === 'invalid_key' ? issue.issues[0]?.message : undefined
+    return { message: reason === undefined ? issue.message : `${issue.message}: ${reason}`, path: issue.path }
+  })
 }
 
 /** The first issue of a failed parse, as one message that names the schema and the path. */

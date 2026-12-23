@@ -118,7 +118,7 @@ describe('renderPdf preserveWhenFilled and incremental rendering', () => {
 
     const values = await fieldMap(output)
     expect(values.get('applicant_name')).toBe('Original Applicant')
-    expect(values.get('parent.child')).toBeUndefined()
+    expect(values.get('parent.child')).toBe('Inherited Value')
     const rawOutput = new TextDecoder('latin1').decode(output)
     expect(rawOutput).toContain('/V (Inherited Value)')
     expect(rawOutput).not.toContain('Attempted Inherited Overwrite')
@@ -150,8 +150,8 @@ describe('renderPdf preserveWhenFilled and incremental rendering', () => {
     })
 
     const values = await fieldMap(output)
-    expect(values.get('agree')).toBe(false)
-    expect(values.get('choice')).toBeUndefined()
+    expect(values.get('agree')).toBe(true)
+    expect(values.get('choice')).toBe('OptionA')
     expect(values.get('reviewer_note')).toBe('Checked')
     const rawText = new TextDecoder('latin1').decode(output)
     expect(rawText).not.toContain('/V /OptionB')

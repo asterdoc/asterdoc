@@ -219,7 +219,7 @@ type BundleContentItem = InlineBundleItem | PathBundleItem | RegistryBundleItem
   },
 ]} />
 
-Item keys start with a letter and contain only letters, digits, `_`, and `-`. Every item type accepts optional `include`.
+Item keys start with a letter and contain only letters, digits, `_`, and `-`. A name every object has, such as `constructor`, is refused. Every item type accepts optional `include`. An `include` reads another item by its key, with brackets for a key with a hyphen: `forms["rental-app"].fields.pets`.
 
 ## Examples
 

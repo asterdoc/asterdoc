@@ -250,6 +250,13 @@ export interface FillState {
    */
   underNo: ConditionedFillItem[]
   /**
+   * The keys of values that were not checked to the end for `underNo`, when
+   * there are any. The check changes one "no" at a time and evaluates the form
+   * again, and stops for a value when that takes too much work: for example
+   * through several hidden questions with many options each.
+   */
+  underNoNotChecked?: string[]
+  /**
    * Parties whose name a PDF layer of the form does not print. A layer that
    * binds `firstName` and `lastName` prints nothing for a party that gives only
    * `name`.
@@ -394,6 +401,8 @@ export interface FillBatch {
   notApplicable: FillBatchProblem[]
   /** Values given under a "no": the data is valid, and the form may take the value there */
   underNo: FillBatchProblem[]
+  /** The paths of values that were not checked to the end for `underNo`, when there are any */
+  underNoNotChecked?: string[]
   /** Parties whose name a PDF layer does not print, each with the members the layer prints */
   unprintedNames: FillBatchProblem[]
   /** Values whose part a PDF layer prints and cannot print from the value, each with what to give */

@@ -8,6 +8,9 @@
  * The catalog itself is `PdfModel.catalog()`, read from the trailer's `/Root`.
  */
 
+import { zlibSync } from 'fflate'
+import { PdfLimitError } from './limits'
+import { contentBalance, contentStreams, type ContentBalance } from './page-content'
 import {
   isDict,
   isName,
@@ -18,6 +21,7 @@ import {
   type PdfRef,
   type PdfValue,
 } from './syntax'
+import { encodeLatin1 } from './writer'
 
 /** Page attributes an interior node may hold on its children's behalf. */
 export const INHERITED_PAGE_KEYS = ['Resources', 'MediaBox', 'CropBox', 'Rotate'] as const
@@ -36,11 +40,15 @@ export interface PageRecord {
 export function pageRecords(model: PdfModel, catalog: PdfDict): PageRecord[] {
   const pages: PageRecord[] = []
   // A malformed tree can list a node among its own descendants; each node is
-  // read once so such a file ends the walk instead of recursing forever.
+  // read once so such a file ends the walk.
   const visited = new Set<PdfDict>()
-  const visit = (value: PdfValue | undefined, inherited = new Map<string, PdfValue>()) => {
+  const waiting: Array<{ value: PdfValue | undefined; inherited: Map<string, PdfValue> }> = [
+    { value: catalog.entries.get('Pages'), inherited: new Map() },
+  ]
+  while (waiting.length > 0) {
+    const { value, inherited } = waiting.pop()!
     const dict = model.dict(value)
-    if (!dict || visited.has(dict)) return
+    if (!dict || visited.has(dict)) continue
     visited.add(dict)
     const pageInherited = new Map(inherited)
     for (const key of INHERITED_PAGE_KEYS) {
@@ -53,14 +61,14 @@ export function pageRecords(model: PdfModel, catalog: PdfDict): PageRecord[] {
       const ref = isRef(value) ? value : model.addObject(dict)
       const record = model.record(ref)
       if (record) pages.push({ record, ref, inherited: pageInherited })
-      return
+      continue
     }
 
     const kids = model.resolve(dict.entries.get('Kids'))
-    if (Array.isArray(kids)) kids.forEach((kid) => visit(kid, pageInherited))
+    if (Array.isArray(kids))
+      for (let index = kids.length - 1; index >= 0; index--)
+        waiting.push({ value: kids[index], inherited: pageInherited })
   }
-
-  visit(catalog.entries.get('Pages'))
   return pages
 }
 
@@ -131,13 +139,82 @@ export function addPageResource(
   return free
 }
 
-/** Draw a content stream after everything the page already draws. */
+interface IsolatedContent {
+  save?: PdfRef
+  pages: Set<PdfDict>
+  balances: Map<PdfObject, ContentBalance | undefined>
+  repaired: Map<string, PdfRef>
+  restores: Map<string, PdfRef>
+}
+
+const isolated = new WeakMap<PdfModel, IsolatedContent>()
+
+function contentObject(model: PdfModel, operators: string): PdfRef {
+  return model.addObject({ kind: 'dict', entries: new Map() }, encodeLatin1(operators))
+}
+
+function decodedContent(model: PdfModel, record: PdfObject): Uint8Array | undefined {
+  return record.stream && isDict(record.value) ? model.decode(record.value, record.stream) : undefined
+}
+
+function streamBalance(model: PdfModel, record: PdfObject): ContentBalance | undefined {
+  try {
+    const content = decodedContent(model, record)
+    return content && contentBalance(content)
+  } catch (error) {
+    if (error instanceof PdfLimitError) throw error
+    return undefined
+  }
+}
+
+function withoutRestores(model: PdfModel, record: PdfObject, places: readonly number[]): PdfRef {
+  const content = decodedContent(model, record)!.slice()
+  for (const at of places) content[at] = 0x20
+  const compressed = new Map<string, PdfValue>([['Filter', { kind: 'name', value: 'FlateDecode' }]])
+  return model.addObject({ kind: 'dict', entries: compressed }, zlibSync(content))
+}
+
+function isolatePageContent(model: PdfModel, page: PdfDict): void {
+  const state: IsolatedContent = isolated.get(model) ?? {
+    pages: new Set(),
+    balances: new Map(),
+    repaired: new Map(),
+    restores: new Map(),
+  }
+  if (state.pages.has(page)) return
+  state.pages.add(page)
+  isolated.set(model, state)
+  const streams = contentStreams(model, page)
+  if (streams.length === 0) return
+  let open = 0
+  let inText: boolean = false
+  const own = streams.map((stream): PdfValue => {
+    const record = model.record(stream)
+    if (!record) return stream
+    if (!state.balances.has(record)) state.balances.set(record, streamBalance(model, record))
+    const balance = state.balances.get(record)
+    if (!balance) return stream
+    const closed = Math.min(open, balance.strayRestores.length)
+    open += balance.open - closed
+    inText = balance.inText ?? inText
+    if (closed === balance.strayRestores.length) return stream
+    const key = `${record.object} ${closed}`
+    const repaired = state.repaired.get(key) ?? withoutRestores(model, record, balance.strayRestores.slice(closed))
+    state.repaired.set(key, repaired)
+    return repaired
+  })
+  state.save ??= contentObject(model, 'q\n')
+  const ending = `${open} ${inText}`
+  const restore =
+    state.restores.get(ending) ?? contentObject(model, `\n${inText ? 'ET\n' : ''}${'Q\n'.repeat(open + 1)}`)
+  state.restores.set(ending, restore)
+  page.entries.set('Contents', [state.save, ...own, restore])
+}
+
 export function appendPageContent(model: PdfModel, page: PageRecord, stream: PdfRef): void {
   if (!isDict(page.record.value)) return
-  const current = page.record.value.entries.get('Contents')
-  const resolved = model.resolve(current)
-  if (Array.isArray(resolved)) page.record.value.entries.set('Contents', [...resolved, stream])
-  else if (current === undefined) page.record.value.entries.set('Contents', stream)
-  else page.record.value.entries.set('Contents', [current, stream])
+  isolatePageContent(model, page.record.value)
+  const streams = contentStreams(model, page.record.value)
+  page.record.value.entries.set('Contents', streams.length === 0 ? stream : [...streams, stream])
   model.markUpdated(page.record)
 }
