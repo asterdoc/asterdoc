@@ -1698,7 +1698,45 @@ function renderPayload(data: FormData | undefined): FormData {
       'render `data` must be FormData: field values under `fields`, with `parties`, `annexes` and `defs` beside them.',
     )
   }
-  return data
+  if (data.parties === undefined) return data
+  return { ...data, parties: partiesForRender(data.parties, data.signatories, data.signers) }
+}
+
+type RenderSignatory = PartySignatory & { signer: Signer; _role: string; _partyId: string }
+type RenderParty = RuntimeParty & { _role: string; signatories: RenderSignatory[] }
+
+/**
+ * The parties a renderer reads: each with its `<role>-<index>` id, its role
+ * and its resolved signatories, which a signature mark needs to name its
+ * signer. A definition's render and a filled form's render both pass these.
+ */
+function partiesForRender(
+  parties: Record<string, RuntimeParty | RuntimeParty[]>,
+  signatories: FormData['signatories'] = {},
+  signers: Record<string, Signer> = {},
+): Record<string, RenderParty | RenderParty[]> {
+  const forRender = (party: RuntimeParty, role: string, index: number): RenderParty => {
+    const id = party.id ?? `${role}-${index}`
+    return {
+      ...party,
+      id,
+      _role: role,
+      signatories: (ownValue(ownValue(signatories, role) ?? {}, id) ?? []).map((signatory) => ({
+        ...signatory,
+        signer: ownValue(signers, signatory.signerId)!,
+        _role: role,
+        _partyId: id,
+      })),
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(parties)
+      .filter(([, value]) => value != null)
+      .map(([role, value]) => [
+        role,
+        Array.isArray(value) ? value.map((party, index) => forRender(party, role, index)) : forRender(value, role, 0),
+      ]),
+  )
 }
 
 function withComputedDefs(formDef: Form, data: FormData): FormData {
@@ -1948,22 +1986,6 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
     return _runtimeStateView
   }
 
-  const augmentPartiesForRender = (): Record<string, RuntimeParty | RuntimeParty[]> => {
-    const augmented: Record<string, RuntimeParty | RuntimeParty[]> = {}
-
-    for (const [roleId, partyOrParties] of Object.entries(partyValues)) {
-      const roleSignatories = signatoryValues[roleId] ?? {}
-
-      if (Array.isArray(partyOrParties)) {
-        augmented[roleId] = partyOrParties.map((party) => augmentParty(party, roleId, roleSignatories))
-      } else {
-        augmented[roleId] = augmentParty(partyOrParties, roleId, roleSignatories)
-      }
-    }
-
-    return augmented
-  }
-
   /**
    * The runtime `FormData` a render reads, and the expression context its
    * templates read: `fields` holds field values and nothing else, and
@@ -1971,7 +1993,7 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
    * annexes, signers, captures and computed values travel beside it.
    */
   const renderPayload = (): { data: FormData; expressions: RendererExpressions } => {
-    const augmentedParties = augmentPartiesForRender()
+    const augmentedParties = partiesForRender(partyValues, signatoryValues, signerValues)
     const defsValuesObj: Record<string, unknown> = {}
     for (const [k, v] of getRuntimeState().defsValues) {
       defsValuesObj[k] = v
@@ -2018,30 +2040,6 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       fillBoxes(layer, layerCapacities(print, layer)),
       fitWarnings(print, layer, data, expressions),
     )
-  }
-
-  const augmentParty = (
-    party: RuntimeParty,
-    roleId: string,
-    roleSignatories: Record<string, PartySignatory[]>,
-  ): RuntimeParty & {
-    _role: string
-    signatories: Array<PartySignatory & { signer: Signer; _role: string; _partyId: string }>
-  } => {
-    const partySignatories = roleSignatories[party.id] ?? []
-
-    const resolvedSignatories = partySignatories.map((signatory) => ({
-      ...signatory,
-      signer: signerValues[signatory.signerId]!,
-      _role: roleId,
-      _partyId: party.id,
-    }))
-
-    return {
-      ...party,
-      _role: roleId,
-      signatories: resolvedSignatories,
-    }
   }
 
   // ============================================================================

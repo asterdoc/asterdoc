@@ -104,6 +104,37 @@ describe('CLI render command', () => {
       expect(result.stdout).toContain('Rex')
     })
 
+    it('prints the signature line of a party that the data gives', async () => {
+      const formPath = path.join(tempDir, 'lease-note.json')
+      await fs.writeFile(
+        formPath,
+        JSON.stringify({
+          $schema: ASTERDOC_SCHEMA_URL,
+          kind: 'form',
+          name: 'lease-note',
+          version: '1.0.0',
+          title: 'Lease note',
+          fields: { rent: { type: 'number', label: 'Rent' } },
+          parties: { tenant: { label: 'Tenant', partyType: 'person', signature: { required: true } } },
+          defaultLayer: 'md',
+          layers: {
+            md: {
+              kind: 'inline',
+              mimeType: 'text/markdown',
+              text: 'Rent {{fields.rent}}\n\nSigned {{signature(parties.tenant, "tenant-sign")}}\n',
+            },
+          },
+        }),
+      )
+      const data = JSON.stringify({ fields: { rent: 900 }, parties: { tenant: { name: 'Jane Doe' } } })
+
+      const result = await executeCliCommand(['render', formPath, '--data', data])
+
+      expect(result.exitCode, result.stderr).toBe(0)
+      expect(result.stdout).toContain('Rent 900')
+      expect(result.stdout).toMatch(/Signed _+/)
+    })
+
     it('should render with data from file', async () => {
       const dataPath = path.join(tempDir, 'data.json')
       await fs.writeFile(

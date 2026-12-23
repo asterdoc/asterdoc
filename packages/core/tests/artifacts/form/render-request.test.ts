@@ -78,14 +78,20 @@ describe('the render request a filled form hands its renderer', () => {
 })
 
 describe('the render request a definition-level render hands its renderer', () => {
-  test('passes a FormData payload through, with the computed values that it does not bring', async () => {
+  test('passes a FormData payload through, with the computed values and party roles that it does not bring', async () => {
     const { renderer, seen } = recordingRenderer()
     const parties = { applicant: { id: 'applicant-0', name: 'Ada Applicant' } }
     const data = { fields: { amount: 250 }, parties, annexes: { photo } }
 
     await application.render({ renderer, data })
 
-    expect(seen).toEqual([{ ...data, defs: { large: true } }])
+    expect(seen).toEqual([
+      {
+        ...data,
+        parties: { applicant: { ...parties.applicant, _role: 'applicant', signatories: [] } },
+        defs: { large: true },
+      },
+    ])
   })
 
   test('passes a payload that brings its computed values through as it is', async () => {

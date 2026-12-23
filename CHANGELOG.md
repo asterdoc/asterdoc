@@ -36,6 +36,7 @@ This release repairs problems found in a review of the schemas, the core librari
 
 #### Core
 
+- `region` and `postalCode` are optional in the `Address` type. TypeScript code that reads them as strings must allow `undefined`.
 - `update()` replaces a party and an annex value, as `setParty()` and `setAnnex()` do. It merged the members it was given into the value that was there.
 - When data changes, a party that differs loses its signatories. Add them again. The other parties keep theirs, and after `removeParty()` the signatories of later parties move with them.
 - A party with several signatories has signed when each of them has. One signature was enough on a form that is not sealed, and in `signedCount()`, `allSigned()` and `anySigned()`.
@@ -99,6 +100,7 @@ This release repairs problems found in a review of the schemas, the core librari
 ### Core
 
 - Address fields check the members the country needs. `region` and `postalCode` are required in Australia, Brazil, Canada, China, India, Mexico and the United States, and the postal code alone in Japan, New Zealand, South Korea, the United Kingdom, much of Europe and most US territories. Other countries require neither. A postal code is stored in capital letters. `validateFieldInput()` checks a whole address the same way. One table of country names and codes serves input, checks and formatting.
+- `render({ data })` on a form definition prints the signature mark of each party in the data, as a filled form does, and `asterdoc render --data` with it. It printed `[Signature error: no party...]` in that place.
 - `verifySeal(form, pdf, { recordHash })` returns what differs between a saved form, its seal and its PDF. The hashes find a change. They are not a signature. A saved form with its seal taken out loads as an unsealed form, and `verifySeal()` reports that it is not sealed.
 - An `include` condition can read a part whose definition is in another file: `validate()` accepts it, and the bundle reads it once the part is loaded. A key with a hyphen goes in brackets, as in `forms["rental-app"].fields.pets`, and `validate()` says so when it is written with a dot. The list functions read such a path too.
 - The fill state lists every value given under a "no". It stopped at 100. A value whose check takes too much work, such as one behind several hidden questions with many options, is named in the new `underNoNotChecked`.
