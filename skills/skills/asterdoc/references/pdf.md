@@ -102,9 +102,11 @@ A binding value can also be an object. `path` is the string the binding would be
       "bindings": {
         "SignedOn": "signedOn",
         "FiledOn": { "path": "signedOn", "format": { "date": { "pattern": "YYYY-MM-DD" } } },
-        "DobMonth": { "path": "dob", "part": "month" },
-        "DobDay": { "path": "dob", "part": "day" },
-        "DobYear": { "path": "dob", "part": "year" },
+        "DobMonth": { "path": "dob", "format": { "date": { "pattern": "MM" } } },
+        "DobDay": { "path": "dob", "format": { "date": { "pattern": "DD" } } },
+        "DobYear": { "path": "dob", "format": { "date": { "pattern": "YYYY" } } },
+        "ClosingMonthDay": { "path": "signedOn", "format": { "date": { "pattern": "MMMM D" } } },
+        "ClosingYear2": { "path": "signedOn", "format": { "date": { "pattern": "YY", "century": 2000 } } },
         "AreaCode": { "path": "phone", "part": "areaCode" },
         "PhoneNumber": { "path": "phone", "part": "subscriberNumber" },
         "Dollars": { "path": "fee", "part": "units" },
@@ -120,9 +122,10 @@ For June 15, 1990, `SignedOn` prints `06/15/1990` and `FiledOn` `1990-06-15`. `S
 
 | Kind | Parts |
 |------|-------|
-| `date` | `year` (4 digits), `month`, `day` (2 digits) |
 | `phone` | `countryCode`, `nationalNumber`, `extension`; for +1 numbers, `areaCode` and `subscriberNumber` |
 | `money` | `units`, `cents` |
+
+For split or partial dates (`MMMM D`, `YY`, `YYYY`, `MM`, `DD`, etc.), use `format.date.pattern` (and `format.date.century`, e.g. `2000`, when the template preprints a two-digit century before a `YY` box so read-back recovers the full year without loss).
 
 - A part is never formatted as a whole value. Money rounds half away from zero to two decimals, then splits: `1.999` prints `2` and `00`.
 - The field must hold only values the part can print, so the artifact guarantees every valid value has a part to print:
@@ -131,8 +134,8 @@ For June 15, 1990, `SignedOn` prints `06/15/1990` and `FiledOn` `1990-06-15`. `S
   - `units` and `cents` need a money field with a `currency` of two minor digits and `"min": 0`.
   - Validation refuses a binding or a placeholder that breaks one of these, naming the field and what to add. Render refuses the layer too, before any value.
 - Phone parts need the phone provider, which the default formatter has ([formatting.md § Lookup providers](./formatting.md#lookup-providers)).
-- Validation refuses a part the kind does not have (`Binding "dob" prints the part "cents" of fields.dob, a date value, whose parts are "year", "month", "day".`), a `format` or `part` on a split part such as `ssn:2`, a `format` on an option test such as `status:married`, and a `part` on a template (write it on the placeholder).
-- Read-back joins the parts only when every part the value needs is bound: a date's year, month and day; money's units and cents, in the field's `currency`; a phone's country code and national number, or a +1 number's area code and subscriber number. Otherwise the path is `not_recoverable`. Parts that disagree make it `unparseable`.
+- Validation refuses a part the kind does not have, a `format` or `part` on a split part such as `ssn:2`, a `format` on an option test such as `status:married`, and a `part` on a template (write it on the placeholder).
+- Read-back joins split date patterns (`MMMM D` + `YY` with `century`, or `MM` + `DD` + `YYYY`) when year, month and day are all bound, and joins parts only when every part the value needs is bound: money's units and cents, in the field's `currency`; a phone's country code and national number, or a +1 number's area code and subscriber number. Otherwise the path is `not_recoverable`. Fragments or parts that disagree make it `unparseable`.
 - A box that prints a phone's national number alone (a `nationalNumber` part, or a whole phone under `national` or `digits`) has three cases. Choose by what the form allows, never by the box:
   - The form takes numbers of one country only: give the field `"countryCode": "1"`. Fill refuses other plans, and read-back joins the digits with that code (`from_artifact`, not lossy).
   - The form takes any country, but the box is written for one (most U.S. forms, such as I-693): keep the field without `countryCode` and set `"format": { "phone": { "region": "US" } }` on the layer or the binding. Read-back joins the digits with the region's code when that makes a valid number of its plan, marked `from_artifact` and `lossy: true`; other digits are `not_recoverable`. A foreign number whose digits also form a valid number of that plan reads back wrong, which is why it is `lossy`.
@@ -158,7 +161,7 @@ A binding object holds `path` or `template`, never both. A `template` prints sev
       "bindings": {
         "Street": { "template": "{{fields.address.line1}}{{#if fields.address.line2 != null}}, {{fields.address.line2}}{{/if}}" },
         "CityLine": { "template": "{{fields.address.locality}}, {{fields.address.region}} {{fields.address.postalCode}}" },
-        "Born": { "template": "{{fields.dob | part=\"month\"}}/{{fields.dob | part=\"day\"}}/{{fields.dob | part=\"year\"}}" }
+        "Born": { "template": "{{fields.dob | date.pattern=\"MM\"}}/{{fields.dob | date.pattern=\"DD\"}}/{{fields.dob | date.pattern=\"YYYY\"}}" }
       }
     }
   }
@@ -169,7 +172,7 @@ A binding object holds `path` or `template`, never both. A `template` prints sev
 
 - **Paths.** A placeholder reads the expression roots: `fields.x`, `parties.role.name`, a computed value by its name (`{{total}}`), a list row by its index (`{{fields.lines[0].amount}}`). Write `fields.` in a template: a bare name is read as a computed value, though a string binding takes the bare id.
 - **Printing.** A placeholder prints as a path binding to the same path does: a choice prints its option **value**, not its label, unless `choice.display` says `label`; masks apply; then the layer `format`, the binding `format`, and the placeholder's own modifiers. The binding's `format.case` changes the whole box, the template's own text included. A layer's `case` changes the values only.
-- **No `part` on the binding.** Write it on the placeholder: `{{fields.dob | part="year"}}`.
+- **No `part` on the binding.** Write it on the placeholder: `{{fields.phone | part="areaCode"}}`.
 - **Empty.** When every placeholder the template reached prints nothing, the box stays empty, so `{{fields.city}}, {{fields.state}}` with both empty does not print `, `. A branch with only literal text prints that text.
 - **Line breaks.** A line break in the template starts a new line in a multi-line box. In a single-line box `asterdoc validate` reports an error: `the template has a line break, and "<field>" is a single-line field in "<file>", which prints it as a space; a line break starts a new line only in a multi-line field.` Check `multiline` in `asterdoc inspect`. A template bound to a box that is not a text field is also an error.
 - **Refused.** `{{#each}}`: a box prints a fixed text, so bind each list row to its own box (`fields.lines[0].amount`). Signing directives such as `signature(...)` and `initials(...)`: a PDF layer places signing marks through its signature slots.

@@ -1,4 +1,4 @@
-import { isCountryCode, isValidMask } from '@asterdoc/format'
+import { isCountryCode, isValidDateCentury, isValidDatePattern, isValidMask } from '@asterdoc/format'
 import type { ValueFormat } from '@asterdoc/types'
 import { isValuePart, partProblem } from '../parts/rules'
 import type { DeclaredValue } from './values'
@@ -106,7 +106,7 @@ function regionCountryProblem(target: ModifierTarget): string | undefined {
     : undefined
 }
 
-/** The modifier that prints a piece of a value, such as a date's `year`, instead of formatting it whole. */
+/** The modifier that prints a piece of a value, such as a phone's `areaCode`, instead of formatting it whole. */
 export const PART_MODIFIER = 'part'
 
 /**
@@ -133,8 +133,21 @@ export const FORMAT_MODIFIER_RULES = new Map<string, FormatModifierRule>([
   [
     'date.pattern',
     {
-      value: oneOf('date.pattern', ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD']),
+      value: (value) =>
+        isValidDatePattern(value)
+          ? undefined
+          : `date.pattern takes a calendar date pattern made of YYYY, YY, MMMM, MMM, MM, M, DD, D and separators (such as "MM/DD/YYYY", "MMMM D", or "YY"), not ${literalText(value)}.`,
       applies: onlyFor('date.pattern', ['date'], 'dates'),
+    },
+  ],
+  [
+    'date.century',
+    {
+      value: (value) =>
+        isValidDateCentury(value)
+          ? undefined
+          : `date.century takes a century multiple of 100 from 0 to 9900 (such as 2000 or 1900), not ${literalText(value)}.`,
+      applies: onlyFor('date.century', ['date'], 'dates'),
     },
   ],
   [

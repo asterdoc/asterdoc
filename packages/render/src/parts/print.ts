@@ -9,8 +9,6 @@ import type { FormatResult, Formatter, ValuePart } from '@asterdoc/types'
 import { ArtifactFieldFormatError } from '../text/field-formatter'
 import { UNSUPPORTED_PART } from './rules'
 
-const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
-
 function refuse(
   path: string,
   kind: string,
@@ -38,15 +36,6 @@ function checked(result: FormatResult, path: string, kind: string): boolean {
     result.status,
     result.issues.map((issue) => ({ ...issue, path, kind })),
   )
-}
-
-function datePart(formatter: Formatter, value: unknown, part: ValuePart, path: string): string | undefined {
-  if (!checked(formatter.safeFormatDate(value as string), path, 'date')) return undefined
-  const match = typeof value === 'string' ? CALENDAR_DATE.exec(value) : null
-  if (!match)
-    refuse(path, 'date', 'invalid', 'invalid_value', `The part "${part}" needs a calendar date written YYYY-MM-DD.`)
-  const [, year, month, day] = match as unknown as [string, string, string, string]
-  return part === 'year' ? year : part === 'month' ? month : day
 }
 
 function phonePart(formatter: Formatter, value: unknown, part: ValuePart, path: string): string | undefined {
@@ -162,7 +151,6 @@ export function printValuePart(
 ): string | undefined {
   if (value === null || value === undefined) return undefined
   try {
-    if (kind === 'date') return datePart(formatter, value, part, path)
     if (kind === 'phone') return phonePart(formatter, value, part, path)
     if (kind === 'money') return moneyPart(formatter, value, part, path)
   } catch (error) {

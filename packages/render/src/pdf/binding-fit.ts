@@ -59,7 +59,17 @@
  * render time is not known here.
  */
 
-import { COUNTRY_CODES, countryName, displayRegion, parseMask, subdivisionsOf, type MaskSlot } from '@asterdoc/format'
+import {
+  COUNTRY_CODES,
+  countryName,
+  displayRegion,
+  monthNames,
+  parseDatePattern,
+  parseMask,
+  subdivisionsOf,
+  type DatePatternSlot,
+  type MaskSlot,
+} from '@asterdoc/format'
 import type {
   BindingValue,
   Bindings,
@@ -623,12 +633,73 @@ function unitDigits(field: FormField | undefined): number | undefined {
   return splitAmount(field.max).units.length
 }
 
+const MONTH_NUMBERS = Array.from({ length: 12 }, (_, index) => String(index + 1))
+const DAY_NUMBERS = Array.from({ length: 31 }, (_, index) => String(index + 1))
+
+function dateSlotText(
+  slot: DatePatternSlot,
+  font: MeasuringFont,
+  locale: string,
+  shown: Shown,
+  mode: 'widest' | 'longest',
+): string {
+  if (slot.kind === 'literal') return shown(slot.text)
+  switch (slot.token) {
+    case 'YYYY':
+      return widestCharacter(font, [DIGITS]).repeat(4)
+    case 'YY':
+    case 'MM':
+    case 'DD':
+      return widestCharacter(font, [DIGITS]).repeat(2)
+    case 'M':
+      return mode === 'widest' ? widest(font, MONTH_NUMBERS) : longestOf(MONTH_NUMBERS)
+    case 'D':
+      return mode === 'widest' ? widest(font, DAY_NUMBERS) : longestOf(DAY_NUMBERS)
+    case 'MMMM': {
+      const names = monthNames(locale, 'long').map(shown)
+      return mode === 'widest' ? widest(font, names) : longestOf(names)
+    }
+    case 'MMM': {
+      const names = monthNames(locale, 'short').map(shown)
+      return mode === 'widest' ? widest(font, names) : longestOf(names)
+    }
+  }
+}
+
+function dateSource(path: string, pattern: string, formatter: Formatter, shown: Shown): SourceAnalysis {
+  let parsed
+  try {
+    parsed = parseDatePattern(pattern)
+  } catch {
+    return { kind: 'other' }
+  }
+  const probe = parsed.slots
+    .map((slot) => {
+      if (slot.kind === 'literal') return shown(slot.text)
+      if (slot.token === 'MMMM') return shown(monthNames(formatter.locale, 'long').join(''))
+      if (slot.token === 'MMM') return shown(monthNames(formatter.locale, 'short').join(''))
+      return '0123456789'
+    })
+    .join('')
+  return {
+    kind: 'bounded',
+    source: {
+      path,
+      probe,
+      basis: `date pattern ${parsed.source}`,
+      exact: true,
+      value: (font) => parsed.slots.map((slot) => dateSlotText(slot, font, formatter.locale, shown, 'widest')).join(''),
+      longest: (font) =>
+        parsed.slots.map((slot) => dateSlotText(slot, font, formatter.locale, shown, 'longest')).join(''),
+    },
+  }
+}
+
 /**
- * The most digits a part prints: fixed for a date's parts, money `cents`, and
- * a +1 number's `areaCode` and `subscriberNumber`; for `nationalNumber`, the
- * longest number of the field's `countryCode` plan (of `phone.region`'s plan
- * when it is the region's), else of any plan; the field's `max` for money
- * `units`.
+ * The most digits a part prints: fixed for money `cents`, and a +1 number's
+ * `areaCode` and `subscriberNumber`; for `nationalNumber`, the longest number
+ * of the field's `countryCode` plan (of `phone.region`'s plan when it is the
+ * region's), else of any plan; the field's `max` for money `units`.
  */
 function partDigits(
   form: Form,
@@ -638,11 +709,6 @@ function partDigits(
   formatter: Formatter,
 ): { digits: number; basis: string } | 'unbounded' | undefined {
   switch (part) {
-    case 'year':
-      return { digits: 4, basis: 'its four-digit year' }
-    case 'month':
-    case 'day':
-      return { digits: 2, basis: `its two-digit ${part}` }
     case 'cents':
       return { digits: 2, basis: 'its two-digit cents' }
     case 'areaCode':
@@ -795,6 +861,8 @@ function analyzeSource(
     return countrySource(path, format?.country?.display ?? 'code', formatter, shown)
   if (qualifier === undefined && field.type === 'region')
     return regionSource(path, field.country, format?.region?.display ?? 'full', formatter, shown)
+  if (qualifier === undefined && field.type === 'date' && format?.date?.pattern !== undefined)
+    return dateSource(path, format.date.pattern, formatter, shown)
   if (qualifier !== undefined) {
     // A qualifier on a boolean, choice, or list field tests a value, which fills a checkbox.
     if (!TEXT_TYPES.has(field.type)) return { kind: 'other' }

@@ -96,7 +96,7 @@ export interface ParsedPdfBinding {
   parts: PdfBindingPart[]
   /** The format a binding object declares, merged over its layer's format. */
   format?: ValueFormat
-  /** The part of the value a binding object prints, such as a date's `year`. */
+  /** The part of the value a binding object prints, such as a phone's `areaCode`. */
   part?: ValuePart
   /** The template a template binding prints. */
   template?: BindingTemplate
@@ -156,7 +156,7 @@ export function parseBinding(value: BindingValue): ParsedPdfBinding {
     if (part !== undefined)
       throw new PdfBindingSyntaxError(
         text,
-        'sets a part on a template; write it on a placeholder, such as {{fields.dob | part="year"}}',
+        'sets a part on a template; write it on a placeholder, such as {{fields.phone | part="areaCode"}}',
       )
     const parsed = parseBindingTemplate(text)
     if ('problem' in parsed) throw new PdfBindingSyntaxError(text, parsed.problem)
@@ -325,7 +325,11 @@ export function bindingPartProblem(form: Form | undefined, binding: ParsedPdfBin
   if (!isValuePart(part))
     return `has the part ${JSON.stringify(part)}, which is none of ${ALL_VALUE_PARTS.map((name) => JSON.stringify(name)).join(', ')}`
   const parts = declared && partsOf(declared.kind)
-  if (!parts) return `prints the part "${part}" of ${what}; only date, phone and money values have parts`
+  if (!parts) {
+    return declared?.kind === 'date'
+      ? `prints the part "${part}" of ${what}; only phone and money values have parts (use format.date.pattern for date components)`
+      : `prints the part "${part}" of ${what}; only phone and money values have parts`
+  }
   return parts.includes(part)
     ? undefined
     : `prints the part "${part}" of ${what}, whose parts are ${parts.map((name) => JSON.stringify(name)).join(', ')}`

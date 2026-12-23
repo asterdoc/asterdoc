@@ -98,6 +98,20 @@ export {
 } from './places'
 
 export {
+  formatDatePattern,
+  isValidDateCentury,
+  isValidDatePattern,
+  monthNames,
+  parseDatePattern,
+  parseDatePatternText,
+  type DatePatternComponent,
+  type DatePatternSlot,
+  type DatePatternToken,
+  type ParsedDateParts,
+  type ParsedDatePattern,
+} from './date-pattern'
+
+export {
   MASK_MISMATCH,
   canonicalizeMasked,
   describeMask,

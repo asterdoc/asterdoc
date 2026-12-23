@@ -138,8 +138,7 @@ describe('the 2026-11-10 to 2026-11-12 step', () => {
       a: 'tenant',
       b: 'fields.signed',
       c: 'tenant:2',
-      d: { path: 'signed', part: 'year' },
-      e: { path: 'signed', format: { date: { pattern: 'MM/DD/YYYY' } } },
+      d: { path: 'signed', format: { date: { pattern: 'MM/DD/YYYY' } } },
     }
     expect(upgraded(bindings)).toEqual(bindings)
   })
@@ -429,5 +428,58 @@ describe('the step to 2026-12-22', () => {
     expect(convertedRule(reading(200))).toHaveLength(reading(200).length + 200 * 'fields.'.length)
     expect(() => convertedRule(reading(300))).toThrow('Cannot convert rules.r.expr')
     expect(() => convertedRule(reading(300))).toThrow('longer than 2000 characters')
+  })
+})
+
+describe('the step to 2026-12-23', () => {
+  const step = MIGRATION_STEPS.find((candidate) => candidate.to === '2026-12-23')
+
+  it('comes from 2026-12-22 and converts date parts in PDF bindings and templates to format.date.pattern', () => {
+    expect(step?.from).toBe('2026-12-22')
+    const migrated = migrateArtifact({
+      $schema: schemaVersionUrl('2026-12-22'),
+      kind: 'form',
+      name: 'split-dates',
+      version: '1.0.0',
+      title: 'Split dates',
+      fields: {
+        dob: { type: 'date', label: 'DOB' },
+        fee: { type: 'money', label: 'Fee', currency: 'USD', min: 0 },
+      },
+      layers: {
+        summary: {
+          kind: 'inline',
+          mimeType: 'text/markdown',
+          text: 'Born {{ fields.dob | part="month" }}/{{ fields.dob | part="day" }}/{{{ fields.dob | part="year", case="upper" }}}, fee {{ fields.fee | part="units" }} (literal part="year").',
+        },
+        pdf: {
+          kind: 'file',
+          mimeType: 'application/pdf',
+          path: './form.pdf',
+          bindings: {
+            y: { path: 'dob', part: 'year' },
+            m: { path: 'dob', part: 'month', format: { case: 'upper' } },
+            d: { path: 'dob', part: 'day', format: { date: { pattern: 'MM/DD/YYYY' } } },
+            t: { template: '{{fields.dob | part="month"}}/{{fields.dob | part="day"}}/{{fields.dob | part="year"}}' },
+            u: { path: 'fee', part: 'units' },
+          },
+        },
+      },
+    })
+    expect(migrated.status).toBe('migrated')
+    const layers = migrated.artifact.layers as Record<string, { text?: string; bindings?: Record<string, unknown> }>
+    expect(layers.summary!.text).toBe(
+      'Born {{ fields.dob | date.pattern="MM" }}/{{ fields.dob | date.pattern="DD" }}/{{{ fields.dob | date.pattern="YYYY", case="upper" }}}, fee {{ fields.fee | part="units" }} (literal part="year").',
+    )
+    expect(layers.pdf!.bindings).toEqual({
+      y: { path: 'dob', format: { date: { pattern: 'YYYY' } } },
+      m: { path: 'dob', format: { case: 'upper', date: { pattern: 'MM' } } },
+      d: { path: 'dob', format: { date: { pattern: 'DD' } } },
+      t: {
+        template:
+          '{{fields.dob | date.pattern="MM"}}/{{fields.dob | date.pattern="DD"}}/{{fields.dob | date.pattern="YYYY"}}',
+      },
+      u: { path: 'fee', part: 'units' },
+    })
   })
 })

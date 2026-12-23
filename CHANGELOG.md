@@ -4,6 +4,21 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+### Highlights
+
+- Schema `2026-12-23`: replaces the three-value `format.date.pattern` enum with a strict, invertible calendar date token grammar (`YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D` with separators `/`, `-`, `.`, `,`, space), adds optional `format.date.century` (`0..9900`, multiple of 100) for lossless two-digit year read-back on forms with preprinted centuries, and unifies split/partial date projection under `format.date.pattern` (retiring date `part` values `year`, `month`, `day`).
+
+### Breaking changes
+
+#### Schemas
+
+- Schema `2026-12-23` replaces `2026-12-22`. `format.date.pattern` now accepts strict calendar date token patterns (at most one year, month, and day token; adjacent tokens without separators allowed only when both are fixed-width), `format.date.century` declares a preprinted century (`0..9900`, multiple of 100), and `ValuePart` no longer includes `'year'`, `'month'`, or `'day'` (`part` applies only to `phone` and `money`). The migration step from `2026-12-22` converts PDF binding `part: "year" | "month" | "day"` to `format.date.pattern: "YYYY" | "MM" | "DD"` and rewrites `part="year" | "month" | "day"` template modifiers to `date.pattern="YYYY" | "MM" | "DD"`.
+
+#### Render & Format
+
+- `@asterdoc/format` adds `parseDatePattern`, `isValidDatePattern`, `isValidDateCentury`, `monthNames`, `formatDatePattern`, and `parseDatePatternText`.
+- `@asterdoc/render` supports full, partial, and single-component `date.pattern` and `date.century` in PDF bindings, layer formats, React element formats, and text/DOCX/PDF template pipes; checks `date.pattern` box width and `MaxLen` statically in `checkPdfBindingFit`; and reassembles split date boxes (such as `"MMMM D"` + `"YY"` with `century: 2000`) back into canonical ISO dates without loss.
+
 ## [0.19.0] - 2026-12-23
 
 Asterdoc 0.19 repairs problems found in a review of the schemas, the core libraries and the renderers, most of which let wrong output through without an error: a signature in the wrong place, a character that vanished, a rate printed with fewer digits than its value. A value or an artifact that cannot be honored now fails with a message that names it.

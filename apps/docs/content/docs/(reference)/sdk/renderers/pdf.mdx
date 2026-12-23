@@ -339,7 +339,7 @@ bindings: {
 }
 ```
 
-A binding object holds `path` or `template`, never both, and a template takes no `part`; a placeholder does: `{{fields.dob | part="year"}}`. A template is 1 to 2000 characters. It refuses `{{#each}}`, because a field prints a fixed text and each list row binds to its own field, and signing directives, because a PDF layer places signing marks through its signature slots.
+A binding object holds `path` or `template`, never both, and a template takes no `part`; a placeholder does for `phone` or `money` (`{{fields.phone | part="areaCode"}}`), and uses `date.pattern` for date pieces (`{{fields.dob | date.pattern="YYYY"}}`). A template is 1 to 2000 characters. It refuses `{{#each}}`, because a field prints a fixed text and each list row binds to its own field, and signing directives, because a PDF layer places signing marks through its signature slots.
 
 Each placeholder prints as a path binding to the same path does: a choice prints its option value, masks apply, then the layer `format`, the binding `format`, and the placeholder's own modifiers. The binding's `format.case` changes the whole field, the template's own text included. When every placeholder the template reached prints nothing, the field stays empty. A line break in the template starts a new line in a multi-line field; `validateLayers()` reports an error for a single-line field. See [PDF layers](/guides/pdf-layers#several-values-in-one-field).
 
@@ -548,7 +548,7 @@ When the template asks for dates in one numeric order, such as mm/dd/yyyy on U.S
 "format": { "date": { "pattern": "MM/DD/YYYY" } }
 ```
 
-Every date field then prints `06/05/2021` in place of the formatter's `Jun 5, 2021`, whatever the locale. The patterns are `MM/DD/YYYY`, `DD/MM/YYYY`, and `YYYY-MM-DD`. Extraction reads the text back by the same pattern, so `05/06/2021` on a `DD/MM/YYYY` layer is June 5 under any locale.
+Every date field then prints `06/05/2021` in place of the formatter's `Jun 5, 2021`, whatever the locale. `date.pattern` accepts strict calendar date token patterns (`YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D` with separators `/`, `-`, `.`, `,`, space; at most one year, month, and day token), covering full dates (`MM/DD/YYYY`, `DD/MM/YYYY`, `YYYY-MM-DD`, `MMMM D, YYYY`), partial dates (`MMMM D`), and single components (`YY`, `YYYY`, `MM`, `DD`). Extraction reads full and split date patterns back into ISO dates, using `date.century` (such as `2000`) to recover a two-digit `YY` box without loss.
 
 A `locale` prints names and words in that locale in place of the formatter's:
 

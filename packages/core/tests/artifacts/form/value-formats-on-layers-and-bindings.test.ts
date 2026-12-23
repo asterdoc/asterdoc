@@ -177,34 +177,51 @@ describe('validating binding formats', () => {
   })
 
   test('accepts a part the value has, and renders it', async () => {
-    expect(validate(pdfForm({ year: { path: 'signed', part: 'year' } })).issues).toBeUndefined()
-    const yearOnly = {
+    const withFee = {
       ...definition,
-      layers: {
-        ...definition.layers,
-        pdf: { ...definition.layers.pdf, bindings: { name: { path: 'signed', part: 'year' as const } } },
+      fields: {
+        ...definition.fields,
+        fee: { type: 'money' as const, label: 'Fee', currency: 'USD', min: 0 },
       },
     }
-    const draft = (await a.form.load(yearOnly, { resolver })).fill({ fields: { signed: '2021-06-05' } })
-    expect(await box(await draft.render({ layer: 'pdf' }))).toBe('2021')
+    expect(
+      validate({
+        ...withFee,
+        layers: {
+          ...withFee.layers,
+          pdf: { ...withFee.layers.pdf, bindings: { name: { path: 'fee', part: 'units' } } },
+        },
+      }).issues,
+    ).toBeUndefined()
+    const unitsOnly = {
+      ...withFee,
+      layers: {
+        ...withFee.layers,
+        pdf: { ...withFee.layers.pdf, bindings: { name: { path: 'fee', part: 'units' as const } } },
+      },
+    }
+    const draft = (await a.form.load(unitsOnly, { resolver })).fill({
+      fields: { fee: { amount: 42.5, currency: 'USD' } },
+    })
+    expect(await box(await draft.render({ layer: 'pdf' }))).toBe('42')
   })
 
   test('refuses a part the value does not have or on a qualifier, naming the binding', () => {
     const cases: Array<[Record<string, unknown>, string]> = [
       [
-        { path: 'ssn', part: 'year' },
-        'Binding "ssn" prints the part "year" of fields.ssn, a text value; only date, phone and money values have parts.',
+        { path: 'ssn', part: 'units' },
+        'Binding "ssn" prints the part "units" of fields.ssn, a text value; only phone and money values have parts.',
       ],
       [
         { path: 'signed', part: 'cents' },
-        'Binding "signed" prints the part "cents" of fields.signed, a date value, whose parts are "year", "month", "day".',
+        'Binding "signed" prints the part "cents" of fields.signed, a date value; only phone and money values have parts (use format.date.pattern for date components).',
       ],
       [
-        { path: 'ssn:2', part: 'year' },
+        { path: 'ssn:2', part: 'units' },
         'Binding "ssn:2" sets a part on the split part "ssn:2", which prints a piece of the raw value.',
       ],
       [
-        { path: 'status:married', part: 'year' },
+        { path: 'status:married', part: 'units' },
         'Binding "status:married" sets a part on the option test "status:married", which fills a checkbox and prints no value.',
       ],
     ]

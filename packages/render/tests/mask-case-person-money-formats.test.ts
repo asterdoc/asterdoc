@@ -598,7 +598,7 @@ describe('parts under money digits, grouping and case', () => {
   const bindings: Bindings = {
     units: { path: 'amount', part: 'units' },
     cents: { path: 'amount', part: 'cents' },
-    year: { path: 'dob', part: 'year' },
+    year: { path: 'dob', format: { date: { pattern: 'YYYY' } } },
     whole: 'amount',
   }
   const fill = async (format: LayerFormat, own: Bindings = bindings) => {
@@ -646,7 +646,7 @@ describe('parts under money digits, grouping and case', () => {
   it("prints a part placeholder as plain digits under the layer's money digits and case", () => {
     const printed = renderText({
       template:
-        '{{ fields.amount | part="units" }}.{{ fields.amount | part="cents" }} {{ fields.dob | part="year", case="upper" }}',
+        '{{ fields.amount | part="units" }}.{{ fields.amount | part="cents" }} {{ fields.dob | date.pattern="YYYY", case="upper" }}',
       form: parts,
       data: filled,
       format: { money: { fractionDigits: 0, useGrouping: false }, case: 'upper' },

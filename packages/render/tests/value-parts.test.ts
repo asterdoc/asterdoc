@@ -83,21 +83,6 @@ async function formatError(run: () => Promise<unknown>): Promise<ArtifactFieldFo
 }
 
 describe('parts of a value bound to a PDF', () => {
-  it("print a date's year, month and day as digits, unaffected by the date pattern", async () => {
-    const bindings: Bindings = {
-      y: { path: 'dob', part: 'year' },
-      m: { path: 'dob', part: 'month' },
-      d: { path: 'fields.dob', part: 'day' },
-      whole: 'dob',
-    }
-    expect(await fill(bindings, { date: { pattern: 'MM/DD/YYYY' } })).toEqual({
-      y: '2021',
-      m: '06',
-      d: '05',
-      whole: '06/05/2021',
-    })
-  })
-
   it('print the pieces of a +1 phone number and its extension', async () => {
     const bindings: Bindings = {
       cc: { path: 'home', part: 'countryCode' },
@@ -278,8 +263,8 @@ describe('parts of a value bound to a PDF', () => {
   })
 
   it('fail only for a value a binding reads', async () => {
-    expect(await fill({ y: { path: 'dob', part: 'year' }, units: { path: 'fee', part: 'units' } })).toEqual({
-      y: '2021',
+    expect(await fill({ area: { path: 'home', part: 'areaCode' }, units: { path: 'fee', part: 'units' } })).toEqual({
+      area: '212',
       units: '2',
     })
   })
@@ -287,25 +272,37 @@ describe('parts of a value bound to a PDF', () => {
   it('print the other bindings of the layer as before', async () => {
     const plain: Bindings = { dob: 'dob', fee: 'fee', home: 'home', married: 'married' }
     const before = await fill(plain)
-    expect(await fill({ ...plain, year: { path: 'dob', part: 'year' } })).toEqual({ ...before, year: '2021' })
+    expect(await fill({ ...plain, units: { path: 'fee', part: 'units' } })).toEqual({ ...before, units: '2' })
   })
 
   it("read a list item's member", async () => {
-    expect(await fill({ y: { path: 'lines[0].on', part: 'year' }, d: { path: 'lines.0.on', part: 'day' } })).toEqual({
-      y: '2024',
-      d: '31',
-    })
+    const listed = {
+      ...form,
+      fields: {
+        ...form.fields,
+        charges: {
+          type: 'list',
+          maxItems: 1,
+          item: { type: 'fieldset', fields: { total: { type: 'money', currency: 'USD', min: 0 } } },
+        },
+      },
+    } as unknown as Form
+    const printed = await values(
+      await renderPdf({
+        template: acroFormPdf(textBoxes('u', 'c')),
+        form: listed,
+        data: { fields: { charges: [{ total: { amount: 42.75, currency: 'USD' } }] } },
+        bindings: { u: { path: 'charges[0].total', part: 'units' }, c: { path: 'charges.0.total', part: 'cents' } },
+      }),
+    )
+    expect(printed).toEqual({ u: '42', c: '75' })
   })
 
   it('print nothing for a missing value', async () => {
-    expect(await fill({ y: { path: 'dob', part: 'year' } }, undefined, { fields: {} })).toEqual({ y: undefined })
+    expect(await fill({ u: { path: 'fee', part: 'units' } }, undefined, { fields: {} })).toEqual({ u: undefined })
   })
 
-  it('refuse an invalid date or phone value', async () => {
-    const date = await formatError(() =>
-      fill({ y: { path: 'dob', part: 'year' } }, undefined, { fields: { dob: '2021-02-30' } }),
-    )
-    expect(date.path).toBe('fields.dob')
+  it('refuse an invalid phone value', async () => {
     const phone = await formatError(() =>
       fill({ nn: { path: 'home', part: 'nationalNumber' } }, undefined, {
         fields: { home: { number: '+15555555555' } },
@@ -331,18 +328,22 @@ describe('parts of a value bound to a PDF', () => {
 
   it("refuse a part with a qualifier, on a template, or that the value's kind does not have", async () => {
     const cases: Array<[Bindings[string], RegExp]> = [
-      [{ path: 'dob:1', part: 'year' }, /sets a part on the split part "dob:1"/],
-      [{ path: 'married:yes', part: 'year' }, /sets a part on the option test "married:yes"/],
-      [{ template: '{{fields.dob}}', part: 'year' } as never, /sets a part on a template; write it on a placeholder/],
+      [{ path: 'home:1', part: 'areaCode' }, /sets a part on the split part "home:1"/],
+      [{ path: 'married:yes', part: 'areaCode' }, /sets a part on the option test "married:yes"/],
       [
-        { path: 'note', part: 'year' },
-        /prints the part "year" of fields\.note, a text value; only date, phone and money values have parts/,
+        { template: '{{fields.home}}', part: 'areaCode' } as never,
+        /sets a part on a template; write it on a placeholder/,
+      ],
+      [
+        { path: 'note', part: 'areaCode' },
+        /prints the part "areaCode" of fields\.note, a text value; only phone and money values have parts/,
       ],
       [
         { path: 'dob', part: 'units' },
-        /prints the part "units" of fields\.dob, a date value, whose parts are "year", "month", "day"/,
+        /prints the part "units" of fields\.dob, a date value; only phone and money values have parts \(use format\.date\.pattern for date components\)/,
       ],
       [{ path: 'fee', part: 'areaCode' }, /whose parts are "units", "cents"/],
+      [{ path: 'dob', part: 'year' } as never, /has the part "year", which is none of/],
       [{ path: 'dob', part: 'week' } as never, /has the part "week", which is none of/],
     ]
     for (const [binding, message] of cases) {
@@ -354,15 +355,9 @@ describe('parts of a value bound to a PDF', () => {
 
   it("refuse a part without the artifact's declarations", async () => {
     const error = await failure(() =>
-      renderPdf({ template: acroFormPdf(textBoxes('y')), data, bindings: { y: { path: 'dob', part: 'year' } } }),
+      renderPdf({ template: acroFormPdf(textBoxes('u')), data, bindings: { u: { path: 'fee', part: 'units' } } }),
     )
     expect(error).toBeInstanceOf(PdfBindingSyntaxError)
-  })
-
-  it('read a computed date by its declared type', async () => {
-    expect(
-      await fill({ y: { path: 'defs.due', part: 'year' } }, undefined, { ...data, defs: { due: '2030-01-02' } }),
-    ).toEqual({ y: '2030' })
   })
 })
 
@@ -373,18 +368,6 @@ describe('the fit check of parts', () => {
     checkPdfBindingFit({ template: acroFieldsPdf(fields), form, bindings, ...(format && { format }) })
 
   it('checks each part at the digits it holds against a comb', async () => {
-    expect(
-      await check([box('y', 4), box('m', 2), box('d', 2)], {
-        y: { path: 'dob', part: 'year' },
-        m: { path: 'dob', part: 'month' },
-        d: { path: 'dob', part: 'day' },
-      }),
-    ).toEqual([])
-    const short = await check([box('y', 2)], { y: { path: 'dob', part: 'year' } })
-    expect(short).toEqual([
-      expect.objectContaining({ field: 'y', severity: 'error', reason: 'comb-length', limit: 2, length: 4 }),
-    ])
-    expect(short[0]!.message).toContain('part year')
     expect(
       await check([box('a', 3), box('s', 7), box('c', 2)], {
         a: { path: 'home', part: 'areaCode' },
@@ -497,8 +480,8 @@ describe('the fit check of parts', () => {
   })
 
   it('measures the widest digit, so a part that fits by count can still overflow a narrow box', async () => {
-    const narrow: FixtureField = { name: 'y', rect: [20, 20, 26, 34] }
-    expect(await check([narrow], { y: { path: 'dob', part: 'year' } })).toEqual([
+    const narrow: FixtureField = { name: 'a', rect: [20, 20, 22, 34] }
+    expect(await check([narrow], { a: { path: 'home', part: 'areaCode' } })).toEqual([
       expect.objectContaining({ reason: 'overflow' }),
     ])
   })
@@ -516,33 +499,6 @@ describe('reading parts back', () => {
   }
   const entry = (result: Awaited<ReturnType<typeof readBack>>, path: string) =>
     result.report.entries.find((item) => item.path === path)
-
-  it('joins a date back from its year, month and day', async () => {
-    const result = await readBack({
-      y: { path: 'dob', part: 'year' },
-      m: { path: 'dob', part: 'month' },
-      d: { path: 'dob', part: 'day' },
-    })
-    expect(result.data.fields).toEqual({ dob: '2021-06-05' })
-    expect(entry(result, 'dob')).toMatchObject({
-      status: 'recovered',
-      lossy: false,
-      sources: [
-        { field: 'y', value: '2021' },
-        { field: 'm', value: '06' },
-        { field: 'd', value: '05' },
-      ],
-    })
-  })
-
-  it('reports a date not recoverable when one of its parts is not bound', async () => {
-    const result = await readBack({ y: { path: 'dob', part: 'year' }, m: { path: 'dob', part: 'month' } })
-    expect(result.data.fields).toEqual({})
-    expect(entry(result, 'dob')).toMatchObject({
-      status: 'not_recoverable',
-      reason: expect.stringContaining('day is not bound'),
-    })
-  })
 
   it("joins money back from units and cents in the field's currency", async () => {
     const result = await readBack({
@@ -715,29 +671,20 @@ describe('reading parts back', () => {
   it('reports parts empty when none holds text, and unparseable when they do not join', async () => {
     expect(
       entry(
-        await readBack(
-          { y: { path: 'dob', part: 'year' }, m: { path: 'dob', part: 'month' }, d: { path: 'dob', part: 'day' } },
-          { fields: {} },
-        ),
-        'dob',
+        await readBack({ u: { path: 'fee', part: 'units' }, c: { path: 'fee', part: 'cents' } }, { fields: {} }),
+        'fee',
       ),
     ).toMatchObject({ status: 'empty' })
-    const pdf = await renderPdf({
-      template: acroFormPdf(textBoxes('y', 'm', 'd')),
-      form,
-      data: { fields: { dob: '2021-06-05' } },
-      bindings: { y: 'dob', m: { path: 'dob', part: 'month' }, d: { path: 'dob', part: 'day' } },
-    })
+    const pdf = acroFormPdf([
+      { kind: 'text', name: 'u', value: 'abc' },
+      { kind: 'text', name: 'c', value: '50' },
+    ])
     const result = await extractPdfData({
       pdf,
       form,
-      bindings: {
-        y: { path: 'dob', part: 'year' },
-        m: { path: 'dob', part: 'month' },
-        d: { path: 'dob', part: 'day' },
-      },
+      bindings: { u: { path: 'fee', part: 'units' }, c: { path: 'fee', part: 'cents' } },
     })
-    expect(entry(result, 'dob')).toMatchObject({ status: 'unparseable' })
+    expect(entry(result, 'fee')).toMatchObject({ status: 'unparseable' })
   })
 })
 
@@ -1031,13 +978,10 @@ describe("reading a national number back in the layer's phone.region", () => {
 })
 
 describe('the part modifier on template placeholders', () => {
-  it('prints the parts of dates, phones and money, in loops and triple braces', () => {
-    expect(
-      render('{{ fields.dob | part="year" }}/{{ fields.dob | part="month" }}/{{{ fields.dob | part="day" }}}'),
-    ).toBe('2021/06/05')
+  it('prints the parts of phones and money, in triple braces', () => {
     expect(
       render(
-        '+{{ fields.home | part="countryCode" }} ({{ fields.home | part="areaCode" }}) {{ fields.home | part="subscriberNumber" }}',
+        '+{{ fields.home | part="countryCode" }} ({{ fields.home | part="areaCode" }}) {{{ fields.home | part="subscriberNumber" }}}',
       ),
     ).toBe('+1 (212) 5551234')
     expect(
@@ -1045,13 +989,7 @@ describe('the part modifier on template placeholders', () => {
         format: { money: { currencyDisplay: 'none' } },
       }),
     ).toBe('1234.50')
-    expect(render('{{#each fields.lines}}{{ item.on | part="year" }}{{/each}}')).toBe('2024')
-    expect(render('{{ due | part="year" }}')).toBe('2030')
-    expect(
-      check(
-        '{{ fields.dob | part="year" }}{{#each fields.lines}}{{ item.on | part="day" }}{{/each}}{{ fields.home | part="extension" }}',
-      ),
-    ).toEqual([])
+    expect(check('{{ fields.home | part="areaCode" }}{{ fields.home | part="extension" }}')).toEqual([])
   })
 
   it('refuses a +1-only phone part or a money part on a field whose declaration does not hold it', () => {
@@ -1086,20 +1024,21 @@ describe('the part modifier on template placeholders', () => {
   })
 
   it('prints a missing value as a progressive preview prints it', () => {
-    expect(render('[{{ fields.dob | part="year" }}]', { data: {} })).toBe('[]')
-    expect(render('[{{ fields.dob | part="year" }}]', { data: {}, progressive: { missing: '___' } })).toBe('[___]')
+    expect(render('[{{ fields.fee | part="units" }}]', { data: {} })).toBe('[]')
+    expect(render('[{{ fields.fee | part="units" }}]', { data: {}, progressive: { missing: '___' } })).toBe('[___]')
   })
 
   it('refuses an unknown part and a part of another kind at check and at render', () => {
     const cases: Array<[string, RegExp]> = [
-      ['{{ fields.dob | part="week" }}', /part takes "year", "month", "day", .*not "week"/],
+      ['{{ fields.dob | part="week" }}', /part takes "countryCode", .*not "week"/],
+      ['{{ fields.dob | part="year" }}', /part takes "countryCode", .*not "year"/],
       ['{{ fields.dob | part=2 }}', /part takes .*not 2/],
-      ['{{ fields.dob | part="units" }}', /A date value has no part "units"; its parts are "year", "month", "day"/],
       [
-        '{{ fields.note | part="year" }}',
-        /part applies to date, phone and money values, not to fields\.note, a text value/,
+        '{{ fields.dob | part="units" }}',
+        /part applies to phone and money values, not to fields\.dob, a date value; use date\.pattern/,
       ],
-      ['{{ "2021-01-01" | part="year" }}', /not to a string value/],
+      ['{{ fields.note | part="units" }}', /part applies to phone and money values, not to fields\.note, a text value/],
+      ['{{ "2021-01-01" | part="units" }}', /not to a string value/],
     ]
     for (const [template, message] of cases) {
       expect(check(template), template).toEqual([
@@ -1116,11 +1055,11 @@ describe('the part modifier on template placeholders', () => {
         '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
       ),
       'word/document.xml': encoder.encode(
-        '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t xml:space="preserve">{{ fields.dob | part=“year” }}</w:t></w:r></w:p></w:body></w:document>',
+        '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t xml:space="preserve">{{ fields.home | part=“areaCode” }}</w:t></w:r></w:p></w:body></w:document>',
       ),
     })
     expect(await checkDocxTemplate(docx, env, { values: resolver })).toEqual([])
     const rendered = await renderDocx({ template: docx, form, data: data.fields })
-    expect(new TextDecoder().decode(unzipSync(rendered)['word/document.xml'])).toContain('>2021<')
+    expect(new TextDecoder().decode(unzipSync(rendered)['word/document.xml'])).toContain('>212<')
   })
 })

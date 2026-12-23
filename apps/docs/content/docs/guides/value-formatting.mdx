@@ -33,7 +33,7 @@ Every key is optional. A key you leave out keeps the printing of the level below
 |-----|-----------------|
 | `locale` | The locale for names and words, such as country names and boolean words |
 | `case` | `upper` prints values in upper case, after every other option. On a binding it changes the whole box, a template's own text included. `none` turns off an `upper` set below |
-| `date.pattern` | `MM/DD/YYYY`, `DD/MM/YYYY` or `YYYY-MM-DD` |
+| `date` | `pattern`: strict calendar token pattern (`YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D` with separators `/`, `-`, `.`, `,`, space), such as `MM/DD/YYYY`, `MMMM D`, or `YY`. `century`: preprinted century (such as `2000`) for lossless `YY` read-back |
 | `money` | `currencyDisplay: "none"` drops the symbol; `fractionDigits` (`0` or `2`) rounds half away from zero; `useGrouping: false` drops separators such as the comma in `1,235` |
 | `country.display` | `code` (`CA`) or `name` (`Canada`) |
 | `region.display` | `code` (`ON`), `full` (`CA-ON`) or `name` (`Ontario`) |
@@ -79,17 +79,18 @@ A PDF binding value can be an object. `path` is what the string binding would be
 }
 ```
 
-A binding object can also take `part`, to print one piece of a value as plain digits, for a form that has a box for each piece:
+Split or partial dates across boxes use `format.date.pattern` (with `century` when the PDF pre-prints the century beside a two-digit year):
 
 ```json
-"topmostSubform[0].Page1[0].f1_04[0]": { "path": "fields.dob", "part": "month" },
-"topmostSubform[0].Page1[0].f1_05[0]": { "path": "fields.dob", "part": "day" },
-"topmostSubform[0].Page1[0].f1_06[0]": { "path": "fields.dob", "part": "year" }
+"topmostSubform[0].Page1[0].f1_04[0]": { "path": "fields.dob", "format": { "date": { "pattern": "MM" } } },
+"topmostSubform[0].Page1[0].f1_05[0]": { "path": "fields.dob", "format": { "date": { "pattern": "DD" } } },
+"topmostSubform[0].Page1[0].f1_06[0]": { "path": "fields.dob", "format": { "date": { "pattern": "YYYY" } } }
 ```
+
+A binding object can also take `part`, to print one piece of a `phone` or `money` value as plain digits, for a form that has a box for each piece:
 
 | Kind | Parts |
 |------|-------|
-| `date` | `year`, `month`, `day` |
 | `phone` | `countryCode`, `nationalNumber`, `extension`; for +1 numbers, also `areaCode` and `subscriberNumber` |
 | `money` | `units`, `cents` |
 
@@ -107,7 +108,7 @@ A binding that prints several values in one box is a template, and it takes a `f
 
 ```json
 "topmostSubform[0].Page1[0].f1_22[0]": {
-  "template": "{{fields.dob | part=\"month\"}}/{{fields.dob | part=\"day\"}}/{{fields.dob | part=\"year\"}}"
+  "template": "{{fields.dob | date.pattern=\"MM\"}}/{{fields.dob | date.pattern=\"DD\"}}/{{fields.dob | date.pattern=\"YYYY\"}}"
 },
 "topmostSubform[0].Page1[0].f1_23[0]": {
   "template": "c/o {{fields.name}}, {{fields.city}}",
@@ -142,11 +143,11 @@ In text and DOCX templates, and in a PDF binding template, a placeholder takes f
 {{ fields.name | person.order="family-first", case="upper" }}
 {{ fields.birthCountry | country.display="name" }}
 {{ fields.dob | date.pattern="MM/DD/YYYY" }}
-{{ fields.dob | part="year" }}
+{{ fields.dob | date.pattern="YYYY" }}
 {{ fields.ssn | text.mask=false }}
 ```
 
-Keys are the dotted paths of the format object (`date.pattern`, `money.fractionDigits`, `case`) plus `part`. Values are string, number or boolean literals. `||` is still not an operator. Modifiers work in `{{ }}` and `{{{ }}}`, and inside `#if` and `#each` blocks; a block marker itself takes none.
+Keys are the dotted paths of the format object (`date.pattern`, `date.century`, `money.fractionDigits`, `case`) plus `part` (for `phone` and `money`). Values are string, number or boolean literals. `||` is still not an operator. Modifiers work in `{{ }}` and `{{{ }}}`, and inside `#if` and `#each` blocks; a block marker itself takes none.
 
 `validate()` and `asterdoc validate` check each modifier against the value it prints. An unknown key, a wrong value, and a key that does not apply to the value's kind are template errors:
 
@@ -215,7 +216,7 @@ const intake = await a.form.load({
         'State: {{ fields.state }} ({{ fields.state | region.display="code" }})',
         'SSN: {{ fields.ssn }} / {{ fields.ssn | text.mask=false }}',
         'Phone: {{ fields.phone }}',
-        'Born: {{ fields.dob }}, year {{ fields.dob | part="year" }}',
+        'Born: {{ fields.dob }}, year {{ fields.dob | date.pattern="YYYY" }}',
         'Fee: {{ fields.fee | money.fractionDigits=0 }}',
       ].join('\n'),
     },
@@ -269,7 +270,7 @@ A value prints through its effective format when a binding, an overlay, a field-
 
 | Format | Read back as |
 |--------|--------------|
-| `date.pattern`, `money.currencyDisplay` | Recovered exactly |
+| `date.pattern`, `money.currencyDisplay` | Recovered exactly when year, month and day are present (across one or several boxes); a `YY` pattern with `date.century` reads back as `from_artifact` (`lossy: false`), and without `date.century` as `not_recoverable` |
 | `money.fractionDigits: 0` | Recovered, lossy |
 | `money.useGrouping: false` | Recovered |
 | Money typed by a person or another tool | Recovered when the field declares its `currency`: `78400`, `78,400`, `$78,400.00` and `USD 78,400` all read the same. Another currency, or text that could state another amount (`78.400`, `1,50`), is `unparseable` |

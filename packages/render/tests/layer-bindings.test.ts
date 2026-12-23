@@ -145,10 +145,10 @@ describe('parseBinding on a template', () => {
   })
 
   it('names the part a placeholder prints and leaves a computed placeholder without a path', () => {
-    const { template } = parseBinding({ template: '{{fields.dob | part="year"}}-{{fields.a + fields.b}}' })
+    const { template } = parseBinding({ template: '{{fields.phone | part="areaCode"}}-{{fields.a + fields.b}}' })
     expect(template?.variants).toEqual([
       [
-        { slot: { source: 'fields.dob', segments: ['fields', 'dob'], part: 'year' } },
+        { slot: { source: 'fields.phone', segments: ['fields', 'phone'], part: 'areaCode' } },
         { text: '-' },
         { slot: { source: 'fields.a + fields.b' } },
       ],
@@ -213,8 +213,8 @@ describe('parseBinding on a template', () => {
   })
 
   it('refuses a part on a template, naming the placeholder form', () => {
-    expect(() => parseBinding({ template: '{{fields.dob}}', part: 'year' } as never)).toThrow(
-      'sets a part on a template; write it on a placeholder, such as {{fields.dob | part="year"}}.',
+    expect(() => parseBinding({ template: '{{fields.phone}}', part: 'areaCode' } as never)).toThrow(
+      'sets a part on a template; write it on a placeholder, such as {{fields.phone | part="areaCode"}}.',
     )
   })
 })

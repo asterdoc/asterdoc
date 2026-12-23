@@ -3,11 +3,14 @@ import { defaultFormatter } from '../default-formatter'
 import {
   canonicalizeMasked,
   currencyFractionDigits,
+  parseDatePattern,
+  parseDatePatternText,
   parseMask,
   resolveAddressRegion,
   resolveCountry,
   resolveRegion,
   type MaskSlot,
+  type ParsedDatePattern,
   type ParsedMask,
   type PlaceOutcome,
 } from '@asterdoc/format'
@@ -447,16 +450,24 @@ function monthIndex(token: string, locale: string): number | undefined {
   return started.length === 1 ? started[0] : undefined
 }
 
-function parsePatternDate(raw: string, date: LayerDateFormat): string | undefined {
-  const text = raw.trim()
-  if (date.pattern === 'YYYY-MM-DD') {
-    const parts = text.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-    return parts ? isoDate(Number(parts[1]), Number(parts[2]), Number(parts[3])) : undefined
+function parsePatternDate(raw: string, date: LayerDateFormat, locale: string): Parsed {
+  const pattern = date.pattern!
+  const parts = parseDatePatternText(pattern, raw, locale)
+  if (!parts) return fail(`The text is not a date written ${pattern}.`)
+  if (parts.month === undefined || parts.day === undefined || (parts.year === undefined && parts.year2 === undefined)) {
+    return lost('A date is joined back only from year, month and day.')
   }
-  const parts = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
-  if (!parts) return undefined
-  const [first, second, year] = [Number(parts[1]), Number(parts[2]), Number(parts[3])]
-  return date.pattern === 'MM/DD/YYYY' ? isoDate(year, first, second) : isoDate(year, second, first)
+  if (parts.year === undefined) {
+    if (date.century === undefined) {
+      return lost(
+        'The PDF holds a two-digit year without a century; declare date.century (such as 2000) to read it back.',
+      )
+    }
+    const value = isoDate(date.century + parts.year2!, parts.month, parts.day)
+    return value === undefined ? fail(`The text is not a date written ${pattern}.`) : ok(value)
+  }
+  const value = isoDate(parts.year, parts.month, parts.day)
+  return value === undefined ? fail(`The text is not a date written ${pattern}.`) : ok(value)
 }
 
 function parseDate(raw: string, locale: string): string | undefined {
@@ -958,9 +969,8 @@ function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed 
       return ok(parsed.value, reader.fractionDigits < currencyFractionDigits(currency))
     }
     case 'date': {
-      if (reader.date) {
-        const value = parsePatternDate(raw, reader.date)
-        return value === undefined ? fail(`The text is not a date written ${reader.date.pattern}.`) : ok(value)
+      if (reader.date?.pattern !== undefined) {
+        return parsePatternDate(raw, reader.date, formatter.locale)
       }
       const value = parseDate(raw, formatter.locale)
       return value === undefined ? fail('The text is not a date.') : ok(value)
@@ -1026,6 +1036,13 @@ type Reading =
   | { kind: 'unparseable'; reason: string }
   | { kind: 'not_recoverable'; reason: string }
 
+interface DateFragment {
+  pattern: ParsedDatePattern
+  century?: number
+  locale: string
+  raw?: string
+}
+
 interface PathWork {
   sources: PdfExtractionSource[]
   readings: Reading[]
@@ -1036,12 +1053,14 @@ interface PathWork {
   optionKind?: 'enum' | 'multiselect'
   /** The reader of the first split part's binding, which reads the joined parts. */
   partsReader?: Reader
-  /** The text of each value part a binding prints, such as a date's `year`; undefined for a bound field with no text. */
+  /** The text of each value part a binding prints, such as a phone's `nationalNumber`; undefined for a bound field with no text. */
   valueParts: Map<ValuePart, string | undefined>
   /** The kind of value the parts are pieces of. */
   partKind?: string
   /** The `phone.region` of each binding that prints a phone part other than `extension`. */
   partRegions: Set<string>
+  /** Date pattern fragments collected across one or more bindings to a date path. */
+  dateFragments: DateFragment[]
 }
 
 function readingOf(parsed: Parsed): Reading {
@@ -1139,15 +1158,122 @@ function unboundParts(
   )
 }
 
-function readDateParts(parts: ReadonlyMap<ValuePart, string | undefined>): Reading {
-  const problem = unboundParts(parts, ['year', 'month', 'day'], 'date')
-  if (problem) return problem
-  const [year, month, day] = (['year', 'month', 'day'] as const).map((part) => parts.get(part)?.trim() ?? '')
-  if (!/^\d{4}$/.test(year!) || !/^\d{1,2}$/.test(month!) || !/^\d{1,2}$/.test(day!)) {
-    return unparseable('The date parts are not a four-digit year, and a month and day of one or two digits.')
+const ISO_DATE_PARTS = /^(\d{4})-(\d{2})-(\d{2})$/
+
+function readDateFragments(fragments: readonly DateFragment[], fullDates: readonly string[]): Reading | undefined {
+  if (fragments.length === 0) return undefined
+  const filled = fragments.filter((fragment) => fragment.raw !== undefined && fragment.raw.trim() !== '')
+  if (filled.length === 0 && fullDates.length === 0) return { kind: 'empty' }
+
+  let boundYear = fullDates.length > 0
+  let boundMonth = fullDates.length > 0
+  let boundDay = fullDates.length > 0
+  const years = new Set<number>()
+  const year2Entries: Array<{ year2: number; century?: number }> = []
+  const months = new Set<number>()
+  const days = new Set<number>()
+
+  for (const full of fullDates) {
+    const match = ISO_DATE_PARTS.exec(full)
+    if (!match) continue
+    years.add(Number(match[1]))
+    months.add(Number(match[2]))
+    days.add(Number(match[3]))
   }
-  const value = isoDate(Number(year), Number(month), Number(day))
-  return value === undefined ? unparseable('The date parts name no calendar date.') : recovered(value)
+
+  for (const fragment of fragments) {
+    if (fragment.pattern.year !== undefined) boundYear = true
+    if (fragment.pattern.month !== undefined) boundMonth = true
+    if (fragment.pattern.day !== undefined) boundDay = true
+    if (fragment.raw === undefined || fragment.raw.trim() === '') continue
+    const parsed = parseDatePatternText(fragment.pattern, fragment.raw, fragment.locale)
+    if (!parsed) return unparseable(`The text is not a date written ${fragment.pattern.source}.`)
+    if (parsed.year !== undefined) years.add(parsed.year)
+    if (parsed.year2 !== undefined) {
+      year2Entries.push({
+        year2: parsed.year2,
+        ...(fragment.century !== undefined && { century: fragment.century }),
+      })
+    }
+    if (parsed.month !== undefined) months.add(parsed.month)
+    if (parsed.day !== undefined) days.add(parsed.day)
+  }
+
+  if (months.size > 1) return unparseable('The PDF fields that carry this date hold different months.')
+  if (days.size > 1) return unparseable('The PDF fields that carry this date hold different days.')
+  if (years.size > 1) return unparseable('The PDF fields that carry this date hold different years.')
+
+  const distinctYear2 = new Set(year2Entries.map((entry) => entry.year2))
+  if (distinctYear2.size > 1) return unparseable('The PDF fields that carry this date hold different years.')
+
+  let resolvedYear: number | undefined
+  let fromCentury: number | undefined
+  let missingCentury = false
+
+  if (years.size === 1) {
+    const fullYear = [...years][0]!
+    for (const entry of year2Entries) {
+      if (
+        (entry.century !== undefined && entry.century + entry.year2 !== fullYear) ||
+        (entry.century === undefined && fullYear % 100 !== entry.year2)
+      ) {
+        return unparseable('The PDF fields that carry this date hold different years.')
+      }
+    }
+    resolvedYear = fullYear
+  } else if (year2Entries.length > 0) {
+    const withCentury = year2Entries.filter((entry) => entry.century !== undefined)
+    const centuryYears = new Set(withCentury.map((entry) => entry.century! + entry.year2))
+    if (centuryYears.size > 1) return unparseable('The PDF fields that carry this date hold different years.')
+    if (centuryYears.size === 1) {
+      resolvedYear = [...centuryYears][0]!
+      fromCentury = withCentury[0]!.century!
+    } else {
+      missingCentury = true
+    }
+  }
+
+  const unbound = [...(!boundYear ? ['year'] : []), ...(!boundMonth ? ['month'] : []), ...(!boundDay ? ['day'] : [])]
+  if (unbound.length > 0) {
+    return notRecoverable(
+      `A date is joined back only from year, month and day, and ${unbound.join(', ')} ${unbound.length === 1 ? 'is' : 'are'} not bound.`,
+    )
+  }
+
+  if (missingCentury) {
+    return notRecoverable(
+      'The PDF holds a two-digit year without a century; declare date.century (such as 2000) to read it back.',
+    )
+  }
+
+  const missing = [
+    ...(resolvedYear === undefined ? ['year'] : []),
+    ...(months.size === 0 ? ['month'] : []),
+    ...(days.size === 0 ? ['day'] : []),
+  ]
+  if (missing.length > 0) {
+    return unparseable(`The date is incomplete: ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} empty.`)
+  }
+
+  const month = [...months][0]!
+  const day = [...days][0]!
+  const value = isoDate(resolvedYear!, month, day)
+  if (value === undefined) {
+    return unparseable(
+      fragments.length === 1
+        ? `The text is not a date written ${fragments[0]!.pattern.source}.`
+        : 'The date parts name no calendar date.',
+    )
+  }
+
+  return fromCentury !== undefined
+    ? {
+        kind: 'value',
+        value,
+        lossy: false,
+        fromArtifact: `The PDF holds a two-digit year; the century ${fromCentury} is taken from date.century.`,
+      }
+    : recovered(value)
 }
 
 function readMoneyParts(parts: ReadonlyMap<ValuePart, string | undefined>, target: Target): Reading {
@@ -1258,17 +1384,16 @@ function readPhoneParts(
 
 /**
  * Join value parts back into the value they are pieces of, only when every
- * part that holds it is bound: a date's year, month and day; a money
- * amount's units and cents, in the currency its field declares; a phone's
- * countryCode and nationalNumber, or a +1 number's areaCode and
- * subscriberNumber, with the extension when it is bound.
+ * part that holds it is bound: a money amount's units and cents, in the
+ * currency its field declares; a phone's countryCode and nationalNumber, or a
+ * +1 number's areaCode and subscriberNumber, with the extension when it is
+ * bound.
  */
 function readValueParts(work: PathWork, target: Target): Reading | undefined {
   const parts = work.valueParts
   if (parts.size === 0) return undefined
   if ([...parts.values()].every((text) => text === undefined || text.trim() === '')) return { kind: 'empty' }
   if (target.kind === 'fixed') return notRecoverable(target.reason)
-  if (work.partKind === 'date') return readDateParts(parts)
   if (work.partKind === 'money') return readMoneyParts(parts, target)
   if (work.partKind === 'phone') return readPhoneParts(parts, callingCodeSource(target, work.partRegions))
   return notRecoverable(`A ${work.partKind ?? 'value'} has no parts to join back.`)
@@ -1282,6 +1407,19 @@ function resolvePath(
   const readings = [...work.readings]
   const joined = readValueParts(work, target)
   if (joined) readings.push(joined)
+  if (work.dateFragments.length > 0) {
+    const fullDates =
+      target.kind === 'field' && target.field.type === 'date'
+        ? readings
+            .filter(
+              (reading): reading is Extract<Reading, { kind: 'value' }> =>
+                reading.kind === 'value' && typeof reading.value === 'string',
+            )
+            .map((reading) => reading.value as string)
+        : []
+    const assembled = readDateFragments(work.dateFragments, fullDates)
+    if (assembled) readings.push(assembled)
+  }
 
   if (work.parts.size > 0) {
     const positions = [...work.parts.keys()].sort((left, right) => left - right)
@@ -1977,10 +2115,20 @@ export async function extractPdfData({
         options: new Map(),
         valueParts: new Map(),
         partRegions: new Set(),
+        dateFragments: [],
       }
       work.set(path, entry)
     }
     return entry
+  }
+
+  const addDateFragment = (entry: PathWork, date: LayerDateFormat, locale: string, raw: string | undefined): void => {
+    entry.dateFragments.push({
+      pattern: parseDatePattern(date.pattern!),
+      ...(date.century !== undefined && { century: date.century }),
+      locale,
+      ...(raw !== undefined && { raw }),
+    })
   }
 
   const addValuePart = (
@@ -2011,6 +2159,19 @@ export async function extractPdfData({
         for (const entry of entries.values()) entry.readings.push(reading)
       }
       if (state?.raw === undefined) {
+        for (const slot of template.slots) {
+          const part = templateSlotPart(slot.segments)
+          if (!part || slot.part !== undefined) continue
+          const slotTarget = targetFor(form, part.path)
+          const slotReader = readerFor(mergeFormats(bindingFormat, slot.format))
+          if (
+            slotTarget.kind === 'field' &&
+            slotTarget.field.type === 'date' &&
+            slotReader.date?.pattern !== undefined
+          ) {
+            addDateFragment(entries.get(part.path)!, slotReader.date, slotReader.formatter.locale, undefined)
+          }
+        }
         all({ kind: 'empty' })
         continue
       }
@@ -2044,13 +2205,13 @@ export async function extractPdfData({
           addValuePart(entry, path, slot.part, text, readerFor(mergeFormats(bindingFormat, slot.format)).phone?.region)
           continue
         }
-        entry.readings.push(
-          readDirect(
-            { field: state.field, raw: text },
-            targetFor(form, path),
-            readerFor(mergeFormats(bindingFormat, slot.format)),
-          ),
-        )
+        const slotTarget = targetFor(form, path)
+        const slotReader = readerFor(mergeFormats(bindingFormat, slot.format))
+        if (slotTarget.kind === 'field' && slotTarget.field.type === 'date' && slotReader.date?.pattern !== undefined) {
+          addDateFragment(entry, slotReader.date, slotReader.formatter.locale, text)
+          continue
+        }
+        entry.readings.push(readDirect({ field: state.field, raw: text }, slotTarget, slotReader))
       }
       for (const [path, entry] of entries) if (!read.has(path)) entry.readings.push({ kind: 'empty' })
       continue
@@ -2072,16 +2233,25 @@ export async function extractPdfData({
       fieldType !== 'multiselect' &&
       splitPartIndex(qualifier) !== undefined
     if (!state) {
-      // A bound field extraction cannot read (a signature or push button)
-      // holds no value; a part still holds its place in the order.
       if (isPart) entry.parts.set(Number(qualifier), undefined)
-      else entry.readings.push({ kind: 'empty' })
+      else if (
+        qualifier === undefined &&
+        target.kind === 'field' &&
+        target.field.type === 'date' &&
+        bindingReader.date?.pattern !== undefined
+      ) {
+        addDateFragment(entry, bindingReader.date, bindingReader.formatter.locale, undefined)
+      } else entry.readings.push({ kind: 'empty' })
       continue
     }
 
     if (qualifier === undefined) {
       if (path.startsWith('defs.')) {
         defBoxes.push({ defName: path.slice(5), pdfName, state, bindingReader })
+      }
+      if (target.kind === 'field' && target.field.type === 'date' && bindingReader.date?.pattern !== undefined) {
+        addDateFragment(entry, bindingReader.date, bindingReader.formatter.locale, state.raw)
+        continue
       }
       entry.readings.push(readDirect(state, target, bindingReader))
       continue

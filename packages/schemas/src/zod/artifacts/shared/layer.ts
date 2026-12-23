@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ChecksumSchema } from '../../primitives/checksum'
 import { FREE_NAME_PATTERN, FREE_NAME_RULE } from '../../primitives/name'
 import { MaskSchema } from '../form/mask'
+import { DATE_PATTERN_REGEX, DATE_PATTERN_RULE } from './date-pattern'
 
 /**
  * Field type for a signature slot (mirrors SigningFieldType).
@@ -247,14 +248,30 @@ const LayerMoneyFormatSchema = z
   })
 
 /**
- * How a layer prints calendar dates, for a template that asks for one
- * numeric order such as mm/dd/yyyy.
+ * How a layer or binding prints calendar dates: full dates, partial dates, or
+ * single date components, with an optional preprinted century for two-digit years.
  */
 const LayerDateFormatSchema = z
   .object({
     pattern: z
-      .enum(['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'])
-      .describe('Numeric order the template asks for: two-digit month and day, four-digit year'),
+      .string()
+      .min(1)
+      .max(32)
+      .regex(DATE_PATTERN_REGEX, DATE_PATTERN_RULE)
+      .describe(
+        'Date pattern made of tokens (YYYY, YY, MMMM, MMM, MM, M, DD, D) and literal separators (/, -, ., comma, space), with at most one year, month and day token (e.g., MM/DD/YYYY, MMMM D, YY)',
+      )
+      .optional(),
+    century: z
+      .number()
+      .int()
+      .min(0)
+      .max(9900)
+      .multipleOf(100)
+      .describe(
+        'Preprinted century (a multiple of 100 from 0 to 9900, such as 2000 or 1900) beside a two-digit YY year box; read-back adds it to recover the full four-digit year',
+      )
+      .optional(),
   })
   .strict()
   .meta({
@@ -432,11 +449,8 @@ export const FormatSchema = z
       "How values print, applied over the caller's formatter on a layer and over the layer's format on a PDF binding",
   })
 
-/** A piece of a date, phone or money value that a binding prints on its own, as plain digits. */
+/** A piece of a phone or money value that a binding prints on its own, as plain digits. */
 const ValuePartSchema = z.enum([
-  'year',
-  'month',
-  'day',
   'countryCode',
   'nationalNumber',
   'extension',
@@ -465,7 +479,7 @@ export const PDF_BINDING_OBJECT_RULE =
 
 /** The rule a template binding with a `part` breaks. */
 export const PDF_BINDING_TEMPLATE_PART_RULE =
-  'A template binding takes no part; write it on a placeholder, such as {{fields.dob | part="year"}}'
+  'A template binding takes no part; write it on a placeholder, such as {{fields.phone | part="areaCode"}}'
 
 /**
  * A standard PDF font an artifact may choose for a PDF layer or a binding.
@@ -494,7 +508,7 @@ export const PdfPathBindingSchema = z
       "How this binding's value prints, merged over the layer's format. Not on an option test such as status:married",
     ).optional(),
     part: ValuePartSchema.describe(
-      "The piece of the value the field prints, as plain digits: a date's year, month or day; a phone's countryCode, nationalNumber or extension, and for +1 numbers areaCode and subscriberNumber, which need a phone field with countryCode 1; a money amount's units or cents. Not on a qualified path such as ssn:2",
+      "The piece of the value the field prints, as plain digits: a phone's countryCode, nationalNumber or extension, and for +1 numbers areaCode and subscriberNumber, which need a phone field with countryCode 1; a money amount's units or cents. Not on a qualified path such as ssn:2. For date components, use format.date.pattern",
     ).optional(),
     font: StandardPdfFontSchema.describe(
       "The standard font the field draws in, over the layer's font and the field's own",

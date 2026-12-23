@@ -50,6 +50,7 @@ export { MASK_PATTERN, MaskSchema } from './artifacts/form/mask'
 
 // Shared
 export { ArtifactSchema } from './artifacts/shared/base'
+export { DATE_PATTERN_REGEX, DATE_PATTERN_RULE } from './artifacts/shared/date-pattern'
 export { ArtifactEditionSchema, EDITION_DATE_PATTERN } from './artifacts/shared/edition'
 export { ContentRefSchema } from './artifacts/shared/content-ref'
 export {

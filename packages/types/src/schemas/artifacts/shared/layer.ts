@@ -122,16 +122,29 @@ export interface LayerMoneyFormat {
   useGrouping?: boolean
 }
 
-/** A numeric date order a template asks for. */
-export type LayerDatePattern = 'MM/DD/YYYY' | 'DD/MM/YYYY' | 'YYYY-MM-DD'
+/**
+ * A calendar date pattern made of tokens (`YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D`)
+ * and literal separators (`/`, `-`, `.`, `,`, space), with at most one year, month, and day token.
+ */
+export type LayerDatePattern = string
 
 /**
- * How a layer or binding presents date values, for a template that asks for
- * one numeric order such as mm/dd/yyyy.
+ * How a layer or binding presents date values, as a full date, partial date,
+ * or single date component.
  */
 export interface LayerDateFormat {
-  /** The order the template asks for: two-digit month and day, four-digit year. */
-  pattern: LayerDatePattern
+  /**
+   * Pattern of date tokens (`YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D`)
+   * and literal separators (`/`, `-`, `.`, `,`, space), with at most one year,
+   * month, and day token (e.g., `MM/DD/YYYY`, `MMMM D`, `YY`).
+   */
+  pattern?: LayerDatePattern
+  /**
+   * Preprinted century (a multiple of 100 from `0` to `9900`, such as `2000`
+   * or `1900`) beside a two-digit `YY` year box. Read-back adds it to recover
+   * the full four-digit year without loss.
+   */
+  century?: number
 }
 
 /** How a phone number prints. */
@@ -335,11 +348,11 @@ export interface PathBinding {
    */
   format?: ValueFormat
   /**
-   * The piece of the value the field prints, as plain digits: a date's
-   * `year`, `month` or `day`; a phone's `countryCode`, `nationalNumber` or
-   * `extension`, and for +1 numbers `areaCode` and `subscriberNumber`, which
-   * need a phone field with `countryCode` `1`; a money amount's `units` or
-   * `cents`. Not on a `:` qualifier.
+   * The piece of the value the field prints, as plain digits: a phone's
+   * `countryCode`, `nationalNumber` or `extension`, and for +1 numbers
+   * `areaCode` and `subscriberNumber`, which need a phone field with
+   * `countryCode` `1`; a money amount's `units` or `cents`. Not on a `:`
+   * qualifier. For date components, use `format.date.pattern` instead.
    */
   part?: ValuePart
   /** The standard font the field draws in, over the layer's font and the field's own. */
@@ -371,7 +384,7 @@ export interface TemplateBinding {
   font?: StandardPdfFont
   /** A binding object holds `path` or `template`, never both. */
   path?: never
-  /** A template takes no part; a placeholder does, as `{{fields.dob | part="year"}}`. */
+  /** A template takes no part; a placeholder does, as `{{fields.phone | part="areaCode"}}`. */
   part?: never
 }
 
@@ -379,20 +392,11 @@ export interface TemplateBinding {
 export type BindingObject = PathBinding | TemplateBinding
 
 /**
- * A piece of a date, phone or money value that a binding or placeholder
+ * A piece of a phone or money value that a binding or placeholder
  * prints on its own, as plain digits.
  */
 export type ValuePart =
-  | 'year'
-  | 'month'
-  | 'day'
-  | 'countryCode'
-  | 'nationalNumber'
-  | 'extension'
-  | 'areaCode'
-  | 'subscriberNumber'
-  | 'units'
-  | 'cents'
+  'countryCode' | 'nationalNumber' | 'extension' | 'areaCode' | 'subscriberNumber' | 'units' | 'cents'
 
 /** One PDF binding: a path string, or a binding object that carries a format, a part, or a template. */
 export type BindingValue = string | BindingObject

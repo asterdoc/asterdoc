@@ -85,7 +85,7 @@ a layer `format`, for that one value:
 
 ```text
 Due {{ fields.due | date.pattern="DD/MM/YYYY" }}, {{ fields.total | money.fractionDigits=0 }}
-Call {{ fields.phone | phone.style="national" }}, born {{ fields.dob | part="year" }}
+Call {{ fields.phone | phone.style="national" }}, born {{ fields.dob | date.pattern="YYYY" }}
 ```
 
 An unknown key, a bad literal, or a key that does not apply to the value's kind
@@ -150,7 +150,7 @@ const output = await renderPdf({
   format: { date: { pattern: 'DD/MM/YYYY' } },
   bindings: {
     legal_name: 'name',
-    birth_year: { path: 'dob', part: 'year' },
+    birth_year: { path: 'dob', format: { date: { pattern: 'YYYY' } } },
     fee: { path: 'fee', format: { money: { fractionDigits: 0 } } },
   },
 })

@@ -41,7 +41,7 @@ describe('Formatting values guide', () => {
             'State: {{ fields.state }} ({{ fields.state | region.display="code" }})',
             'SSN: {{ fields.ssn }} / {{ fields.ssn | text.mask=false }}',
             'Phone: {{ fields.phone }}',
-            'Born: {{ fields.dob }}, year {{ fields.dob | part="year" }}',
+            'Born: {{ fields.dob }}, year {{ fields.dob | date.pattern="YYYY" }}',
             'Fee: {{ fields.fee | money.fractionDigits=0 }}',
           ].join('\n'),
         },
@@ -120,7 +120,7 @@ describe('Formatting values guide', () => {
 
   describe('template modifier check', () => {
     const definition = {
-      $schema: 'https://schema.asterdoc.com/2026-12-22.json',
+      $schema: 'https://schema.asterdoc.com/2026-12-23.json',
       kind: 'form',
       name: 'modifiers',
       version: '1.0.0',
@@ -140,7 +140,7 @@ describe('Formatting values guide', () => {
     test('a modifier that applies passes', () => {
       const result = validate({
         ...definition,
-        layers: { summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.dob | part="year" }}' } },
+        layers: { summary: { kind: 'inline', mimeType: 'text/plain', text: '{{ fields.dob | date.pattern="YYYY" }}' } },
       })
       expect(result.issues).toBeUndefined()
     })
@@ -268,7 +268,8 @@ describe('Formatting values guide', () => {
             bindings: {
               [`${P}f1_01[0]`]: { template: 'c/o {{fields.name}}, {{fields.city}}', format: { case: 'upper' } },
               [`${P}f1_02[0]`]: {
-                template: '{{fields.dob | part="month"}}/{{fields.dob | part="day"}}/{{fields.dob | part="year"}}',
+                template:
+                  '{{fields.dob | date.pattern="MM"}}/{{fields.dob | date.pattern="DD"}}/{{fields.dob | date.pattern="YYYY"}}',
               },
             },
           },
@@ -293,7 +294,7 @@ describe('Formatting values guide', () => {
 
     test('a binding with both a path and a template does not validate', () => {
       const result = validate({
-        $schema: 'https://schema.asterdoc.com/2026-12-22.json',
+        $schema: 'https://schema.asterdoc.com/2026-12-23.json',
         kind: 'form',
         name: 'both',
         version: '1.0.0',

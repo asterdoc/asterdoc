@@ -78,7 +78,7 @@ A render without a formatter uses the SDK's `defaultFormatter`, which has both. 
 | Where | Shape | Reference |
 |-------|-------|-----------|
 | A layer that prints values: PDF, text, Markdown, HTML, DOCX, React; file or inline | `"format": { ... }` | [layers.md § Layer shape](./layers.md#layer-shape) |
-| One PDF binding | `{ "path": "dob", "format": { ... }, "part"?: "year" }` | [pdf.md § Binding objects](./pdf.md#binding-objects) |
+| One PDF binding | `{ "path": "dob", "format": { ... } }` or `{ "path": "phone", "part": "areaCode" }` | [pdf.md § Binding objects](./pdf.md#binding-objects) |
 | One template placeholder | `{{ fields.dob \| date.pattern="MM/DD/YYYY" }}` | [templates.md § Format modifiers](./templates.md#format-modifiers) |
 | One React element | `format` on `Field`, `Party`, `Table`, `Totals` and the hooks | the `asterdoc-react` skill |
 
@@ -89,7 +89,7 @@ Every key is optional:
 | `locale` | BCP 47 tag, such as `en-US` | Names and words in this locale |
 | `case` | `"upper"`, `"none"` | `upper` prints in upper case, last. On a layer it skips email, uri and uuid fields. On a PDF binding it changes the whole box, a template's own text included. `none` turns off an `upper` set below |
 | `money` | `{ currencyDisplay?: "none", fractionDigits?: 0 \| 2, useGrouping?: boolean }` | No symbol, for a box that pre-prints it. Exactly 0 or 2 digits, rounding half away from zero (`1.999` prints `2`). No grouping separators |
-| `date` | `{ pattern: "MM/DD/YYYY" \| "DD/MM/YYYY" \| "YYYY-MM-DD" }` | Dates in that numeric order |
+| `date` | `{ pattern?: string, century?: number }` | Strict calendar date token pattern (`YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`, `D` with separators `/`, `-`, `.`, `,`, space; at most one year, month, and day token), such as `"MM/DD/YYYY"`, `"MMMM D"`, or `"YY"`. `century` (e.g. `2000`) gives the preprinted century for lossless `YY` read-back |
 | `phone` | `{ style?: "e164" \| "international" \| "national" \| "digits", region?: "US" }` | `+12125551234`, `+1 212 555 1234`, `(212) 555-1234`, `2125551234`. `region` names the plan the box is written in. It refuses no number: a number of another plan prints in its own layout. Read-back assumes its calling code on a field without `countryCode` ([pdf.md § Binding objects](./pdf.md#binding-objects)) |
 | `choice` | `{ display?: "label" \| "value" }` | What `enum` and `multiselect` print in text |
 | `boolean` | `{ trueLabel?, falseLabel? }` | The words for true and false in text |

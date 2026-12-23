@@ -382,9 +382,9 @@ describe('element format faults outside a check', () => {
   })
 
   it('refuses a malformed format', () => {
-    expect(() => markup(<Text path="dob" format={{ date: { pattern: 'MM-DD' } } as unknown as LayerFormat} />)).toThrow(
-      /The format at "dob" is not valid: date\.pattern/,
-    )
+    expect(() =>
+      markup(<Text path="dob" format={{ date: { pattern: 'MM-DD-YYY' } } as unknown as LayerFormat} />),
+    ).toThrow(/The format at "dob" is not valid: date\.pattern/)
   })
 
   it('refuses what template format modifiers refuse, by the same rules', () => {

@@ -35,7 +35,7 @@ Each property is a ContentRef: inline text or a file reference.
 
 ```json schema=artifact
 {
-  "$schema": "https://schema.asterdoc.com/2026-12-22.json",
+  "$schema": "https://schema.asterdoc.com/2026-12-23.json",
   "name": "rental-application",
   "kind": "form",
   "instructions": {

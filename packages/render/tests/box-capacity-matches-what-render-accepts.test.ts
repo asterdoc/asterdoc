@@ -60,7 +60,7 @@ const bindings: Bindings = {
   Ssn: 'ssn',
   Zip: 'zip',
   Born: 'born',
-  BornYear: { path: 'born', part: 'year' },
+  BornYear: { path: 'born', format: { date: { pattern: 'YYYY' } } },
   Place: { template: '{{fields.city}}, {{fields.state}}' },
   Street: 'home.line1',
   Country: 'home.country',

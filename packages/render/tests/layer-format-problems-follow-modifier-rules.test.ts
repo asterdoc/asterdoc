@@ -37,9 +37,10 @@ describe('a layer format checked by the template modifier rules', () => {
 
   it('refuses a value the key does not take, with or without targets', () => {
     expect(formatProblem({ locale: 'not a locale' }, [])).toMatch(/^locale takes a BCP 47 language tag/)
-    expect(formatProblem({ date: { pattern: 'MM-DD' } } as unknown as LayerFormat, [date])).toMatch(
+    expect(formatProblem({ date: { pattern: 'mm-dd' } } as unknown as LayerFormat, [date])).toMatch(
       /^date\.pattern takes/,
     )
+    expect(formatProblem({ date: { century: 1950 } }, [date])).toMatch(/^date\.century takes/)
   })
 
   it('refuses a key no modifier rule knows', () => {

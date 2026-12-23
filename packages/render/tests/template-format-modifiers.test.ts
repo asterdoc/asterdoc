@@ -481,9 +481,7 @@ describe('format modifiers on template placeholders', () => {
     expect(check('{{ fields.due | date.pattern="x, y | z" }}')).toEqual([
       expect.objectContaining({
         code: 'format-modifier',
-        message: expect.stringMatching(
-          /date\.pattern takes "MM\/DD\/YYYY", "DD\/MM\/YYYY", "YYYY-MM-DD", not "x, y \| z"/,
-        ),
+        message: expect.stringMatching(/date\.pattern takes a calendar date pattern.*not "x, y \| z"/),
       }),
     ])
   })
@@ -522,7 +520,7 @@ describe('format modifiers on template placeholders', () => {
       [
         '{{ fields.due | colour="red" }}',
         'format-modifier',
-        /Unknown format modifier "colour"\. Known modifiers: locale, date\.pattern, money\.currencyDisplay/,
+        /Unknown format modifier "colour"\. Known modifiers: locale, date\.pattern, date\.century, money\.currencyDisplay/,
       ],
       ['{{ fields.due | date.pattern="M/D/Y" }}', 'format-modifier', /date\.pattern takes/],
       ['{{ fields.due | date.pattern=1 }}', 'format-modifier', /not 1\./],

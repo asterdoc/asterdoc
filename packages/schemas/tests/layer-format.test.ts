@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
+import { DATE_PATTERN_REGEX } from '../src/zod/artifacts/shared/date-pattern'
 import {
   caseInsensitiveAlternative,
   DOCX_MIME_TYPE,
@@ -95,14 +96,75 @@ describe("a layer's format", () => {
     }
   })
 
-  it('prints dates in the numeric order a template asks for, and refuses any other', () => {
-    for (const pattern of ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD']) {
-      expect(LayerSchema.safeParse(pdfLayer({ date: { pattern } })).success).toBe(true)
+  it('prints dates using strict token patterns with optional century, and refuses invalid patterns or centuries', () => {
+    for (const pattern of [
+      'MM/DD/YYYY',
+      'DD/MM/YYYY',
+      'YYYY-MM-DD',
+      'DD.MM.YYYY',
+      'MMMM D, YYYY',
+      'MMM D, YYYY',
+      'D MMMM YYYY',
+      'D. MMMM YYYY',
+      'MMMM D',
+      'MMM D',
+      'MM/DD',
+      'MM/DD/YY',
+      'YY',
+      'YYYY',
+      'MMMM',
+      'MMM',
+      'MM',
+      'M',
+      'DD',
+      'D',
+      'MMDDYYYY',
+      'YYYYMMDD',
+      'MMDDYY',
+    ]) {
+      expect(LayerSchema.safeParse(pdfLayer({ date: { pattern } })).success, pattern).toBe(true)
     }
-    for (const pattern of ['MM/DD/YY', 'mm/dd/yyyy', 'D MMMM YYYY']) {
-      expect(LayerSchema.safeParse(pdfLayer({ date: { pattern } })).success).toBe(false)
+    for (const pattern of [
+      '',
+      'mm/dd/yyyy',
+      'MM/DD/YYY',
+      'Y',
+      'YYY',
+      'YYYYY',
+      'YYYYYY',
+      'MMMMM',
+      'DDD',
+      'YYYY-YYYY',
+      'MM/MM/YYYY',
+      'DD/DD',
+      'MD',
+      'DM',
+      'MMMMD',
+      'DMMMM',
+      'YYYYM',
+      'MYYYY',
+      'MMD',
+      'DDM',
+      'MM/',
+      '/MM',
+      ' MM ',
+      'HH:mm',
+      'YYYY-MM-DD HH:mm',
+      'MM_DD',
+      'D.',
+      'a'.repeat(33),
+    ]) {
+      expect(LayerSchema.safeParse(pdfLayer({ date: { pattern } })).success, pattern).toBe(false)
     }
-    expect(LayerSchema.safeParse(pdfLayer({ date: {} })).success).toBe(false)
+    expect(LayerSchema.safeParse(pdfLayer({ date: {} })).success).toBe(true)
+    expect(LayerSchema.safeParse(pdfLayer({ date: { century: 2000 } })).success).toBe(true)
+    expect(LayerSchema.safeParse(pdfLayer({ date: { pattern: 'YY', century: 2000 } })).success).toBe(true)
+    expect(LayerSchema.safeParse(pdfLayer({ date: { pattern: 'YY', century: 1900 } })).success).toBe(true)
+    expect(LayerSchema.safeParse(pdfLayer({ date: { pattern: 'YY', century: 0 } })).success).toBe(true)
+    expect(LayerSchema.safeParse(pdfLayer({ date: { pattern: 'YY', century: 9900 } })).success).toBe(true)
+    for (const century of [-100, 1950, 2020, 20.5, 10000, '2000']) {
+      expect(LayerSchema.safeParse(pdfLayer({ date: { pattern: 'YY', century } })).success, String(century)).toBe(false)
+    }
     const extra = LayerSchema.safeParse(pdfLayer({ date: { pattern: 'MM/DD/YYYY', separator: '-' } }))
     expect(messages(extra).join('\n')).toContain('separator')
   })
@@ -139,27 +201,19 @@ describe('a binding object', () => {
       'digits',
     )
     expect(
-      PdfBindingsSchema.safeParse({ f1: { path: 'fields.dob', format: { date: { pattern: 'DD.MM.YYYY' } } } }).success,
+      PdfBindingsSchema.safeParse({ f1: { path: 'fields.dob', format: { date: { pattern: 'dd.mm.yyyy' } } } }).success,
     ).toBe(false)
   })
 
-  it('takes a part of a date, phone or money value, and refuses any other part', () => {
-    const parts = [
-      'year',
-      'month',
-      'day',
-      'countryCode',
-      'nationalNumber',
-      'extension',
-      'areaCode',
-      'subscriberNumber',
-      'units',
-      'cents',
-    ]
+  it('takes a part of a phone or money value, and refuses any other part', () => {
+    const parts = ['countryCode', 'nationalNumber', 'extension', 'areaCode', 'subscriberNumber', 'units', 'cents']
     for (const part of parts)
       expect(messages(PdfBindingsSchema.safeParse({ f1: { path: 'fields.x', part } })), part).toEqual([])
+    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.dob', part: 'year' } }).success).toBe(false)
+    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.dob', part: 'month' } }).success).toBe(false)
+    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.dob', part: 'day' } }).success).toBe(false)
     expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.dob', part: 'week' } }).success).toBe(false)
-    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.dob', part: 'Year' } }).success).toBe(false)
+    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.dob', part: 'Units' } }).success).toBe(false)
   })
 
   it('takes a template with a format, in place of a path', () => {
@@ -171,7 +225,7 @@ describe('a binding object', () => {
     expect(messages(result)).toEqual([])
     expect(result.data).toEqual(bindings)
     expect(PdfBindingObjectSchema.safeParse(bindings.f2).success).toBe(true)
-    expect(PdfBindingObjectSchema.safeParse({ path: 'fields.dob', part: 'year' }).success).toBe(true)
+    expect(PdfBindingObjectSchema.safeParse({ path: 'fields.phone', part: 'areaCode' }).success).toBe(true)
   })
 
   it('refuses a template that is empty or longer than 2000 characters', () => {
@@ -192,12 +246,14 @@ describe('a binding object', () => {
       ])
     }
     expect(
-      messages(PdfBindingsSchema.safeParse({ f1: { path: 'fields.city', template: '{{fields.city}}', part: 'year' } })),
+      messages(
+        PdfBindingsSchema.safeParse({ f1: { path: 'fields.city', template: '{{fields.city}}', part: 'areaCode' } }),
+      ),
     ).toEqual([`f1: ${PDF_BINDING_OBJECT_RULE}`])
   })
 
   it('refuses a part on a template, naming the placeholder form', () => {
-    expect(messages(PdfBindingsSchema.safeParse({ f1: { template: '{{fields.dob}}', part: 'year' } }))).toEqual([
+    expect(messages(PdfBindingsSchema.safeParse({ f1: { template: '{{fields.phone}}', part: 'areaCode' } }))).toEqual([
       `f1: ${PDF_BINDING_TEMPLATE_PART_RULE}`,
     ])
   })
@@ -209,7 +265,7 @@ describe('a binding object', () => {
     expect(
       messages(
         PdfBindingsSchema.safeParse({
-          f1: { template: '{{fields.dob}}', format: { date: { pattern: 'DD.MM.YYYY' } } },
+          f1: { template: '{{fields.dob}}', format: { date: { pattern: 'dd.mm.yyyy' } } },
         }),
       ).join('\n'),
     ).toContain('format.date.pattern')
@@ -311,5 +367,36 @@ describe('the MIME rules in the published JSON Schema', () => {
     expect(template).toMatchObject({ type: 'object', required: ['template'], additionalProperties: false })
     expect(template!.properties).toMatchObject({ path: { not: {} }, part: { not: {} } })
     expect(Object.keys(template!.properties!)).toEqual(['template', 'format', 'font', 'path', 'part'])
+  })
+
+  it('exports the date pattern regex and century bounds in Draft 2020-12 JSON Schema', () => {
+    const json = z.toJSONSchema(FormatSchema, { target: 'draft-2020-12' }) as unknown as {
+      properties?: {
+        date?: {
+          properties?: {
+            pattern?: { type?: string; minLength?: number; maxLength?: number; pattern?: string }
+            century?: { type?: string; minimum?: number; maximum?: number; multipleOf?: number }
+          }
+        }
+      }
+    }
+    expect(json.properties?.date?.properties?.pattern).toMatchObject({
+      type: 'string',
+      minLength: 1,
+      maxLength: 32,
+      pattern: DATE_PATTERN_REGEX.source,
+    })
+    expect(json.properties?.date?.properties?.century).toMatchObject({
+      type: 'integer',
+      minimum: 0,
+      maximum: 9900,
+      multipleOf: 100,
+    })
+    const exported = new RegExp(json.properties!.date!.properties!.pattern!.pattern!)
+    expect(exported.test('MMMM D')).toBe(true)
+    expect(exported.test('YY')).toBe(true)
+    expect(exported.test('MMDDYYYY')).toBe(true)
+    expect(exported.test('MD')).toBe(false)
+    expect(exported.test('YYYY-YYYY')).toBe(false)
   })
 })

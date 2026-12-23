@@ -431,10 +431,12 @@ describe('checkPdfBindingFit', () => {
       dob: { type: 'date' },
       kind: { type: 'enum', enum: [{ value: 'a', label: 'A long label for the first option' }] },
     })
-    expect(await check([box('year', 30, 12)], form, { year: { template: '{{fields.dob | part="year"}}' } })).toEqual([])
-    expect(await check([box('year', 8, 12)], form, { year: { template: '{{fields.dob | part="year"}}' } })).toEqual([
-      expect.objectContaining({ reason: 'overflow', length: 4 }),
-    ])
+    expect(
+      await check([box('year', 30, 12)], form, { year: { template: '{{fields.dob | date.pattern="YYYY"}}' } }),
+    ).toEqual([])
+    expect(
+      await check([box('year', 8, 12)], form, { year: { template: '{{fields.dob | date.pattern="YYYY"}}' } }),
+    ).toEqual([expect.objectContaining({ reason: 'overflow', length: 4 })])
     expect(await check([box('kind', 30, 12)], form, { kind: { template: '{{fields.kind}}' } })).toEqual([])
     expect(
       await check([box('kind', 30, 12)], form, { kind: { template: '{{fields.kind | choice.display="label"}}' } }),

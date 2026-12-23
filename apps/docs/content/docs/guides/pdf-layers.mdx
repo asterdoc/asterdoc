@@ -351,7 +351,7 @@ A string binding is one path. When a PDF box holds several values, write a **tem
 
 With a city of Boston, a state of MA and a ZIP of 02110, the box prints `Boston, MA 02110`. Paths start from the expression roots: `fields.`, `parties.buyer.name`, a computed value by its name (`{{total}}`), and a list row by its index (`{{fields.lines[0].amount}}`).
 
-Each placeholder prints its value as a path binding to the same path would. A choice prints its option value, masks apply, the layer `format` applies, then the binding's `format`, then the placeholder's own modifiers. A binding takes `path` or `template`, never both, and a template takes no `part`. Write it on the placeholder instead: `{{fields.dob | part="year"}}`.
+Each placeholder prints its value as a path binding to the same path would. A choice prints its option value, masks apply, the layer `format` applies, then the binding's `format`, then the placeholder's own modifiers. A binding takes `path` or `template`, never both, and a template takes no `part`. Write `part` on a `phone` or `money` placeholder, and use `date.pattern` for date pieces (`{{fields.dob | date.pattern="YYYY"}}`).
 
 ### An optional piece
 

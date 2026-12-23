@@ -5,8 +5,7 @@ import { pathSegments } from '../path'
 import { formValueResolver, type DeclaredValue } from '../template/values'
 
 /** The kinds of value that have parts, each with the parts it has. */
-export const VALUE_PARTS: Readonly<Record<'date' | 'phone' | 'money', readonly ValuePart[]>> = Object.freeze({
-  date: ['year', 'month', 'day'],
+export const VALUE_PARTS: Readonly<Record<'phone' | 'money', readonly ValuePart[]>> = Object.freeze({
   phone: ['countryCode', 'nationalNumber', 'extension', 'areaCode', 'subscriberNumber'],
   money: ['units', 'cents'],
 })
@@ -39,7 +38,11 @@ export function partProblem(kind: string, part: unknown, what: string): string |
   if (!isValuePart(part))
     return `part takes ${quoted(ALL_VALUE_PARTS)}, not ${typeof part === 'string' ? JSON.stringify(part) : String(part)}.`
   const parts = partsOf(kind)
-  if (!parts) return `part applies to date, phone and money values, not to ${what}.`
+  if (!parts) {
+    return kind === 'date'
+      ? `part applies to phone and money values, not to ${what}; use date.pattern (such as "YYYY", "YY", "MM", or "DD") for date components.`
+      : `part applies to phone and money values, not to ${what}.`
+  }
   return parts.includes(part) ? undefined : `A ${kind} value has no part "${part}"; its parts are ${quoted(parts)}.`
 }
 

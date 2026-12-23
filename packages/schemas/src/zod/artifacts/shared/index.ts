@@ -1,4 +1,5 @@
 export { ArtifactSchema } from './base'
+export { DATE_PATTERN_REGEX, DATE_PATTERN_RULE } from './date-pattern'
 export { ArtifactEditionSchema, EDITION_DATE_PATTERN } from './edition'
 export { ContentRefSchema } from './content-ref'
 export {

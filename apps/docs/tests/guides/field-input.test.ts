@@ -193,7 +193,7 @@ describe('Codes and masks guide', () => {
 
     test('a masked default is accepted in either form and stored canonical', async () => {
       const definition = (value: string) => ({
-        $schema: 'https://schema.asterdoc.com/2026-12-22.json',
+        $schema: 'https://schema.asterdoc.com/2026-12-23.json',
         kind: 'form' as const,
         name: 'masked-default',
         version: '1.0.0',

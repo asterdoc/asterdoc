@@ -68,7 +68,8 @@ Build a mapping table with one row per entry in `fields.json`: the PDF name, the
 | Radio group or dropdown | `enum` with option values equal to the PDF export values | `"field"` |
 | One box that holds several values (a city line, a street with a unit) | `address`, or the separate fields | `{ "template": "{{fields.address.locality}}, {{fields.address.region}} {{fields.address.postalCode}}" }` ([pdf.md § Template bindings](./pdf.md#template-bindings)). A line break needs a multi-line box (`multiline` in `inspect`). |
 | Split boxes (SSN in 3 parts) | `text` with a `mask` (`###-##-####`) | `"field:1"`, `"field:2"`, ... |
-| Separate month, day and year boxes; area code and number; dollars and cents | `date`, `phone`, `money` | `{ "path": "field", "part": "month" }`, ... ([pdf.md § Binding objects](./pdf.md#binding-objects)) |
+| Separate month, day and year boxes (or `MMMM D` + `20[YY]`) | `date` | `{ "path": "field", "format": { "date": { "pattern": "MMMM D" } } }`, `{ "path": "field", "format": { "date": { "pattern": "YY", "century": 2000 } } }` ([pdf.md § Binding objects](./pdf.md#binding-objects)) |
+| Area code and number; dollars and cents | `phone`, `money` | `{ "path": "field", "part": "areaCode" }`, ... ([pdf.md § Binding objects](./pdf.md#binding-objects)) |
 | A box that asks for `MM/DD/YYYY`, or pre-prints `$` | `date`, `money` | The layer's `format` ([formatting.md § Artifact formats](./formatting.md#artifact-formats)) |
 | Country or state boxes | `country`, `region`, or `address` with `codes: true` | `"field"` |
 | Repeating rows | `list` with an `item` fieldset | `"rows[0].name"`, ... |

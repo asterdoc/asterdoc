@@ -214,6 +214,129 @@ function namesRatingsPatternsAndRules(artifact: ArtifactObject): ArtifactObject 
   return artifact
 }
 
+const DATE_PART_PATTERNS: Readonly<Record<string, string>> = {
+  year: 'YYYY',
+  month: 'MM',
+  day: 'DD',
+}
+
+const TEMPLATE_TAG = /\{\{\{[\s\S]*?\}\}\}|\{\{[\s\S]*?\}\}/g
+const MODIFIER_ENTRY =
+  /\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*=\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\u201C(?:\\.|[^\u201D\\])*\u201D|\u2018(?:\\.|[^\u2019\\])*\u2019|-?\d+(?:\.\d+)?|(?:true|false)\b)\s*/g
+
+function firstSinglePipe(source: string): number {
+  let quote: string | undefined
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index]!
+    if (quote !== undefined) {
+      if (char === '\\') index++
+      else if (char === quote) quote = undefined
+      continue
+    }
+    if (char === '"' || char === "'") quote = char
+    else if (char === '|') {
+      if (source[index + 1] === '|') index++
+      else return index
+    }
+  }
+  return -1
+}
+
+function unquoteModifierString(raw: string): string | undefined {
+  const first = raw[0]
+  const last = raw.at(-1)
+  if (
+    (first === '"' && last === '"') ||
+    (first === "'" && last === "'") ||
+    (first === '\u201C' && last === '\u201D') ||
+    (first === '\u2018' && last === '\u2019')
+  ) {
+    return raw.slice(1, -1)
+  }
+  return undefined
+}
+
+function rewriteDatePartModifiers(modifiers: string): string {
+  const items: Array<{ key: string; raw: string; datePattern?: string }> = []
+  let cursor = 0
+  let hasDatePart = false
+  while (cursor < modifiers.length) {
+    MODIFIER_ENTRY.lastIndex = cursor
+    const match = MODIFIER_ENTRY.exec(modifiers)
+    if (!match || match.index !== cursor) return modifiers
+    const key = match[1]!
+    const entryText = match[0].trim()
+    const eq = entryText.indexOf('=')
+    const valueText = entryText.slice(eq + 1).trim()
+    const unquoted = key === 'part' ? unquoteModifierString(valueText) : undefined
+    const datePattern = unquoted !== undefined ? DATE_PART_PATTERNS[unquoted] : undefined
+    if (datePattern !== undefined) hasDatePart = true
+    items.push({ key, raw: entryText, ...(datePattern !== undefined && { datePattern }) })
+    cursor = match.index + match[0].length
+    if (cursor < modifiers.length) {
+      if (modifiers[cursor] !== ',') return modifiers
+      cursor++
+    }
+  }
+  if (!hasDatePart) return modifiers
+  const rewritten = items
+    .filter((item) => item.key !== 'date.pattern')
+    .map((item) => (item.datePattern !== undefined ? `date.pattern=${JSON.stringify(item.datePattern)}` : item.raw))
+  const leading = /^\s*/.exec(modifiers)?.[0] ?? ''
+  const trailing = /\s*$/.exec(modifiers)?.[0] ?? ''
+  return `${leading}${rewritten.join(', ')}${trailing}`
+}
+
+function migrateTemplateDateParts(source: string): string {
+  return source.replace(TEMPLATE_TAG, (token) => {
+    const triple = token.startsWith('{{{')
+    const open = triple ? '{{{' : '{{'
+    const close = triple ? '}}}' : '}}'
+    const inner = token.slice(open.length, -close.length)
+    const trimmed = inner.trim()
+    if (
+      !triple &&
+      (trimmed.startsWith('!') || trimmed.startsWith('#') || trimmed.startsWith('/') || trimmed === 'else')
+    ) {
+      return token
+    }
+    const pipe = firstSinglePipe(inner)
+    if (pipe === -1) return token
+    const before = inner.slice(0, pipe + 1)
+    const after = inner.slice(pipe + 1)
+    const rewritten = rewriteDatePartModifiers(after)
+    return rewritten === after ? token : `${open}${before}${rewritten}${close}`
+  })
+}
+
+function datePartsToDatePatterns(artifact: ArtifactObject): ArtifactObject {
+  const { layers } = artifact
+  if (!isRecord(layers)) return artifact
+  for (const layer of Object.values(layers)) {
+    if (!isRecord(layer)) continue
+    if (layer.kind === 'inline' && typeof layer.text === 'string') {
+      layer.text = migrateTemplateDateParts(layer.text)
+    }
+    if (!isRecord(layer.bindings)) continue
+    for (const binding of Object.values(layer.bindings)) {
+      if (!isRecord(binding)) continue
+      if (typeof binding.part === 'string' && Object.hasOwn(DATE_PART_PATTERNS, binding.part)) {
+        const pattern = DATE_PART_PATTERNS[binding.part]!
+        delete binding.part
+        const format = isRecord(binding.format) ? { ...binding.format } : {}
+        const date = isRecord(format.date) ? { ...format.date } : {}
+        date.pattern = pattern
+        format.date = date
+        binding.format = format
+      }
+      if (typeof binding.template === 'string') {
+        binding.template = migrateTemplateDateParts(binding.template)
+      }
+    }
+  }
+  return artifact
+}
+
 /**
  * Every migration step, in version order. Each step leads from one published
  * version to the next, so a chain exists from every version to the current one.
@@ -265,5 +388,12 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     summary:
       'An address may leave out region and postalCode where its country does not use them, an option label may have 1000 characters, and a rating field with no min, max or step takes 1 to 5 in steps of 1. A field pattern is read as a Unicode regular expression: an escape it does not need, such as \\- outside a class, is rewritten to the same meaning, \\p{L} names a character property, and a character such as an emoji counts as one. A rule reads a field as fields.<id>, as every other expression does: a field a rule named without the prefix gets it. Nothing else in the file changes. An artifact does not convert, and must be corrected by hand, when it uses a name that every object already has, such as constructor or toString, when a rating states one bound outside the other default, or when a pattern has a backreference, a lookbehind or an inline modifier, can run for seconds, or is too complex to check, or when a rule is longer than 2000 characters with the prefix.',
     apply: namesRatingsPatternsAndRules,
+  },
+  {
+    from: '2026-12-22',
+    to: '2026-12-23',
+    summary:
+      'Replaces the three fixed date patterns with a calendar date pattern token grammar (YYYY, YY, MMMM, MMM, MM, M, DD, D and separators) plus optional date.century for two-digit year read-back, and retires date binding parts (year, month, day) in favor of format.date.pattern. Each date part binding or template placeholder becomes format.date.pattern "YYYY", "MM", or "DD".',
+    apply: datePartsToDatePatterns,
   },
 ]

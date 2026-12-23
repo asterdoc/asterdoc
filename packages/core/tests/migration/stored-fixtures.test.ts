@@ -258,6 +258,7 @@ describe('stored artifacts from every earlier schema date', () => {
           '2026-11-17': 'Ada Lovelace, signed 03/04/2026',
           '2026-11-26': 'Ada Lovelace, signed 03/04/2026',
           '2026-12-04': 'Ada Lovelace, signed 03/04/2026',
+          '2026-12-22': 'Ada Lovelace, signed 03/04/2026',
         }[version as string],
       )
     })
@@ -305,5 +306,20 @@ describe('a stored form with a rule that names its fields without the prefix', (
     expect(migrateArtifact(JSON.parse(stored)).artifact.rules).toEqual({
       whole: { expr: 'fields.first + fields.second <= 100', message: 'The two parts are 100 percent at most' },
     })
+  })
+})
+
+describe('a stored 2026-12-22 form with date part bindings upgrades to format.date.pattern', () => {
+  const lease = new Map(stored('2026-12-22')).get('lease.json') as string
+
+  test('loads upgraded and renders the year via format.date.pattern', async () => {
+    const artifact = JSON.parse(lease)
+    artifact.layers.pdf.bindings = { name: { path: 'signed', part: 'year' } }
+    artifact.layers.summary.text = 'Signed in {{ fields.signed | part="year" }}.'
+    const instance = await load<'form'>(JSON.stringify(artifact), { resolver })
+    const draft = instance.fill({ fields: { tenant: 'Ada Lovelace', signed: '2026-03-04' } })
+    expect(await draft.render()).toBe('Signed in 2026.')
+    const filled = await inspectAcroFormFields((await draft.render({ layer: 'pdf' })) as Uint8Array)
+    expect(filled.find((field) => field.name === 'name')?.value).toBe('2026')
   })
 })

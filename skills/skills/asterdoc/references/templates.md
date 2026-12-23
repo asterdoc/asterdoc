@@ -48,7 +48,7 @@ A value placeholder can set how its one value prints, after a single `|`:
 
 ```text
 Born: {{ fields.dob | date.pattern="MM/DD/YYYY" }}
-Year: {{ fields.dob | part="year" }}
+Year: {{ fields.dob | date.pattern="YYYY" }}
 SSN: {{ fields.ssn | text.mask=false }}
 Name: {{ fields.name | person.order="family-first", case="upper" }}
 Fee: {{ fields.fee | money.currencyDisplay="none", locale="fr-FR" }}
@@ -56,8 +56,8 @@ Fee: {{ fields.fee | money.currencyDisplay="none", locale="fr-FR" }}
 
 For a date of 1990-06-15, an SSN masked `###-##-####` and a person Ada Lovelace, the first four print `06/15/1990`, `1990`, `123456789` and `LOVELACE, ADA`.
 
-- Modifiers are a comma-separated list of `key=literal`. A key is a dotted path into a [format](./formatting.md#artifact-formats): `locale`, `case`, `date.pattern`, `money.currencyDisplay`, `money.fractionDigits`, `money.useGrouping`, `phone.style`, `phone.region`, `country.display`, `region.display`, `choice.display`, `boolean.trueLabel`, `boolean.falseLabel`, `person.order`, `text.mask`. A literal is a string, number or boolean.
-- `part` prints one piece of a date, phone or money value as plain digits, as a [PDF binding part](./pdf.md#binding-objects) does.
+- Modifiers are a comma-separated list of `key=literal`. A key is a dotted path into a [format](./formatting.md#artifact-formats): `locale`, `case`, `date.pattern`, `date.century`, `money.currencyDisplay`, `money.fractionDigits`, `money.useGrouping`, `phone.style`, `phone.region`, `country.display`, `region.display`, `choice.display`, `boolean.trueLabel`, `boolean.falseLabel`, `person.order`, `text.mask`. A literal is a string, number or boolean.
+- `part` prints one piece of a phone or money value as plain digits, as a [PDF binding part](./pdf.md#binding-objects) does. For date pieces, use `date.pattern` (such as `date.pattern="YYYY"` or `date.pattern="MMMM D"`).
 - `text.mask` takes `true`, `false` or a mask string, and needs a declared text field. `choice.display` needs a declared `enum` or `multiselect` field.
 - They merge over the formatter and the layer's `format`, per property.
 - They work in `{{ }}` and `{{{ }}}`, before escaping, and in DOCX placeholders. Block markers and DOCX commands take none.

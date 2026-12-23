@@ -37,6 +37,7 @@ import {
   type PlaceOutcome,
   type RegionsProvider,
   canonicalizeMasked,
+  formatDatePattern,
   formatMasked,
 } from '@asterdoc/format'
 import { bindingDataPath, renderDataPath } from '../layer-bindings'
@@ -353,7 +354,7 @@ function patternDate(
   value: unknown,
   path: string,
   fieldType: string,
-  date: LayerDateFormat,
+  pattern: string,
   options?: FieldFormattingOptions,
 ): unknown {
   return guardFormatting(path, fieldType, () => {
@@ -365,16 +366,9 @@ function patternDate(
         path,
         fieldType,
         'invalid_value',
-        `The layer prints dates as ${date.pattern}, which needs a calendar date written YYYY-MM-DD.`,
+        `The layer prints dates as ${pattern}, which needs a calendar date written YYYY-MM-DD.`,
       )
-    const [, year, month, day] = parts as unknown as [string, string, string, string]
-    const text =
-      date.pattern === 'MM/DD/YYYY'
-        ? `${month}/${day}/${year}`
-        : date.pattern === 'DD/MM/YYYY'
-          ? `${day}/${month}/${year}`
-          : `${year}-${month}-${day}`
-    return new FormattedFieldValue(value, text)
+    return new FormattedFieldValue(value, formatDatePattern(pattern, value as string, formatter.locale))
   })
 }
 
@@ -723,8 +717,8 @@ function formatPresentLeaf(
           options,
         )
       case 'date':
-        return options?.date
-          ? patternDate(formatter, value, path, field.type, options.date, options)
+        return options?.date?.pattern !== undefined
+          ? patternDate(formatter, value, path, field.type, options.date.pattern, options)
           : callFormatter(
               path,
               field.type,
@@ -987,8 +981,8 @@ function formatPresentDefinition(
           options,
         )
       case 'date':
-        return options?.date
-          ? patternDate(formatter, value, path, type, options.date, options)
+        return options?.date?.pattern !== undefined
+          ? patternDate(formatter, value, path, type, options.date.pattern, options)
           : callFormatter(path, type, value, () => formatter.safeFormatDate(dateInput(value, path, type)), options)
       case 'datetime':
         return callFormatter(

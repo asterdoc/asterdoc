@@ -235,9 +235,9 @@ describe('PDF binding templates', () => {
     expect(both.issues?.[0]?.message).toContain(
       'A binding object holds either path, which prints one value, or template, which prints several; never both',
     )
-    const part = validate(pdfForm({ name: { template: '{{fields.petName}}', part: 'year' } }))
+    const part = validate(pdfForm({ name: { template: '{{fields.petName}}', part: 'areaCode' } }))
     expect(part.issues?.[0]?.message).toContain(
-      'A template binding takes no part; write it on a placeholder, such as {{fields.dob | part="year"}}',
+      'A template binding takes no part; write it on a placeholder, such as {{fields.phone | part="areaCode"}}',
     )
   })
 

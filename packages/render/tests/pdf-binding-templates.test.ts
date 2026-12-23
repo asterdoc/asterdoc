@@ -218,7 +218,7 @@ describe('filling a template binding', () => {
     expect(
       await print(dates, { format: { date: { pattern: 'MM/DD/YYYY' } }, binding: { date: { pattern: 'DD/MM/YYYY' } } }),
     ).toBe('05/03/1990 1980-01-02')
-    expect(await print('{{fields.born | part="year"}}-{{fields.born | part="month"}}')).toBe('1990-03')
+    expect(await print('{{fields.born | date.pattern="YYYY"}}-{{fields.born | date.pattern="MM"}}')).toBe('1990-03')
     expect(await print('{{fields.fee | money.currencyDisplay="none"}} of {{fields.fee}}')).toBe('1,234.50 of $1,234.50')
   })
 
@@ -447,9 +447,10 @@ describe('reading a template field back', () => {
     })
   })
 
-  it('reads a value from its parts', async () => {
+  it('reads a value from its date pattern fragments', async () => {
     const result = await roundTrip({
-      template: '{{fields.born | part="month"}}/{{fields.born | part="day"}}/{{fields.born | part="year"}}',
+      template:
+        '{{fields.born | date.pattern="MM"}}/{{fields.born | date.pattern="DD"}}/{{fields.born | date.pattern="YYYY"}}',
     })
     expect(result.data.fields).toEqual({ born: '1990-03-05', count: 3 })
   })
