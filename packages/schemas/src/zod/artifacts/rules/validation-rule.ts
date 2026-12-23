@@ -20,8 +20,8 @@ export const RuleSeveritySchema = z
  * Validation Rule Schema
  *
  * A validation rule consists of a boolean expression and an error message.
- * The expression has access to field values directly (e.g., "ssn or ein")
- * and defs section values.
+ * The expression reads fields as `fields.<id>` (e.g., "fields.ssn or fields.ein")
+ * and defs section values by name.
  */
 export const ValidationRuleSchema = z
   .object({
@@ -30,7 +30,7 @@ export const ValidationRuleSchema = z
       .min(1)
       .max(2000)
       .describe(
-        'Boolean expression that must evaluate to true for the form to be valid. Has access to field values directly (e.g., "ssn or ein") and defs section values.',
+        'Boolean expression that must evaluate to true for the form to be valid. Reads a field as fields.<id> (e.g., "fields.ssn or fields.ein") and a defs value by its name.',
       ),
     message: z
       .string()

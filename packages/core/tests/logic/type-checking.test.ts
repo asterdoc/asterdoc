@@ -712,7 +712,7 @@ describe('Expression Type Checking', () => {
           },
         },
         rules: {
-          amountIsPositive: { expr: 'amount > 0', message: 'Amount must be positive' },
+          amountIsPositive: { expr: 'fields.amount > 0', message: 'Amount must be positive' },
         },
         parties: {
           buyer: {
@@ -734,7 +734,7 @@ describe('Expression Type Checking', () => {
       expect(validateFormDefs(form).issues).toBeUndefined()
     })
 
-    test('accepts direct nested field paths in rules', () => {
+    test('accepts nested field paths in rules', () => {
       const form: Form = {
         kind: 'form',
         name: 'direct-nested-rule-paths',
@@ -744,12 +744,33 @@ describe('Expression Type Checking', () => {
           address: { type: 'fieldset', fields: { postalCode: { type: 'text' } } },
         },
         rules: {
-          rangeOrder: { expr: 'amountRangeMax.amount >= amountRangeMin.amount', message: 'Range is ordered' },
-          postalCodePresent: { expr: 'address.postalCode != ""', message: 'Postal code is present' },
+          rangeOrder: {
+            expr: 'fields.amountRangeMax.amount >= fields.amountRangeMin.amount',
+            message: 'Range is ordered',
+          },
+          postalCodePresent: { expr: 'fields.address.postalCode != ""', message: 'Postal code is present' },
         },
       }
 
       expect(validateFormDefs(form).issues).toBeUndefined()
+    })
+
+    test('refuses a rule that names a field without its prefix, and says what to write', () => {
+      const form: Form = {
+        kind: 'form',
+        name: 'unprefixed-rule',
+        fields: { amount: { type: 'money' }, note: { type: 'text' } },
+        rules: {
+          positive: { expr: 'amount.amount > 0', message: 'Amount must be positive' },
+          noted: { expr: 'isNotEmpty(note) or missing', message: 'Say why' },
+        },
+      }
+
+      expect(validateFormDefs(form).issues?.map(({ message, path }) => [path, message])).toEqual([
+        [['rules', 'positive', 'expr'], 'Unknown variable: "amount.amount"; read a field as "fields.amount.amount"'],
+        [['rules', 'noted', 'expr'], 'Unknown variable: "missing"'],
+        [['rules', 'noted', 'expr'], 'Unknown variable: "note"; read a field as "fields.note"'],
+      ])
     })
 
     test('reports payment syntax and reference failures at their paths', () => {

@@ -23,7 +23,7 @@ const write = (name: string, tests: unknown[]): string => {
         bank: { type: 'text' },
       },
       rules: {
-        accountLength: { expr: 'length(account) == 12', message: 'Account numbers have 12 digits' },
+        accountLength: { expr: 'length(fields.account) == 12', message: 'Account numbers have 12 digits' },
         notPast: { expr: 'fields.startDate >= today()', message: 'Start date is in the past' },
       },
       tests,

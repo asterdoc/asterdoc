@@ -159,6 +159,9 @@ export function unknownVariableMessage(variable: string, validVariables: Readonl
       ? '"parent" refers to the enclosing row of a nested list; this list is not nested inside another list item, so use "item" or "fields.<id>"'
       : '"parent" refers to the enclosing row of a nested list and is only available in expressions inside an item of a list nested in another list item'
   }
+  if (validVariables.has(`fields.${root}`)) {
+    return `Unknown variable: "${variable}"; read a field as "fields.${variable}"`
+  }
   return `Unknown variable: "${variable}"`
 }
 

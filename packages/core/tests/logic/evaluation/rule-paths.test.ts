@@ -23,7 +23,9 @@ describe('rule paths', () => {
     const draft = (
       await form.load(
         base({
-          rules: { ssnLength: { expr: 'length(ssn) == 9', message: 'SSN has nine digits', paths: ['fields.ssn'] } },
+          rules: {
+            ssnLength: { expr: 'length(fields.ssn) == 9', message: 'SSN has nine digits', paths: ['fields.ssn'] },
+          },
         }),
       )
     ).fill({ fields: { ssn: '123' } } as never)
@@ -34,7 +36,9 @@ describe('rule paths', () => {
     const draft = (
       await form.load(
         base({
-          rules: { ssnLength: { expr: 'length(ssn) == 9', message: 'SSN has nine digits', paths: ['fields.ssn'] } },
+          rules: {
+            ssnLength: { expr: 'length(fields.ssn) == 9', message: 'SSN has nine digits', paths: ['fields.ssn'] },
+          },
         }),
       )
     ).fill({ fields: { ssn: '123456789' } } as never)
@@ -45,7 +49,7 @@ describe('rule paths', () => {
     const draft = (
       await form.load(
         base({
-          rules: { ssnLength: { expr: 'length(ssn) == 9', message: 'SSN has nine digits' } },
+          rules: { ssnLength: { expr: 'length(fields.ssn) == 9', message: 'SSN has nine digits' } },
         }),
       )
     ).fill({ fields: { ssn: '123' } } as never)
@@ -116,7 +120,7 @@ describe('rule paths', () => {
 
 describe('test case references', () => {
   const ruled = (tests: Form['tests']) =>
-    base({ rules: { ssnLength: { expr: 'length(ssn) == 9', message: 'm' } }, tests })
+    base({ rules: { ssnLength: { expr: 'length(fields.ssn) == 9', message: 'm' } }, tests })
 
   test('accepts expected failures that name declared rules', () => {
     expect(

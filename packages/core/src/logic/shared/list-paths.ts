@@ -14,11 +14,10 @@ import { parseExpression } from '../design-time/validation/expression-parser'
 
 type Fields = Record<string, FormField> | undefined
 
-/** The field-id segments of a path: `fields.` stripped, or a rule's direct field path. */
-function fieldSegments(path: string, fields: Fields): string[] | undefined {
-  const segments = path.split('.')
-  if (segments[0] === 'fields') return segments.slice(1)
-  return fields && Object.prototype.hasOwnProperty.call(fields, segments[0]!) ? segments : undefined
+/** The field-id segments of a `fields.` path. */
+function fieldSegments(path: string): string[] | undefined {
+  const [root, ...segments] = path.split('.')
+  return root === 'fields' ? segments : undefined
 }
 
 /** The fields a member of `field` is looked up in: its children, or its list item's. */
@@ -79,8 +78,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Whether one row of a list is shown: the list and every field above it are
  * visible, and so is the item at each list level. Each condition is evaluated
  * with the rows that enclose it bound as `item` and `parent`, as the form
- * evaluator binds them. `context` holds the data: `fields` for a `fields.`
- * path, or the fields themselves for a rule's direct path.
+ * evaluator binds them. `context` holds the data under `fields`.
  */
 export function isRowVisible(
   fields: Fields,
@@ -89,11 +87,10 @@ export function isRowVisible(
   context: Record<string, unknown>,
   evaluate: (condition: CondExpr | undefined, rows: RowFrames | undefined) => boolean,
 ): boolean {
-  const segments = fieldSegments(listPath, fields)
+  const segments = fieldSegments(listPath)
   if (!segments) return true
-  const prefixed = listPath.startsWith('fields.')
   let scope = fields
-  let value: unknown = prefixed ? context.fields : context
+  let value: unknown = context.fields
   let rows: RowFrames | undefined
   let path = 'fields'
   let level = 0
@@ -123,7 +120,7 @@ export function isRowVisible(
  * A path through no list reads no rows and returns none.
  */
 export function rowConditionsOf(fields: Fields, path: string): string[] {
-  const segments = fieldSegments(path, fields)
+  const segments = fieldSegments(path)
   if (!segments) return []
   const conditions: string[] = []
   let throughList: string[] = []

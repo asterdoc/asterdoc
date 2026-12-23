@@ -274,3 +274,36 @@ describe('stored artifacts from every earlier schema date', () => {
     })
   })
 })
+
+describe('a stored form with a rule that names its fields without the prefix', () => {
+  const stored = JSON.stringify({
+    $schema: 'https://schema.asterdoc.com/2026-11-26.json',
+    kind: 'form',
+    name: 'split',
+    version: '1.0.0',
+    title: 'Split',
+    fields: { first: { type: 'percentage' }, second: { type: 'percentage' } },
+    rules: { whole: { expr: 'first + second <= 100', message: 'The two parts are 100 percent at most' } },
+  })
+  const failures = async (fields: Record<string, number>) =>
+    (await load<'form'>(stored))
+      .fill({ fields } as never)
+      .validateRules()
+      .errors.map(({ message }) => message)
+
+  test('is valid, and its rule judges the same answers', async () => {
+    expect(validate(JSON.parse(stored)).issues).toBeUndefined()
+    expect(await failures({ first: 60, second: 40 })).toEqual([])
+    expect(await failures({ first: 60, second: 41 })).toEqual(['The two parts are 100 percent at most'])
+  })
+
+  test('fails with its own message while an answer is missing', async () => {
+    expect(await failures({ first: 60 })).toEqual(['The two parts are 100 percent at most'])
+  })
+
+  test('migrates to a file that reads fields', () => {
+    expect(migrateArtifact(JSON.parse(stored)).artifact.rules).toEqual({
+      whole: { expr: 'fields.first + fields.second <= 100', message: 'The two parts are 100 percent at most' },
+    })
+  })
+})

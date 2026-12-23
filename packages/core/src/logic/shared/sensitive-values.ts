@@ -239,16 +239,13 @@ export function revealingReads(expression: string, isList: (path: string) => boo
 }
 
 /**
- * The sensitivity of a form's values. A path is read as rules read it: rooted
- * at `fields`, a defs key, `parties`, another context root, or a bare field
- * id. A defs value is derived when an expression it reads, directly or
- * through another defs value, reaches a sensitive value or a value that holds
- * one. The taxId and entityId of a party are sensitive.
+ * The sensitivity of a form's values. A path is read as expressions read it:
+ * rooted at `fields`, a defs key, `parties`, or another context root. A defs
+ * value is derived when an expression it reads, directly or through another
+ * defs value, reaches a sensitive value or a value that holds one. The taxId
+ * and entityId of a party are sensitive.
  */
-export function formSensitivity(
-  form: Form,
-  contextRoots: ReadonlySet<string> = new Set(['fields', 'parties']),
-): FormSensitivity {
+export function formSensitivity(form: Form): FormSensitivity {
   const defs = form.defs ?? {}
   let defExpressions: Record<string, string> | undefined
   const derived = new Map<string, boolean>()
@@ -262,11 +259,7 @@ export function formSensitivity(
       ? [...row.listPath.replace(/\[(\d+)\]/g, '.$1').split('.'), '0', ...after]
       : [first, ...after]
     if (ownValue(defs, root) !== undefined) return { node: leaf(false), derived: defDerived(root, visiting) }
-    let node: ValueNode
-    if (root === 'fields') node = fields
-    else if (root === 'parties') node = parties
-    else if (contextRoots.has(root)) node = leaf(false)
-    else return { node: rest.reduce(step, memberOf(fields, root)), derived: false }
+    const node = root === 'fields' ? fields : root === 'parties' ? parties : leaf(false)
     return { node: rest.reduce(step, node), derived: false }
   }
 
@@ -318,12 +311,8 @@ export function formSensitivity(
  * redacted unless it is a boolean, which tells no more than the rule's own
  * result.
  */
-export function formValuePrinter(
-  form: Form,
-  contextRoots: ReadonlySet<string>,
-  options: PrintOptions = {},
-): ValuePrinter {
-  const sensitivity = formSensitivity(form, contextRoots)
+export function formValuePrinter(form: Form, options: PrintOptions = {}): ValuePrinter {
+  const sensitivity = formSensitivity(form)
   return {
     print(path, value) {
       if (options.raw) return printValue(value, leaf(false))

@@ -21,7 +21,7 @@ One expression language drives every artifact: conditions, defs, rules, bundle `
 | Party role | `required` | boolean | same as a field |
 | Party role | `payment.amount.value.amount` / `.currency` | number / string | same as a field ([parties.md § Payment](./parties.md#payment)) |
 | Def (form) | `value` | the def's declared `type` | `fields.<id>`, other defs by key, `parties.<role>` |
-| Rule | `expr` | boolean | everything a def reads, plus field ids as bare names |
+| Rule | `expr` | boolean | same as a def |
 | Bundle item | `include` | boolean | `forms.<key>.fields.<id>`, `forms.<key>.<defKey>`, `bundles.<key>.forms.<key>.fields.<id>`, bundle defs ([artifacts.md § Include conditions](./artifacts.md#include-conditions)) |
 | Def (bundle) | `value` | the def's declared `type` | same as bundle `include` |
 | Template | `{{ … }}` | a value to print, or boolean in a condition | what field conditions read, `items.<id>` in a checklist, `item`/`parent` in a loop ([templates.md](./templates.md)) |
@@ -30,7 +30,7 @@ A condition (CondExpr) is `true`, `false`, or an expression string.
 
 Reference rules:
 
-- Read a field as `fields.<id>`, and a nested value by path: `fields.home.country`, `fields.rent.amount`. Rules also accept a bare field id; write `fields.<id>` in every site so one form reads the same everywhere.
+- Read a field as `fields.<id>`, and a nested value by path: `fields.home.country`, `fields.rent.amount`. A bare `<id>` is an unknown variable in every site, rules included.
 - Read a def by its bare key: `isAdult`. `defs.isAdult` is an unknown reference.
 - `parties.<role>` is one party, or a list when the role's `max` is above 1: `count(parties.tenant) > 1`, `parties.tenant[0].name`.
 

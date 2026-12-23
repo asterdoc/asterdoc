@@ -2,7 +2,6 @@ import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { Form, FormField, FieldsetField, FormAnnex, FormParty, RulesSection } from '@asterdoc/types'
 import { createTypeEnv, T, type TypeEnv } from '@asterdoc/expr'
 import {
-  buildFormRuleTypeAcc,
   buildFormTypeAcc,
   enterListRow,
   isRowReferencePath,
@@ -401,9 +400,6 @@ export function validateFormDefs(form: Form, options: LogicValidationOptions = {
   // the reference pass and the type pass see the same paths.
   const referenceTypes = buildFormTypeAcc(form)
   const validVariables = new Set(Object.keys(referenceTypes))
-  // Rules additionally expose fields by their direct paths at runtime.
-  const ruleReferenceTypes = buildFormRuleTypeAcc(referenceTypes)
-  const ruleVariables = new Set(Object.keys(ruleReferenceTypes))
 
   validateReservedDefinitionNames(form.defs, issues, collectAllErrors)
 
@@ -435,7 +431,7 @@ export function validateFormDefs(form: Form, options: LogicValidationOptions = {
   // Validate form rules and party expressions, which use the same expression
   // language as field and annex conditions.
   if (collectAllErrors || issues.length === 0) {
-    validateRuleExpressions(form.rules, ruleVariables, issues, collectAllErrors)
+    validateRuleExpressions(form.rules, validVariables, issues, collectAllErrors)
   }
   if (collectAllErrors || issues.length === 0) {
     validatePartyExpressions(form.parties, validVariables, issues, collectAllErrors)
@@ -462,15 +458,9 @@ export function validateFormDefs(form: Form, options: LogicValidationOptions = {
       typeCheckAnnexExpressions(form.annexes, typeEnv, issues, collectAllErrors)
     }
 
-    // Rules support direct top-level field references, so they use a slightly
-    // wider environment than field/annex conditions.
+    // Type-check rule expressions
     if (collectAllErrors || issues.length === 0) {
-      typeCheckRuleExpressions(
-        form.rules,
-        createTypeEnv(ruleReferenceTypes, undefined, roles),
-        issues,
-        collectAllErrors,
-      )
+      typeCheckRuleExpressions(form.rules, typeEnv, issues, collectAllErrors)
     }
     if (collectAllErrors || issues.length === 0) {
       typeCheckPartyExpressions(form.parties, typeEnv, issues, collectAllErrors)

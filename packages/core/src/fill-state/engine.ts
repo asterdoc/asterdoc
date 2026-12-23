@@ -556,7 +556,6 @@ export function computeFillState(
   // A computed value that failed is a logic issue, reported in `issues`, not a rule result.
   const ruleResult = evaluateFormRules(
     formWithRulesInScope(form, contextValue?.as, contextValue?.given),
-    fieldValues,
     runtimeState.defsValues,
     context,
   )

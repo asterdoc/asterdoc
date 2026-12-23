@@ -11,7 +11,7 @@ describe('runtime definition snapshots', () => {
         age: { type: 'number', min: 0 },
       },
       rules: {
-        adult: { expr: 'age >= 18', message: 'Must be an adult' },
+        adult: { expr: 'fields.age >= 18', message: 'Must be an adult' },
       },
     })
 
@@ -21,7 +21,7 @@ describe('runtime definition snapshots', () => {
       rules?: Record<string, { expr: string }>
     }
     ;(authoring.fields!.age as { min?: number }).min = 50
-    ;(authoring.rules!.adult as { expr: string }).expr = 'age >= 65'
+    ;(authoring.rules!.adult as { expr: string }).expr = 'fields.age >= 65'
 
     expect(() => original.update({ fields: { age: 20 } })).not.toThrow()
     expect(definition.safeFill({ fields: { age: 20 } }).success).toBe(false)

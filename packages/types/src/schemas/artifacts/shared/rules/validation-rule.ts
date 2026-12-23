@@ -13,8 +13,8 @@ export type RuleSeverity = 'error' | 'warning'
  * A form-level validation rule.
  *
  * Rules use expressions to validate cross-field constraints.
- * The expression has direct access to field values (e.g., "ssn or ein")
- * and defs section values.
+ * The expression reads fields as `fields.<id>` (e.g., "fields.ssn or fields.ein")
+ * and defs section values by name.
  */
 export interface ValidationRule {
   /** Boolean expression that must evaluate to true for the form to be valid. */

@@ -233,7 +233,7 @@ const createCompletionContractForm = async () =>
     },
     rules: {
       flagMustBeSet: {
-        expr: 'requiredFlag == true',
+        expr: 'fields.requiredFlag == true',
         severity: 'error',
         message: 'The flag must be set',
       },
@@ -676,8 +676,8 @@ describe('fill-state', () => {
           term: { type: 'number' },
         },
         rules: {
-          amountPositive: { expr: 'amount > 0', message: 'Amount must be positive' },
-          termReasonable: { expr: 'term <= 360', message: 'Term is unusually long', severity: 'warning' },
+          amountPositive: { expr: 'fields.amount > 0', message: 'Amount must be positive' },
+          termReasonable: { expr: 'fields.term <= 360', message: 'Term is unusually long', severity: 'warning' },
         },
       } as any)
 
@@ -691,7 +691,7 @@ describe('fill-state', () => {
             passed: false,
             message: 'Amount must be positive',
             severity: 'error',
-            explanation: { values: [{ path: 'amount', value: '-5' }] },
+            explanation: { values: [{ path: 'fields.amount', value: '-5' }] },
           },
         ],
         warnings: [
@@ -700,7 +700,7 @@ describe('fill-state', () => {
             passed: false,
             message: 'Term is unusually long',
             severity: 'warning',
-            explanation: { values: [{ path: 'term', value: '480' }] },
+            explanation: { values: [{ path: 'fields.term', value: '480' }] },
           },
         ],
       })

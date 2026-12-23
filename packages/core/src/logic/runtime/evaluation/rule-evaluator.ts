@@ -1,11 +1,9 @@
 /**
  * Rule Evaluator - evaluates form-level validation rules.
  *
- * Rules use @asterdoc/expr expressions with a flat context where:
- * - Field values are directly accessible: `ssn` instead of `fields.ssn`
- * - Defs values are accessible by name: `isIndividual`
- * - Everything else the form context carries is available: `fields.ssn`,
- *   `today()`, configured host functions, and the party predicates
+ * Rules use @asterdoc/expr expressions over what the form's other expressions
+ * read: `fields.ssn`, a defs value by name (`isIndividual`), `parties`,
+ * `today()`, configured host functions, and the party predicates.
  */
 
 import type { RuleNotChecked } from '@/validation/ownership'
@@ -92,26 +90,28 @@ export interface FormRulesValidationResult {
 // ============================================================================
 
 /**
- * Builds a flat context for rule evaluation.
+ * Builds the context for rule evaluation.
  *
  * Rules read everything the form's other expressions read, since the context
  * is the full form context: `fields`, `parties`, defs values, the clock, host
- * functions and their registry, the signing state, and row visibility. On top
- * of it, each field value is also readable by its bare id (`ssn` as well as
- * `fields.ssn`); a context root or defs key of the same name wins.
+ * functions and their registry, the signing state, and row visibility.
  *
- * @param fieldValues - Field values from the form (flat Record<string, unknown>)
  * @param defsValues - Evaluated defs section values
  * @param fullContext - Full evaluation context of the form
- * @returns Flat context for rule expression evaluation
+ * @returns Context for rule expression evaluation
  */
-export function buildRuleContext(
-  fieldValues: Record<string, unknown>,
-  defsValues: Map<string, unknown>,
-  fullContext: EvaluationContext,
-): EvaluationContext {
-  // Object.assign copies the symbol-keyed settings and signing state too.
-  return Object.assign({}, fieldValues, fullContext, Object.fromEntries(defsValues))
+export function buildRuleContext(defsValues: Map<string, unknown>, fullContext: EvaluationContext): EvaluationContext {
+  return Object.assign({}, fullContext, Object.fromEntries(defsValues))
+}
+
+/**
+ * The field a rule reads without `fields.`, if it reads one. Such a name has
+ * no value, so the rule cannot be judged, whatever it would evaluate to.
+ */
+function fieldReadWithoutPrefix(reads: readonly string[], context: EvaluationContext): string | undefined {
+  return reads
+    .map((path) => path.split('.')[0] ?? '')
+    .find((root) => !Object.hasOwn(context, root) && Object.hasOwn(context.fields, root))
 }
 
 // ============================================================================
@@ -140,11 +140,16 @@ function evaluateWith(
   context: EvaluationContext,
   printer: ValuePrinter,
 ): RuleValidationResult {
+  const reads = parseExpression(rule.expr).variables
+  const unprefixed = fieldReadWithoutPrefix(reads, context)
+  if (unprefixed !== undefined) {
+    const message = `Rule expression error: "${unprefixed}" is a field; read it as "fields.${unprefixed}"`
+    return failed(ruleId, rule, message, [])
+  }
   const outcome = evaluateGate(rule.expr, context)
   if (outcome.status === 'value' && outcome.value) {
     return { ruleId, passed: true, severity: rule.severity ?? 'error', ...(rule.paths && { paths: [...rule.paths] }) }
   }
-  const reads = parseExpression(rule.expr).variables
   const record = context as Record<string, unknown>
   const values = reads.map((path) => ({ path, value: printer.print(path, readContextPath(record, path)) }))
   if (outcome.status !== 'failed') return failed(ruleId, rule, rule.message, values)
@@ -160,7 +165,7 @@ function evaluateWith(
  *
  * @param ruleId - Rule identifier
  * @param rule - The validation rule to evaluate
- * @param context - Flat context for expression evaluation
+ * @param context - Context for expression evaluation
  * @param options - How a failure prints the values it read
  * @returns RuleValidationResult
  */
@@ -175,17 +180,16 @@ export function evaluateRule(
 
 function evaluateAll(
   rules: RulesSection | undefined,
-  fieldValues: Record<string, unknown>,
   defsValues: Map<string, unknown>,
   fullContext: EvaluationContext,
-  printerFor: (context: EvaluationContext) => ValuePrinter,
+  printer: () => ValuePrinter,
 ): FormRulesValidationResult {
   if (!rules || Object.keys(rules).length === 0) {
     return { valid: true, rules: [], errors: [], warnings: [] }
   }
-  const context = buildRuleContext(fieldValues, defsValues, fullContext)
-  const printer = printerFor(fullContext)
-  const results = Object.entries(rules).map(([ruleId, rule]) => evaluateWith(ruleId, rule, context, printer))
+  const context = buildRuleContext(defsValues, fullContext)
+  const valuePrinter = printer()
+  const results = Object.entries(rules).map(([ruleId, rule]) => evaluateWith(ruleId, rule, context, valuePrinter))
   const errors = results.filter((r) => !r.passed && r.severity === 'error')
   const warnings = results.filter((r) => !r.passed && r.severity === 'warning')
   return { valid: errors.length === 0, rules: results, errors, warnings }
@@ -197,7 +201,6 @@ function evaluateAll(
  * `explain.raw` is set; {@link evaluateFormRules} knows the form's fields.
  *
  * @param rules - Rules section from the form definition
- * @param fieldValues - Field values (flat Record<string, unknown>)
  * @param defsValues - Evaluated defs section values
  * @param fullContext - Full evaluation context of the form
  * @param options - How failures print the values they read
@@ -205,12 +208,11 @@ function evaluateAll(
  */
 export function evaluateRules(
   rules: RulesSection | undefined,
-  fieldValues: Record<string, unknown>,
   defsValues: Map<string, unknown>,
   fullContext: EvaluationContext,
   options: RuleEvaluationOptions = {},
 ): FormRulesValidationResult {
-  return evaluateAll(rules, fieldValues, defsValues, fullContext, () => redactingPrinter(options.explain))
+  return evaluateAll(rules, defsValues, fullContext, () => redactingPrinter(options.explain))
 }
 
 /**
@@ -219,7 +221,6 @@ export function evaluateRules(
  * `explain.raw` is set.
  *
  * @param form - The form definition
- * @param fieldValues - Field values (flat Record<string, unknown>)
  * @param defsValues - Evaluated defs section values
  * @param fullContext - Full evaluation context
  * @param options - How failures print the values they read
@@ -227,12 +228,9 @@ export function evaluateRules(
  */
 export function evaluateFormRules(
   form: Form,
-  fieldValues: Record<string, unknown>,
   defsValues: Map<string, unknown>,
   fullContext: EvaluationContext,
   options: RuleEvaluationOptions = {},
 ): FormRulesValidationResult {
-  return evaluateAll(form.rules, fieldValues, defsValues, fullContext, (context) =>
-    formValuePrinter(form, new Set(Object.keys(context)), options.explain),
-  )
+  return evaluateAll(form.rules, defsValues, fullContext, () => formValuePrinter(form, options.explain))
 }

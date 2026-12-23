@@ -11,8 +11,8 @@ const ruledForm = {
     term: { type: 'number' as const, label: 'Term in months' },
   },
   rules: {
-    amountPositive: { expr: 'amount > 0', message: 'Amount must be positive' },
-    termReasonable: { expr: 'term <= 360', message: 'Term is unusually long', severity: 'warning' as const },
+    amountPositive: { expr: 'fields.amount > 0', message: 'Amount must be positive' },
+    termReasonable: { expr: 'fields.term <= 360', message: 'Term is unusually long', severity: 'warning' as const },
   },
   layers: { text: { kind: 'inline' as const, mimeType: 'text/plain', text: '{{fields.amount}}' } },
   defaultLayer: 'text',
@@ -29,10 +29,18 @@ describe('get_fill_state rule results', () => {
     expect(state.rules).toEqual({
       valid: false,
       errors: [
-        { rule_id: 'amountPositive', message: 'Amount must be positive', values: [{ path: 'amount', value: '-5' }] },
+        {
+          rule_id: 'amountPositive',
+          message: 'Amount must be positive',
+          values: [{ path: 'fields.amount', value: '-5' }],
+        },
       ],
       warnings: [
-        { rule_id: 'termReasonable', message: 'Term is unusually long', values: [{ path: 'term', value: '480' }] },
+        {
+          rule_id: 'termReasonable',
+          message: 'Term is unusually long',
+          values: [{ path: 'fields.term', value: '480' }],
+        },
       ],
     })
     expect(state.errors).toBeUndefined()
@@ -49,7 +57,7 @@ describe('get_fill_state rule results', () => {
       },
       rules: {
         accountLength: {
-          expr: 'length(account) == 12',
+          expr: 'length(fields.account) == 12',
           message: 'Account numbers have 12 digits',
           paths: ['fields.account'],
         },
@@ -67,7 +75,7 @@ describe('get_fill_state rule results', () => {
         rule_id: 'accountLength',
         message: 'Account numbers have 12 digits',
         paths: ['fields.account'],
-        values: [{ path: 'account', value: '[redacted] (string, length 6)' }],
+        values: [{ path: 'fields.account', value: '[redacted] (string, length 6)' }],
       },
       {
         rule_id: 'taxIdLength',

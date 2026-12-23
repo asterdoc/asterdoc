@@ -1,3 +1,4 @@
+import { parse, type Expr, type Identifier } from '@asterdoc/expr'
 import { joinedBindingTemplate, PdfBindingSyntaxError } from '@asterdoc/render'
 import { describePatternProblem, findPatternProblem, RATING_DEFAULTS, type SchemaVersion } from '@asterdoc/schemas'
 import { UnconvertibleValueError } from './errors'
@@ -139,7 +140,69 @@ function convertFields(fields: unknown, path: readonly string[]): void {
   for (const [key, field] of Object.entries(fields)) convertField(field, [...path, key])
 }
 
-function namesRatingsAndPatterns(artifact: ArtifactObject): ArtifactObject {
+function identifiersIn(node: Expr): Identifier[] {
+  switch (node.kind) {
+    case 'Identifier':
+      return [node]
+    case 'Member':
+      return identifiersIn(node.object)
+    case 'Index':
+      return [node.object, node.index].flatMap(identifiersIn)
+    case 'Unary':
+      return identifiersIn(node.operand)
+    case 'Binary':
+    case 'Logical':
+      return [node.left, node.right].flatMap(identifiersIn)
+    case 'Membership':
+      return [node.element, node.collection].flatMap(identifiersIn)
+    case 'Conditional':
+      return [node.test, node.consequent, node.alternate].flatMap(identifiersIn)
+    case 'Call':
+      return node.args.flatMap(identifiersIn)
+    case 'ArrayLiteral':
+      return node.elements.flatMap(identifiersIn)
+    default:
+      return []
+  }
+}
+
+const MAX_RULE_LENGTH = 2000
+
+/**
+ * The rule with `fields.` before each field it named without it. A computed
+ * value of the same name, `fields` and `parties` were what the name read, so
+ * those stay. An expression that does not parse stays, for validation to report.
+ */
+function prefixedRule(expr: string, fields: Record<string, unknown>, defs: unknown, path: readonly string[]): string {
+  const { ast } = parse(expr)
+  if (!ast) return expr
+  const namesField = ({ name }: Identifier): boolean =>
+    Object.hasOwn(fields, name) &&
+    name !== 'fields' &&
+    name !== 'parties' &&
+    !(isRecord(defs) && Object.hasOwn(defs, name))
+  const converted = identifiersIn(ast)
+    .filter(namesField)
+    .map(({ span }) => span.start.offset)
+    .sort((a, b) => b - a)
+    .reduce((text, at) => `${text.slice(0, at)}fields.${text.slice(at)}`, expr)
+  if (converted.length <= MAX_RULE_LENGTH || converted === expr) return converted
+  throw new UnconvertibleValueError(
+    path,
+    expr,
+    `a rule now reads a field as "fields.<id>", and with that this rule is longer than ${MAX_RULE_LENGTH} characters; move a part of it to a computed value in defs.`,
+  )
+}
+
+function convertRules({ rules, fields, defs }: ArtifactObject): void {
+  if (!isRecord(rules) || !isRecord(fields)) return
+  for (const [key, rule] of Object.entries(rules)) {
+    if (!isRecord(rule) || typeof rule.expr !== 'string') continue
+    rule.expr = prefixedRule(rule.expr, fields, defs, ['rules', key, 'expr'])
+  }
+}
+
+function namesRatingsPatternsAndRules(artifact: ArtifactObject): ArtifactObject {
   for (const part of NAMED_PARTS) refuseObjectMemberNames(artifact[part], [part])
   for (const [key, layer] of Object.entries(isRecord(artifact.layers) ? artifact.layers : {})) {
     if (isRecord(layer)) refuseObjectMemberNames(layer.signatures, ['layers', key, 'signatures'])
@@ -147,6 +210,7 @@ function namesRatingsAndPatterns(artifact: ArtifactObject): ArtifactObject {
   refuseListedObjectMemberNames(artifact.contents, 'key', 'contents')
   refuseListedObjectMemberNames(artifact.items, 'id', 'items')
   convertFields(artifact.fields, ['fields'])
+  convertRules(artifact)
   return artifact
 }
 
@@ -199,7 +263,7 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
     from: '2026-12-04',
     to: '2026-12-22',
     summary:
-      'An address may leave out region and postalCode where its country does not use them, an option label may have 1000 characters, and a rating field with no min, max or step takes 1 to 5 in steps of 1. A field pattern is read as a Unicode regular expression: an escape it does not need, such as \\- outside a class, is rewritten to the same meaning, \\p{L} names a character property, and a character such as an emoji counts as one. Nothing else in the file changes. An artifact does not convert, and must be corrected by hand, when it uses a name that every object already has, such as constructor or toString, when a rating states one bound outside the other default, or when a pattern has a backreference, a lookbehind or an inline modifier, can run for seconds, or is too complex to check.',
-    apply: namesRatingsAndPatterns,
+      'An address may leave out region and postalCode where its country does not use them, an option label may have 1000 characters, and a rating field with no min, max or step takes 1 to 5 in steps of 1. A field pattern is read as a Unicode regular expression: an escape it does not need, such as \\- outside a class, is rewritten to the same meaning, \\p{L} names a character property, and a character such as an emoji counts as one. A rule reads a field as fields.<id>, as every other expression does: a field a rule named without the prefix gets it. Nothing else in the file changes. An artifact does not convert, and must be corrected by hand, when it uses a name that every object already has, such as constructor or toString, when a rating states one bound outside the other default, or when a pattern has a backreference, a lookbehind or an inline modifier, can run for seconds, or is too complex to check, or when a rule is longer than 2000 characters with the prefix.',
+    apply: namesRatingsPatternsAndRules,
   },
 ]

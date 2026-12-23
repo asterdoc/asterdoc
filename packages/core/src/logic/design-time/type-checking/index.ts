@@ -17,7 +17,6 @@ export type { TopologicalSortResult, ListRowScope } from './build-type-environme
 export {
   topologicalSortDefsKeys,
   buildFormTypeAcc,
-  buildFormRuleTypeAcc,
   buildBundleTypeAcc,
   enterListRow,
   isRowReferencePath,

@@ -390,4 +390,44 @@ describe('the step to 2026-12-22', () => {
     expect(() => apply({ fields: { stars: { type: 'rating', min: 6 } } })).toThrow('state both min and max')
     expect(() => apply({ fields: { stars: { type: 'rating', min: 6, max: 10 } } })).not.toThrow()
   })
+
+  const convertedRule = (expr: string, parts: Record<string, unknown> = {}) => {
+    const fields = { a: text, b: text, date: text, items: { type: 'list', item: text } }
+    const artifact = apply({ fields, rules: { r: { expr, message: 'm' } }, ...parts }) as unknown as {
+      rules: { r: { expr: string } }
+    }
+    return artifact.rules.r.expr
+  }
+
+  it.each([
+    ['a or b', 'fields.a or fields.b'],
+    ['fields.a or b', 'fields.a or fields.b'],
+    ['not (a and b) ? a : b', 'not (fields.a and fields.b) ? fields.a : fields.b'],
+    ['a.amount >= b.amount', 'fields.a.amount >= fields.b.amount'],
+    ['a["region"] == "b"', 'fields.a["region"] == "b"'],
+    ['items[0].date != a', 'fields.items[0].date != fields.a'],
+    ['sum(items.a, items.b) > 0', 'sum(fields.items.a, fields.items.b) > 0'],
+    ['a in [b, "a"] and -date < 1', 'fields.a in [fields.b, "a"] and -fields.date < 1'],
+    ['date(date) == "é😀 a" or a', 'date(fields.date) == "é😀 a" or fields.a'],
+    ['partyCount("a") > 0 and today() > b', 'partyCount("a") > 0 and today() > fields.b'],
+    ['unknown == 1', 'unknown == 1'],
+    ['a ==', 'a =='],
+  ])('puts fields. before each field a rule names without it: %s', (before, after) => {
+    expect(convertedRule(before)).toBe(after)
+    expect(convertedRule(after)).toBe(after)
+  })
+
+  it('keeps the name of a computed value, which a rule read before a field of the same name', () => {
+    expect(convertedRule('a > b', { defs: { a: { type: 'number', value: '1' } } })).toBe('a > fields.b')
+    expect(convertedRule('fields.a > 0 and parties.b', { fields: { a: text, fields: text, parties: text } })).toBe(
+      'fields.a > 0 and parties.b',
+    )
+  })
+
+  it('refuses a rule that the prefix makes too long, and names it', () => {
+    const reading = (count: number) => `1 in [${Array.from({ length: count }, () => 'a').join(',')}]`
+    expect(convertedRule(reading(200))).toHaveLength(reading(200).length + 200 * 'fields.'.length)
+    expect(() => convertedRule(reading(300))).toThrow('Cannot convert rules.r.expr')
+    expect(() => convertedRule(reading(300))).toThrow('longer than 2000 characters')
+  })
 })

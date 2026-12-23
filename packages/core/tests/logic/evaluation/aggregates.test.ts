@@ -205,7 +205,7 @@ describe('aggregates in rules and conditions', () => {
         expr: 'count(fields.items, fields.items.qty <= 0) == 0',
         message: 'Every row needs a positive quantity',
       },
-      someTaxable: { expr: 'any(items.taxable)', message: 'At least one row must be taxable' },
+      someTaxable: { expr: 'any(fields.items.taxable)', message: 'At least one row must be taxable' },
     },
   })
 
@@ -214,7 +214,7 @@ describe('aggregates in rules and conditions', () => {
     const context = buildFormContext(ruled, { fields })
     const state = evaluateFormDefs(ruled, { fields })
     if (!('value' in state) || !state.value) throw new Error('evaluation failed')
-    return evaluateFormRules(ruled, fields, state.value.defsValues, context).errors.map((e) => e.ruleId)
+    return evaluateFormRules(ruled, state.value.defsValues, context).errors.map((e) => e.ruleId)
   }
 
   it('pass when every row satisfies them', () => {

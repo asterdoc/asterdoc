@@ -557,7 +557,11 @@ describe('CLI Data Commands', () => {
       const ruleForm = {
         ...leaseForm,
         rules: {
-          petNamed: { expr: 'hasPet == false or petName == "Rex"', severity: 'error', message: 'The pet must be Rex' },
+          petNamed: {
+            expr: 'fields.hasPet == false or fields.petName == "Rex"',
+            severity: 'error',
+            message: 'The pet must be Rex',
+          },
         },
       }
       const formPath = path.join(tempDir, 'rule.json')

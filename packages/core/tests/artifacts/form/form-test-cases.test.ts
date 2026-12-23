@@ -14,9 +14,9 @@ const definition = (tests: FormTestCase[]): Form => ({
     term: { type: 'number' },
   },
   rules: {
-    ssnLength: { expr: 'length(ssn) == 9', message: 'SSN has nine digits' },
+    ssnLength: { expr: 'length(fields.ssn) == 9', message: 'SSN has nine digits' },
     notPast: { expr: 'fields.startDate >= today()', message: 'Start date is in the past' },
-    termShort: { expr: 'term <= 360', message: 'Term is unusually long', severity: 'warning' },
+    termShort: { expr: 'fields.term <= 360', message: 'Term is unusually long', severity: 'warning' },
   },
   tests,
 })
@@ -258,7 +258,7 @@ describe('the builder takes test cases', () => {
           .field('code', field.text())
           .rules({
             codeLength: {
-              expr: 'length(code) == 9',
+              expr: 'length(fields.code) == 9',
               message: 'The code has nine digits',
               paths: ['fields.code'] as const,
             },

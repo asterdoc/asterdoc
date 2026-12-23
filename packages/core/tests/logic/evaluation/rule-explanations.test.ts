@@ -24,7 +24,7 @@ describe('a failed rule explains the values it reads', () => {
     const [result] = await explain(
       build(
         { amount: { type: 'number' }, term: { type: 'number' } },
-        { fits: { expr: 'amount * term < 1000', message: 'Too large' } },
+        { fits: { expr: 'fields.amount * fields.term < 1000', message: 'Too large' } },
       ),
       { amount: 50, term: 30 },
     )
@@ -35,8 +35,8 @@ describe('a failed rule explains the values it reads', () => {
       severity: 'error',
       explanation: {
         values: [
-          { path: 'amount', value: '50' },
-          { path: 'term', value: '30' },
+          { path: 'fields.amount', value: '50' },
+          { path: 'fields.term', value: '30' },
         ],
       },
     })
@@ -44,7 +44,7 @@ describe('a failed rule explains the values it reads', () => {
 
   test('a passing rule carries no explanation', async () => {
     const [result] = await explain(
-      build({ amount: { type: 'number' } }, { positive: { expr: 'amount > 0', message: 'm' } }),
+      build({ amount: { type: 'number' } }, { positive: { expr: 'fields.amount > 0', message: 'm' } }),
       { amount: 5 },
     )
     expect(result).not.toHaveProperty('explanation')
@@ -90,20 +90,19 @@ describe('sensitive values are redacted', () => {
     expect(result?.explanation?.values).toEqual([{ path: 'fields.taxId.number', value: '"123456789"' }])
   })
 
-  test('a text field marked sensitive is redacted, by its bare id and through fields', async () => {
+  test('a text field marked sensitive is redacted, and one that is not prints', async () => {
     const [result] = await explain(
       build(
         { account: { type: 'text', sensitive: true }, bank: { type: 'text' } },
         {
-          account: { expr: 'length(account) == 10 and fields.account != bank', message: 'm' },
+          account: { expr: 'length(fields.account) == 10 and fields.account != fields.bank', message: 'm' },
         },
       ),
       { account: '000123456789', bank: 'First' },
     )
     expect(result?.explanation?.values).toEqual([
-      { path: 'account', value: '[redacted] (string, length 12)' },
-      { path: 'bank', value: '"First"' },
       { path: 'fields.account', value: '[redacted] (string, length 12)' },
+      { path: 'fields.bank', value: '"First"' },
     ])
   })
 
@@ -140,13 +139,13 @@ describe('sensitive values are redacted', () => {
   test('raw values print only when the caller asks for them', async () => {
     const definition = build(
       { account: { type: 'text', sensitive: true } },
-      { account: { expr: 'length(account) == 12', message: 'm' } },
+      { account: { expr: 'length(fields.account) == 12', message: 'm' } },
     )
     expect((await explain(definition, { account: '1234' }, false))[0]?.explanation?.values).toEqual([
-      { path: 'account', value: '[redacted] (string, length 4)' },
+      { path: 'fields.account', value: '[redacted] (string, length 4)' },
     ])
     expect((await explain(definition, { account: '1234' }, true))[0]?.explanation?.values).toEqual([
-      { path: 'account', value: '"1234"' },
+      { path: 'fields.account', value: '"1234"' },
     ])
   })
 
@@ -170,14 +169,14 @@ describe('sensitive values are redacted', () => {
   })
 
   test('rules evaluated without a form redact every value unless raw', () => {
-    const definition = build({ amount: { type: 'number' } }, { positive: { expr: 'amount > 0', message: 'm' } })
+    const definition = build({ amount: { type: 'number' } }, { positive: { expr: 'fields.amount > 0', message: 'm' } })
     const context = buildFormContext(definition, { fields: { amount: -1234 } })
-    const redacted = evaluateRules(definition.rules, { amount: -1234 }, new Map(), context)
-    const raw = evaluateRules(definition.rules, { amount: -1234 }, new Map(), context, { explain: { raw: true } })
+    const redacted = evaluateRules(definition.rules, new Map(), context)
+    const raw = evaluateRules(definition.rules, new Map(), context, { explain: { raw: true } })
     expect(redacted.errors[0]?.explanation?.values).toEqual([
-      { path: 'amount', value: '[redacted] (number, length 5)' },
+      { path: 'fields.amount', value: '[redacted] (number, length 5)' },
     ])
-    expect(raw.errors[0]?.explanation?.values).toEqual([{ path: 'amount', value: '-1234' }])
+    expect(raw.errors[0]?.explanation?.values).toEqual([{ path: 'fields.amount', value: '-1234' }])
   })
 })
 

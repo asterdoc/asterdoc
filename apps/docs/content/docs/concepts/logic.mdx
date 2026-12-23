@@ -50,7 +50,7 @@ visible: "fields.hasVehicle"
 visible: "fields.rent.amount > 2000"
 ```
 
-Validation rules (`rules`) are the one exception: there, field values are also available unprefixed (`creditScore` as well as `fields.creditScore`).
+Every expression names a field this way, validation rules (`rules`) included. A name without the prefix, such as `creditScore`, is reported as an unknown variable.
 
 Parties are addressed as `parties.<role>`: `parties.buyer.name`, `parties.seller.legalName`. A role that allows several parties is a list, so aggregates and row references apply to it, as in `count(parties.tenant) > 1`. A key that is not an identifier, such as a hyphenated checklist item, is read with brackets: `items["signed-contract"]`.
 

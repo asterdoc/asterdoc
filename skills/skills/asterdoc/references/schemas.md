@@ -158,6 +158,6 @@ The message lists every valid type. Common mix-ups:
 
 ### Expression references
 
-- `visible`, `required` and other field-level expressions name fields as `fields.<id>`. A bare `<id>` fails with `Unknown variable: "<id>"`.
+- Every expression, rules included, names fields as `fields.<id>`. A bare `<id>` fails with `Unknown variable: "<id>"`.
 - A `rules` expression accepts both `<id>` and `fields.<id>`.
 - For the names each other site can read, load [logic.md § Where expressions go](./logic.md#where-expressions-go).

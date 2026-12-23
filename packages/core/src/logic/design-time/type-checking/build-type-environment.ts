@@ -298,26 +298,6 @@ export function buildFormTypeAcc(form: Form): Record<string, ExprType> {
 }
 
 /**
- * The reference paths of a form-level rule, from the form's own
- * (`buildFormTypeAcc`). Rules may address fields directly (`amount`) as well
- * as through the qualified `fields.amount` path used by other form expressions.
- */
-export function buildFormRuleTypeAcc(formTypes: Record<string, ExprType>): Record<string, ExprType> {
-  const acc = { ...formTypes }
-  // Rule contexts expose the same values both as `fields.<path>` and as
-  // direct paths (`fieldId`, `fieldId.member`). Copy every field path so
-  // complex and nested values retain their member types in either form.
-  for (const [path, type] of Object.entries(acc)) {
-    if (!path.startsWith('fields.')) continue
-    const directPath = path.slice('fields.'.length)
-    // Runtime rule contexts add defs after fields, so a defs key wins when a
-    // form happens to use the same direct name for both.
-    if (!(directPath in acc)) acc[directPath] = type
-  }
-  return acc
-}
-
-/**
  * The reference paths of a bundle expression: each inline form's paths under
  * `forms.<key>.`, each inline bundle's under `bundles.<key>.`, and the
  * bundle's own definitions.

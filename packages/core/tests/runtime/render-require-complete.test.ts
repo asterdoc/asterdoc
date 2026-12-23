@@ -12,8 +12,8 @@ const definition: Form = {
     term: { type: 'number' },
   },
   rules: {
-    amountPositive: { expr: 'amount > 0', message: 'Amount must be positive' },
-    termShort: { expr: 'term <= 360', message: 'Term is unusually long', severity: 'warning' },
+    amountPositive: { expr: 'fields.amount > 0', message: 'Amount must be positive' },
+    termShort: { expr: 'fields.term <= 360', message: 'Term is unusually long', severity: 'warning' },
   },
   layers: { main: { kind: 'inline', mimeType: 'text/plain', text: 'Amount: {{fields.amount}}' } },
 }

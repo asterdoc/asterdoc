@@ -316,8 +316,8 @@ describe('layer builder signatures()', () => {
 
 describe('form builder rules()', () => {
   const rules: RulesSection = {
-    ageLimit: { expr: 'age >= 18', message: 'Applicant must be an adult' },
-    incomeHint: { expr: 'income > 0', message: 'Income is usually positive', severity: 'warning' },
+    ageLimit: { expr: 'fields.age >= 18', message: 'Applicant must be an adult' },
+    incomeHint: { expr: 'fields.income > 0', message: 'Income is usually positive', severity: 'warning' },
   }
 
   const definition: Form = {
@@ -403,7 +403,7 @@ describe('form builder from()', () => {
     instructions: { kind: 'inline', text: 'Fill every box.' },
     agentInstructions: { kind: 'inline', text: 'Ask for the amount first.' },
     defs: { large: { type: 'boolean', value: 'amount > 100' } },
-    rules: { positive: { expr: 'amount > 0', message: 'Amount must be positive', paths: ['fields.amount'] } },
+    rules: { positive: { expr: 'fields.amount > 0', message: 'Amount must be positive', paths: ['fields.amount'] } },
     fields: { amount: { type: 'number', label: 'Amount', sensitive: false } },
     layers: { main: { kind: 'inline', mimeType: 'text/plain', text: 'Amount: {{fields.amount}}' } },
     defaultLayer: 'main',

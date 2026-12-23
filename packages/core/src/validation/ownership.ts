@@ -433,9 +433,6 @@ function collectExpressionReads(
           readField(rest.join('.'), readsItems)
           rawPaths.add(path)
         }
-      } else if (Object.prototype.hasOwnProperty.call(form.fields ?? {}, root)) {
-        readField(path, readsItems)
-        rawPaths.add(`fields.${path}`)
       } else if (Object.prototype.hasOwnProperty.call(form.defs ?? {}, root) && !seen.has(root)) {
         seen.add(root)
         for (const inner of defExpressions((form.defs as Record<string, unknown>)[root])) visit(inner)

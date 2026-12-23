@@ -8,7 +8,7 @@ This release repairs problems found in a review of the schemas, the core librari
 
 ### Highlights
 
-- Schema `2026-12-22`: addresses ask for a region and a postal code only where the country uses them, option labels hold 1,000 characters, a rating has real defaults, and names every object has are refused as ids.
+- Schema `2026-12-22`: addresses ask for a region and a postal code only where the country uses them, option labels hold 1,000 characters, a rating has real defaults, names every object has are refused as ids, and a rule reads a field as `fields.<id>`.
 - Number and percentage fields print the digits they hold, and a printed list prints each item as its field does. `precision` and `step` are a maximum.
 - PDF signatures and overlays land where they belong on PDFs made by Chrome, and flattening draws the values a file has no drawing for.
 - A sealed form is checked against its seal when it loads, and `verifySeal()` checks a saved form with its stored PDF.
@@ -24,10 +24,13 @@ This release repairs problems found in a review of the schemas, the core librari
 - An id that every JavaScript object already has as a member, such as `constructor`, `toString` or `valueOf`, is refused for fields, parties, annexes, definitions, rules, layers, bundle parts, checklist items and signature slots. Rename it before you migrate.
 - A field `pattern` is read with the `u` flag, so `\-` outside a class is refused: write `-`. In an older artifact, the migration step rewrites such an escape to the same meaning; `\p{L}` now names a character property, and an emoji counts as one character. A pattern is refused when some text of up to 10,000 characters could make it run for seconds, when it is too complex to check for that, and when it has a backreference, a lookbehind or an inline modifier. The step does not convert such a pattern. The check is part of the framework and replaces `safe-regex`. `createSafeRegex` takes no flags. Text longer than 10,000 characters fails a pattern without running it.
 - A rating with no `min`, `max` or `step` takes 1 to 5 in steps of 1, as its documentation said. A rating that states one bound outside the other default, such as `min: 6` alone, is refused. State both.
+- A rule reads a field as `fields.<id>`, as every other expression does. A bare id, such as `amount > 0`, is refused with the name to write. In an older artifact, the migration step adds the prefix. An artifact with no `$schema` counts as current, so write the prefix there yourself.
 - A `uri` value with the scheme `javascript`, `data`, `vbscript` or `blob` is refused.
 
 #### Expressions
 
+- A rule that adds or compares an unanswered field fails with its own message. With a bare id it showed `Rule expression error: Cannot add null and number`.
+- `evaluateRules()` and `evaluateFormRules()` no longer take the field values: `evaluateFormRules(form, defsValues, context, options)`. They read them from the context. The `path` in a failed rule's explanation starts with `fields.`.
 - Validation reports what can never work: a comparison with an unknown enum option, a comparison of two kinds that are never equal, `not x == y`, an unknown party role, a pattern `matches()` cannot use, an unknown date unit, and a division by a literal zero. The code for a literal argument is `invalid-argument`.
 - `.amount` of a money sum over no rows is `0`. It failed.
 

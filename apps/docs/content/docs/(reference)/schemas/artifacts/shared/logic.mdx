@@ -48,7 +48,7 @@ A mapping of form-level validation rules keyed by camelCase identifier. Rules ar
       {
         type: 'ValidationRule',
         parameters: [
-          { name: 'expr', type: 'string', description: 'Boolean expression that must evaluate to true for the form to be valid. Has access to field values directly and defs values' },
+          { name: 'expr', type: 'string', description: 'Boolean expression that must evaluate to true for the form to be valid. Reads a field as fields.<id> and a defs value by its name' },
           { name: 'message', type: 'string', description: 'Error message displayed when the rule fails' },
           { name: 'severity', type: "'error' | 'warning'", description: 'Severity level: error (default) blocks submission, warning allows but warns', isOptional: true },
           { name: 'paths', type: 'string[]', description: 'Field paths the failure attaches to, such as fields.ssn or fields.applicant.ssn. Each must name a field, or validation fails. Without paths the failure is form level; paths are never inferred from the expression', isOptional: true },
@@ -76,7 +76,7 @@ When a string is provided, it can reference:
 - Logical operators (`and`, `or`, `not`)
 - Membership operators (`in`, `not in`)
 
-Validation rules (`rules`) may also reference field values unprefixed (e.g. `creditScore`). See [Logic](/concepts/logic) for the full expression language.
+Validation rules (`rules`) read the same names. See [Logic](/concepts/logic) for the full expression language.
 
 ## Examples
 
@@ -97,10 +97,10 @@ defs:
 
 rules:
   creditScoreRange:
-    expr: "creditScore >= 300 and creditScore <= 850"
+    expr: "fields.creditScore >= 300 and fields.creditScore <= 850"
     message: "Credit score must be between 300 and 850"
   incomeRequired:
-    expr: "not isEmployed or monthlyIncome.amount > 0"
+    expr: "not isEmployed or fields.monthlyIncome.amount > 0"
     message: "Monthly income is required for employed applicants"
     severity: error
 
@@ -156,11 +156,11 @@ fields:
   },
   "rules": {
     "creditScoreRange": {
-      "expr": "creditScore >= 300 and creditScore <= 850",
+      "expr": "fields.creditScore >= 300 and fields.creditScore <= 850",
       "message": "Credit score must be between 300 and 850"
     },
     "incomeRequired": {
-      "expr": "not isEmployed or monthlyIncome.amount > 0",
+      "expr": "not isEmployed or fields.monthlyIncome.amount > 0",
       "message": "Monthly income is required for employed applicants",
       "severity": "error"
     }

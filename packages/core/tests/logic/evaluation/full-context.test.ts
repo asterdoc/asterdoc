@@ -62,7 +62,7 @@ describe('rule context', () => {
         expressionFunctions: { probe: () => Values.boolean(approved) },
         expressionRegistry: buildRegistry([probe]),
       }
-      return evaluateFormRules(f, data.fields, new Map(), buildFormContext(f, data)).rules[0]
+      return evaluateFormRules(f, new Map(), buildFormContext(f, data)).rules[0]
     }
     expect(run(true)).toEqual({ ruleId: 'approved', passed: true, severity: 'error' })
     expect(run(false)).toEqual({
@@ -74,17 +74,21 @@ describe('rule context', () => {
     })
   })
 
-  test('a rule reads a field by its bare id and through fields', () => {
+  test('a rule reads a field through fields, and fails on its bare id', () => {
     const f = {
       kind: 'form',
       name: 'flat-rule',
       fields: { age: { type: 'number' } },
-      rules: { adult: { expr: 'age >= 18 and fields.age >= 18', message: 'Must be an adult' } },
+      rules: {
+        adult: { expr: 'fields.age >= 18', message: 'Must be an adult' },
+        bare: { expr: 'age >= 18', message: 'Must be an adult' },
+      },
     } as unknown as Form
     const run = (age: number) =>
-      evaluateFormRules(f, { age }, new Map(), buildFormContext(f, { fields: { age } })).valid
-    expect(run(20)).toBe(true)
-    expect(run(10)).toBe(false)
+      evaluateFormRules(f, new Map(), buildFormContext(f, { fields: { age } })).rules.map((rule) => rule.message)
+    const misread = 'Rule expression error: "age" is a field; read it as "fields.age"'
+    expect(run(20)).toEqual([undefined, misread])
+    expect(run(10)).toEqual(['Must be an adult', misread])
   })
 })
 

@@ -2925,7 +2925,6 @@ function createRuntimeForm<F extends Form>(config: RuntimeFormConfig<F>): Runtim
       return {
         ...evaluateFormRules(
           formWithRulesInScope(formDef, context.as, context.given),
-          fieldValues,
           state.defsValues,
           evaluationContext,
           options,
