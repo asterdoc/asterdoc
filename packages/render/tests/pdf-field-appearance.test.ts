@@ -140,6 +140,45 @@ describe('size', () => {
     const template = acroFieldsPdf([field({ name: 'auto', rect: [100, 600, 140, 620], da: '/Helv 0 Tf 0 g' })])
     expect((await fillError(template, { auto: 'Far too long for a forty point box' })).reason).toBe('overflow')
   })
+
+  it('fits a narrow centered box using clearance instead of full horizontal padding', async () => {
+    const rect: FixtureField['rect'] = [100, 600, 110.4, 614]
+    const [item] = await fillAndRead(acroFieldsPdf([field({ name: 'narrow', rect, q: 1 })]), { narrow: '10' })
+    expect(item!.text).toBe('10')
+    expect(item!.size).toBeGreaterThanOrEqual(6)
+    expect(item!.x + item!.width / 2).toBeCloseTo(105.2, 1)
+    expect(inside(item!, rect)).toBe(true)
+  })
+
+  it('throws an overflow error when a narrow box still cannot fit at the minimum size', async () => {
+    const rect: FixtureField['rect'] = [100, 600, 110.4, 614]
+    const error = await fillError(acroFieldsPdf([field({ name: 'narrow', rect, q: 1 })]), { narrow: '100' })
+    expect(error.field).toBe('narrow')
+    expect(error.reason).toBe('overflow')
+    expect(error.limit).toBe(6)
+  })
+
+  it('keeps clearance inside a bordered box', async () => {
+    const rect: FixtureField['rect'] = [100, 600, 110.4, 620]
+    const template = acroFieldsPdf([field({ name: 'bordered', rect, q: 0, borderWidth: 1 })])
+    const [item] = await fillAndRead(template, { bordered: '10' })
+    expect(item!.text).toBe('10')
+    expect(item!.size).toBeGreaterThanOrEqual(6)
+    expect(item!.x).toBeGreaterThanOrEqual(101.49)
+    expect(item!.x + item!.width).toBeLessThanOrEqual(108.91)
+    const error = await fillError(template, { bordered: '100' })
+    expect(error.reason).toBe('overflow')
+  })
+
+  it('never increases font size as text grows longer', async () => {
+    const template = acroFieldsPdf([field({ name: 'mono', rect: [100, 600, 150, 620], da: '/Helv 10 Tf 0 g' })])
+    let previous = Number.POSITIVE_INFINITY
+    for (let length = 1; length <= 14; length++) {
+      const [item] = await fillAndRead(template, { mono: '0'.repeat(length) })
+      expect(item!.size).toBeLessThanOrEqual(previous + 1e-6)
+      previous = item!.size
+    }
+  })
 })
 
 describe('alignment', () => {
@@ -150,6 +189,21 @@ describe('alignment', () => {
   ])('places quadding %i by the field edge or center', async (q, anchor, expected) => {
     const [item] = await fillAndRead(acroFieldsPdf([field({ name: 'aligned', q })]), { aligned: 'Total' })
     expect(anchor(item!)).toBeCloseTo(expected, 1)
+  })
+
+  it('gives way smoothly from padding to clearance for left and right alignment', async () => {
+    const rect: FixtureField['rect'] = [100, 600, 200, 620]
+    const tight = `${'0'.repeat(17)}i`
+    const [left] = await fillAndRead(acroFieldsPdf([field({ name: 'left', rect, q: 0 })]), { left: tight })
+    const [right] = await fillAndRead(acroFieldsPdf([field({ name: 'right', rect, q: 2 })]), { right: tight })
+    expect(left!.size).toBeCloseTo(10, 3)
+    expect(right!.size).toBeCloseTo(10, 3)
+    expect(left!.x).toBeGreaterThan(101)
+    expect(left!.x).toBeLessThan(102)
+    expect(right!.x + right!.width).toBeGreaterThan(198)
+    expect(right!.x + right!.width).toBeLessThan(199)
+    expect(inside(left!, rect)).toBe(true)
+    expect(inside(right!, rect)).toBe(true)
   })
 })
 

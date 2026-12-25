@@ -162,6 +162,7 @@ export interface FieldLayout {
 }
 
 const paddingX = (layout: FieldLayout) => Math.max(2, (layout.inset ?? 0) + 1)
+const clearanceX = (layout: FieldLayout) => Math.max(1, (layout.inset ?? 0) + 0.5)
 const paddingY = (layout: FieldLayout) => Math.max(1, layout.inset ?? 0)
 
 /** Whether a box has any space for text inside its border and padding. */
@@ -176,9 +177,10 @@ function show(font: DrawingFont, size: number, x: number, y: number, text: strin
 }
 
 function alignedX(layout: FieldLayout, lineWidth: number): number {
-  if (layout.alignment === 1) return (layout.width - lineWidth) / 2
-  if (layout.alignment === 2) return layout.width - paddingX(layout) - lineWidth
-  return paddingX(layout)
+  const centered = (layout.width - lineWidth) / 2
+  if (layout.alignment === 1) return centered
+  const side = Math.min(paddingX(layout), centered)
+  return layout.alignment === 2 ? layout.width - side - lineWidth : side
 }
 
 /** Baseline that centers one line of glyphs vertically in the field. */
@@ -302,7 +304,7 @@ function placement(layout: FieldLayout, text: string, font: FontMetrics): Placem
   if (layout.multiline) return multilinePlacement(layout, text, font)
   const line = text.replace(/\r\n|\r|\n/g, ' ')
   return {
-    size: oneLineSize(layout, font, font.width(line) / 1000, layout.width - 2 * paddingX(layout)),
+    size: oneLineSize(layout, font, font.width(line) / 1000, layout.width - 2 * clearanceX(layout)),
     lines: [line],
   }
 }

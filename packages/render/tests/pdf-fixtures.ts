@@ -164,6 +164,7 @@ export interface FixtureField {
   q?: number
   flags?: number
   maxLen?: number
+  borderWidth?: number
   /** Choice options: plain strings, or [export value, display text] pairs. */
   options?: Array<string | [string, string]>
 }
@@ -195,6 +196,7 @@ export function acroFieldsPdf(fields: FixtureField[], form: FixtureForm = {}): U
       field.q === undefined ? '' : `/Q ${field.q}`,
       field.flags === undefined ? '' : `/Ff ${field.flags}`,
       field.maxLen === undefined ? '' : `/MaxLen ${field.maxLen}`,
+      field.borderWidth === undefined ? '' : `/MK << /BC [0] >> /BS << /W ${field.borderWidth} >>`,
       field.options === undefined
         ? ''
         : `/Opt [${field.options
