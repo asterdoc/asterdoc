@@ -28,7 +28,8 @@ import { pdfLocaleWordIssues } from './locale-words'
 /**
  * What a layer issue is about, a stable name to count or fold warnings by:
  * a value the PDF's checkbox, radio group or dropdown has no state or option
- * for (`pdf-unknown-option`), a PDF binding whose value may not fit (`pdf-fit-overflow`,
+ * for (`pdf-unknown-option`), a fillable PDF layer that maps no fields
+ * (`pdf-no-bindings`), a PDF binding whose value may not fit (`pdf-fit-overflow`,
  * `pdf-fit-comb-length`, `pdf-fit-max-length`, and `pdf-fit-unbounded` for a
  * number with no min or max; free text is not held to its box), labels a
  * PDF read cannot tell apart, a place default that does not normalize, a
@@ -38,6 +39,7 @@ import { pdfLocaleWordIssues } from './locale-words'
  */
 export const LAYER_ISSUE_CODES = [
   'pdf-unknown-option',
+  'pdf-no-bindings',
   'pdf-fit-overflow',
   'pdf-fit-comb-length',
   'pdf-fit-max-length',
@@ -180,16 +182,59 @@ function templateFieldIssues(
   return issues
 }
 
+function isFillablePdfField(field: PdfFieldInfo): boolean {
+  return field.type !== 'signature' && field.type !== 'button' && field.type !== 'unknown'
+}
+
+function noBindingsIssue(
+  form: Form,
+  layerKey: string,
+  layer: FileLayer,
+  fields: readonly PdfFieldInfo[],
+  bindings: Bindings | undefined,
+  skip: boolean,
+): LayerValidationIssue | undefined {
+  if (skip) return undefined
+  const formFields = form.fields ?? {}
+  const formParties = form.parties ?? {}
+  if (Object.keys(formFields).length === 0 && Object.keys(formParties).length === 0) return undefined
+  const fillable = fields.filter(isFillablePdfField)
+  if (fillable.length === 0) return undefined
+  const noun = fillable.length === 1 ? 'fillable PDF field' : 'fillable PDF fields'
+  if (bindings !== undefined) {
+    if (Object.keys(bindings).length > 0) return undefined
+    return {
+      message: `Layer "${layerKey}" has empty bindings, so none of the ${fillable.length} ${noun} in "${layer.path}" will be filled.`,
+      path: layerBindingPath(layerKey, layer),
+      severity: 'warning',
+      code: 'pdf-no-bindings',
+    }
+  }
+  const fillableNames = new Set(fillable.map((field) => field.name))
+  const hasImplicitMatch = Object.entries(formFields).some(
+    ([id, definition]) => definition.type !== 'fieldset' && fillableNames.has(id),
+  )
+  if (hasImplicitMatch) return undefined
+  return {
+    message: `Layer "${layerKey}" has no bindings and none of the form's top-level field ids match the ${fillable.length} ${noun} in "${layer.path}", so rendering leaves the PDF blank. Add a "bindings" map, or set "bindings": {} to leave it unfilled on purpose.`,
+    path: ['layers', layerKey],
+    severity: 'error',
+    code: 'pdf-no-bindings',
+  }
+}
+
 /**
  * Check every file-backed PDF layer of a form: each binding key must name an
- * AcroForm field of the template, a template binding must fill a text field
- * and break lines only in a multi-line one, and each binding to a text field
- * must fit its box for every value the bound field accepts, as the layer's
- * format prints it. Each binding to a checkbox, radio group or dropdown must
- * give only values it has a state or option for. An unknown key, a template
- * its field cannot print, a value with no state or option, and a value that
- * cannot fit are errors; a number with no min or max, and labels the format prints that reading the
- * PDF back cannot tell apart, are warnings.
+ * AcroForm field of the template, a fillable PDF layer with no bindings and no
+ * matching top-level field ids is an error (while an explicit `{}` is a
+ * warning), a template binding must fill a text field and break lines only in
+ * a multi-line one, and each binding to a text field must fit its box for
+ * every value the bound field accepts, as the layer's format prints it. Each
+ * binding to a checkbox, radio group or dropdown must give only values it has
+ * a state or option for. An unknown key, a template its field cannot print, a
+ * value with no state or option, and a value that cannot fit are errors; a
+ * number with no min or max, and labels the format prints that reading the PDF
+ * back cannot tell apart, are warnings.
  * A template that cannot be read is skipped: `validateFileReferences` reports it.
  * `checked` names each layer whose checks ran.
  */
@@ -197,6 +242,7 @@ export async function validatePdfLayers(
   form: Form,
   resolver: Resolver,
   loadPdfModel?: PdfModelLoader,
+  skippedNoBindingsLayers?: ReadonlySet<string>,
 ): Promise<{ issues: LayerValidationIssue[]; checked: string[] }> {
   const layers = form.layers ?? {}
   const issues: LayerValidationIssue[] = []
@@ -235,12 +281,21 @@ export async function validatePdfLayers(
     try {
       const bindings = resolveLayerBindings(layers, layer)
       const model = await getModel(fileLayer.path, template)
+      const fields = await inspectAcroFormFields(template, {
+        includeButton: true,
+        includeSignature: true,
+        model,
+      })
+      const unmapped = noBindingsIssue(
+        form,
+        key,
+        fileLayer,
+        fields,
+        bindings,
+        Boolean(skippedNoBindingsLayers?.has(key)),
+      )
+      if (unmapped) issues.push(unmapped)
       if (bindings) {
-        const fields = await inspectAcroFormFields(template, {
-          includeButton: true,
-          includeSignature: true,
-          model,
-        })
         issues.push(
           ...unknownBindingKeys(key, fileLayer, fields, bindings),
           ...repeatedFieldIssues(key, fileLayer, fields, bindings),

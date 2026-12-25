@@ -196,19 +196,24 @@ function isWithin(issue: { path?: ReadonlyArray<unknown> }, path: ArtifactPart['
   return path.every((segment, index) => issue.path?.[index] === segment)
 }
 
-function withoutUnusableBorrowing(form: Form, partPath: ArtifactPart['path'], issues: readonly ReportedIssue[]): Form {
+function withoutUnusableBorrowing(
+  form: Form,
+  partPath: ArtifactPart['path'],
+  issues: readonly ReportedIssue[],
+): { form: Form; stripped: Set<string> } {
   const reported = new Set(
     issues
       .filter(
         (issue) => isWithin(issue, [...partPath, 'layers']) && issue.path?.[partPath.length + 2] === 'bindingsFrom',
       )
-      .map((issue) => issue.path?.[partPath.length + 1]),
+      .map((issue) => issue.path?.[partPath.length + 1])
+      .filter((key): key is string => typeof key === 'string'),
   )
-  if (reported.size === 0) return form
+  if (reported.size === 0) return { form, stripped: reported }
   const layers = Object.entries(form.layers ?? {}).map(([key, layer]) =>
     reported.has(key) ? [key, { ...layer, bindingsFrom: undefined }] : [key, layer],
   )
-  return { ...form, layers: Object.fromEntries(layers) }
+  return { form: { ...form, layers: Object.fromEntries(layers) }, stripped: reported }
 }
 
 interface PartFindings {
@@ -234,11 +239,8 @@ async function checkPart(
   if (artifact.kind !== 'form') return { errors: [...fileIssues, ...templateIssues], warnings: [] }
 
   const form = artifact as unknown as Form
-  const { issues: pdfIssues } = await validatePdfLayers(
-    withoutUnusableBorrowing(form, path, staticIssues),
-    resolver,
-    loadPdfModel,
-  )
+  const { form: checkForm, stripped } = withoutUnusableBorrowing(form, path, staticIssues)
+  const { issues: pdfIssues } = await validatePdfLayers(checkForm, resolver, loadPdfModel, stripped)
   const loaded = context.definitionPassed ? await loadFormEachLayer(form, { resolver }, loadPdfModel) : undefined
   const printed = loaded
     ? [

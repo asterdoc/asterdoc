@@ -4,6 +4,12 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+### Changes
+
+#### Core & CLI
+
+- `validateLayers()` and `asterdoc validate` report `pdf-no-bindings` as an error when a fillable PDF layer on a form with fields or parties omits `bindings` and has no matching top-level field ids, and as a warning when `bindings` is explicitly `{}` (including when borrowed from an empty sibling layer via `bindingsFrom`).
+
 ## [0.20.0] - 2026-12-23
 
 Asterdoc 0.20 replaces the three-value date pattern enum with a strict, invertible calendar date token grammar and optional preprinted century read-back so PDFs with split or partial date boxes (such as `March 18, 20[27]`) print and extract back to canonical ISO dates without loss.

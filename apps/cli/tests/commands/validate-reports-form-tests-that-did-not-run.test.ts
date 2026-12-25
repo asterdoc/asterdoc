@@ -15,7 +15,7 @@ const form = {
   version: '1.0.0',
   title: 'Pet',
   fields: { name: { type: 'text', label: 'Name', required: true } },
-  layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'pet.pdf' } },
+  layers: { pdf: { kind: 'file', mimeType: 'application/pdf', path: 'pet.pdf', bindings: {} } },
   defaultLayer: 'pdf',
   tests: [{ name: 'a named pet is valid', input: { fields: { name: 'Milo' } }, expect: { valid: true } }],
 }
