@@ -108,7 +108,7 @@ When a command says the form does not state who gives each item (it has no `fill
 4. **Check the data against the facts.** Steps 1 to 3 went from each field to a fact. Now go the other way: read the facts again from the first line to the last, with `data.json` beside them.
 
    - Each fact has its place: a value in `data.json`, or a line in your report as a fact the form has no field for.
-   - Check each person separately. Match every former name, alias and spelling in the facts to that person's other-name fields, even when the form offers a single optional name. Check each identifier against its owner. Leave a field blank when the facts give no value for it.
+   - Check each person separately. Never put two people's names into one person party when a separate party role (such as `spouse`) exists. Match every former name, alias and spelling in the facts to that person's other-name fields, even when the form offers a single optional name. Check each identifier against its owner. Leave a field blank when the facts give no value for it.
    - Each list has one entry for every entry the facts give, with the entries the form has no room for in the continuation field its description names. Re-check every optional list (especially `otherNames`, `trips`, `relatives`, and `priorStays`): once a list has one entry, `asterdoc data next` no longer lists it, so confirm the array includes every item from the facts (maiden names, compound or birth surnames, aliases, prior stays, and trips) rather than stopping after the first one.
    - One kind of fact is written one way in every field that takes it. When one person's name is split into given, middle and family name, every person's name is split the same way.
 
@@ -136,7 +136,8 @@ When a command says the form does not state who gives each item (it has no `fill
 
 - A field with no fact stays out of `data.json` and goes in your report. This holds for a required field too: never write a value you have no fact for to make the form complete.
 - A field the facts say does not apply stays out too, unless its description says what to write then, such as "N/A".
-- A "no" is a fact. When the facts say that something did not happen or does not exist, the field that asks about it takes that answer.
+- When the facts say an optional money or number field is none, zero, or does not apply, leave it out of `data.json` rather than writing `0`, unless the field description or form instructions explicitly ask to enter `0`.
+- A "no" is a fact. When the facts say that something did not happen or does not exist, the field that asks about it takes that answer, except inside an optional section or part that does not apply (leave the entire inapplicable section out of `data.json`).
 - When facts disagree, the latest or most specific one wins.
 - The form wins over a fact. A field's description, a rule, a warning and the agent notes are the form's own instructions. When a fact gives a value or says how to fill a field and the form's instructions say otherwise, write what the form's instructions call for and put the conflict in your report.
 - Every fix goes in `data.json`. The artifact stays as it is.
