@@ -21,6 +21,7 @@ import type {
   DefsSection,
 } from '@asterdoc/types'
 import { check, createTypeEnv, T, type ExprType, type TypeEnv } from '@asterdoc/expr'
+import { COUNTRY_CODES } from '@asterdoc/format'
 import { parseExpression } from '../validation/expression-parser'
 import { isInlineBundleArtifact, isFormArtifact, isBundleArtifact } from '../../shared/artifact-guards'
 import { topologicalSort } from '../../shared/topological-sort'
@@ -31,6 +32,8 @@ import { COMPLEX_TYPE_PROPERTIES } from '../../shared/complex-type-properties'
 // ============================================================================
 // Field type mapping (Asterdoc field types -> @asterdoc/expr ExprType)
 // ============================================================================
+
+const COUNTRY_CODE_TYPE: ExprType = { kind: 'string', options: Object.keys(COUNTRY_CODES) }
 
 const FIELD_TYPE_TO_EXPR: Record<string, ExprType> = {
   text: T.string,
@@ -50,7 +53,7 @@ const FIELD_TYPE_TO_EXPR: Record<string, ExprType> = {
   enum: T.unknown,
   multiselect: T.array(T.unknown),
   coordinate: T.object,
-  country: T.string,
+  country: COUNTRY_CODE_TYPE,
   region: T.string,
   address: T.object,
   phone: T.object,
@@ -97,6 +100,18 @@ function registerDefType(key: string, expr: Expression, acc: Record<string, Expr
   }
 }
 
+function registerComplexMembers(field: FormField, path: string, acc: Record<string, ExprType>): void {
+  const props = COMPLEX_TYPE_PROPERTIES[field.type]
+  if (props) {
+    for (const [prop, propType] of Object.entries(props)) {
+      acc[`${path}.${prop}`] = propType
+    }
+  }
+  if (field.type === 'address' && field.codes === true) {
+    acc[`${path}.country`] = COUNTRY_CODE_TYPE
+  }
+}
+
 /**
  * Registers the members of one field's value under `path`: complex-type
  * properties and fieldset children. A list's item members are registered under
@@ -104,12 +119,7 @@ function registerDefType(key: string, expr: Expression, acc: Record<string, Expr
  * one row's amount; the checker only accepts such a path inside an aggregate.
  */
 function registerMemberTypes(field: FormField, path: string, acc: Record<string, ExprType>): void {
-  const props = COMPLEX_TYPE_PROPERTIES[field.type]
-  if (props) {
-    for (const [prop, propType] of Object.entries(props)) {
-      acc[`${path}.${prop}`] = propType
-    }
-  }
+  registerComplexMembers(field, path, acc)
 
   if (field.type === 'fieldset') {
     const fieldset = field as FieldsetField
@@ -166,10 +176,7 @@ export function rowScopeTypes(scope: ListRowScope): Record<string, ExprType> {
   const acc: Record<string, ExprType> = {}
   const register = (root: RowReferenceName, row: FormField): void => {
     acc[root] = fieldExprType(row)
-    const props = COMPLEX_TYPE_PROPERTIES[row.type]
-    if (props) {
-      for (const [prop, propType] of Object.entries(props)) acc[`${root}.${prop}`] = propType
-    }
+    registerComplexMembers(row, root, acc)
     if (row.type === 'fieldset') registerFieldTypes(row.fields, root, acc)
   }
   register('item', scope.item)

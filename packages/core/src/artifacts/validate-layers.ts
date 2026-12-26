@@ -15,7 +15,11 @@ import { atPath, withInlineParts, type ArtifactPart } from '@/validation/inline-
 import { validatePdfLayers, type LayerValidationIssue, type PdfModelLoader } from '@/validation/pdf-layers'
 import { layerBindingPath } from '@/validation/layer-binding-path'
 import { validateLayerLocaleWords } from '@/validation/locale-words'
-import { validatePlaceFormats } from '@/validation/place-definitions'
+import {
+  validateFilePlaceComparisons,
+  validatePlaceComparisons,
+  validatePlaceFormats,
+} from '@/validation/place-definitions'
 import { validateValueFormats } from '@/validation/value-formats'
 import { validateListPresence } from '@/validation/list-presence'
 import type { ValidateOptions, ValidationError } from '@/types'
@@ -250,11 +254,15 @@ async function checkPart(
       ]
     : []
   const pdf = [...pdfIssues, ...printed]
+  const placeComparisonWarnings = context.logic
+    ? [...validatePlaceComparisons(form), ...(await validateFilePlaceComparisons(form, resolver))]
+    : []
   return {
     errors: [...fileIssues, ...templateIssues, ...pdf.filter((issue) => issue.severity === 'error')],
     warnings: [
       ...pdf.filter((issue) => issue.severity === 'warning'),
       ...validatePlaceFormats(form),
+      ...placeComparisonWarnings,
       ...validateValueFormats(form),
       ...validateListPresence(form),
       ...validateLayerLocaleWords(form).map((issue) => ({
@@ -289,6 +297,8 @@ async function checkPart(
  *   a layer prints. A layer that cannot be read for it is an error;
  * - for a form, that a stored value a layer prints with a country or region
  *   format normalizes; a default that does not is a warning.
+ * - for a form, a warning for each expression that compares `.country` or
+ *   `.region` of an uncoded `address` field against a non-empty string literal;
  * - for a form, a warning for each layer or PDF binding that prints person
  *   names family-first, since a person given only a name cannot be reordered.
  * - for a form, a warning for each list with `minItems` of 1 or more, and

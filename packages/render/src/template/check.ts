@@ -462,3 +462,167 @@ export function textTemplateSigningDirectives(template: string): SigningDirectiv
   collectDirectives(nodes, found)
   return found
 }
+
+/** One parsed expression found in a template, with its active loop row aliases. */
+export interface TemplateExpression {
+  readonly ast: Expr
+  readonly source: string
+  readonly aliases: Readonly<Record<string, string>>
+  readonly location?: string
+}
+
+interface AliasFrame {
+  readonly kind: 'each' | 'named'
+  readonly name?: string
+  readonly sourcePath?: string
+}
+
+function activeAliases(frames: readonly AliasFrame[]): Readonly<Record<string, string>> {
+  const aliases: Record<string, string> = {}
+  const seenNamed = new Set<string>()
+  for (let index = frames.length - 1; index >= 0; index--) {
+    const frame = frames[index]!
+    if (frame.kind !== 'named' || frame.name === undefined || seenNamed.has(frame.name)) continue
+    seenNamed.add(frame.name)
+    if (frame.sourcePath !== undefined) aliases[frame.name] = frame.sourcePath
+  }
+  const item = frameFor(frames, 'item')
+  if (item?.sourcePath !== undefined) aliases.item = item.sourcePath
+  const parent = frameFor(frames, 'parent')
+  if (parent?.sourcePath !== undefined) aliases.parent = parent.sourcePath
+  return aliases
+}
+
+function loopSourcePath(node: Expr | undefined, frames: readonly AliasFrame[]): string | undefined {
+  if (!node) return undefined
+  const segments = referenceSegments(node)
+  if (!segments) return undefined
+  const [head, ...rest] = segments
+  const frame = head ? frameFor(frames, head) : undefined
+  if (frame) return frame.sourcePath ? [frame.sourcePath, ...rest].join('.') : undefined
+  return segments.join('.')
+}
+
+function pushLoopFrame(
+  frames: readonly AliasFrame[],
+  ast: Expr | undefined,
+  name: string | undefined,
+): readonly AliasFrame[] {
+  const sourcePath = loopSourcePath(ast, frames)
+  return [
+    ...frames,
+    {
+      kind: name === undefined ? 'each' : 'named',
+      ...(name !== undefined && { name }),
+      ...(sourcePath !== undefined && { sourcePath }),
+    },
+  ]
+}
+
+function collectTemplateExpressions(
+  nodes: readonly TemplateNode[],
+  frames: readonly AliasFrame[],
+  found: TemplateExpression[],
+  location?: string,
+  onText?: (node: TextNode, textFrames: readonly AliasFrame[]) => void,
+): void {
+  const aliases = activeAliases(frames)
+  for (const node of nodes) {
+    if (node.type === 'text') {
+      onText?.(node, frames)
+      continue
+    }
+    if (node.type === 'value') {
+      if (node.slot.ast) {
+        found.push({
+          ast: node.slot.ast,
+          source: node.slot.source,
+          aliases,
+          ...(location !== undefined && { location }),
+        })
+      }
+      continue
+    }
+    if (node.slot.ast) {
+      found.push({
+        ast: node.slot.ast,
+        source: node.slot.source,
+        aliases,
+        ...(location !== undefined && { location }),
+      })
+    }
+    const childFrames = node.type === 'each' ? pushLoopFrame(frames, node.slot.ast, node.name) : frames
+    collectTemplateExpressions(node.children, childFrames, found, location, onText)
+    collectTemplateExpressions(node.inverse, frames, found, location, onText)
+  }
+}
+
+function collectDocxExpressions(
+  nodes: readonly DocxNode[],
+  frames: readonly AliasFrame[],
+  found: TemplateExpression[],
+): void {
+  for (const node of nodes) {
+    if (node.type === 'element') {
+      collectDocxExpressions(node.children, frames, found)
+    } else if (node.type === 'block') {
+      const { block, location } = node
+      if (block.slot.ast) {
+        found.push({
+          ast: block.slot.ast,
+          source: block.slot.source,
+          aliases: activeAliases(frames),
+          location,
+        })
+      }
+      const childFrames = block.type === 'each' ? pushLoopFrame(frames, block.slot.ast, block.name) : frames
+      collectDocxExpressions(block.children, childFrames, found)
+      collectDocxExpressions(block.inverse, frames, found)
+    } else if (node.type === 'paragraph') {
+      const { content, location } = node
+      collectTemplateExpressions(node.nodes, frames, found, location, (text, textFrames) => {
+        for (const piece of content.covered(text)) {
+          if (piece.type === 'fixed') collectDocxExpressions([piece.node], textFrames, found)
+        }
+      })
+    }
+  }
+}
+
+/**
+ * Every parsed expression in a text, Markdown, or HTML template, with the
+ * loop row aliases active where it appears. Returns an empty list when the
+ * template's markers do not parse.
+ */
+export function textTemplateExpressions(template: string): TemplateExpression[] {
+  let nodes: TemplateNode[]
+  try {
+    nodes = parseTemplate(template)
+  } catch (error) {
+    if (error instanceof TemplateError) return []
+    throw error
+  }
+  const found: TemplateExpression[] = []
+  collectTemplateExpressions(nodes, [], found)
+  return found
+}
+
+/**
+ * Every parsed expression in a Word template, with the loop row aliases active
+ * where it appears. Returns an empty list when the file cannot be unpacked or
+ * its markers do not parse.
+ */
+export function docxTemplateExpressions(template: Uint8Array): TemplateExpression[] {
+  const found: TemplateExpression[] = []
+  try {
+    for (const { part, source } of templateParts(unpackDocx(template))) {
+      const { content, brokenRows } = readDocxPart(source, part)
+      const frames: AliasFrame[] = [...brokenRows].map((name) => ({ kind: 'named', name }))
+      collectDocxExpressions([content], frames, found)
+    }
+  } catch (error) {
+    if (error instanceof TemplateError) return found
+    throw error
+  }
+  return found
+}

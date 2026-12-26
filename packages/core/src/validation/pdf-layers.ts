@@ -33,10 +33,11 @@ import { pdfLocaleWordIssues } from './locale-words'
  * (`pdf-no-bindings`), a PDF binding whose value may not fit (`pdf-fit-overflow`,
  * `pdf-fit-comb-length`, `pdf-fit-max-length`, and `pdf-fit-unbounded` for a
  * number with no min or max; free text is not held to its box), labels a
- * PDF read cannot tell apart, a place default that does not normalize, a
- * person printed family-first, a list or multiselect with a least count but
- * no `required`, and a locale with no built-in words for a value a layer
- * prints (`locale-words`).
+ * PDF read cannot tell apart, a place default that does not normalize, an
+ * uncoded address `.country` or `.region` compared against a string literal
+ * (`address-code-comparison`), a person printed family-first, a list or
+ * multiselect with a least count but no `required`, and a locale with no
+ * built-in words for a value a layer prints (`locale-words`).
  */
 export const LAYER_ISSUE_CODES = [
   'pdf-unknown-option',
@@ -47,6 +48,7 @@ export const LAYER_ISSUE_CODES = [
   'pdf-fit-unbounded',
   'pdf-label-collision',
   'place-format-default',
+  'address-code-comparison',
   'person-family-first',
   'list-presence',
   'locale-words',

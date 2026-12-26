@@ -160,3 +160,5 @@ export function validatePlaceFormats(form: Form): LayerValidationIssue[] {
   }
   return issues
 }
+
+export { validateFilePlaceComparisons, validatePlaceComparisons } from './place-comparisons'
