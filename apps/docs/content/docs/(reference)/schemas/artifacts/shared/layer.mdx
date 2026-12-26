@@ -206,7 +206,7 @@ A binding object holds `path` or `template`, never both. `template` prints sever
 - **Formatting.** A placeholder prints as a path binding to the same path does: a choice prints its option value unless `choice.display` says `label`, masks apply, then the layer `format`, then the binding `format`, then the placeholder's own modifiers. The binding `format.case` applies to the whole field, the template's own text included; a layer's `case` applies to the values only.
 - **No `part`.** A template takes no `part`. A placeholder takes it for `phone` or `money` (`{{fields.phone | part="areaCode"}}`), and uses `date.pattern` for date pieces (`{{fields.dob | date.pattern="YYYY"}}`).
 - **Empty.** When every placeholder the template reached printed nothing, the field stays empty. A branch with only literal text prints that text.
-- **Line breaks.** A line break starts a new line in a multi-line field. In a single-line field `validateLayers()` and `asterdoc validate` report an error, because the field would print it as a space. A template bound to a field that is not a text field is also an error.
+- **Line breaks.** A line break starts a new line in a multi-line field, or moves to the next box in a `continuesIn` chain. In a standalone single-line field `validateLayers()` and `asterdoc validate` report an error, because the field would print it as a space. A template bound to a field that is not a text field is also an error.
 - **Refused.** `{{#each}}`, because a PDF field prints a fixed text and each list row binds to its own field; and signing directives such as `signature(...)` and `initials(...)`, because a PDF layer places signing marks through its signature slots.
 
 A string binding is one path. A comma-joined string such as `"city, state"` is refused: `Binding "city, state" joins several paths with a comma, which a binding does not do; print several values in one field with a template, such as {"template":"{{fields.city}}, {{fields.state}}"}.` An artifact on an earlier schema version still loads, because the upgrade to the current version turns each joined binding into a template that prints the same text, and [`migrate`](/cli/commands/migrate) rewrites a file the same way. See [Version history](/schemas#version-history).
@@ -215,7 +215,28 @@ A string binding is one path. A comma-joined string such as `"city, state"` is r
 
 Reading the PDF back recovers a template field only when its text splits into the template's values in exactly one way. See [`extract`](/ai-tools/extract).
 
-A layer that reuses bindings through `bindingsFrom` takes each binding with its own `format` and `part`. Its layer `format` stays its own.
+### Continuation chains (`continuesIn`)
+
+When a PDF splits one logical text block across several stacked AcroForm text fields (for example, three single-line explanation boxes), declare `continuesIn` on the primary binding object (`path` or `template`):
+
+```json
+"bindings": {
+  "topmostSubform[0].Page1[0].Line1[0]": {
+    "path": "fields.explanation",
+    "continuesIn": [
+      "topmostSubform[0].Page1[0].Line2[0]",
+      "topmostSubform[0].Page1[0].Line3[0]"
+    ]
+  }
+}
+```
+
+- **Flow and uniform size.** Rendering flows the text across the primary box and each `continuesIn` field in order at one uniform font size, shrinking down to the minimum size only if needed. Words move whole to the next box rather than splitting across boxes; an explicit line break starts the next line (or the next box on a single-line field), so three explicit lines overflow a two-box single-line chain.
+- **Exact-slice storage and read-back.** Each box stores its exact source substring (soft wraps inside a multi-line box are drawn without injecting newlines into `/V`), so reading the PDF back joins the chain losslessly (`lossy: false`). If a PDF filled by hand has no whitespace at a box boundary, extraction inserts a space and marks the entry `lossy: true`.
+- **Rules.** Every field in the chain must be a single-widget, non-comb, non-password text field tall enough for a line at the minimum font size. Continuation targets must be unique, must not repeat the primary field, must not carry their own binding, and must not belong to another chain. `continuesIn` applies only to whole text values (not `part`, `:` qualifiers, or scalar non-text fields such as `number`, `money`, `percentage`, `date`, `time`, `datetime`, `boolean`, or `enum`).
+- **Capacity and fit checking.** `pdfBoxCapacities` and `checkPdfBindingFit` measure the full chain as one container, summing `MaxLen` only when every box in the chain sets one.
+
+A layer that reuses bindings through `bindingsFrom` takes each binding with its own `format`, `part`, `font`, and `continuesIn`. Its layer `format` stays its own.
 
 ## Format
 

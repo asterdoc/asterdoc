@@ -30,6 +30,7 @@ import {
   containsMask,
   fieldDefinition,
   layerPrintProblems,
+  bindingFields,
   bindingFonts,
   parseBindings,
   PdfBindingKeyError,
@@ -46,7 +47,7 @@ import { acroFields, hasAcroFieldValue, type AcroField, type AcroForm } from './
 import { bindingTemplatePrinter } from './binding-template'
 import { PdfFontSet, type PdfFont } from './drawing-fonts'
 import { PdfFieldFillError } from './field-appearance'
-import { setAcroFieldValue } from './fill-field'
+import { setAcroFieldChainValue, setAcroFieldValue } from './fill-field'
 import { applyPdfOverlays, type PdfOverlay } from './overlay'
 import { PdfModel } from './syntax'
 
@@ -153,6 +154,7 @@ interface DataValues {
 
 interface BoundValue {
   field: string
+  continuesIn?: readonly string[]
   paths: string[]
   part?: ValuePart
   value(values: DataValues): unknown
@@ -217,6 +219,7 @@ export function layerValues({
   const bound: BoundValue[] = bindings
     ? parsed.map((binding) => ({
         field: binding.field,
+        ...(binding.continuesIn !== undefined && { continuesIn: binding.continuesIn }),
         paths: [...new Set(binding.parts.map((part) => artifactPath(part.source)))],
         ...(binding.part !== undefined && { part: binding.part }),
         value: bindingValue(binding),
@@ -303,19 +306,21 @@ async function renderPdfWithValues({
     const acroFormData = acroFields(model)
 
     const byName = new Map((acroFormData?.fields ?? []).map((field) => [field.name, field]))
-    const unmatched = layer.parsed.map(({ field }) => field).filter((pdfName) => !byName.has(pdfName))
+    const allBoundNames = bindingFields(layer.parsed)
+    const unmatched = allBoundNames.filter((pdfName) => !byName.has(pdfName))
     if (unmatched.length > 0) {
-      if (!allowUnusedMissingFields || (layer.parsed.length > 0 && unmatched.length === layer.parsed.length)) {
+      if (!allowUnusedMissingFields || (allBoundNames.length > 0 && unmatched.length === allBoundNames.length)) {
         throw new PdfBindingKeyError(unmatched, [...byName.keys()])
       }
       const unmatchedSet = new Set(unmatched)
       const needed = layer.bound
         .filter((bound) => {
-          if (!unmatchedSet.has(bound.field)) return false
+          const names = [bound.field, ...(bound.continuesIn ?? [])]
+          if (!names.some((name) => unmatchedSet.has(name))) return false
           const value = bound.value(values)
           return value !== null && value !== undefined
         })
-        .map((bound) => bound.field)
+        .flatMap((bound) => [bound.field, ...(bound.continuesIn ?? [])].filter((name) => unmatchedSet.has(name)))
       if (needed.length > 0) {
         throw new PdfBindingKeyError(needed, [...byName.keys()])
       }
@@ -334,11 +339,28 @@ async function renderPdfWithValues({
       for (const bound of layer.bound) {
         const field = byName.get(bound.field)
         if (!field) continue
-        if (preserveWhenFilled?.has(bound.field) && hasAcroFieldValue(model, field)) continue
+        const chain =
+          bound.continuesIn && bound.continuesIn.length > 0
+            ? [
+                field,
+                ...bound.continuesIn
+                  .map((name) => byName.get(name))
+                  .filter((item): item is AcroField => item !== undefined),
+              ]
+            : undefined
+        if (chain && chain.length !== bound.continuesIn!.length + 1) continue
+        if (preserveWhenFilled?.has(bound.field)) {
+          const filled = chain ? chain.some((item) => hasAcroFieldValue(model, item)) : hasAcroFieldValue(model, field)
+          if (filled) continue
+        }
         const value = bound.value(values)
         if (value === null || value === undefined) continue
         try {
-          setAcroFieldValue(model, fonts, field, assignedValue(field.type, value))
+          if (chain) {
+            setAcroFieldChainValue(model, fonts, chain, assignedValue(field.type, value))
+          } else {
+            setAcroFieldValue(model, fonts, field, assignedValue(field.type, value))
+          }
         } catch (error) {
           throw error instanceof PdfFieldFillError ? printFailure(form, error, bound.paths) : error
         }

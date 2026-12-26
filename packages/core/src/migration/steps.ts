@@ -396,4 +396,11 @@ export const MIGRATION_STEPS: readonly MigrationStep[] = [
       'Replaces the three fixed date patterns with a calendar date pattern token grammar (YYYY, YY, MMMM, MMM, MM, M, DD, D and separators) plus optional date.century for two-digit year read-back, and retires date binding parts (year, month, day) in favor of format.date.pattern. Each date part binding or template placeholder becomes format.date.pattern "YYYY", "MM", or "DD".',
     apply: datePartsToDatePatterns,
   },
+  {
+    from: '2026-12-23',
+    to: '2026-12-25',
+    summary:
+      'Adds optional continuesIn to PDF layer binding objects so long text flows across chained AcroForm text boxes; an artifact needs no change.',
+    apply: (artifact) => artifact,
+  },
 ]

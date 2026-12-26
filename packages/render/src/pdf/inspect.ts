@@ -207,9 +207,9 @@ export interface PdfBindingPagesOptions {
 export async function pdfBindingPages({ template, bindings }: PdfBindingPagesOptions): Promise<Map<string, number[]>> {
   const pages = fieldPages(await PdfModel.load(template))
   const byPath = new Map<string, Set<number>>()
-  for (const { field, parts } of parseBindings(bindings)) {
-    const found = pages.get(field)
-    if (!found) continue
+  for (const { field, continuesIn, parts } of parseBindings(bindings)) {
+    const found = [field, ...(continuesIn ?? [])].flatMap((name) => pages.get(name) ?? [])
+    if (found.length === 0) continue
     for (const { path } of parts) {
       const set = byPath.get(path) ?? new Set<number>()
       for (const page of found) set.add(page)

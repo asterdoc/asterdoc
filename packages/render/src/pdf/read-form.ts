@@ -38,6 +38,7 @@ import { effectiveMask, validateFieldBindings } from '../text/field-formatter'
 import {
   assertBindingFormats,
   fieldDefinition,
+  bindingFields,
   parseBindings,
   borrowedBindingsProblem,
   resolveLayerBindings,
@@ -187,6 +188,8 @@ interface FieldState {
   field: AcroField
   /** Raw text for text and dropdown fields, the state name for buttons. */
   raw?: string
+  /** Exact decoded text string for text fields, even when whitespace-only. */
+  exactRaw?: string
   label?: string
   /** Every selected dropdown value. */
   selected?: string[]
@@ -211,7 +214,8 @@ function readField(model: PdfModel, field: AcroField): FieldState {
   }
   const decoded = typeof value === 'string' ? decodeTextString(value) : undefined
   const text = decoded !== undefined && decoded.trim() !== '' ? decoded : undefined
-  return { field, raw: text }
+  const exactRaw = decoded !== undefined && decoded.length > 0 ? decoded : undefined
+  return { field, raw: text, ...(exactRaw !== undefined && { exactRaw }) }
 }
 
 function assertReadablePdf(bytes: Uint8Array): void {
@@ -1844,9 +1848,10 @@ interface DefFallback {
 
 interface DefBox {
   defName: string
-  pdfName: string
+  sources: PdfExtractionSource[]
   state: FieldState
   bindingReader: Reader
+  lossy?: boolean
 }
 
 function isEmptyLiteral(node: Expr): boolean {
@@ -1933,11 +1938,11 @@ function recoverDefFallbacks(
 ): void {
   type ExactCandidate = {
     reading: Extract<Reading, { kind: 'value' }>
-    source: PdfExtractionSource
+    sources: PdfExtractionSource[]
   }
   type InitialCandidate = {
     value: string
-    source: PdfExtractionSource
+    sources: PdfExtractionSource[]
   }
   const grouped = new Map<string, { exact: ExactCandidate[]; initial: InitialCandidate[] }>()
 
@@ -1952,7 +1957,7 @@ function recoverDefFallbacks(
       const trimmed = box.state.raw.trim()
       if (trimmed.length !== 1) continue
       const bucket = grouped.get(fallback.path) ?? { exact: [], initial: [] }
-      bucket.initial.push({ value: trimmed, source: source(box.state, box.pdfName) })
+      bucket.initial.push({ value: trimmed, sources: box.sources })
       grouped.set(fallback.path, bucket)
       continue
     }
@@ -1964,14 +1969,23 @@ function recoverDefFallbacks(
     if (!hasValue) continue
     const reading = readDirect(box.state, target, box.bindingReader)
     if (reading.kind !== 'value') continue
+    const mergedReading = box.lossy
+      ? {
+          ...reading,
+          lossy: true,
+          note:
+            reading.note ??
+            'A space was inserted between continuation fields whose values had no whitespace at the boundary.',
+        }
+      : reading
     const bucket = grouped.get(fallback.path) ?? { exact: [], initial: [] }
-    bucket.exact.push({ reading, source: source(box.state, box.pdfName) })
+    bucket.exact.push({ reading: mergedReading, sources: box.sources })
     grouped.set(fallback.path, bucket)
   }
 
   for (const [path, { exact, initial }] of grouped) {
     if (exact.length > 0) {
-      const sources = exact.map((candidate) => candidate.source)
+      const sources = exact.flatMap((candidate) => candidate.sources)
       const first = exact[0]!.reading
       if (!exact.every((candidate) => sameValue(candidate.reading.value, first.value))) {
         entries.push({
@@ -2006,7 +2020,7 @@ function recoverDefFallbacks(
     }
 
     if (initial.length > 0) {
-      const sources = initial.map((candidate) => candidate.source)
+      const sources = initial.flatMap((candidate) => candidate.sources)
       const first = initial[0]!.value
       if (!initial.every((candidate) => sameValue(candidate.value, first))) {
         entries.push({
@@ -2088,7 +2102,7 @@ export async function extractPdfData({
 
   // Fill refuses a binding with no PDF field, so a PDF that lacks one was not
   // filled from this layer.
-  const bindingNames = Object.keys(bindings)
+  const bindingNames = bindingFields(parsed)
   const missing = bindingNames.filter((name) => !names.has(name))
   if (missing.length === bindingNames.length) {
     throw new PdfExtractionError(
@@ -2147,16 +2161,58 @@ export async function extractPdfData({
     entry.valueParts.set(valuePart, earlier ?? text)
   }
 
-  for (const { field: pdfName, parts, format: bindingFormat, part: valuePart, template } of parsed) {
-    if (allowMissingFields && !names.has(pdfName)) continue
-    const state = states.get(pdfName)
+  const markChainLossy = (reading: Reading, insertedSpace: boolean): Reading => {
+    if (!insertedSpace || reading.kind !== 'value') return reading
+    return {
+      ...reading,
+      lossy: true,
+      note:
+        reading.note ??
+        'A space was inserted between continuation fields whose values had no whitespace at the boundary.',
+    }
+  }
+
+  for (const { field: pdfName, continuesIn, parts, format: bindingFormat, part: valuePart, template } of parsed) {
+    const isChain = continuesIn !== undefined && continuesIn.length > 0
+    const chainNames = isChain ? [pdfName, ...continuesIn] : [pdfName]
+    const presentNames = chainNames.filter((name) => names.has(name))
+    const missingChainNames = chainNames.filter((name) => !names.has(name))
+    if (allowMissingFields && presentNames.length === 0) continue
+    const chainStates = chainNames.map((name) => ({ name, state: states.get(name) }))
+    const primaryState = states.get(pdfName) ?? chainStates.find((item) => item.state !== undefined)?.state
+    let state = primaryState
+    let insertedSpace = false
+    if (isChain && primaryState) {
+      const nonEmpty = chainStates
+        .map(({ state: entry }) => entry?.exactRaw ?? entry?.raw)
+        .filter((raw): raw is string => typeof raw === 'string' && raw.length > 0)
+      const combined = nonEmpty.reduce<string | undefined>((acc, part) => {
+        if (acc === undefined) return part
+        if (/\s$/.test(acc) || /^\s/.test(part)) return `${acc}${part}`
+        insertedSpace = true
+        return `${acc} ${part}`
+      }, undefined)
+      state = { ...primaryState, raw: combined !== undefined && combined.trim() !== '' ? combined : undefined }
+    }
+    const chainSources = chainStates.map((item) => source(item.state, item.name))
+    const pushSources = (entry: PathWork): void => {
+      for (const item of chainSources) entry.sources.push(item)
+    }
+    const missingChainReason =
+      isChain && missingChainNames.length > 0 && state?.raw !== undefined
+        ? `The PDF is missing continuation field${missingChainNames.length === 1 ? '' : 's'} ${missingChainNames.join(', ')}, so the full value cannot be recovered.`
+        : undefined
     const bindingReader = readerFor(bindingFormat)
 
     if (template) {
       const entries = new Map(parts.map((part) => [part.path, workFor(part.path)]))
-      for (const entry of entries.values()) entry.sources.push(source(state, pdfName))
+      for (const entry of entries.values()) pushSources(entry)
       const all = (reading: Reading): void => {
         for (const entry of entries.values()) entry.readings.push(reading)
+      }
+      if (missingChainReason !== undefined) {
+        all(notRecoverable(missingChainReason))
+        continue
       }
       if (state?.raw === undefined) {
         for (const slot of template.slots) {
@@ -2211,7 +2267,9 @@ export async function extractPdfData({
           addDateFragment(entry, slotReader.date, slotReader.formatter.locale, text)
           continue
         }
-        entry.readings.push(readDirect({ field: state.field, raw: text }, slotTarget, slotReader))
+        entry.readings.push(
+          markChainLossy(readDirect({ field: state.field, raw: text }, slotTarget, slotReader), insertedSpace),
+        )
       }
       for (const [path, entry] of entries) if (!read.has(path)) entry.readings.push({ kind: 'empty' })
       continue
@@ -2219,7 +2277,11 @@ export async function extractPdfData({
 
     const { path, qualifier } = parts[0]!
     const entry = workFor(path)
-    entry.sources.push(source(state, pdfName))
+    pushSources(entry)
+    if (missingChainReason !== undefined) {
+      entry.readings.push(notRecoverable(missingChainReason))
+      continue
+    }
     if (valuePart !== undefined) {
       addValuePart(entry, path, valuePart, state?.raw, bindingReader.phone?.region)
       continue
@@ -2247,13 +2309,19 @@ export async function extractPdfData({
 
     if (qualifier === undefined) {
       if (path.startsWith('defs.')) {
-        defBoxes.push({ defName: path.slice(5), pdfName, state, bindingReader })
+        defBoxes.push({
+          defName: path.slice(5),
+          sources: chainSources,
+          state,
+          bindingReader,
+          ...(insertedSpace ? { lossy: true } : {}),
+        })
       }
       if (target.kind === 'field' && target.field.type === 'date' && bindingReader.date?.pattern !== undefined) {
         addDateFragment(entry, bindingReader.date, bindingReader.formatter.locale, state.raw)
         continue
       }
-      entry.readings.push(readDirect(state, target, bindingReader))
+      entry.readings.push(markChainLossy(readDirect(state, target, bindingReader), insertedSpace))
       continue
     }
 
@@ -2317,7 +2385,7 @@ export async function extractPdfData({
   rebuildParties(form, data, entries, filledWith)
   rebuildNamedFields(form.fields, data.fields, '', entries, filledWith)
 
-  const boundNames = new Set(Object.keys(bindings))
+  const boundNames = new Set(bindingNames)
   const unbound: PdfUnboundField[] = []
   for (const state of states.values()) {
     if (boundNames.has(state.field.name)) continue

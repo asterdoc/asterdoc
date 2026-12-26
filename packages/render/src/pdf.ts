@@ -62,6 +62,8 @@ export type {
   PdfExtractionStatus,
   PdfUnboundField,
 } from './pdf/read-form'
+export { checkPdfBindingChains } from './pdf/chain-boxes'
+export type { CheckPdfBindingChainsOptions, PdfBindingChainIssue } from './pdf/chain-boxes'
 export { checkPdfBindingChoices } from './pdf/binding-choices'
 export type { CheckPdfBindingChoicesOptions, PdfBindingChoiceIssue } from './pdf/binding-choices'
 export { checkPdfBindingFit, TYPICAL_TEXT } from './pdf/binding-fit'

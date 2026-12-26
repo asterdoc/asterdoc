@@ -21,10 +21,18 @@ import {
   type AcroWidget,
   type ButtonChoice,
 } from './acroform'
+import { profileChainBoxes } from './chain-boxes'
+import { drawableText } from './drawable-text'
 import { measureRuns, measuringFaces, parseSupplied, type MeasuringFaces, type PdfFont } from './drawing-fonts'
-import { layoutFieldText, PdfFieldFillError, type DefaultAppearance, type FieldLayout } from './field-appearance'
+import {
+  chainPlacement,
+  layoutFieldText,
+  PdfFieldFillError,
+  type DefaultAppearance,
+  type FieldLayout,
+} from './field-appearance'
 import { assertSelectable, selectedState } from './field-value'
-import { bindingFonts, PdfBindingKeyError } from '../layer-bindings'
+import { bindingFields, bindingFonts, PdfBindingKeyError } from '../layer-bindings'
 import { assignedValue, layerValues, printFailure } from './render'
 import { PdfModel } from './syntax'
 import { widgetLayout } from './widget-box'
@@ -37,6 +45,8 @@ export interface FieldProfile {
   maxLength?: number
   options: Array<{ value: string; display: string }>
   choices: ButtonChoice[]
+  /** Total AcroForm widgets belonging to the field. */
+  widgetCount: number
   /** One per widget with a usable rectangle; how it draws a value follows from the value. */
   widgets: Array<Pick<AcroWidget, 'flags' | 'maxLength'> & { layout: FieldLayout & { appearance: DefaultAppearance } }>
   textLayouts: Array<FieldLayout & { appearance: DefaultAppearance }>
@@ -102,12 +112,13 @@ export async function readPdfPrintProfile({
       ...(field.maxLength !== undefined && field.maxLength > 0 && { maxLength: field.maxLength }),
       options: type === 'dropdown' ? choiceOptions(model, field) : [],
       choices: selects ? buttonChoices(model, field) : [],
+      widgetCount: field.widgets.length,
       widgets,
       textLayouts: widgets.map(({ layout }) => layout),
     })
   }
   const layer = layerValues({ form, bindings, formatter: defaultFormatter, format })
-  const unmatched = layer.fills ? layer.parsed.map(({ field }) => field).filter((name) => !fields.has(name)) : []
+  const unmatched = layer.fills ? bindingFields(layer.parsed).filter((name) => !fields.has(name)) : []
   if (unmatched.length > 0) throw new PdfBindingKeyError(unmatched, [...fields.keys()])
   return {
     form,
@@ -179,7 +190,23 @@ export function pdfPrintFailures(
     const field = profile.fields.get(bound.field)
     try {
       const value = bound.value(values)
-      if (!field || field.type === 'other' || value === null || value === undefined) continue
+      if (!field || value === null || value === undefined) continue
+      if (bound.continuesIn && bound.continuesIn.length > 0) {
+        const chainFields = [
+          field,
+          ...bound.continuesIn
+            .map((name) => profile.fields.get(name))
+            .filter((entry): entry is FieldProfile => entry !== undefined),
+        ]
+        if (chainFields.length === bound.continuesIn.length + 1) {
+          const boxes = profileChainBoxes(chainFields)
+          const text = String(assignedValue('text', value))
+          const font = measureRuns(field.name, text, profile.faces)
+          chainPlacement(boxes, text, font, (raw) => drawableText(raw, (ch) => font.covers(ch)))
+        }
+        continue
+      }
+      if (field.type === 'other') continue
       if (field.type === 'button') {
         selectedState(field.name, field.choices, assignedValue('checkbox', value))
         continue

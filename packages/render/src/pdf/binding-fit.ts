@@ -83,8 +83,17 @@ import type {
   ValuePart,
 } from '@asterdoc/types'
 import { acroFields, drawnText, textDrawing, type AcroField } from './acroform'
+import { acroChainBoxes, chainMaxLength } from './chain-boxes'
+import { drawableText } from './drawable-text'
 import { PdfFontSet, type PdfFont } from './drawing-fonts'
-import { layoutFieldText, MIN_FONT_SIZE, PdfFieldFillError, type FieldLayout } from './field-appearance'
+import {
+  chainPlacement,
+  layoutFieldText,
+  MIN_FONT_SIZE,
+  PdfFieldFillError,
+  type ChainBox,
+  type FieldLayout,
+} from './field-appearance'
 import { analyzePattern, REFERENCE_REPERTOIRE, type CharSet } from './pattern-bounds'
 import { bindingFonts, parseBinding, splitPartIndex, templateSlotPart, type PdfBindingPart } from '../layer-bindings'
 import { fieldDefinition } from '../layer-bindings'
@@ -964,15 +973,17 @@ function fitFailure(
   text: string,
   kind: ValueKind,
   error: PdfFieldFillError,
+  chainCount?: number,
 ): PdfBindingFitIssue | undefined {
   if (error.reason !== 'overflow' && error.reason !== 'comb-length') return undefined
   const length = [...text].length
   const paths = print.sources.map((source) => displayPath(source.path))
   const what = printedValue(print, text, kind, error.reason === 'comb-length' ? 'longest' : undefined)
+  const container = chainCount && chainCount > 1 ? `chain of ${chainCount} boxes` : describe(layout)
   const message =
     error.reason === 'comb-length'
       ? `${what} has more characters than the field's ${error.limit} comb boxes`
-      : `${what} does not fit the ${describe(layout)} at the minimum size of ${format(error.limit ?? MIN_FONT_SIZE)} pt` +
+      : `${what} does not fit the ${container} at the minimum size of ${format(error.limit ?? MIN_FONT_SIZE)} pt` +
         (kind === 'widest' ? '; a typical value fits, but one made mostly of wide letters such as W does not' : '')
   return {
     field: field.name,
@@ -994,8 +1005,10 @@ function maxLengthFailure(
   text: string,
   kind: ValueKind,
   maxLength: number,
+  chainCount?: number,
 ): PdfBindingFitIssue {
   const length = [...text].length
+  const owner = chainCount && chainCount > 1 ? `the ${chainCount}-box chain's combined MaxLen` : "the field's MaxLen"
   return {
     field: field.name,
     binding,
@@ -1005,7 +1018,7 @@ function maxLengthFailure(
     value: kind,
     limit: maxLength,
     length,
-    message: `${printedValue(print, text, kind, 'longest')} has more characters than the field's MaxLen of ${maxLength}; filling draws them all, but a viewer may cut the value when it is edited`,
+    message: `${printedValue(print, text, kind, 'longest')} has more characters than ${owner} of ${maxLength}; filling draws them all, but a viewer may cut the value when it is edited`,
   }
 }
 
@@ -1019,11 +1032,13 @@ function freeTextLimit(
   binding: string,
   free: readonly { path: string }[],
   comb: number | undefined,
+  maxLength: number | undefined,
+  chainCount?: number,
 ): PdfBindingFitIssue | undefined {
-  const maxLength = field.maxLength
   if (maxLength === undefined || maxLength <= 0) return undefined
   const paths = [...new Set(free.map((source) => displayPath(source.path)))]
   const subject = `${paths.join(', ')} has no maxLength or pattern`
+  const owner = chainCount && chainCount > 1 ? `the ${chainCount}-box chain's combined MaxLen` : "the field's MaxLen"
   return comb === undefined
     ? {
         field: field.name,
@@ -1032,7 +1047,7 @@ function freeTextLimit(
         severity: 'warning',
         reason: 'max-length',
         limit: maxLength,
-        message: `${subject}, so a value can have more characters than the field's MaxLen of ${maxLength}`,
+        message: `${subject}, so a value can have more characters than ${owner} of ${maxLength}`,
       }
     : {
         field: field.name,
@@ -1087,18 +1102,36 @@ export async function checkPdfBindingFit({
   const targets = entries.flatMap(([name, value]) => {
     const field = byName.get(name)
     if (!field || field.type !== 'text') return []
+    const parsed = parseBinding(value)
     const analysis = analyzeBinding(form, value, format, formatter)
-    return analysis ? [{ field, ...analysis }] : []
+    if (!analysis) return []
+    let validChain: ChainBox[] | undefined
+    if (parsed.continuesIn && parsed.continuesIn.length > 0) {
+      const chainFields = [
+        field,
+        ...parsed.continuesIn
+          .map((target) => byName.get(target))
+          .filter((item): item is AcroField => item !== undefined),
+      ]
+      if (chainFields.length !== parsed.continuesIn.length + 1) return []
+      try {
+        validChain = acroChainBoxes(model, chainFields)
+      } catch (error) {
+        if (error instanceof PdfFieldFillError) return []
+        throw error
+      }
+    }
+    return [{ field, ...(validChain && { validChain }), ...analysis }]
   })
   const limits = pdfLimits(targets)
 
   const issues: PdfBindingFitIssue[] = []
-  for (const { field, binding, prints } of targets) {
+  for (const { field, validChain, binding, prints } of targets) {
     const layouts = field.widgets
       .map((widget) => widgetLayout(model, field, widget, textDrawing(widget)))
       .filter((layout): layout is NonNullable<typeof layout> => layout !== undefined)
     if (layouts.length === 0) continue
-    const comb = fewestCombBoxes(field)
+    const comb = validChain ? undefined : fewestCombBoxes(field)
 
     const sources = prints.flatMap((print) => print.sources)
     const unbounded = sources.filter(
@@ -1112,13 +1145,15 @@ export async function checkPdfBindingFit({
         paths,
         severity: 'warning',
         reason: 'unbounded',
-        message: `${paths.join(', ')} has no ${unbounded[0]!.bound} that bounds its length, so a long value can fail to fill the ${describe(layouts[0]!)}${comb ? ` with ${comb} comb boxes` : ''}`,
+        message: `${paths.join(', ')} has no ${unbounded[0]!.bound} that bounds its length, so a long value can fail to fill the ${validChain ? `chain of ${validChain.length} boxes` : describe(layouts[0]!)}${comb ? ` with ${comb} comb boxes` : ''}`,
       })
       continue
     }
     const free = sources.filter((source): source is Extract<SourceAnalysis, { kind: 'free' }> => source.kind === 'free')
     if (free.length > 0) {
-      const issue = freeTextLimit(field, binding, free, comb)
+      const issue = validChain
+        ? freeTextLimit(field, binding, free, undefined, chainMaxLength(validChain), validChain.length)
+        : freeTextLimit(field, binding, free, comb, field.maxLength)
       if (issue) issues.push(issue)
       continue
     }
@@ -1129,6 +1164,11 @@ export async function checkPdfBindingFit({
     }))
     const failed = (): PdfBindingFitIssue | undefined => {
       for (const print of bounded) {
+        if (validChain) {
+          const issue = checkChainLayout(fonts, field, validChain, binding, print, limits)
+          if (issue) return issue
+          continue
+        }
         for (const layout of layouts) {
           const issue = checkLayout(fonts, field, binding, print, layout, limits)
           if (issue) return issue
@@ -1162,11 +1202,14 @@ function soleSource<S>(print: BindingPrint<S>): S | undefined {
  * For each field definition, the largest `MaxLen` of a box that is not a comb
  * and prints it alone: a list field takes the boxes of all its rows.
  */
-function pdfLimits(targets: readonly { field: AcroField; prints: BindingPrint[] }[]): Map<string, number> {
+function pdfLimits(
+  targets: readonly { field: AcroField; validChain?: readonly ChainBox[]; prints: BindingPrint[] }[],
+): Map<string, number> {
   const limits = new Map<string, number>()
-  for (const { field, prints } of targets) {
-    const own = field.maxLength
-    if (own === undefined || own <= 0 || fewestCombBoxes(field) !== undefined || prints.length !== 1) continue
+  for (const { field, validChain, prints } of targets) {
+    const own = validChain ? chainMaxLength(validChain) : field.maxLength
+    if (own === undefined || own <= 0 || (!validChain && fewestCombBoxes(field) !== undefined) || prints.length !== 1)
+      continue
     const source = soleSource(prints[0]!)
     if (source?.kind !== 'bounded' || source.source.maxLength === undefined) continue
     const key = definitionKey(source.source.path)
@@ -1244,5 +1287,60 @@ function checkLayout(
   )
   return [...longest.text].length > maxLength
     ? maxLengthFailure(field, binding, print, longest.text, longest.kind, maxLength)
+    : undefined
+}
+
+function checkChainLayout(
+  fonts: PdfFontSet,
+  field: AcroField,
+  boxes: readonly ChainBox[],
+  binding: string,
+  print: BindingPrint<BoundSource>,
+  limits: ReadonlyMap<string, number>,
+): PdfBindingFitIssue | undefined {
+  const { sources } = print
+  const primaryLayout = boxes[0]!.layout
+  let chosen: MeasuringFont
+  try {
+    const probe = print.text(sources.map((source) => source.probe))
+    chosen = fonts.select(field.name, probe)
+  } catch (error) {
+    if (error instanceof PdfFieldFillError) return undefined
+    throw error
+  }
+  const exact = sources.every((source) => source.exact)
+  const totalMaxLength = chainMaxLength(boxes)
+  const sole = soleSource(print)
+  const ownLimit =
+    sole?.maxLength !== undefined &&
+    (totalMaxLength !== undefined || sole.maxLength <= (limits.get(definitionKey(sole.path)) ?? 0))
+  const checks: { kind: ValueKind; text: string }[] = [
+    { kind: 'typical', text: printedText(print, (source) => source.value(chosen, 'typical')) },
+    ...(exact
+      ? []
+      : [{ kind: 'widest' as const, text: printedText(print, (source) => source.value(chosen, 'widest')) }]),
+  ]
+  if (sources.some((source) => source.longest)) {
+    checks.push({
+      kind: exact ? 'typical' : 'widest',
+      text: printedText(print, (source) => source.longest?.(chosen) ?? source.value(chosen, 'widest')),
+    })
+  }
+  for (const { kind, text } of ownLimit ? [] : checks) {
+    try {
+      const font = fonts.select(field.name, text)
+      chainPlacement(boxes, text, font, (raw) => drawableText(raw, (ch) => font.covers(ch)))
+    } catch (error) {
+      if (!(error instanceof PdfFieldFillError)) throw error
+      return fitFailure(field, binding, print, primaryLayout, text, kind, error, boxes.length)
+    }
+  }
+  if (totalMaxLength === undefined || totalMaxLength <= 0) return undefined
+  const longest = checks.reduce(
+    (best, check) => ([...check.text].length > [...best.text].length ? check : best),
+    checks[0]!,
+  )
+  return [...longest.text].length > totalMaxLength
+    ? maxLengthFailure(field, binding, print, longest.text, longest.kind, totalMaxLength, boxes.length)
     : undefined
 }

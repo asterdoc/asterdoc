@@ -1,7 +1,18 @@
 import type { Form } from '@asterdoc/types'
 import { TYPICAL_TEXT } from './binding-fit'
+import { chainMaxLength, profileChainBoxes } from './chain-boxes'
+import { drawableText } from './drawable-text'
 import { measureRuns } from './drawing-fonts'
-import { boxLines, fieldTextSize, fitsAtSize, PdfFieldFillError, sizeFloor, type FieldLayout } from './field-appearance'
+import {
+  boxLines,
+  chainPlacement,
+  fieldTextSize,
+  fitsAtSize,
+  fitsChainAtSize,
+  PdfFieldFillError,
+  sizeFloor,
+  type FieldLayout,
+} from './field-appearance'
 import type { FieldProfile, PdfPrintProfile } from './print-profile'
 import { parseBindings, renderDataPath, type PdfBindingPart } from '../layer-bindings'
 import { pathSegments } from '../path'
@@ -35,7 +46,7 @@ export interface PdfBoxCapacity {
   minimumSize: number
   /** Characters of usual text that print at `minimumSize`. */
   charactersAtMinimum: number
-  /** For a multi-line box, the lines it holds at `size`. */
+  /** For a multi-line box or continuation chain, the total lines held at `size`. */
   lines?: number
   /** The field's `MaxLen`, which caps both counts. */
   maxLength?: number
@@ -139,8 +150,57 @@ function boxCapacity(
   )
 }
 
+function chainCapacity(
+  profile: PdfPrintProfile,
+  names: readonly string[],
+): Omit<PdfBoxCapacity, 'field' | 'paths' | 'text' | 'template'> | undefined {
+  const fields = names.map((name) => profile.fields.get(name))
+  if (fields.some((entry) => !entry)) return undefined
+  let boxes
+  try {
+    boxes = profileChainBoxes(fields as FieldProfile[])
+  } catch (error) {
+    if (error instanceof PdfFieldFillError) return undefined
+    throw error
+  }
+  const primary = fields[0]!
+  const font = measureRuns(primary.name, TYPICAL_TEXT, profile.faces)
+  const toDrawable = (raw: string) => drawableText(raw, (ch) => font.covers(ch))
+  let size: number
+  try {
+    size = chainPlacement(boxes, typical(1), font, toDrawable).size
+  } catch (error) {
+    if (error instanceof PdfFieldFillError) return undefined
+    throw error
+  }
+  const minimumSize = Math.min(...boxes.map((box) => sizeFloor(box.layout)))
+  const readableSize = Math.max(minimumSize, Math.min(READABLE_SIZE, size))
+  const atSize = largest((length) => fitsChainAtSize(boxes, typical(length), font, size, toDrawable))
+  const atReadable = largest(
+    (length) => fitsChainAtSize(boxes, typical(length), font, readableSize, toDrawable),
+    atSize,
+  )
+  const atMinimum = largest(
+    (length) => fitsChainAtSize(boxes, typical(length), font, minimumSize, toDrawable),
+    atReadable,
+  )
+  const lines = boxes.reduce((sum, box) => sum + boxLines(box.layout, font, size), 0)
+  const totalMaxLength = chainMaxLength(boxes)
+  return {
+    size: tenths(size),
+    characters: atSize,
+    readableSize: tenths(readableSize),
+    charactersReadable: atReadable,
+    minimumSize,
+    charactersAtMinimum: atMinimum,
+    lines,
+    ...(totalMaxLength !== undefined && { maxLength: totalMaxLength }),
+  }
+}
+
 interface BoxBinding {
   field: string
+  continuesIn?: readonly string[]
   parts: PdfBindingPart[]
   template: boolean
 }
@@ -154,7 +214,14 @@ function boxBindings(profile: PdfPrintProfile): BoxBinding[] {
   return parseBindings(profile.bindings).flatMap((binding): BoxBinding[] =>
     binding.part !== undefined || binding.parts.some((part) => part.qualifier !== undefined)
       ? []
-      : [{ field: binding.field, parts: binding.parts, template: binding.template !== undefined }],
+      : [
+          {
+            field: binding.field,
+            ...(binding.continuesIn !== undefined && { continuesIn: binding.continuesIn }),
+            parts: binding.parts,
+            template: binding.template !== undefined,
+          },
+        ],
   )
 }
 
@@ -178,7 +245,10 @@ export function pdfBoxCapacities(profile: PdfPrintProfile): PdfBoxCapacity[] {
   const found = boxBindings(profile).flatMap((binding): PdfBoxCapacity[] => {
     const text = binding.parts.filter((part) => isFreeText(declaredAt(profile.form, part))).map((part) => part.path)
     if (text.length === 0) return []
-    const capacity = boxCapacity(profile, binding.field)
+    const capacity =
+      binding.continuesIn && binding.continuesIn.length > 0
+        ? chainCapacity(profile, [binding.field, ...binding.continuesIn])
+        : boxCapacity(profile, binding.field)
     if (!capacity) return []
     return [
       {

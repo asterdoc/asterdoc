@@ -14,6 +14,7 @@ export type { PdfFont } from './pdf/drawing-fonts'
 export { getPath, pathSegments } from './path'
 export {
   assertBindingFormats,
+  bindingContinuesInProblem,
   bindingFormatProblem,
   bindingPartProblem,
   containsMask,

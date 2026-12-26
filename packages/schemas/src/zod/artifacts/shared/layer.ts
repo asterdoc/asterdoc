@@ -491,6 +491,15 @@ export const StandardPdfFontSchema = z.enum(['Helvetica', 'Courier']).meta({
   description: 'A standard PDF font: Helvetica, or Courier for monospace text. It draws the Windows Latin 1 characters',
 })
 
+const PdfContinuesInSchema = z
+  .array(z.string().min(1).max(500))
+  .min(1)
+  .refine((items) => new Set(items).size === items.length, {
+    error: 'continuesIn entries must be unique',
+  })
+  .describe('Additional AcroForm text fields in the same PDF that receive text overflowing this box, in order')
+  .meta({ uniqueItems: true })
+
 /**
  * One PDF binding written as an object with a path: the path it would be as a
  * string, the format its value prints with, and the part of it it prints.
@@ -513,6 +522,7 @@ export const PdfPathBindingSchema = z
     font: StandardPdfFontSchema.describe(
       "The standard font the field draws in, over the layer's font and the field's own",
     ).optional(),
+    continuesIn: PdfContinuesInSchema.optional(),
     template: z.never({ error: PDF_BINDING_OBJECT_RULE }).optional(),
   })
   .strict()
@@ -540,6 +550,7 @@ export const PdfTemplateBindingSchema = z
     font: StandardPdfFontSchema.describe(
       "The standard font the field draws in, over the layer's font and the field's own",
     ).optional(),
+    continuesIn: PdfContinuesInSchema.optional(),
     path: z.never({ error: PDF_BINDING_OBJECT_RULE }).optional(),
     part: z.never({ error: PDF_BINDING_TEMPLATE_PART_RULE }).optional(),
   })

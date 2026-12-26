@@ -337,9 +337,14 @@ export function textDrawing({ flags, maxLength }: TextSettings): TextDrawing {
   return combed ? { multiline, comb: maxLength } : { multiline }
 }
 
+/** Whether a text field's flags mark it as a password field. */
+export function isPasswordField(flags: number): boolean {
+  return (flags & PASSWORD) !== 0
+}
+
 /** The text a widget of a text field shows for `text`, and how it draws it: a password shows as asterisks. */
 export function drawnText(settings: TextSettings, text: string): DrawnValue {
-  const shown = (settings.flags & PASSWORD) === 0 ? text : '*'.repeat([...text].length)
+  const shown = !isPasswordField(settings.flags) ? text : '*'.repeat([...text].length)
   return { text: shown, ...textDrawing(settings) }
 }
 

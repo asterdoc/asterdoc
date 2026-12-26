@@ -357,6 +357,11 @@ export interface PathBinding {
   part?: ValuePart
   /** The standard font the field draws in, over the layer's font and the field's own. */
   font?: StandardPdfFont
+  /**
+   * Additional AcroForm text fields in the same PDF that receive text
+   * overflowing this field, in order. Purely a PDF layer binding setting.
+   */
+  continuesIn?: string[]
   /** A binding object holds `path` or `template`, never both. */
   template?: never
 }
@@ -382,6 +387,11 @@ export interface TemplateBinding {
   format?: ValueFormat
   /** The standard font the field draws in, over the layer's font and the field's own. */
   font?: StandardPdfFont
+  /**
+   * Additional AcroForm text fields in the same PDF that receive text
+   * overflowing this field, in order. Purely a PDF layer binding setting.
+   */
+  continuesIn?: string[]
   /** A binding object holds `path` or `template`, never both. */
   path?: never
   /** A template takes no part; a placeholder does, as `{{fields.phone | part="areaCode"}}`. */

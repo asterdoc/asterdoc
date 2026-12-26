@@ -1,6 +1,6 @@
 import { onState, type AcroField, type AcroWidget, type DrawnValue } from './acroform'
 import type { PdfFontSet } from './drawing-fonts'
-import { layoutFieldText, type DefaultAppearance } from './field-appearance'
+import { layoutFieldLinesAtSize, layoutFieldText, type DefaultAppearance } from './field-appearance'
 import { isRef, type PdfModel, type PdfRef, type PdfValue } from './syntax'
 import { borderInset, boxOperators, rotationMatrix, widgetBox, widgetLayout, type WidgetBox } from './widget-box'
 import { encodeLatin1 } from './writer'
@@ -39,12 +39,18 @@ export function drawTextAppearance(
   field: AcroField,
   widget: AcroWidget,
   value: DrawnValue,
+  fixed?: { size: number; lines: readonly string[] },
 ): void {
   const layout = widgetLayout(model, field, widget, value)
   const box = widgetBox(model, widget)
   if (!layout || !box) return
   const font = fonts.select(field.name, value.text)
-  const text = value.text === '' ? '' : layoutFieldText(layout, font.text, font)
+  const text =
+    fixed !== undefined
+      ? layoutFieldLinesAtSize(layout, fixed.lines, font, fixed.size)
+      : value.text === ''
+        ? ''
+        : layoutFieldText(layout, font.text, font)
   const inset = box.border?.width ?? 0
   const clip = `${inset} ${inset} ${box.width - 2 * inset} ${box.height - 2 * inset} re W n`
   const drawn = `/Tx BMC\nq\n${clip}\nBT\n${layout.appearance.color}\n${text}\nET\nQ\nEMC`

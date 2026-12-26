@@ -867,12 +867,12 @@ describe('asterdoc data next', () => {
           '      every field of the row prints on: workers[1] page 3',
           '        [required] familyName (text, workers[0] page 1): Family name',
           '            limits: maxLength 40',
-          '            box: each row: room for about 75 characters, at most 100 in very small type (6 pt)',
+          '            box: each row: room for about 76 characters, at most 101 in very small type (6 pt)',
           '        dateOfBirth (date, workers[0] page 2): Date of birth',
         ].join('\n'),
       )
       expect(result.stdout).toContain(
-        '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      box: each row: room for about 75 characters, at most 100 in very small type (6 pt)\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
+        '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      box: each row: room for about 76 characters, at most 101 in very small type (6 pt)\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
       )
     })
 
@@ -894,9 +894,9 @@ describe('asterdoc data next', () => {
         [
           '        work (fieldset): Work',
           '        work.title (text, crew[0] page 1): Title',
-          '            box: each row: room for about 75 characters, at most 100 in very small type (6 pt)',
+          '            box: each row: room for about 76 characters, at most 101 in very small type (6 pt)',
           '        work.site (text, crew[0] page 2): Site',
-          '            box: each row: room for about 75 characters, at most 100 in very small type (6 pt)',
+          '            box: each row: room for about 76 characters, at most 101 in very small type (6 pt)',
         ].join('\n'),
       )
     })
@@ -905,7 +905,7 @@ describe('asterdoc data next', () => {
       const result = await runCli(['data', 'next', formFile])
       expect(result.stdout).toContain('      rows: text (extras[0] to [1] page 1, extras[2] page 3)\n')
       expect(result.stdout).toContain(
-        '  remarks (list, page 2): Remarks\n      limits: maxItems 2\n      box: each row: room for about 75 characters, at most 100 in very small type (6 pt)\n      rows: text\n',
+        '  remarks (list, page 2): Remarks\n      limits: maxItems 2\n      box: each row: room for about 76 characters, at most 101 in very small type (6 pt)\n      rows: text\n',
       )
     })
 

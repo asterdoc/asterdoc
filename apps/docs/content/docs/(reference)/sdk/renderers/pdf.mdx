@@ -121,7 +121,7 @@ async function renderPdf(options: RenderPdfOptions): Promise<Uint8Array>
   { name: 'template', type: 'Uint8Array', description: 'PDF template file as binary data' },
   { name: 'form', type: 'Form', description: 'Form schema for field type detection', isOptional: true },
   { name: 'data', type: 'Record<string, unknown>', description: 'Data object to populate form fields' },
-  { name: 'bindings', type: 'Bindings', description: 'Mapping from PDF field names to form field expressions, each a path string, `{ path, format?, part? }`, or `{ template, format? }`', isOptional: true },
+  { name: 'bindings', type: 'Bindings', description: 'Mapping from PDF field names to form field expressions, each a path string, `{ path, format?, part?, font?, continuesIn? }`, or `{ template, format?, font?, continuesIn? }`', isOptional: true },
   { name: 'expressions', type: 'TemplateExpressionOptions', description: 'The expression context and configured `functions` and `signatures` that binding templates read', isOptional: true },
   { name: 'formatter', type: 'Formatter', description: 'Artifact value formatter. Defaults to en-US.', isOptional: true },
   { name: 'overlays', type: 'PdfOverlay[]', description: 'Text or image overlays drawn at page coordinates', isOptional: true },

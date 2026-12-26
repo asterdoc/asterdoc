@@ -15,6 +15,7 @@ import { isPdfMimeType } from '@asterdoc/schemas'
 import type { BindingValue, Form } from '@asterdoc/types'
 import { parseMask } from '@asterdoc/format'
 import {
+  bindingContinuesInProblem,
   bindingFormatProblem,
   bindingPartProblem,
   fieldDefinition,
@@ -76,7 +77,8 @@ function bindingProblems(form: Form, bindingKey: string, value: BindingValue, ch
       return [`"${source}" is not a known Asterdoc path (${detail})`]
     }
   }
-  const problem = bindingFormatProblem(form, parsed) ?? bindingPartProblem(form, parsed)
+  const problem =
+    bindingFormatProblem(form, parsed) ?? bindingPartProblem(form, parsed) ?? bindingContinuesInProblem(form, parsed)
   const found = problem
     ? `Binding ${JSON.stringify(parsed.path)} ${problem}`
     : (maskGroupProblem(form, parsed) ?? defOptionProblem(form, parsed))
@@ -119,6 +121,7 @@ export function validatePdfBindingPaths(form: Form): StandardSchemaV1.Issue[] {
   const checks = templateChecks(form)
   for (const [layerKey, layer] of Object.entries(form.layers ?? {})) {
     if (layer.kind !== 'file' || !isPdfMimeType(layer.mimeType) || !layer.bindings) continue
+    const parsedEntries: Array<{ bindingKey: string; parsed: ParsedPdfBinding }> = []
     for (const [bindingKey, value] of Object.entries(layer.bindings)) {
       const inverted = Object.hasOwn(form.fields ?? {}, bindingKey)
         ? ` The key "${bindingKey}" is a field of this artifact: bindings map AcroForm field names (keys) to Asterdoc paths (values).`
@@ -128,6 +131,39 @@ export function validatePdfBindingPaths(form: Form): StandardSchemaV1.Issue[] {
           message: `Layer "${layerKey}", binding "${bindingKey}": ${problem}.${inverted}`,
           path: ['layers', layerKey, 'bindings', bindingKey],
         })
+      }
+      try {
+        parsedEntries.push({ bindingKey, parsed: parseBinding(value) })
+      } catch (error) {
+        if (!(error instanceof PdfBindingSyntaxError)) throw error
+      }
+    }
+    const owners = new Map<string, string>()
+    for (const { bindingKey, parsed } of parsedEntries) {
+      for (const target of parsed.continuesIn ?? []) {
+        if (target === bindingKey) {
+          issues.push({
+            message: `Layer "${layerKey}", binding "${bindingKey}": Binding ${JSON.stringify(parsed.path)} lists its own field "${target}" in continuesIn.`,
+            path: ['layers', layerKey, 'bindings', bindingKey],
+          })
+          continue
+        }
+        if (Object.hasOwn(layer.bindings, target)) {
+          issues.push({
+            message: `Layer "${layerKey}", binding "${bindingKey}": Binding ${JSON.stringify(parsed.path)} continues into "${target}", which already has a binding of its own.`,
+            path: ['layers', layerKey, 'bindings', bindingKey],
+          })
+          continue
+        }
+        const existing = owners.get(target)
+        if (existing !== undefined) {
+          issues.push({
+            message: `Layer "${layerKey}", binding "${bindingKey}": Binding ${JSON.stringify(parsed.path)} continues into "${target}", which is already a continuation of "${existing}".`,
+            path: ['layers', layerKey, 'bindings', bindingKey],
+          })
+          continue
+        }
+        owners.set(target, bindingKey)
       }
     }
   }

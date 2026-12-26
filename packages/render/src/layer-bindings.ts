@@ -102,6 +102,8 @@ export interface ParsedPdfBinding {
   template?: BindingTemplate
   /** The standard font a binding object declares for its field. */
   font?: StandardPdfFont
+  /** Additional AcroForm text fields that receive text overflowing this field, in order. */
+  continuesIn?: readonly string[]
 }
 
 /** One binding of a layer, with the PDF field it fills. */
@@ -136,7 +138,7 @@ export function parseBinding(value: BindingValue): ParsedPdfBinding {
   if (typeof value === 'string') return { path: value, parts: [parsePath(value)] }
   const described = () => JSON.stringify(value) ?? String(value)
   if (!isRecord(value)) throw new PdfBindingSyntaxError(described(), 'is neither a path string nor a binding object')
-  const { path, template, format, part, font } = value as Record<string, unknown>
+  const { path, template, format, part, font, continuesIn } = value as Record<string, unknown>
   if (path !== undefined && template !== undefined) {
     throw new PdfBindingSyntaxError(described(), 'holds both a path and a template; a binding object holds one of them')
   }
@@ -151,7 +153,11 @@ export function parseBinding(value: BindingValue): ParsedPdfBinding {
     throw new PdfBindingSyntaxError(text, 'has a format that is not an object')
   if (font !== undefined && font !== 'Helvetica' && font !== 'Courier')
     throw new PdfBindingSyntaxError(text, 'has a font that is neither "Helvetica" nor "Courier"')
-  const chosen = font === undefined ? {} : { font: font as StandardPdfFont }
+  const continuation = parseContinuesIn(text, continuesIn)
+  const chosen = {
+    ...(font !== undefined && { font: font as StandardPdfFont }),
+    ...(continuation !== undefined && { continuesIn: continuation }),
+  }
   if (template !== undefined) {
     if (part !== undefined)
       throw new PdfBindingSyntaxError(
@@ -170,13 +176,39 @@ export function parseBinding(value: BindingValue): ParsedPdfBinding {
   }
   if (part !== undefined && typeof part !== 'string')
     throw new PdfBindingSyntaxError(text, 'has a part that is not a string')
+  const parsedPath = parsePath(text)
+  if (continuation !== undefined && (part !== undefined || parsedPath.qualifier !== undefined)) {
+    throw new PdfBindingSyntaxError(
+      text,
+      'sets continuesIn on a qualified or partial binding; continuesIn applies only to whole text values',
+    )
+  }
   return {
     path: text,
-    parts: [parsePath(text)],
+    parts: [parsedPath],
     ...(format !== undefined && { format: format as ValueFormat }),
     ...(part !== undefined && { part: part as ValuePart }),
     ...chosen,
   }
+}
+
+function parseContinuesIn(binding: string, value: unknown): readonly string[] | undefined {
+  if (value === undefined) return undefined
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    value.some((item) => typeof item !== 'string' || item.length === 0)
+  ) {
+    throw new PdfBindingSyntaxError(binding, 'has continuesIn that is not a non-empty list of PDF field names')
+  }
+  const seen = new Set<string>()
+  for (const name of value) {
+    if (seen.has(name)) {
+      throw new PdfBindingSyntaxError(binding, `lists continuation field "${name}" more than once in continuesIn`)
+    }
+    seen.add(name)
+  }
+  return value
 }
 
 const TEMPLATE_ROOTS = new Set(['fields', 'parties', 'annexes'])
@@ -247,13 +279,43 @@ function parsePath(binding: string): PdfBindingPart {
 
 /** Parse every binding of a layer. @throws {PdfBindingSyntaxError} as {@link parseBinding} does. */
 export function parseBindings(bindings: Bindings): ParsedLayerBinding[] {
-  return Object.entries(bindings).map(([field, binding]) => ({ field, ...parseBinding(binding) }))
+  const entries = Object.entries(bindings).map(([field, binding]) => ({ field, ...parseBinding(binding) }))
+  const owners = new Map<string, string>()
+  for (const entry of entries) {
+    for (const target of entry.continuesIn ?? []) {
+      if (target === entry.field) {
+        throw new PdfBindingSyntaxError(entry.path, `lists its own field "${target}" in continuesIn`)
+      }
+      if (Object.hasOwn(bindings, target)) {
+        throw new PdfBindingSyntaxError(
+          entry.path,
+          `continues into "${target}", which already has a binding of its own`,
+        )
+      }
+      const existing = owners.get(target)
+      if (existing !== undefined) {
+        throw new PdfBindingSyntaxError(
+          entry.path,
+          `continues into "${target}", which is already a continuation of "${existing}"`,
+        )
+      }
+      owners.set(target, entry.field)
+    }
+  }
+  return entries
+}
+
+/** Every AcroForm field name referenced by parsed bindings, including continuation targets. */
+export function bindingFields(parsed: readonly ParsedLayerBinding[]): string[] {
+  return parsed.flatMap((binding) => [binding.field, ...(binding.continuesIn ?? [])])
 }
 
 /** The standard font each binding object declares, by the AcroForm field it fills. */
 export function bindingFonts(bindings: Bindings | undefined): Map<string, StandardPdfFont> {
   return new Map(
-    parseBindings(bindings ?? {}).flatMap((binding) => (binding.font ? [[binding.field, binding.font] as const] : [])),
+    parseBindings(bindings ?? {}).flatMap((binding) =>
+      binding.font ? [binding.field, ...(binding.continuesIn ?? [])].map((name) => [name, binding.font!] as const) : [],
+    ),
   )
 }
 
@@ -333,6 +395,38 @@ export function bindingPartProblem(form: Form | undefined, binding: ParsedPdfBin
   return parts.includes(part)
     ? undefined
     : `prints the part "${part}" of ${what}, whose parts are ${parts.map((name) => JSON.stringify(name)).join(', ')}`
+}
+
+const DISALLOWED_CONTINUES_IN_KINDS = new Set([
+  'number',
+  'money',
+  'percentage',
+  'date',
+  'datetime',
+  'time',
+  'boolean',
+  'enum',
+  'multiselect',
+  'rating',
+  'duration',
+  'coordinate',
+  'bbox',
+  'signature',
+  'attachment',
+])
+
+/**
+ * Why a binding's `continuesIn` cannot apply to its target path, or undefined
+ * when it can. Continuation chains apply only to whole text-like values.
+ */
+export function bindingContinuesInProblem(form: Form | undefined, binding: ParsedPdfBinding): string | undefined {
+  if (!binding.continuesIn || binding.continuesIn.length === 0 || binding.template || !form) return undefined
+  const only = binding.parts[0]
+  if (!only) return undefined
+  const declared = bindingDeclaration(form, only.source)
+  if (!declared || !DISALLOWED_CONTINUES_IN_KINDS.has(declared.kind)) return undefined
+  const article = /^[aeiou]/.test(declared.kind) ? 'an' : 'a'
+  return `sets continuesIn on ${declared.path}, ${article} ${declared.kind} value; continuesIn applies only to text values`
 }
 
 /**

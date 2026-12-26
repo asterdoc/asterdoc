@@ -8,7 +8,10 @@ import {
   type AcroWidget,
   type DrawnValue,
 } from './acroform'
+import { acroChainBoxes } from './chain-boxes'
+import { drawableText } from './drawable-text'
 import type { PdfFontSet } from './drawing-fonts'
+import { chainPlacement } from './field-appearance'
 import { assertSelectable, selectedState } from './field-value'
 import { type PdfModel, type PdfValue } from './syntax'
 import { encodeTextString } from './text-string'
@@ -67,4 +70,27 @@ export function setAcroFieldValue(model: PdfModel, fonts: PdfFontSet, field: Acr
   if (field.type === 'text') setText(model, fonts, field, value)
   else if (field.type === 'dropdown') setChoice(model, fonts, field, value)
   else if (field.type === 'checkbox' || field.type === 'radio') setButton(model, fonts, field, value)
+}
+
+export function setAcroFieldChainValue(
+  model: PdfModel,
+  fonts: PdfFontSet,
+  fields: readonly AcroField[],
+  value: unknown,
+): void {
+  const primary = fields[0]!
+  const boxes = acroChainBoxes(model, fields)
+  const text = String(value)
+  const font = fonts.select(primary.name, text)
+  const placed = chainPlacement(boxes, text, font, (raw) => drawableText(raw, (ch) => font.covers(ch)))
+  fields.forEach((field, index) => {
+    const part = placed.parts[index] ?? { value: '', lines: [] }
+    store(model, field, encodeTextString(part.value))
+    field.widgets.forEach((widget) =>
+      drawTextAppearance(model, fonts, field, widget, drawnText(widget, part.value), {
+        size: placed.size,
+        lines: part.lines,
+      }),
+    )
+  })
 }

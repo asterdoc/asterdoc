@@ -380,3 +380,483 @@ export function layoutFieldText(layout: FieldLayout, text: string, font: Drawing
   const width = (font.width(line!) / 1000) * placed.size
   return show(font, placed.size, alignedX(layout, width), centeredBaseline(layout, font, placed.size), line!)
 }
+
+/** One box in a continuation chain: its layout and optional PDF `MaxLen`. */
+export interface ChainBox {
+  layout: FieldLayout
+  maxLength?: number
+}
+
+/** One box's result from flowing text across a chain: exact raw value stored in `/V` and drawn lines. */
+export interface ChainPart {
+  value: string
+  lines: string[]
+}
+
+/** How a value flows across a continuation chain: one uniform size and the slice for each box. */
+export interface ChainPlacement {
+  size: number
+  parts: ChainPart[]
+}
+
+export function boxAvailableWidth(layout: FieldLayout): number {
+  return layout.multiline ? layout.width - 2 * paddingX(layout) : layout.width - 2 * clearanceX(layout)
+}
+
+export function boxHeightFit(layout: FieldLayout, font: FontMetrics): number {
+  return (layout.height - 2 * paddingY(layout)) / ((font.ascent - font.descent) / 1000)
+}
+
+export function boxFitsMinimumLine(layout: FieldLayout, font: FontMetrics): boolean {
+  const floor = sizeFloor(layout)
+  return (
+    boxHeightFit(layout, font) + 1e-6 >= floor && boxAvailableWidth(layout) > 0 && boxLines(layout, font, floor) >= 1
+  )
+}
+
+function boxStartSize(layout: FieldLayout, font: FontMetrics): number {
+  const fit = boxHeightFit(layout, font)
+  if (layout.appearance.size > 0) return Math.min(layout.appearance.size, fit)
+  return Math.min(AUTO_MULTILINE_MAX, fit)
+}
+
+type TextSegment = { kind: 'break'; raw: string } | { kind: 'space'; raw: string } | { kind: 'word'; raw: string }
+
+function tokenizeChainText(text: string, toDrawable: (value: string) => string): TextSegment[] {
+  const segments: TextSegment[] = []
+  const chars = [...text]
+  let index = 0
+  while (index < chars.length) {
+    const ch = chars[index]!
+    if (ch === '\r' && chars[index + 1] === '\n') {
+      segments.push({ kind: 'break', raw: '\r\n' })
+      index += 2
+      continue
+    }
+    if (ch === '\r' || ch === '\n') {
+      segments.push({ kind: 'break', raw: ch })
+      index++
+      continue
+    }
+    const drawn = toDrawable(ch)
+    if (drawn === '\n' || drawn === '\r') {
+      segments.push({ kind: 'break', raw: ch })
+      index++
+      continue
+    }
+    const kind: 'space' | 'word' = drawn === ' ' || drawn === '\t' ? 'space' : 'word'
+    const last = segments.at(-1)
+    if (last && last.kind === kind) {
+      last.raw += ch
+    } else {
+      segments.push({ kind, raw: ch })
+    }
+    index++
+  }
+  return segments
+}
+
+function hardWrapWord(drawnWord: string, maxWidth: number, measure: (value: string) => number): string[] | undefined {
+  const chars = [...drawnWord]
+  if (chars.length === 0) return ['']
+  const chunks: string[] = []
+  let index = 0
+  while (index < chars.length) {
+    let count = 0
+    while (index + count < chars.length && measure(chars.slice(index, index + count + 1).join('')) <= maxWidth) {
+      count++
+    }
+    if (count === 0) return undefined
+    chunks.push(chars.slice(index, index + count).join(''))
+    index += count
+  }
+  return chunks
+}
+
+function splitSeparator(
+  sep: string,
+  prevRoom: number,
+): { forPrev: string; forPrevLen: number; forNext: string; forNextLen: number } {
+  if (sep.length === 0) return { forPrev: '', forPrevLen: 0, forNext: '', forNextLen: 0 }
+  const chars = [...sep]
+  if (chars.length <= prevRoom) return { forPrev: sep, forPrevLen: chars.length, forNext: '', forNextLen: 0 }
+  if (prevRoom <= 0) return { forPrev: '', forPrevLen: 0, forNext: sep, forNextLen: chars.length }
+  return {
+    forPrev: chars.slice(0, prevRoom).join(''),
+    forPrevLen: prevRoom,
+    forNext: chars.slice(prevRoom).join(''),
+    forNextLen: chars.length - prevRoom,
+  }
+}
+
+function flowChainAt(
+  boxes: readonly ChainBox[],
+  rawText: string,
+  font: FontMetrics,
+  size: number,
+  toDrawable: (value: string) => string = (value) => value,
+  preferLaterBox = true,
+): ChainPart[] | undefined {
+  if (boxes.length === 0 || size <= 0) return undefined
+  const widths: number[] = []
+  const capacities: number[] = []
+  const caps: number[] = []
+  for (const box of boxes) {
+    if (box.layout.comb !== undefined && box.layout.comb > 0 && !box.layout.multiline) return undefined
+    if (boxHeightFit(box.layout, font) + 1e-6 < size) return undefined
+    const width = boxAvailableWidth(box.layout)
+    const lines = boxLines(box.layout, font, size)
+    if (width <= 0 || lines < 1) return undefined
+    widths.push(width)
+    capacities.push(lines)
+    caps.push(box.maxLength ?? Number.POSITIVE_INFINITY)
+  }
+  if (rawText === '') return boxes.map(() => ({ value: '', lines: [] }))
+
+  const measure = (value: string) => (font.width(value) / 1000) * size
+  const charLen = (value: string) => [...value].length
+  const parts = boxes.map(() => ({ value: '', len: 0, lines: [] as string[] }))
+
+  let boxIndex = 0
+  let curLineDrawn = ''
+  let hasActiveLine = false
+  let atLineStart = true
+  let lastNonEmptyBox = -1
+  let pendingSep = ''
+  let pendingLineIndent = ''
+
+  const closeActiveLine = (): void => {
+    if (!hasActiveLine) return
+    parts[boxIndex]!.lines.push(curLineDrawn)
+    curLineDrawn = ''
+    hasActiveLine = false
+  }
+
+  const fitsOnOneLineInLaterBox = (fromIndex: number, drawnWord: string, wordLen: number, sepLen: number): boolean => {
+    if (!preferLaterBox) return false
+    const prevRoom = lastNonEmptyBox >= 0 ? caps[lastNonEmptyBox]! - parts[lastNonEmptyBox]!.len : 0
+    const spillLen = Math.max(0, sepLen - Math.max(0, prevRoom))
+    const wordWidth = measure(drawnWord)
+    for (let idx = fromIndex + 1; idx < boxes.length; idx++) {
+      if (wordWidth <= widths[idx]! && parts[idx]!.len + spillLen + wordLen <= caps[idx]!) return true
+    }
+    return false
+  }
+
+  const placeToken = (rawWord: string, drawnWord: string): boolean => {
+    const wordLen = charLen(rawWord)
+
+    if (hasActiveLine) {
+      const sepRaw = pendingSep
+      const sepDrawn = toDrawable(sepRaw)
+      const candidateDrawn = `${curLineDrawn}${sepDrawn}${drawnWord}`
+      const addLen = charLen(sepRaw) + wordLen
+      if (measure(candidateDrawn) <= widths[boxIndex]! && parts[boxIndex]!.len + addLen <= caps[boxIndex]!) {
+        parts[boxIndex]!.value += sepRaw + rawWord
+        parts[boxIndex]!.len += addLen
+        curLineDrawn = candidateDrawn
+        lastNonEmptyBox = boxIndex
+        pendingSep = ''
+        pendingLineIndent = ''
+        atLineStart = false
+        return true
+      }
+      closeActiveLine()
+      if (parts[boxIndex]!.lines.length < capacities[boxIndex]!) {
+        const freshAddLen = charLen(sepRaw) + wordLen
+        if (measure(drawnWord) <= widths[boxIndex]! && parts[boxIndex]!.len + freshAddLen <= caps[boxIndex]!) {
+          parts[boxIndex]!.value += sepRaw + rawWord
+          parts[boxIndex]!.len += freshAddLen
+          curLineDrawn = drawnWord
+          hasActiveLine = true
+          lastNonEmptyBox = boxIndex
+          pendingSep = ''
+          pendingLineIndent = ''
+          atLineStart = false
+          return true
+        }
+        if (
+          boxes[boxIndex]!.layout.multiline &&
+          !fitsOnOneLineInLaterBox(boxIndex, drawnWord, wordLen, charLen(sepRaw)) &&
+          parts[boxIndex]!.len + freshAddLen <= caps[boxIndex]!
+        ) {
+          const chunks = hardWrapWord(drawnWord, widths[boxIndex]!, measure)
+          if (chunks && parts[boxIndex]!.lines.length + chunks.length <= capacities[boxIndex]!) {
+            parts[boxIndex]!.value += sepRaw + rawWord
+            parts[boxIndex]!.len += freshAddLen
+            for (let i = 0; i < chunks.length - 1; i++) parts[boxIndex]!.lines.push(chunks[i]!)
+            curLineDrawn = chunks.at(-1)!
+            hasActiveLine = true
+            lastNonEmptyBox = boxIndex
+            pendingSep = ''
+            pendingLineIndent = ''
+            atLineStart = false
+            return true
+          }
+        }
+      }
+      boxIndex++
+    }
+
+    const indentRaw = pendingLineIndent
+    const indentLen = charLen(indentRaw)
+    const indentDrawn = indentRaw.length > 0 ? toDrawable(indentRaw) : ''
+    const drawnUnit = `${indentDrawn}${drawnWord}`
+    const unitLen = indentLen + wordLen
+
+    while (boxIndex < boxes.length) {
+      if (parts[boxIndex]!.lines.length >= capacities[boxIndex]!) {
+        boxIndex++
+        continue
+      }
+      const prevIdx = lastNonEmptyBox >= 0 && lastNonEmptyBox < boxIndex ? lastNonEmptyBox : -1
+      const sameBox = lastNonEmptyBox === boxIndex
+      const effectiveSep = pendingSep
+      const split =
+        sameBox || prevIdx === -1
+          ? { forPrev: '', forPrevLen: 0, forNext: effectiveSep, forNextLen: charLen(effectiveSep) }
+          : splitSeparator(effectiveSep, caps[prevIdx]! - parts[prevIdx]!.len)
+
+      const totalNextLen = parts[boxIndex]!.len + split.forNextLen + unitLen
+
+      if (measure(drawnUnit) <= widths[boxIndex]! && totalNextLen <= caps[boxIndex]!) {
+        if (split.forPrevLen > 0 && prevIdx >= 0) {
+          parts[prevIdx]!.value += split.forPrev
+          parts[prevIdx]!.len += split.forPrevLen
+        }
+        parts[boxIndex]!.value += split.forNext + indentRaw + rawWord
+        parts[boxIndex]!.len = totalNextLen
+        curLineDrawn = drawnUnit
+        hasActiveLine = true
+        lastNonEmptyBox = boxIndex
+        pendingSep = ''
+        pendingLineIndent = ''
+        atLineStart = false
+        return true
+      }
+
+      if (
+        boxes[boxIndex]!.layout.multiline &&
+        !fitsOnOneLineInLaterBox(boxIndex, drawnUnit, unitLen, charLen(effectiveSep)) &&
+        totalNextLen <= caps[boxIndex]!
+      ) {
+        const chunks = hardWrapWord(drawnUnit, widths[boxIndex]!, measure)
+        if (chunks && parts[boxIndex]!.lines.length + chunks.length <= capacities[boxIndex]!) {
+          if (split.forPrevLen > 0 && prevIdx >= 0) {
+            parts[prevIdx]!.value += split.forPrev
+            parts[prevIdx]!.len += split.forPrevLen
+          }
+          parts[boxIndex]!.value += split.forNext + indentRaw + rawWord
+          parts[boxIndex]!.len = totalNextLen
+          for (let i = 0; i < chunks.length - 1; i++) parts[boxIndex]!.lines.push(chunks[i]!)
+          curLineDrawn = chunks.at(-1)!
+          hasActiveLine = true
+          lastNonEmptyBox = boxIndex
+          pendingSep = ''
+          pendingLineIndent = ''
+          atLineStart = false
+          return true
+        }
+      }
+
+      boxIndex++
+    }
+    return false
+  }
+
+  const segments = tokenizeChainText(rawText, toDrawable)
+  for (const segment of segments) {
+    if (segment.kind === 'space') {
+      if (atLineStart && !hasActiveLine) {
+        pendingLineIndent += segment.raw
+      } else {
+        pendingSep += segment.raw
+      }
+      continue
+    }
+
+    if (segment.kind === 'break') {
+      if (hasActiveLine) {
+        if (pendingSep.length > 0) {
+          const trailingLen = charLen(pendingSep)
+          if (parts[boxIndex]!.len + trailingLen <= caps[boxIndex]!) {
+            parts[boxIndex]!.value += pendingSep
+            parts[boxIndex]!.len += trailingLen
+            pendingSep = ''
+          }
+        }
+        closeActiveLine()
+      } else {
+        while (boxIndex < boxes.length && parts[boxIndex]!.lines.length >= capacities[boxIndex]!) boxIndex++
+        if (boxIndex >= boxes.length) return undefined
+        if (pendingLineIndent.length > 0) {
+          const indentLen = charLen(pendingLineIndent)
+          const indentDrawn = toDrawable(pendingLineIndent)
+          const prevIdx = lastNonEmptyBox >= 0 && lastNonEmptyBox < boxIndex ? lastNonEmptyBox : -1
+          const split =
+            lastNonEmptyBox === boxIndex || prevIdx === -1
+              ? { forPrev: '', forPrevLen: 0, forNext: pendingSep, forNextLen: charLen(pendingSep) }
+              : splitSeparator(pendingSep, caps[prevIdx]! - parts[prevIdx]!.len)
+          if (
+            measure(indentDrawn) <= widths[boxIndex]! &&
+            parts[boxIndex]!.len + split.forNextLen + indentLen <= caps[boxIndex]!
+          ) {
+            if (split.forPrevLen > 0 && prevIdx >= 0) {
+              parts[prevIdx]!.value += split.forPrev
+              parts[prevIdx]!.len += split.forPrevLen
+            }
+            parts[boxIndex]!.value += split.forNext + pendingLineIndent
+            parts[boxIndex]!.len += split.forNextLen + indentLen
+            parts[boxIndex]!.lines.push(indentDrawn)
+            lastNonEmptyBox = boxIndex
+            pendingSep = ''
+            pendingLineIndent = ''
+          } else {
+            return undefined
+          }
+        } else {
+          parts[boxIndex]!.lines.push('')
+        }
+      }
+
+      const breakLen = charLen(segment.raw)
+      if (
+        boxIndex < boxes.length &&
+        parts[boxIndex]!.lines.length < capacities[boxIndex]! &&
+        parts[boxIndex]!.len + charLen(pendingSep) + breakLen <= caps[boxIndex]!
+      ) {
+        parts[boxIndex]!.value += pendingSep + segment.raw
+        parts[boxIndex]!.len += charLen(pendingSep) + breakLen
+        lastNonEmptyBox = boxIndex
+        pendingSep = ''
+      } else {
+        pendingSep += segment.raw
+        boxIndex++
+      }
+      atLineStart = true
+      continue
+    }
+
+    if (!placeToken(segment.raw, toDrawable(segment.raw))) return undefined
+  }
+
+  if (hasActiveLine) closeActiveLine()
+
+  const trailingRaw = pendingSep + pendingLineIndent
+  if (trailingRaw.length > 0) {
+    if (lastNonEmptyBox >= 0) {
+      let rest = trailingRaw
+      const prevRoom = caps[lastNonEmptyBox]! - parts[lastNonEmptyBox]!.len
+      const firstSplit = splitSeparator(rest, prevRoom)
+      if (firstSplit.forPrevLen > 0) {
+        parts[lastNonEmptyBox]!.value += firstSplit.forPrev
+        parts[lastNonEmptyBox]!.len += firstSplit.forPrevLen
+      }
+      rest = firstSplit.forNext
+      if (rest.length > 0) {
+        let nextBox = lastNonEmptyBox + 1
+        while (rest.length > 0 && nextBox < boxes.length) {
+          const room = caps[nextBox]! - parts[nextBox]!.len
+          if (room > 0) {
+            const chunk = splitSeparator(rest, room)
+            parts[nextBox]!.value += chunk.forPrev
+            parts[nextBox]!.len += chunk.forPrevLen
+            rest = chunk.forNext
+          }
+          nextBox++
+        }
+        if (rest.length > 0) return undefined
+      }
+    } else {
+      const spaceLen = charLen(trailingRaw)
+      const drawn = toDrawable(trailingRaw)
+      let placed = false
+      while (boxIndex < boxes.length) {
+        if (
+          parts[boxIndex]!.lines.length < capacities[boxIndex]! &&
+          measure(drawn) <= widths[boxIndex]! &&
+          parts[boxIndex]!.len + spaceLen <= caps[boxIndex]!
+        ) {
+          parts[boxIndex]!.value += trailingRaw
+          parts[boxIndex]!.len += spaceLen
+          parts[boxIndex]!.lines.push(drawn)
+          placed = true
+          break
+        }
+        boxIndex++
+      }
+      if (!placed) return undefined
+    }
+  }
+
+  return parts.map((part) => ({
+    value: part.value,
+    lines: part.value === '' ? [] : part.lines,
+  }))
+}
+
+/**
+ * Flow `text` across a chain of text boxes at one uniform font size, shrinking
+ * down to the minimum size until the whole value fits across the chain.
+ *
+ * @throws {PdfFieldFillError} when the value cannot fit across the chain at the minimum size.
+ */
+export function chainPlacement(
+  boxes: readonly ChainBox[],
+  text: string,
+  font: FontMetrics,
+  toDrawable?: (value: string) => string,
+): ChainPlacement {
+  const primary = boxes[0]!.layout
+  const floor = Math.min(...boxes.map((box) => sizeFloor(box.layout)))
+  const start = Math.min(...boxes.map((box) => boxStartSize(box.layout, font)))
+  if (text === '') return { size: Math.max(floor, start), parts: boxes.map(() => ({ value: '', lines: [] })) }
+  const hasMultiline = boxes.some((box) => box.layout.multiline)
+  const candidates: number[] = []
+  if (start >= floor) {
+    for (let size = start; size > floor; size -= SHRINK_STEP) candidates.push(size)
+    candidates.push(floor)
+  }
+  for (const size of candidates) {
+    const parts = flowChainAt(boxes, text, font, size, toDrawable, true)
+    if (parts) return { size, parts }
+  }
+  if (hasMultiline) {
+    for (const size of candidates) {
+      const parts = flowChainAt(boxes, text, font, size, toDrawable, false)
+      if (parts) return { size, parts }
+    }
+  }
+  return overflow(primary, floor)
+}
+
+/** Whether `text` fits across a continuation chain at `size`. */
+export function fitsChainAtSize(
+  boxes: readonly ChainBox[],
+  text: string,
+  font: FontMetrics,
+  size: number,
+  toDrawable?: (value: string) => string,
+): boolean {
+  if (flowChainAt(boxes, text, font, size, toDrawable, true) !== undefined) return true
+  return (
+    boxes.some((box) => box.layout.multiline) && flowChainAt(boxes, text, font, size, toDrawable, false) !== undefined
+  )
+}
+
+/** Draw pre-wrapped `lines` in `layout` at an already-chosen `size` (used for continuation chains). */
+export function layoutFieldLinesAtSize(
+  layout: FieldLayout,
+  lines: readonly string[],
+  font: DrawingFont,
+  size: number,
+): string {
+  if (lines.length === 0) return ''
+  if (layout.multiline) {
+    return drawLines(layout, { size, lines: [...lines] }, font)
+  }
+  const line = lines[0] ?? ''
+  if (line === '') return ''
+  const width = (font.width(line) / 1000) * size
+  return show(font, size, alignedX(layout, width), centeredBaseline(layout, font, size), line)
+}

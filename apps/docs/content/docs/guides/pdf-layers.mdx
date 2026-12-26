@@ -363,7 +363,7 @@ Put a piece that may be missing in a block, so its text goes with it. This stree
 
 ### Line breaks
 
-A line break in the template starts a new line in a multi-line field. In a single-line field the PDF prints it as a space, so `asterdoc validate` reports an error. `asterdoc inspect` shows which text fields are multi-line. A template bound to a field that is not a text field is also an error.
+A line break in the template starts a new line in a multi-line field, or moves to the next box in a `continuesIn` chain. In a standalone single-line field the PDF prints it as a space, so `asterdoc validate` reports an error. `asterdoc inspect` shows which text fields are multi-line. A template bound to a field that is not a text field is also an error.
 
 ### An empty field
 
@@ -385,4 +385,22 @@ When every placeholder the template reached prints nothing, the field stays empt
 
 `extract` recovers the values only when the field's text splits into the template's values in exactly one way. `Boston, MA 02110` does, with the city line above. `2150 Market Street, Suite 300` with the optional-unit template splits two ways, a street with a unit or a street that holds a comma, so the paths are `not_recoverable` and `extract` does not guess. Text that does not match the template is `unparseable`, and a template that prints a computed value is `not_recoverable`. See [Extracting data from a filled PDF](/sdk/artifacts/form#extracting-data-from-a-filled-pdf).
 
-You've now created a form that fills an existing PDF template using field bindings. The binding syntax handles common patterns like checkboxes for enum values, split fields for formatted data like SSN/EIN, and templates for several values in one box.
+## Flowing one value across stacked boxes (`continuesIn`)
+
+When a PDF splits one answer across several consecutive AcroForm text fields (such as stacked single-line explanation rows), bind the primary box as an object and list the continuation fields in reading order under `continuesIn`:
+
+```json
+"bindings": {
+  "topmostSubform[0].Page1[0].Line1[0]": {
+    "path": "fields.explanation",
+    "continuesIn": [
+      "topmostSubform[0].Page1[0].Line2[0]",
+      "topmostSubform[0].Page1[0].Line3[0]"
+    ]
+  }
+}
+```
+
+`continuesIn` works on both `path` and `template` bindings. Every box in the chain draws at one uniform font size without splitting words across boxes, stores its exact raw substring so `extract` reads the full value back with `lossy: false`, and is checked together by `validateLayers()` and `pdfBoxCapacities`. Each explicit newline starts the next line or next single-line box. Continuation targets are owned by the primary binding and must not be bound separately.
+
+You've now created a form that fills an existing PDF template using field bindings. The binding syntax handles common patterns like checkboxes for enum values, split fields for formatted data like SSN/EIN, templates for several values in one box, and continuation chains for stacked text lines.

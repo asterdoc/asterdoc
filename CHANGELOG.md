@@ -6,8 +6,13 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ### Changes
 
-#### Core & CLI
+#### Schemas & Types
 
+- Schema `2026-12-25`: adds optional `continuesIn` on PDF layer binding objects (`layers.<pdf>.bindings`) so a single text value or template flows across chained AcroForm text fields in reading order, with combined capacity, fit checking, validation, and lossless read-back.
+
+#### Render, Core & CLI
+
+- Added continuation-chain layout, uniform font sizing, exact-slice storage, combined box capacity, fit checking, structural layer validation, and lossless extraction for PDF `continuesIn` bindings.
 - `validateLayers()` and `asterdoc validate` report `pdf-no-bindings` as an error when a fillable PDF layer on a form with fields or parties omits `bindings` and has no matching top-level field ids, and as a warning when `bindings` is explicitly `{}` (including when borrowed from an empty sibling layer via `bindingsFrom`).
 
 ## [0.20.0] - 2026-12-23

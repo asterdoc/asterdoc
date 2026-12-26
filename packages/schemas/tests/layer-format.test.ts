@@ -15,6 +15,7 @@ import {
   PDF_BINDING_TEMPLATE_PART_RULE,
   PdfBindingObjectSchema,
   PdfBindingsSchema,
+  PdfPathBindingSchema,
 } from '../src/zod/artifacts/shared/layer'
 import { RegistryInlineLayerSchema, RegistryLayerSchema } from '../src/zod/registry/registry-item'
 
@@ -284,6 +285,24 @@ describe('a binding object', () => {
     })
     expect(result.success).toBe(false)
   })
+
+  it('accepts valid continuesIn on path and template bindings and rejects empty, blank, or duplicate targets', () => {
+    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.note', continuesIn: ['f2', 'f3'] } }).success).toBe(true)
+    expect(
+      PdfBindingsSchema.safeParse({ f1: { template: '{{fields.a}} {{fields.b}}', continuesIn: ['f2'] } }).success,
+    ).toBe(true)
+    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.note', continuesIn: [] } }).success).toBe(false)
+    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.note', continuesIn: [''] } }).success).toBe(false)
+    expect(PdfBindingsSchema.safeParse({ f1: { path: 'fields.note', continuesIn: ['f2', 'f2'] } }).success).toBe(false)
+    expect(PdfBindingsSchema.safeParse({ f1: { template: '{{fields.a}}', continuesIn: ['f2', 'f2'] } }).success).toBe(
+      false,
+    )
+
+    const jsonSchema = z.toJSONSchema(PdfPathBindingSchema) as {
+      properties?: { continuesIn?: { uniqueItems?: boolean } }
+    }
+    expect(jsonSchema.properties?.continuesIn?.uniqueItems).toBe(true)
+  })
 })
 
 describe("a registry layer's format", () => {
@@ -363,10 +382,10 @@ describe('the MIME rules in the published JSON Schema', () => {
     })
     expect(path).toMatchObject({ type: 'object', required: ['path'], additionalProperties: false })
     expect(path!.properties).toMatchObject({ template: { not: {} } })
-    expect(Object.keys(path!.properties!)).toEqual(['path', 'format', 'part', 'font', 'template'])
+    expect(Object.keys(path!.properties!)).toEqual(['path', 'format', 'part', 'font', 'continuesIn', 'template'])
     expect(template).toMatchObject({ type: 'object', required: ['template'], additionalProperties: false })
     expect(template!.properties).toMatchObject({ path: { not: {} }, part: { not: {} } })
-    expect(Object.keys(template!.properties!)).toEqual(['template', 'format', 'font', 'path', 'part'])
+    expect(Object.keys(template!.properties!)).toEqual(['template', 'format', 'font', 'continuesIn', 'path', 'part'])
   })
 
   it('exports the date pattern regex and century bounds in Draft 2020-12 JSON Schema', () => {
