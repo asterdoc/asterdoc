@@ -4,16 +4,38 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-26
+
+Asterdoc 0.21 adds PDF continuation chains (`continuesIn`) in schema `2026-12-25` so a single text value or template flows across stacked AcroForm text fields at one uniform font size and reads back without loss. It also catches missing PDF bindings during validation and improves sizing for narrow single-line PDF boxes.
+
+### Highlights
+
+- Schema `2026-12-25`: adds optional `continuesIn` on PDF layer binding objects (`layers.<pdf>.bindings`) so a single text value or template flows across chained AcroForm text fields in reading order, with an identity migration step from `2026-12-23`.
+- Continuation chains draw at one uniform font size without splitting words across boxes, store each box's exact source slice for lossless extraction (`lossy: false`), and measure combined box capacity and fit as one container.
+- `validateLayers()` and `asterdoc validate` report `pdf-no-bindings` as an error when a fillable PDF layer on a form with fields or parties omits `bindings` without matching top-level field ids, and as a warning when `bindings` is explicitly `{}`.
+- Narrow single-line PDF text fields now use edge clearance instead of a fixed horizontal margin so short boxes fit text cleanly without premature overflow.
+
 ### Changes
 
 #### Schemas & Types
 
-- Schema `2026-12-25`: adds optional `continuesIn` on PDF layer binding objects (`layers.<pdf>.bindings`) so a single text value or template flows across chained AcroForm text fields in reading order, with combined capacity, fit checking, validation, and lossless read-back.
+- Schema `2026-12-25`: added optional `continuesIn` on `PdfPathBindingSchema` and `PdfTemplateBindingSchema` (and `PathBinding` / `TemplateBinding` types) with uniqueness validation and an identity migration step from `2026-12-23`.
 
-#### Render, Core & CLI
+#### Render
 
-- Added continuation-chain layout, uniform font sizing, exact-slice storage, combined box capacity, fit checking, structural layer validation, and lossless extraction for PDF `continuesIn` bindings.
-- `validateLayers()` and `asterdoc validate` report `pdf-no-bindings` as an error when a fillable PDF layer on a form with fields or parties omits `bindings` and has no matching top-level field ids, and as a warning when `bindings` is explicitly `{}` (including when borrowed from an empty sibling layer via `bindingsFrom`).
+- Added continuation-chain layout, uniform font sizing, exact-slice storage, combined box capacity, fit checking, and lossless extraction for PDF `continuesIn` bindings.
+- Exported `checkPdfBindingChains` (with `CheckPdfBindingChainsOptions` and `PdfBindingChainIssue`) from `@asterdoc/render/pdf` and `bindingContinuesInProblem` from `@asterdoc/render`.
+- Switched narrow single-line PDF fields to edge clearance so short text boxes do not lose usable width to oversized padding.
+
+#### Core & CLI
+
+- Added structural validation for PDF `continuesIn` chains in `validateLayers()` and `asterdoc validate`.
+- Added `pdf-no-bindings` validation: error when a fillable PDF layer omits `bindings` and has no matching top-level field ids on a form with fields or parties; warning when `bindings` is explicitly `{}` (including via `bindingsFrom`).
+- Updated `asterdoc migrate` to target schema `2026-12-25`.
+
+#### Skills
+
+- Updated `asterdoc`, `asterdoc-fill`, and `asterdoc-react` skills to `2026-12-25` / `0.21.0`, including `continuesIn` guidance and clearer `asterdoc-fill` rules for optional zero values, inapplicable sections, and separate party roles.
 
 ## [0.20.0] - 2026-12-23
 

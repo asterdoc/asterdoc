@@ -11,7 +11,7 @@ description: >
   React, use asterdoc-react.
 metadata:
   author: asterdoc
-  version: "0.19.0"
+  version: "0.21.0"
   tags: asterdoc, sdk, cli, schemas, ai-tools, forms, pdf, signing, rendering
   license: MIT
 allowed-tools: "Bash(npx:*) Bash(node:*) Read Write Edit Glob Grep"

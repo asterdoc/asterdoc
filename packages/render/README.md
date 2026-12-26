@@ -136,11 +136,13 @@ const output = await renderPdf({
 })
 ```
 
-A binding is a path string or a binding object `{ path, format?, part? }`. A
+A binding is a path string, a path binding object `{ path, format?, part?, font?, continuesIn? }`, or a template binding object `{ template, format?, font?, continuesIn? }`. A
 PDF layer's `format` (the `format` option here) applies to every value it
 prints; a binding's `format` merges over it per property. `part` prints one
-piece of a date, phone, or money value as plain digits, such as a date's `year`
-or a money amount's `cents`.
+piece of a phone or money value as plain digits, such as a phone's `areaCode`
+or a money amount's `cents`; use `format.date.pattern` for date components. Set
+`continuesIn` to flow one text value across chained AcroForm text boxes in
+reading order at one uniform font size with lossless read-back.
 
 ```ts
 const output = await renderPdf({
