@@ -32,15 +32,55 @@ function sfntCmaps(bytes: Uint8Array): Uint8Array[] {
   )
 }
 
+interface WoffTable {
+  record: number
+  data: Uint8Array
+}
+
+function woffTables(bytes: Uint8Array): WoffTable[] {
+  const view = viewOf(bytes)
+  return Array.from({ length: view.getUint16(12) }, (_, index) => 44 + index * 20).map((record) => {
+    const offset = view.getUint32(record + 4)
+    const stored = bytes.subarray(offset, offset + view.getUint32(record + 8))
+    return {
+      record,
+      data: stored.length < view.getUint32(record + 12) ? new Uint8Array(inflateSync(stored)) : stored,
+    }
+  })
+}
+
+export function withoutWoffPacking(bytes: Uint8Array): Uint8Array {
+  const packed = viewOf(bytes)
+  if (tagAt(packed, 0) !== 'wOFF') return bytes
+  const tables = woffTables(bytes)
+  const aligned = (length: number) => (length + 3) & ~3
+  const headerLength = 12 + tables.length * 16
+  const font = new Uint8Array(tables.reduce((length, { data }) => length + aligned(data.length), headerLength))
+  const view = viewOf(font)
+  const searchable = 2 ** Math.floor(Math.log2(tables.length))
+  view.setUint32(0, packed.getUint32(4))
+  view.setUint16(4, tables.length)
+  view.setUint16(6, searchable * 16)
+  view.setUint16(8, Math.log2(searchable))
+  view.setUint16(10, (tables.length - searchable) * 16)
+  let offset = headerLength
+  for (const [index, { record, data }] of tables.entries()) {
+    const at = 12 + index * 16
+    view.setUint32(at, packed.getUint32(record))
+    view.setUint32(at + 4, packed.getUint32(record + 16))
+    view.setUint32(at + 8, offset)
+    view.setUint32(at + 12, data.length)
+    font.set(data, offset)
+    offset += aligned(data.length)
+  }
+  return font
+}
+
 function woffCmaps(bytes: Uint8Array): Uint8Array[] {
   const view = viewOf(bytes)
-  return Array.from({ length: view.getUint16(12) }, (_, index) => 44 + index * 20)
-    .filter((record) => tagAt(view, record) === 'cmap')
-    .map((record) => {
-      const offset = view.getUint32(record + 4)
-      const stored = bytes.subarray(offset, offset + view.getUint32(record + 8))
-      return stored.length < view.getUint32(record + 12) ? new Uint8Array(inflateSync(stored)) : stored
-    })
+  return woffTables(bytes)
+    .filter(({ record }) => tagAt(view, record) === 'cmap')
+    .map(({ data }) => data)
 }
 
 function woff2Cmaps(bytes: Uint8Array): Uint8Array[] {

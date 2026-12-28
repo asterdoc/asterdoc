@@ -27,6 +27,10 @@ preview nor the PDF engine fetches anything. Bytes the engine cannot decode
 fail with `UndecodableImageError` naming the image, before any bytes are
 written. An image with neither fails with `MissingImageSourceError`.
 
+The default PDF engine does not draw GIF: `renderPdf` fails with
+`UnsupportedPdfContentError` naming the image. Use PNG, or the Chromium
+adapter, which draws it.
+
 A `src` string is passed through untouched, because it is a key rather than a
 URL: the PDF path is handed its images as `{ src, data }` pairs and matches
 them by that string, while a browser preview loads whatever the string

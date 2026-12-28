@@ -694,7 +694,7 @@
     "@fontsource/noto-sans-symbols-2": "5.3.0",
     "@mastra/core": "1.85.0",
     "@tailwindcss/vite": "^4.1.5",
-    "@takumi-rs/helpers": "2.5.11",
+    "@takumi-rs/helpers": "2.24.1",
     "@tanstack/react-router": "^1.170.41",
     "@tanstack/react-start": "^1.168.60",
     "@tanstack/router-plugin": "^1.168.42",
@@ -719,7 +719,7 @@
     "jsdom": "^25.0.1",
     "jsqr": "1.4.0",
     "kleur": "^4.1.5",
-    "libphonenumber-js": "1.13.15",
+    "libphonenumber-js": "1.13.19",
     "lucide-react": "1.86.0",
     "pdfjs-dist": "6.5.438",
     "puppeteer": "^24.9.0",
@@ -733,7 +733,7 @@
     "shadcn": "^4.16.2",
     "tailwind-merge": "^3.6.0",
     "tailwindcss": "^4.1.5",
-    "takumi-pdf": "0.4.2",
+    "takumi-pdf": "0.23.1",
     "tsdown": "0.23.7",
     "tsx": "4.23.0",
     "turbo": "2.11.13",
@@ -1277,7 +1277,7 @@
 
     "@tailwindcss/vite": ["@tailwindcss/vite@4.3.5", "", { "dependencies": { "@tailwindcss/node": "4.3.5", "@tailwindcss/oxide": "4.3.5", "tailwindcss": "4.3.5" }, "peerDependencies": { "vite": "^5.2.0 || ^6 || ^7 || ^8" } }, "sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ=="],
 
-    "@takumi-rs/helpers": ["@takumi-rs/helpers@2.5.11", "", { "peerDependencies": { "preact": "^10.0.0", "react": "19.2.3" }, "optionalPeers": ["preact", "react"] }, "sha512-J6Fl3QMDfV/zKdiTUzJ16VJSUX778imyoVkU90uoqe0Fc9lK1/DVCmTpXq87jTjnkokAb9w2Y1hCT1XnyxqnAg=="],
+    "@takumi-rs/helpers": ["@takumi-rs/helpers@2.24.1", "", { "peerDependencies": { "preact": "^10.0.0 || ^11.0.0", "react": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["preact", "react"] }, "sha512-o3hmE2x+H7xhePvxmmln7XK8X43GQnWV0YXBtp6Kz6VR/qElC1jMNWh30hNwZ809swn7geimITS30/QYGI1M1w=="],
 
     "@tanstack/ai": ["@tanstack/ai@0.53.0", "", { "dependencies": { "@ag-ui/core": "0.1.1-canary.beta.0", "@standard-schema/spec": "1.1.0", "@tanstack/ai-event-client": "0.11.2", "@tanstack/ai-utils": "0.4.0", "partial-json": "0.1.7" }, "peerDependencies": { "@opentelemetry/api": ">=1.9.0" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-a4zDqb7SU0PU+pua69y5IDKLHO9dsD99vMIrzKNfcJyzJ81aASIkbrXXcD4n15YOj+FaWPZmD4Qewmd+5IV4Iw=="],
 
@@ -2015,7 +2015,7 @@
 
     "kleur": ["kleur@4.1.5", "", {}, "sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ=="],
 
-    "libphonenumber-js": ["libphonenumber-js@1.13.15", "", {}, "sha512-AHdhEQeDFEJ4GKDAQ9AwxChy+v2kUILUB3TGQRpkXMkWePjXTU/WQEzWVQoIx/Gz8fE73Wr5SEuZCy2vk8jrMQ=="],
+    "libphonenumber-js": ["libphonenumber-js@1.13.19", "", {}, "sha512-8M4x3urCocM+QsOy5jX4GQkWFBMCBQEw9GUO8ydnWmeiZhRV9cRLFAnDR/dkwEnlJWNGfe8sBL2/xaAiOf4yNw=="],
 
     "lightningcss": ["lightningcss@1.33.0", "", { "dependencies": { "detect-libc": "2.1.2" }, "optionalDependencies": { "lightningcss-android-arm64": "1.33.0", "lightningcss-darwin-arm64": "1.33.0", "lightningcss-darwin-x64": "1.33.0", "lightningcss-freebsd-x64": "1.33.0", "lightningcss-linux-arm-gnueabihf": "1.33.0", "lightningcss-linux-arm64-gnu": "1.33.0", "lightningcss-linux-arm64-musl": "1.33.0", "lightningcss-linux-x64-gnu": "1.33.0", "lightningcss-linux-x64-musl": "1.33.0", "lightningcss-win32-arm64-msvc": "1.33.0", "lightningcss-win32-x64-msvc": "1.33.0" } }, "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA=="],
 
@@ -2501,7 +2501,7 @@
 
     "tailwindcss": ["tailwindcss@4.3.5", "", {}, "sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ=="],
 
-    "takumi-pdf": ["takumi-pdf@0.4.2", "", { "dependencies": { "@takumi-rs/helpers": "2.5.11" }, "peerDependencies": { "react": "19.2.3" }, "optionalPeers": ["react"] }, "sha512-uRb/W/j/+hSzyVHiuy9xypyvITOZMgXxYDS0fkiqGYCYE5LWJIuIcLQay7WOHbcbIFiU7V/Uv03VPd7qfZEitw=="],
+    "takumi-pdf": ["takumi-pdf@0.23.1", "", { "dependencies": { "@takumi-rs/helpers": "2.24.1" }, "peerDependencies": { "react": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-v8JhqQu10RKx2Pxdn5sxTM8RYISNgIfmqbmK1HZOT08IYTuzlx0HlFRjGkxGkUNEJcgQ4B5qUiKNesZsfBSS5g=="],
 
     "tapable": ["tapable@2.3.3", "", {}, "sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A=="],
 

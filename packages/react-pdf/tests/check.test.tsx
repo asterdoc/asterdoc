@@ -97,20 +97,17 @@ const UnsupportedClass: ReactLayerComponent = ({ artifact, data }) => (
 )
 
 /**
- * A composition using `border-dashed`, re-probed against the current engine
- * and Chromium and still excluded: takumi renders it byte-identical to a
- * solid border, even though Chromium (a real browser) draws it. `safe-classes.md`
- * names a solid `border` as its substitute — see the sibling
- * `RecommendedSubstitute` composition below, which the check passes.
+ * A composition using `break-words`, a real Tailwind class outside takumi's
+ * verified vocabulary.
  */
-const ExcludedBorderStyle: ReactLayerComponent = ({ artifact, data }) => (
+const ExcludedWordBreak: ReactLayerComponent = ({ artifact, data }) => (
   <Document artifact={artifact} data={data}>
-    <Field path="name" className="border border-dashed" />
+    <Field path="name" className="border break-words" />
   </Document>
 )
 
-/** The skill's named substitute for a dashed or dotted border: a solid one. */
-const RecommendedSubstitute: ReactLayerComponent = ({ artifact, data }) => (
+/** A composition using a solid border. */
+const SolidBorder: ReactLayerComponent = ({ artifact, data }) => (
   <Document artifact={artifact} data={data}>
     <Field path="name" className="border" />
   </Document>
@@ -204,20 +201,20 @@ describe('checkComposition', () => {
     expect(result.unresolvedPaths).toEqual([])
   })
 
-  it('refuses border-dashed, one of the re-probed and still-excluded classes', async () => {
+  it('refuses a Tailwind class outside the verified vocabulary', async () => {
     const result = await checkComposition({
       artifact: fixtureForm,
-      composition: ExcludedBorderStyle,
+      composition: ExcludedWordBreak,
       data: fixtureData,
     })
 
-    expect(result.unsupportedClasses).toEqual(['border-dashed'])
+    expect(result.unsupportedClasses).toEqual(['break-words'])
   })
 
-  it("accepts a solid border, the skill's named substitute for border-dashed", async () => {
+  it('accepts a solid border', async () => {
     const result = await checkComposition({
       artifact: fixtureForm,
-      composition: RecommendedSubstitute,
+      composition: SolidBorder,
       data: fixtureData,
     })
 

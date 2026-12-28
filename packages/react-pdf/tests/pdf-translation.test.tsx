@@ -10,7 +10,7 @@
 import type { Node } from '@takumi-rs/helpers'
 import { fromJsx } from '@takumi-rs/helpers/jsx'
 import type { ReactNode } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ProposalDocument } from '../../components/src/examples/proposal-document'
 import { overflowProposalData, shortProposalData } from '../../components/src/examples/proposal-data'
 import {
@@ -20,6 +20,7 @@ import {
   SUPPORTED_CLASS_FAMILIES,
   unsupportedClasses,
 } from '../src/tailwind'
+import { renderPdf } from '../src'
 import { ContinuedLabelShapeError, preparePdfTree } from '../src/tree'
 
 function flatten(node: Node): Node[] {
@@ -115,8 +116,6 @@ describe('the verified class vocabulary', () => {
     // `text-decoration` through, and applied to the text itself takumi does
     // honour all four (see `src/tailwind.ts`'s module doc).
     for (const name of [
-      'border-dashed',
-      'border-dotted',
       'order-2',
       'align-middle',
       'text-ellipsis',
@@ -286,4 +285,14 @@ describe('a continued-page label', () => {
     const { node } = await fromJsx(table(<b>nested</b>))
     expect(() => preparePdfTree(node, { plan })).toThrow(ContinuedLabelShapeError)
   })
+})
+
+it('draws every admitted class without a warning from the engine', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    await renderPdf(<p className={`asterdoc-document asterdoc-ltr-isolate ${INITIAL_VALUE_CLASSES.join(' ')}`}>Paid</p>)
+    expect(warn.mock.calls).toEqual([])
+  } finally {
+    warn.mockRestore()
+  }
 })

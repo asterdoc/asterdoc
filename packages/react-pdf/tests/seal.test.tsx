@@ -83,8 +83,8 @@ describe('the seal flow places both parties', () => {
       width: field.width,
       height: field.height,
     })
-    expect(box(provider!)).toEqual({ page: 4, x: 36, y: 290, width: 94, height: 26 })
-    expect(box(customer!)).toEqual({ page: 4, x: 321, y: 290, width: 94, height: 26 })
+    expect(box(provider!)).toEqual({ page: 4, x: 36, y: 288, width: 94, height: 26 })
+    expect(box(customer!)).toEqual({ page: 4, x: 321, y: 288, width: 94, height: 26 })
     expect(Math.abs(provider!.x - 36)).toBeLessThanOrEqual(1)
     expect(Math.abs(customer!.x - 321)).toBeLessThanOrEqual(1)
   })
@@ -116,8 +116,8 @@ describe('the seal flow places both parties', () => {
       height: field.height,
     })
     const [provider, customer] = one.signatureMap!
-    expect(box(provider!)).toEqual({ page: 1, x: 36, y: 700, width: 94, height: 26 })
-    expect(box(customer!)).toEqual({ page: 1, x: 321, y: 700, width: 94, height: 26 })
+    expect(box(provider!)).toEqual({ page: 1, x: 36, y: 696, width: 94, height: 26 })
+    expect(box(customer!)).toEqual({ page: 1, x: 321, y: 696, width: 94, height: 26 })
     expect(customer!.y).toBeCloseTo(provider!.y, 1)
   }, 120_000)
 })

@@ -49,6 +49,13 @@ type Matrix = [number, number, number, number, number, number]
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
 
+/**
+ * Thousandths of the type size below which a `TJ` adjustment is a writer's
+ * rounding noise rather than kerning. Breaking a run on one would split a
+ * signing marker, which has to read back whole.
+ */
+const ROUNDING_ADJUSTMENT = 0.05
+
 function multiply(m: Matrix, n: Matrix): Matrix {
   return [
     m[0] * n[0] + m[1] * n[2],
@@ -426,10 +433,16 @@ function contentScanner(model: PdfModel, events: ScanEvents): Interpret {
         case 'TJ': {
           const operand = operands.at(-1)
           if (operand?.kind === 'array') {
+            let run: number[] = []
             for (const item of operand.items) {
-              if (item.kind === 'string') show(item.bytes)
-              else if (item.kind === 'number') adjust(item.value)
+              if (item.kind === 'string') for (const byte of item.bytes) run.push(byte)
+              else if (item.kind === 'number' && Math.abs(item.value) >= ROUNDING_ADJUSTMENT) {
+                show(run)
+                run = []
+                adjust(item.value)
+              }
             }
+            show(run)
           }
           break
         }

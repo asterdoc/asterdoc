@@ -94,6 +94,16 @@ describe('a Takumi document with no face of its own', () => {
     expect((await text(<p>{value}</p>)).normalize('NFC')).toContain('José')
   })
 
+  it.each([
+    ...['\v', '\f', '\u0085', '\u1680', '\u2028', '\u2029'].map((character) => [character, 'one two'] as const),
+    ...['\u115f', '\u1160', '\u3164', '\uffa0', '\u{1bca0}'].map((character) => [character, 'onetwo'] as const),
+  ])('draws text around %j, which the engine alone refuses', async (character, drawn) => {
+    const value = `one${character}two`
+    expect(await text(<p>{value}</p>)).toBe(drawn)
+    expect(await text(<p className="whitespace-pre-line uppercase">{value}</p>)).toBe(drawn.toUpperCase())
+    await renderPdf(<p>Body</p>, { furniture: { footer: <span>{value}</span> } })
+  })
+
   it('does not check text that is not displayed', async () => {
     const element = (
       <div>
@@ -160,6 +170,16 @@ describe('a Takumi document with faces of its own', () => {
     expect(await embedded([...styles].reverse())).toEqual(all)
   })
 
+  it('draws in a WOFF file as it does in the same face packed as WOFF2', async () => {
+    const draw = async (extension: string) => {
+      const source = `@fontsource/noto-sans-symbols-2/files/noto-sans-symbols-2-braille-400-normal.${extension}`
+      const [word] = await words(<p>{'\u2801\u28ff'}</p>, { fonts: [face(source)] })
+      return word
+    }
+    expect((await draw('woff'))?.text).toBe('\u2801\u28ff')
+    expect(await draw('woff')).toEqual(await draw('woff2'))
+  })
+
   it('sets an accented letter whole, in the subset that has it', async () => {
     const fonts = ['latin', 'latin-ext', 'vietnamese'].map((subset) => face(interFile(subset)))
     expect(await text(<p>Nguyễn Thị Hạnh, Łódź, Ánh, José</p>, { fonts })).toBe('Nguyễn Thị Hạnh, Łódź, Ánh, José')
@@ -177,7 +197,7 @@ describe('a Takumi document with faces of its own', () => {
   it('draws bold text in a bold file that covers less than the regular one', async () => {
     const fonts = [face(liberation('Regular')), face(interFile('latin'))]
     expect((await fontSubsets(await resolveFontResources(fonts))).map(({ faces }) => faces.length)).toEqual([2, 1, 1])
-    expect(await embeddedFonts(<p className="font-bold">Paid</p>, { fonts })).toEqual(['Inter-Regular'])
+    expect(await embeddedFonts(<p className="font-bold">Paid</p>, { fonts })).toEqual(['Inter-Bold'])
   })
 
   it('does not group the subsets of one family', async () => {

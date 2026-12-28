@@ -17,6 +17,7 @@
  * checked against the verified vocabulary before the render rather than after.
  */
 
+import type { Node } from '@takumi-rs/helpers'
 import { fromJsx } from '@takumi-rs/helpers/jsx'
 import { PdfRenderer } from 'takumi-pdf'
 
@@ -26,6 +27,18 @@ import { defaultFontFiles, imageFormat } from '../resources'
 import { drawableTrees, fontLoaders, fontSubsets } from '../takumi-fonts'
 import { preparePdfTree, recordOnce } from '../tree'
 import { measureFurnitureBands, translateFurniture } from './takumi-furniture'
+
+function rasterSources(roots: readonly (Node | undefined)[], supplied: PreparedPdfInput['images']): Set<string> {
+  const vectors = new Set(supplied.filter(({ data }) => imageFormat(data) === 'svg').map(({ src }) => src))
+  const sources = new Set<string>()
+  const walk = (node: Node) => {
+    if (node.type === 'container') node.children?.forEach(walk)
+    if (node.type !== 'image' || typeof node.src !== 'string') return
+    if (!vectors.has(node.src) && !/^(?:<|data:image\/svg)/iu.test(node.src)) sources.add(node.src)
+  }
+  for (const root of roots) if (root !== undefined) walk(root)
+  return sources
+}
 
 /** The engine the parity numbers are measured on, and the default `renderPdf` reaches for. */
 export const takumiAdapter: PdfAdapter = {
@@ -46,7 +59,7 @@ export const takumiAdapter: PdfAdapter = {
   furniture: ['header', 'footer', 'stamp'],
 
   async render(input: PreparedPdfInput): Promise<PdfRenderResult> {
-    const { node, stylesheets: treeStylesheets } = await fromJsx(input.element)
+    const { node, css: treeStylesheets } = await fromJsx(input.element)
 
     const prepared = preparePdfTree(node, {
       plan: input.plan,
@@ -77,9 +90,9 @@ export const takumiAdapter: PdfAdapter = {
     // two adapters that looked their own files up could embed different ones.
     const files = [...new Set([...input.fonts, ...(await defaultFontFiles())])]
     const subsets = await fontSubsets(files)
-    const fonts = fontLoaders(subsets)
     const { header, footer, stamp } = furniture
-    const drawn = drawableTrees({ document: prepared.node, header, footer, stamp }, subsets)
+    const { trees: drawn, stacked } = drawableTrees({ document: prepared.node, header, footer, stamp }, subsets)
+    const fonts = fontLoaders(subsets, stacked)
 
     const size = { width: input.geometry.widthPx, height: input.geometry.heightPx }
     const fontFamilies = [...new Set(files.map((font) => font.family)), 'sans-serif']
@@ -93,8 +106,15 @@ export const takumiAdapter: PdfAdapter = {
     const engine = new PdfRenderer()
     let bytes: Uint8Array
     try {
+      const undrawable: string[] = []
+      for (const src of rasterSources([prepared.node, header, footer, stamp], input.images)) {
+        const { width, height } = await engine.measure({ type: 'image', src }, { images })
+        if (width === 0 || height === 0) undrawable.push(src.startsWith('data:') ? `${src.split(',', 1)[0]},…` : src)
+      }
+      if (undrawable.length > 0) throw new UnsupportedPdfContentError([], undrawable)
+
       const bands = await measureFurnitureBands(drawn, input.geometry, async (band) => {
-        const measured = await engine.measure(band, { size, fonts, fontFamilies, images, stylesheets })
+        const measured = await engine.measure(band, { size, fonts, fontFamilies, images, css: stylesheets })
         return measured.height
       })
       bytes = await engine.render(drawn.document, {
@@ -104,7 +124,7 @@ export const takumiAdapter: PdfAdapter = {
         fonts,
         fontFamilies,
         images,
-        stylesheets,
+        css: stylesheets,
       })
     } finally {
       engine.free()

@@ -249,6 +249,31 @@ describe('nothing degrades silently', () => {
     expect((error as UnsupportedPdfContentError).images).toEqual([PROPOSAL_LOGO_SRC])
   })
 
+  const gif = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), (byte) =>
+    byte.charCodeAt(0),
+  )
+  const gifUri = `data:image/gif;base64,${btoa(String.fromCharCode(...gif))}`
+  const brokenJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
+  const picture = (src: string) => <img src={src} alt="" width={8} height={8} />
+
+  it.each([
+    ['a supplied GIF', 'mark.gif', gif, 'mark.gif'],
+    ['a supplied JPEG with damaged data', 'mark.jpg', brokenJpeg, 'mark.jpg'],
+    ['an inline GIF', gifUri, undefined, 'data:image/gif;base64,…'],
+  ])('fails rather than leave out %s', async (_, src, data, named) => {
+    const images = data === undefined ? [] : [{ src, data }]
+    for (const { body, furniture } of [
+      { body: picture(src), furniture: {} },
+      { body: <p>Body</p>, furniture: { header: picture(src) } },
+    ]) {
+      const error = await renderPdf(<div className="flex">{body}</div>, { images, furniture }).catch(
+        (thrown: unknown) => thrown,
+      )
+      expect(error).toBeInstanceOf(UnsupportedPdfContentError)
+      expect((error as UnsupportedPdfContentError).images).toEqual([named])
+    }
+  })
+
   it('reports every offender in one error, not the first', async () => {
     const error = await renderPdf(
       <div className="flex">

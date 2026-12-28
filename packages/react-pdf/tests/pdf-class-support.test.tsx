@@ -82,11 +82,32 @@ const stamp = (tw: string): ReactNode => (
   </div>
 )
 
+/**
+ * A run of inline text with a nested span, so vertical-align has a line box to
+ * act inside and a sibling run to be measured against. `inline` above applies
+ * the whole class to the only content on its line, which is enough to reveal
+ * `text-decoration` but not reliably `vertical-align`: probed the same way,
+ * `align-super` came back byte-identical on Chromium too, a false negative
+ * from having nothing on the line for the shifted box to be measured against.
+ * `align-sub` did not, which is exactly the unreliability that ruled `inline`
+ * out for this family and kept `supersub` a separate harness.
+ */
+const supersub = (className: string): ReactNode => (
+  <div tw="flex flex-col" style={{ width: 300 }}>
+    <span>
+      {'Value E=mc'}
+      <span tw={className}>{'2'}</span>
+      {' continues after'}
+    </span>
+  </div>
+)
+
 const HARNESSES: Record<ProbeHarness, (tw: string) => ReactNode> = {
   layout,
   narrow,
   text,
   inline,
+  phrase: supersub,
   stamp,
 }
 
@@ -97,7 +118,7 @@ async function bytes(element: ReactNode): Promise<Buffer> {
       margin: 24,
       fonts: [],
       fontFamilies: ['sans-serif'],
-      stylesheets: [PDF_RESET_STYLESHEET],
+      css: [PDF_RESET_STYLESHEET],
     }),
   )
 }
@@ -160,82 +181,16 @@ it('no-underline is supported and cancels underline without a visible effect on 
   ).toBe(false)
 }, 60_000)
 
-/**
- * A run of inline text with a nested span, so vertical-align has a line box to
- * act inside and a sibling run to be measured against. `inline` above applies
- * the whole class to the only content on its line, which is enough to reveal
- * `text-decoration` but not reliably `vertical-align`: probed the same way,
- * `align-super` came back byte-identical on Chromium too, a false negative
- * from having nothing on the line for the shifted box to be measured against.
- * `align-sub` did not, which is exactly the unreliability that ruled `inline`
- * out for this family and kept `supersub` a separate harness.
- */
-const supersub = (className: string): ReactNode => (
-  <div tw="flex flex-col" style={{ width: 300 }}>
-    <span>
-      {'Value E=mc'}
-      <span tw={className}>{'2'}</span>
-      {' continues after'}
-    </span>
-  </div>
-)
-
-/**
- * Re-probes the classes the module doc names as excluded, against the current
- * takumi-pdf version, so a version bump that starts honouring one of them is
- * caught here rather than by someone reading the comment. Each byte-identical
- * assertion is paired with `isSupportedClass` and a sensitivity control — a
- * class known to change bytes in the same harness — because a byte-identical
- * result proves an exclusion only if the harness can tell the difference at
- * all; the `text-decoration` family exists because the original probe skipped
- * that control. See `pdf-class-support-chromium.test.tsx` for the same
- * classes against the Chromium adapter, which renders every one of them: the
- * engine, not the class, is what is unsupported.
- */
-describe('classes the specification asked to re-probe, still excluded on takumi', () => {
+describe('each member of a family that shifts or styles is drawn as itself', () => {
   it.each([
-    ['border-dashed', layout, 'border-4'],
-    ['border-dotted', layout, 'border-4'],
+    ['border-dashed', 'border-dotted', layout],
+    ['align-super', 'align-sub', supersub],
   ] as const)(
-    '%s stays byte-identical',
-    async (name, harness, control) => {
-      expect(isSupportedClass(name), `${name} should not be covered by any family`).toBe(false)
-      const [base, probed, sensitivityControl] = await Promise.all([
-        bytes(harness('')),
-        bytes(harness(name)),
-        bytes(harness(control)),
-      ])
-      expect(
-        probed.equals(base),
-        `"${name}" changed the output; takumi-pdf may now honour it — update tailwind.ts and safe-classes.md`,
-      ).toBe(true)
-      expect(
-        sensitivityControl.equals(base),
-        `the "${harness.name}" harness did not register "${control}" either, so it cannot show "${name}"'s absence of effect`,
-      ).toBe(false)
-    },
-    60_000,
-  )
-
-  it.each(['align-super', 'align-sub'] as const)(
-    '%s stays byte-identical',
-    async (name) => {
-      expect(isSupportedClass(name), `${name} should not be covered by any family`).toBe(false)
-      const [base, probed, sensitivityControl] = await Promise.all([
-        bytes(supersub('')),
-        bytes(supersub(name)),
-        // `text-2xl` on the same nested span, known to move the bytes: proof
-        // the harness can register a change in the superscript span itself.
-        bytes(supersub('text-2xl')),
-      ])
-      expect(
-        probed.equals(base),
-        `"${name}" changed the output; takumi-pdf may now honour vertical-align — update tailwind.ts and safe-classes.md`,
-      ).toBe(true)
-      expect(
-        sensitivityControl.equals(base),
-        "the supersub harness did not register text-2xl either, so it cannot show vertical-align's absence of effect",
-      ).toBe(false)
+    '%s and %s draw two different pages',
+    async (first, second, harness) => {
+      expect([first, second].every(isSupportedClass)).toBe(true)
+      const [base, one, other] = await Promise.all([bytes(harness('')), bytes(harness(first)), bytes(harness(second))])
+      expect([one.equals(base), other.equals(base), one.equals(other)]).toEqual([false, false, false])
     },
     60_000,
   )

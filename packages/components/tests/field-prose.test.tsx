@@ -13,11 +13,10 @@
  * render, so the breaks asserted on the page are the preview's own and the
  * pages are the engine's.
  *
- * The line-break claim is checked on the PDF's text layer rather than on the
- * markup, because the markup can only show the class. An engine that ignored
+ * The line-break claim is checked on where the PDF draws the text rather than on
+ * the markup, because the markup can only show the class. An engine that ignored
  * `whitespace-pre-line` would collapse the newline to a space and draw one
- * line, so the two halves would reach the text layer with a space between
- * them; drawn on two lines they are two runs and reach it with none.
+ * line; drawn on two lines the halves are two runs, one below the other.
  */
 
 import { fromJsx } from '@takumi-rs/helpers/jsx'
@@ -210,12 +209,16 @@ describe('the PDF path', () => {
     const read = await readPdf(
       (await renderPdf(inDocument(<Field path="terms" paragraphs />, 'Ashgrove\nRowan'))).bytes,
     )
-    const text = read.map((page) => page.text).join('')
-    // The break is in the text layer. Drop `whitespace-pre-line` from the
-    // value and the same render draws "Ashgrove Rowan" on one line, which is
-    // what this pair of assertions exists to catch.
-    expect(text).toContain('Ashgrove\nRowan')
-    expect(text).not.toContain('Ashgrove Rowan')
+    const items = read.flatMap((page) => page.items)
+    // Two runs, the second on the line below at the same left edge. Drop
+    // `whitespace-pre-line` from the value and the same render draws
+    // "Ashgrove Rowan" on one line, which is what this exists to catch.
+    const first = items.find((item) => item.text.trim() === 'Ashgrove')
+    const second = items.find((item) => item.text.trim() === 'Rowan')
+    expect(first).toBeDefined()
+    expect(second).toBeDefined()
+    expect(second!.topPx).toBeGreaterThan(first!.topPx + 10)
+    expect(second!.leftPx).toBeCloseTo(first!.leftPx, 1)
   }, 120_000)
 
   it('draws the fill line a person writes on', async () => {

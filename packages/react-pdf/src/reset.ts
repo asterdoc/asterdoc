@@ -14,26 +14,32 @@
  * further would be a second description of the document.
  */
 
-/** Preflight-equivalent rules, passed to the engine on every render. */
+/**
+ * Preflight-equivalent rules, passed to the engine on every render. They sit in
+ * the `base` layer, as Tailwind's do: the engine ranks utilities below unlayered
+ * CSS, so an unlayered reset would zero every padding and border class.
+ */
 export const PDF_RESET_STYLESHEET = `
-*, ::before, ::after {
-  box-sizing: border-box;
-  border-width: 0;
-  border-style: solid;
-}
+@layer base {
+  *, ::before, ::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+  }
 
-article, section, div, p, h1, h2, h3, h4, h5, h6 {
-  margin: 0;
-  padding: 0;
-}
+  article, section, div, p, h1, h2, h3, h4, h5, h6 {
+    margin: 0;
+    padding: 0;
+  }
 
-h1, h2, h3, h4, h5, h6 {
-  font-size: inherit;
-  font-weight: inherit;
-  line-height: inherit;
-}
+  h1, h2, h3, h4, h5, h6 {
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+  }
 
-img, svg {
-  display: block;
+  img, svg {
+    display: block;
+  }
 }
 `

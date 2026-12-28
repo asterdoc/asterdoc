@@ -429,14 +429,14 @@ describe('the check', () => {
     const report = await checkElement(
       inDocument(
         <>
-          <Text keepId="check:body" className="text-[13px] align-super">
+          <Text keepId="check:body" className="text-[13px] break-words">
             Body
           </Text>
           <List id="check" className="list-decimal" items={[{ text: 'One' }]} />
         </>,
       ),
     )
-    expect(report.unsupportedClasses.sort()).toEqual(['align-super', 'list-decimal', 'text-[13px]'])
+    expect(report.unsupportedClasses.sort()).toEqual(['break-words', 'list-decimal', 'text-[13px]'])
   })
 })
 

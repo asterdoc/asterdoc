@@ -389,6 +389,8 @@ export interface FixtureMarker {
   fieldType: number
   /** Baseline y in points from the bottom edge. */
   y: number
+  /** Write each glyph as its own `TJ` string with this adjustment between them. */
+  adjustment?: number
 }
 
 /**
@@ -408,8 +410,12 @@ export function markerPdf(markers: FixtureMarker[]): Uint8Array {
   }
   const hex = (byte: number) => byte.toString(16).padStart(2, '0')
   const content = markers
-    .map(({ signerIndex, fieldType, y }) => {
+    .map(({ signerIndex, fieldType, y, adjustment }) => {
       const bytes = [...digits(signerIndex, fieldType).map((digit) => 0x80 + digit), ...Array(20).fill(0x5f)]
+      if (adjustment !== undefined) {
+        const glyphs = bytes.map((byte) => `<${hex(byte)}>`).join(` ${adjustment} `)
+        return `BT /F1 12 Tf 72 ${y} Td [${glyphs}] TJ ET`
+      }
       return `BT /F1 12 Tf 72 ${y} Td <${bytes.map(hex).join('')}> Tj ET`
     })
     .join('\n')

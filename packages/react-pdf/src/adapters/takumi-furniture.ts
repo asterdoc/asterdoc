@@ -186,8 +186,8 @@ async function translateSlot(
   into: TranslatedFurniture,
   options: TranslateFurnitureOptions,
 ): Promise<Node> {
-  const { node, stylesheets } = await fromJsx(content)
-  for (const sheet of stylesheets) recordOnce(into.stylesheets, sheet)
+  const { node, css } = await fromJsx(content)
+  for (const sheet of css) recordOnce(into.stylesheets, sheet)
   const prepared = preparePdfTree(node, {
     imageSources: options.imageSources,
   })

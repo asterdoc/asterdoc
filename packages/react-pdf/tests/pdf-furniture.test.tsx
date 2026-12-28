@@ -117,7 +117,7 @@ describe('page furniture on the default engine', () => {
         // The inset is the same at either margin, which is half of what this
         // proves.
         tokens: { marginPx: 96 },
-        furniture: { header: <span style={{ fontSize, lineHeight: 1 }}>{HEADER}</span> },
+        furniture: { header: <div style={{ fontSize, lineHeight: 1 }}>{HEADER}</div> },
       })
       const [page] = await readPdf(bytes)
       return page!.items.find((item) => item.text.includes(HEADER))!.topPx
@@ -180,11 +180,11 @@ describe('furniture that cannot be drawn', () => {
   it('refuses a class in a band the engine cannot express, naming the class', async () => {
     const failure = await renderPdf(document, {
       images: [logo],
-      furniture: { header: <span className="align-super">Defined term</span> },
+      furniture: { header: <span className="order-1">Defined term</span> },
     }).catch((error: unknown) => error)
 
     expect(failure).toBeInstanceOf(UnsupportedPdfContentError)
-    expect((failure as UnsupportedPdfContentError).classes).toContain('align-super')
+    expect((failure as UnsupportedPdfContentError).classes).toContain('order-1')
   }, 60_000)
 
   it('refuses an image in a band the render supplied no bytes for, naming it', async () => {

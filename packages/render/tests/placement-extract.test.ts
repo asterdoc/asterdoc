@@ -1,8 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { FieldType } from '../src/pdf/encoding'
-import { UnknownMarkerError, extractAllText, extractFieldsFromPdf, pdfContainsEncoding } from '../src/pdf/extract'
+import { FieldType, encode } from '../src/pdf/encoding'
+import {
+  UnknownMarkerError,
+  extractAllText,
+  extractFieldsFromPdf,
+  pageTextRuns,
+  pdfContainsEncoding,
+} from '../src/pdf/extract'
 import { markerPdf } from './pdf-fixtures'
 import { extractFieldsWithPdfjs } from './pdfjs-reference'
 
@@ -105,5 +111,23 @@ describe('text extraction', () => {
     const text = await extractAllText(fixture('spike-puppeteer.pdf'))
     expect(text).toContain('_')
     expect(text.length).toBeGreaterThan(50)
+  })
+})
+
+describe('a marker whose glyphs are placed one by one', () => {
+  const marker = { signerIndex: 3, fieldType: 0, y: 500 }
+
+  it('reads back whole when the writer left rounding noise between the glyphs', async () => {
+    const pdf = markerPdf([{ ...marker, adjustment: 0.0001 }])
+    const { runs } = (await pageTextRuns(pdf))[0]!
+    expect(runs.map((run) => run.text)).toEqual([`${encode(marker.signerIndex, marker.fieldType)}${'_'.repeat(20)}`])
+    expect(await extractFieldsFromPdf(pdf)).toEqual(await extractFieldsFromPdf(markerPdf([marker])))
+  })
+
+  it('measures a real adjustment between the glyphs', async () => {
+    const [plain] = await extractFieldsFromPdf(markerPdf([marker]))
+    const runs = (await pageTextRuns(markerPdf([{ ...marker, adjustment: -100 }])))[0]!.runs
+    const end = Math.max(...runs.map((run) => run.x + run.width))
+    expect(end).toBeGreaterThan(plain!.x + plain!.width + 20)
   })
 })

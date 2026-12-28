@@ -592,7 +592,7 @@ component does not fit.
 | Export | From | Use |
 |---|---|---|
 | `Page`, `Sheet`, `PageFurnitureBands` | `pages.tsx`, `paper.tsx` | Draw sheets yourself from a `PagePlan`. `Page` takes `plan`, `index`, `furniture`, `children`. |
-| `Attachment` | `pdf-pages.tsx` | A card for a part carried as a file: `filename`, `mimeType`, `byteLength?`, `reason`. Preview only: its default classes include `border-dashed`, which the PDF path refuses. |
+| `Attachment` | `pdf-pages.tsx` | A card for a part carried as a file: `filename`, `mimeType`, `byteLength?`, `reason`. Preview only. |
 | `FIELD_RULE` | `field.tsx` | The underscore rule the field component prints. |
 | `SIGNATURE_RULE`, `INITIALS_RULE`, `DATE_RULE` | `@asterdoc/react` | The underscore rules signing components print. |
 | `ListMarker`, `TextRole`, `PartKind`, `TotalRow`, `TableColumn` | the component files | Prop types. |

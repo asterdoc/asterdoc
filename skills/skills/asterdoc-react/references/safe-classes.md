@@ -59,6 +59,7 @@ values included.
 | Margin | `m-`, `mx-`, `my-`, `mt-`, `mr-`, `mb-`, `ml-` with `<n>` or `auto`; a leading `-` for a negative margin (`-mt-2`) |
 | Sizing | `w-<size>`, `h-<size>`, `size-<size>`; `min-w-`, `min-h-`, `max-w-`, `max-h-` with `<size>` or `none` |
 | Border width | `border`, `border-x`, `border-y`, `border-t`, `border-r`, `border-b`, `border-l`, each with an optional width `-0` to `-99` (`border-2`, `border-t-4`) |
+| Border style | `border-solid`, `border-dashed`, `border-dotted`, with a border width |
 | Border colour | `border-<colour>`, and per side `border-t-<colour>` (`x`, `y`, `t`, `r`, `b`, `l`) |
 | Border radius | `rounded`, optional corner or side `-t`, `-r`, `-b`, `-l`, `-tl`, `-tr`, `-br`, `-bl`, optional size `-none`, `-xs`, `-sm`, `-md`, `-lg`, `-xl`, `-2xl`, `-3xl`, `-4xl`, `-full` (`rounded-t-lg`) |
 | Font size | `text-xs`, `text-sm`, `text-base`, `text-lg`, `text-xl`, `text-2xl` to `text-9xl` |
@@ -69,6 +70,7 @@ values included.
 | Text alignment | `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end` |
 | Text truncation | `truncate` |
 | Text decoration | `underline`, `line-through`, `overline`, `no-underline` |
+| Vertical alignment | `align-super`, `align-sub` |
 | Rotation | `rotate-0`, `rotate-1`, `rotate-2`, `rotate-3`, `rotate-6`, `rotate-12`, `rotate-45`, `rotate-90`, `rotate-180`, each also negative (`-rotate-45`) |
 | Text colour | `text-<colour>` |
 | Background colour | `bg-<colour>` |
@@ -126,8 +128,6 @@ Each class below fails the check. Use the substitute.
 | `break-all`, `break-words`, `text-ellipsis`, `line-clamp-2` | `truncate` for one line, otherwise let the text wrap |
 | `text-pretty` | `text-balance` or `text-wrap` |
 | `decoration-2`, `underline-offset-4` | `underline` alone |
-| `border-dashed`, `border-dotted` | a solid `border` |
-| `align-super`, `align-sub` | plain text, such as `10^2` |
 | `overflow-auto`, `overflow-visible` | `overflow-hidden` or `overflow-clip` |
 | `order-1` | reorder the JSX |
 | `aspect-square`, `object-cover` | a declared `width` and `height` on `Image` |

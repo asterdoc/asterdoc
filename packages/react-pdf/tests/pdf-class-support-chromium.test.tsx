@@ -9,9 +9,8 @@
  * excluded, and a class only takumi ignores is worth knowing about, because it
  * says the gap is the engine and not the class. Chromium is a real browser
  * printing real compiled Tailwind CSS, so every one of these renders here —
- * that is the point of the comparison, not a surprise. `underline` and
- * `line-through` are admitted by this change; the rest stay excluded on
- * takumi and are checked here only to confirm Chromium is not the reason.
+ * that is the point of the comparison, not a surprise. Takumi draws them too
+ * since takumi-pdf 0.23.1, so all of them are admitted.
  *
  * It needs a Chrome, and — like `pdf-chromium.test.tsx` — it does not decide
  * for itself whether to run: a machine with no browser fails loudly rather
@@ -114,7 +113,7 @@ describe.skipIf(skipped)('the re-probed classes against the Chromium adapter', (
   // the `border` width the family already applies, which `layout` carries and
   // the plain text fragment does not.
   it.each(['border-dashed', 'border-dotted'] as const)(
-    '%s changes the PDF, but stays excluded',
+    '%s changes the PDF, and is admitted',
     async (name) => {
       const [base, probed] = await Promise.all([bytes(layout('')), bytes(layout(name))])
       expect(probed.equals(base)).toBe(false)
@@ -123,7 +122,7 @@ describe.skipIf(skipped)('the re-probed classes against the Chromium adapter', (
   )
 
   it.each(['align-super', 'align-sub'] as const)(
-    '%s changes the PDF, but stays excluded',
+    '%s changes the PDF, and is admitted',
     async (name) => {
       const [base, probed] = await Promise.all([bytes(supersub('')), bytes(supersub(name))])
       expect(probed.equals(base)).toBe(false)

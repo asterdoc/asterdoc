@@ -31,7 +31,7 @@ import type { CSSProperties } from 'react'
 import type { Node } from '@takumi-rs/helpers'
 
 import { RENDER_ATTRIBUTES, type PagePlan } from '@asterdoc/react'
-import { unsupportedClasses } from './tailwind'
+import { engineClasses, unsupportedClasses } from './tailwind'
 
 /** The attribute that marks a pagination unit, shared with the preview. */
 export const KEEP_ID_ATTRIBUTE = RENDER_ATTRIBUTES.keepId
@@ -191,7 +191,7 @@ export function preparePdfTree(root: Node, options: PrepareOptions = {}): Prepar
     const classes = [translated.tw, className].filter(Boolean).join(' ')
     if (classes) {
       for (const name of unsupportedClasses(classes)) recordOnce(offendingClasses, name)
-      translated.tw = classes
+      translated.tw = engineClasses(classes)
     }
 
     const id = keepId(node)

@@ -17,9 +17,7 @@
  *
  * A utility the engine may well support but the probe cannot show it honours is
  * outside the list and fails loudly. That is the right answer for a package whose
- * output is evidence. Vertical alignment (`align-super`, `align-sub`, and the
- * rest of `align-*`), border styles (`border-dashed`, `border-dotted`),
- * `order-*`, `break-inside-*` and `break-before-*` as classes, `text-ellipsis`,
+ * output is evidence. `order-*`, `break-inside-*` and `break-before-*` as classes, `text-ellipsis`,
  * `break-words`, `flex-none`, `shrink-0` and `grow-0` all probed byte-identical
  * against takumi-pdf 0.4.2 and are excluded for that reason. The walk in
  * `tree.ts` applies the page-break intent as an inline style, which the engine
@@ -36,10 +34,13 @@
  * `inline` harness in `tests/pdf-class-support.test.tsx` — `underline`,
  * `line-through` and `overline` each change the PDF, distinctly from one
  * another, and `no-underline` correctly cancels `underline`; all four are
- * admitted below, under "text decoration". Vertical alignment and the two
- * border styles stay
- * byte-identical on takumi even with the corrected harness (see the "still
- * excluded on takumi" describe block in the same file) and remain excluded.
+ * admitted below, under "text decoration".
+ *
+ * **Re-probed on takumi-pdf 0.23.1.** `border-dashed`, `border-dotted`,
+ * `align-super` and `align-sub` stayed byte-identical up to 0.4.2 and now
+ * change the PDF, so they are admitted under "border style" and "vertical
+ * alignment". Utilities now cascade in Tailwind's own order, so `block` no
+ * longer overrides a `flex` beside it; it is probed on a run inside a line.
  * Chromium renders every one of the re-probed classes, admitted or not (its
  * own sibling file, `tests/pdf-class-support-chromium.test.tsx`), which is
  * expected: it is a real browser compiling real Tailwind CSS, so a gap here is
@@ -117,10 +118,11 @@ const NON_UTILITY_CLASSES = new Set(['asterdoc-document', 'asterdoc-ltr-isolate'
  * container to the text inside it — `text-decoration` is one such property,
  * discovered when the 2026-09 re-probe first tried `text` for it and got a
  * false negative. `inline` applies the class directly to the text-bearing
- * element instead. `stamp` is a page stamp: a line of large text centred on a
+ * element instead. `phrase` applies it to one run in the middle of a line, so a
+ * shift against the runs beside it shows. `stamp` is a page stamp: a line of large text centred on a
  * layer, with the class on the text.
  */
-export type ProbeHarness = 'layout' | 'narrow' | 'text' | 'inline' | 'stamp'
+export type ProbeHarness = 'layout' | 'narrow' | 'text' | 'inline' | 'phrase' | 'stamp'
 
 /** One verified family of utilities. */
 export interface ClassFamily {
@@ -140,7 +142,7 @@ export const SUPPORTED_CLASS_FAMILIES: readonly ClassFamily[] = [
     name: 'display',
     pattern: /^(?:block|inline-block|inline|flex|hidden)$/,
     probe: 'block',
-    harness: 'layout',
+    harness: 'phrase',
   },
   {
     name: 'overflow',
@@ -208,6 +210,12 @@ export const SUPPORTED_CLASS_FAMILIES: readonly ClassFamily[] = [
     harness: 'layout',
   },
   {
+    name: 'border style',
+    pattern: /^border-(?:solid|dashed|dotted)$/,
+    probe: 'border-dashed',
+    harness: 'layout',
+  },
+  {
     name: 'border colour',
     pattern: new RegExp(`^border(?:-[xytrbl])?-(?:${COLOR})$`),
     probe: 'border-neutral-800',
@@ -262,6 +270,12 @@ export const SUPPORTED_CLASS_FAMILIES: readonly ClassFamily[] = [
     pattern: /^(?:underline|line-through|overline|no-underline)$/,
     probe: 'underline',
     harness: 'inline',
+  },
+  {
+    name: 'vertical alignment',
+    pattern: /^align-(?:super|sub)$/,
+    probe: 'align-super',
+    harness: 'phrase',
   },
   {
     name: 'rotation',
@@ -322,6 +336,7 @@ export const INITIAL_VALUE_CLASSES: readonly string[] = [
   'max-w-none',
   'max-h-none',
   'rounded-none',
+  'border-solid',
   'font-normal',
   'not-italic',
   'tracking-normal',
@@ -333,6 +348,19 @@ export const INITIAL_VALUE_CLASSES: readonly string[] = [
   'opacity-100',
   'shadow-none',
 ]
+
+/**
+ * Admitted classes the engine has no rule for. Each asks for nothing it does
+ * not already do, and it warns on the console about a class it does not know.
+ */
+const UNKNOWN_TO_ENGINE = new Set([...NON_UTILITY_CLASSES, 'self-auto', 'max-w-none', 'max-h-none'])
+
+/** The classes in a string that the engine should be handed. */
+export function engineClasses(className: string): string {
+  return splitClasses(className)
+    .filter((name) => !UNKNOWN_TO_ENGINE.has(name))
+    .join(' ')
+}
 
 /** Splits a `className` or `tw` value into classes, dropping the whitespace. */
 export function splitClasses(className: string): string[] {
