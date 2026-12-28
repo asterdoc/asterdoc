@@ -105,7 +105,10 @@ export function encodeOutput(bytes: Uint8Array | string): {
  * artifact's `base_url`, through the tools' fetch policy. `undefined` when
  * there is no base URL.
  */
-export function layerFileResolver(base_url: string | undefined, config?: AsterdocToolsConfig) {
+export function layerFileResolver(
+  base_url: string | undefined,
+  config?: AsterdocToolsConfig,
+): ReturnType<typeof createHttpResolver> | undefined {
   if (!base_url) return undefined
   const policy = fetchPolicyFromConfig(config)
   return createHttpResolver({
