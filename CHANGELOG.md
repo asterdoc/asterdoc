@@ -4,21 +4,74 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
-#### Render
+## [0.22.0] - 2026-12-30
 
-- `pdfBindingPages()` takes the artifact's `defs`: a value that prints through a computed value has the page of its box. A value that only decides a condition of a computed value, or is one of several inputs of a calculation, has none. The one value that a computed value reads has the page of a calculation from it, or of a mark or text that states its answer, such as `X`, when it prints nowhere else.
-- `pdfBindingPages()` names a list row in a binding template as `designees[1].name`, as it does for a path binding.
-- A `time` value read back from a PDF is `HH:MM:SS`, the form that a `time` field accepts. Before, a box that prints `14:30` gave `14:30`, and the form refused it. When the box prints no seconds, the report marks the value `lossy`. A time such as `9:05`, `14.30` or `14 h 30` is read when the formatter prints it that way.
-- Added `printedDefPaths()` in `@asterdoc/render`, the data paths whose values a computed value prints.
+Asterdoc 0.22 moves React PDFs to a newer drawing engine, checks the country codes in your expressions, and shows on which page a value prints when it prints through a computed value. The schema stays at `2026-12-25`, so artifacts need no migration.
+
+### Highlights
+
+- React PDFs draw JPEG and WebP images, and dashed and dotted borders.
+- A GIF, or a damaged JPEG, PNG or WebP image, now stops a React PDF render with an error that names it. Before, some of these images were left out with no error.
+- `asterdoc validate` finds a country comparison that can never match, such as `fields.country == 'United States'`.
+- A time read back from a filled PDF is in the form that a `time` field accepts.
+- `asterdoc data next` shows the page of a value that prints through a computed value.
+- The `asterdoc-fill` skill is 43% shorter, so each fill costs fewer tokens.
+
+### Breaking changes
 
 #### Core & CLI
 
-- `asterdoc data next` shows the page of a value that prints through a computed value, and the page of each list row that prints through a template.
-- The `prints` of a party in `getFillBatch()` and `asterdoc data next` has the members that print through a computed value, such as a middle name whose initial prints. The line now says to give the ones the facts have.
+- Text compared with a coded country must be a two-letter ISO 3166-1 code. This applies to a `country` field, and to the `.country` of an address with `codes: true`. `validateLayers()` and `asterdoc validate` report other text as an error. Such text never matched before. Write `'US'`, not `'United States'`.
+
+#### React PDF
+
+- `@asterdoc/react-pdf` needs Node.js 20.19 or newer. Before, it needed Node.js 20.
+- A GIF, or a damaged JPEG, PNG or WebP image, makes `renderPdf` fail with `UnsupportedPdfContentError`. GIF was not drawn before either. Use PNG, JPEG or WebP.
+- A line can now break after a hyphen that comes before a digit, as in Chromium. A number, date or ID such as `12-3456789` or `2026-12-30` can split over two lines in a narrow column. To keep it on one line, put it in an element with the class `whitespace-nowrap`.
+- A `PageBreak` at the end of a document that you render with a page plan now adds a blank last page. Remove it.
+
+### Upgrading from 0.21
+
+1. Run `asterdoc validate` on your artifacts. Where it reports a country, write the two-letter ISO code.
+2. If you use `@asterdoc/react-pdf`, move to Node.js 20.19 or newer.
+3. Replace GIF images in React PDFs with PNG, JPEG or WebP.
+4. Add `whitespace-nowrap` to numbers, dates and IDs that must stay on one line.
+5. Remove a `PageBreak` at the end of a document.
+6. Render your React PDFs again and check the pages. Text can move by a point or two, which can change where a full page breaks.
+
+### Changes
+
+#### React PDF
+
+- The default PDF engine is `takumi-pdf` 0.23.1. Before, it was 0.4.2.
+- JPEG and WebP images are drawn.
+- `border-solid`, `border-dashed`, `border-dotted`, `align-super` and `align-sub` are drawn.
+- A row with only a bottom border no longer gets an outline on its other sides.
+- Underlined and italic words have better spacing.
+- The engine repairs and draws most broken SVG images. One that it cannot read leaves an empty space with no error, so check your SVG files.
+
+#### Render
+
+- A `time` read back from a PDF is `HH:MM:SS`. Before, a box that prints `14:30` gave `14:30`, and the form refused it. When the box prints no seconds, the value is marked `lossy`. `9:05`, `14.30` and `14 h 30` are read when the format prints times that way.
+- `pdfBindingPages()` takes the artifact's `defs`, and gives a value that prints through a computed value the page of its box. A value that only decides a condition, or is one of several inputs of a calculation, has no page.
+- `pdfBindingPages()` names a list row in a binding template as `designees[1].name`, as it does for a path binding.
+- Added `printedDefPaths()`, which lists the data paths that a computed value prints.
+- Signing markers are found in PDFs that have very small gaps between the letters.
+
+#### Core & CLI
+
+- New warning `address-code-comparison`: an expression compares the country or region of an address without `codes: true` with text. Such an address keeps the text it is given, so `US` and `United States` do not match. Set `codes: true`, or use a `country` or `region` field.
+- `asterdoc data next` shows the page of a value that prints through a computed value, and of each list row that prints through a template.
+- The `prints` of a party in `getFillBatch()` and `asterdoc data next` includes the members that print through a computed value, such as a middle name that prints as an initial.
+
+#### Format
+
+- Phone number rules are up to date (`libphonenumber-js` 1.13.19).
 
 #### Skills
 
-- The `asterdoc-fill` skill is 43% shorter and costs fewer tokens on each fill. It now says to give a person every name part the facts have, to keep a middle name out of a first-name field, and never to fill a signing date with today's date.
+- `asterdoc-fill` tells the agent to give every part of a name that the facts have, to keep a middle name out of a first-name field, and never to fill a signing date with today's date.
+- `asterdoc-react` lists the new border and alignment classes, and says that the default PDF engine does not draw GIF.
 
 ## [0.21.0] - 2026-12-26
 

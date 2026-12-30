@@ -18,7 +18,7 @@ npm install @asterdoc/sdk
 npm install @asterdoc/resolvers   # only when an artifact has file layers (PDF, DOCX, template files)
 ```
 
-The packages need Node 20 or later.
+The packages need Node 20 or later. `@asterdoc/react-pdf` needs Node 20.19.
 
 ```typescript
 import { a } from "@asterdoc/sdk";

@@ -239,7 +239,9 @@ Errors, all thrown in a finished render:
 
 With `as="image"`, only PNG, JPEG, GIF, WebP, and SVG MIME types are drawable
 (case-insensitively). Any other attachment prints its file name, and
-`asterdoc check` reports it as `image:<path>`.
+`asterdoc check` reports it as `image:<path>`. The default PDF engine does not
+draw GIF: `renderPdf` fails with `UnsupportedPdfContentError`. Use PNG, or the
+Chromium adapter.
 
 ### `Table`
 
@@ -365,7 +367,7 @@ is required.
 
 | Prop | Type | Notes |
 |---|---|---|
-| `bytes` | `Uint8Array?` | Embedded as a `data:` URI (PNG, JPEG, GIF, WebP, SVG). Wins over `src`. |
+| `bytes` | `Uint8Array?` | Embedded as a `data:` URI (PNG, JPEG, GIF, WebP, SVG). The default PDF engine refuses GIF. Wins over `src`. |
 | `src` | `string?` | A URL for the preview, and the key `renderPdf({ images })` supplies bytes under. |
 | `width` | `number` | CSS pixels. |
 | `height` | `number` | CSS pixels. |
