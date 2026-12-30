@@ -294,7 +294,7 @@ asterdoc data validate leave-request.yaml employee.json --as employee --json
 
 ## data next
 
-List the fields, parties and annexes that are open now, with how to write each value: the type, the options, the limits, the value shape and the page of the PDF it prints on. For a list whose rows print on different pages, each row field shows the page of each row (`familyName (text, workers[0] page 2, workers[1] page 11)`), and a row whose fields all print on the same pages gets one note; with `--json`, the list has `rowPages`. An agent fills a form in passes with it: list, write a batch of values, list again. The [asterdoc-fill skill](/ai/skills) gives an agent the full procedure.
+List the fields, parties and annexes that are open now, with how to write each value: the type, the options, the limits, the value shape and the page of the PDF it prints on. For a list whose rows print on different pages, each row field shows the page of each row (`familyName (text, workers[0] page 2, workers[1] page 11)`), and a row whose fields all print on the same pages gets one note; with `--json`, the list has `rowPages`. A value that prints through a computed value (`defs`) has the page of its box too; one that only decides what the computed value prints has no page, unless the box prints a mark or text that states its answer, such as `X`. An agent fills a form in passes with it: list, write a batch of values, list again. The [asterdoc-fill skill](/ai/skills) gives an agent the full procedure.
 
 ```bash
 asterdoc data next <form-file> [options]

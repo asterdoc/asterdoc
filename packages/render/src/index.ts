@@ -37,6 +37,7 @@ export {
 } from './layer-bindings'
 export type { BindingTemplate, BindingTemplatePiece, BindingTemplateSlot } from './template/binding'
 export { formatFieldOptions, formatterFor, hasNewFormatOptions, mergeFormats } from './presentation'
+export { printedDefPaths } from './parts/def-prints'
 export { printValuePart } from './parts/print'
 export { ALL_VALUE_PARTS, UNSUPPORTED_PART, VALUE_PARTS } from './parts/rules'
 export { defaultFormatter } from './default-formatter'

@@ -8,6 +8,14 @@ export function pathSegments(path: string): string[] {
   return segments.some((segment) => segment.length === 0) ? [] : segments
 }
 
+/** The path of segments as fill data writes it, with zero-based list brackets: `lines[0].amount`. */
+export function dataPath(segments: readonly string[]): string {
+  return segments.reduce((path, segment) => {
+    if (path === '') return segment
+    return /^\d+$/.test(segment) ? `${path}[${segment}]` : `${path}.${segment}`
+  }, '')
+}
+
 export function getPath(value: unknown, path: string): unknown {
   const segments = pathSegments(path)
   if (segments.length === 0) return undefined

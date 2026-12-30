@@ -329,7 +329,9 @@ describe('asterdoc data next', () => {
     it('says on the open party which members the form prints', async () => {
       expect((await next()).open!.find((target) => target.key === 'client')!.prints).toEqual(['lastName', 'firstName'])
       const text = await runCli(['data', 'next', formFile])
-      expect(text.stdout).toContain('      prints: lastName, firstName (the form prints these: give each one)')
+      expect(text.stdout).toContain(
+        '      prints: lastName, firstName (the form prints these: give the ones the facts have)',
+      )
     })
 
     it('names a party that gives only a full name as a problem, and is not complete until the parts are given', async () => {
@@ -376,7 +378,7 @@ describe('asterdoc data next', () => {
         /\n {2}\[required\] client \(party, any[^\n]*\): Client\n {6}shape: person: \{[^\n]*firstName[^\n]*\} or organization: \{[^\n]*legalName[^\n]*\}\n/,
       )
       expect(text).toContain(
-        '      prints: lastName, firstName, legalName (the form prints these: give each one that the kind of the party has)\n',
+        '      prints: lastName, firstName, legalName (the form prints these: give the ones the facts have and this kind of party uses)\n',
       )
       expect(text).toContain(
         '      input: The members say which kind the party is. For an organization give `legalName` next to `name`',
@@ -740,6 +742,29 @@ describe('asterdoc data next', () => {
       expect(result.stdout).toContain('[required] isAttorney (boolean): Is an attorney')
     })
 
+    it('shows the page of a value that prints through a computed value, and none for one that only decides it', async () => {
+      const throughDefs = {
+        full_name: 'defs.shownName',
+        client_name: 'defs.clientInitial',
+        office_city: 'defs.attorneyBox',
+      }
+      formFile = await write('appearance.json', {
+        ...withLayers({ pdf: { ...pdfLayer('appearance.pdf'), bindings: throughDefs } }),
+        defs: {
+          shownName: { type: 'string', value: 'fields.status == "am_not" ? fields.name : null' },
+          clientInitial: { type: 'string', value: 'charAt(parties.client.middleName, 0)' },
+          attorneyBox: { type: 'string', value: 'fields.isAttorney ? "1" : "2"' },
+        },
+      })
+      const output = await next()
+      expect(pagesOf(output)).toMatchObject({ client: [1], isAttorney: [2], name: [1], status: undefined })
+      const result = await runCli(['data', 'next', formFile])
+      expect(result.stdout).toContain('[required] name (text, page 1): Full name')
+      expect(result.stdout).toContain(
+        '      prints: middleName (the form prints these: give the ones the facts have)\n',
+      )
+    })
+
     it('shows no pages for a form with no PDF layer, or whose PDF file is not there', async () => {
       formFile = await write('appearance.json', appearance)
       const plain = await next()
@@ -874,6 +899,25 @@ describe('asterdoc data next', () => {
       expect(result.stdout).toContain(
         '  nicknames (list, pages 1, 3): Nicknames\n      limits: maxItems 2\n      box: each row: room for about 76 characters, at most 101 in very small type (6 pt)\n      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n',
       )
+    })
+
+    it('shows the page of each row that prints through a template', async () => {
+      formFile = await write('roster.json', {
+        ...roster,
+        layers: {
+          pdf: {
+            kind: 'file',
+            mimeType: 'application/pdf',
+            path: 'roster.pdf',
+            bindings: {
+              nick0: { template: '{{fields.nicknames[0]}}' },
+              nick1: { template: '{{fields.nicknames[1]}}' },
+            },
+          },
+        },
+      })
+      const result = await runCli(['data', 'next', formFile])
+      expect(result.stdout).toContain('      rows: text (nicknames[0] page 1, nicknames[1] page 3)\n')
     })
 
     it('gives the page and the box of a member of a group in a row, and none to the group itself', async () => {

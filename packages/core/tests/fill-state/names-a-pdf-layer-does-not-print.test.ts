@@ -237,6 +237,60 @@ describe('the members of a party that a PDF layer prints', () => {
     ])
   })
 
+  const withInitial = (value: string) => ({
+    ...definition({
+      pdf: pdf({ given: 'parties.client.firstName', middle: 'defs.initial', family: 'parties.client.lastName' }),
+    }),
+    defs: { initial: { type: 'string' as const, value } },
+  })
+
+  test('have the middle name when only its initial prints, through a computed value', () => {
+    const artifact = withInitial('isEmpty(parties.client.middleName) ? null : charAt(parties.client.middleName, 0)')
+    expect(printedPartyMembers(artifact as never, 'client')).toEqual(['firstName', 'middleName', 'lastName'])
+  })
+
+  test('leave out a middle name that prints nowhere, or only decides what else prints', () => {
+    const unused = {
+      ...definition({ pdf: pdf({ given: 'parties.client.firstName', family: 'parties.client.lastName' }) }),
+      defs: { initial: { type: 'string' as const, value: 'charAt(parties.client.middleName, 0)' } },
+    }
+    expect(printedPartyMembers(unused as never, 'client')).toEqual(['firstName', 'lastName'])
+    const condition = withInitial('parties.client.middleName ? fields.matter : null')
+    expect(printedPartyMembers(condition as never, 'client')).toEqual(['firstName', 'lastName'])
+  })
+
+  test.each([
+    { given: 'defs.last', family: 'parties.client.lastName' },
+    { family: 'parties.client.lastName', given: 'defs.last' },
+  ])('refuse a party only for the name member that prints directly, with bindings %j', async (bindings) => {
+    const artifact = {
+      ...definition({ pdf: pdf({ middle: 'defs.initial', ...bindings }) }),
+      defs: {
+        initial: { type: 'string' as const, value: 'charAt(parties.client.middleName, 0)' },
+        last: { type: 'string' as const, value: 'upper(parties.client.lastName)' },
+      },
+    }
+    const load = async (client: Record<string, string>) =>
+      (await form.load(artifact as never, { resolver: pdfFiles({}, BOXES_OF_EVERY_TEST) }))
+        .fill({ fields: {}, parties: { client } } as never)
+        .getFillState().unprintedNames
+    expect(await load({ name: 'Elena Quintero', lastName: 'Quintero' })).toEqual([])
+    expect(await load({ name: 'Elena Quintero' })).toHaveLength(1)
+  })
+
+  test('do not refuse a party for a name that prints only through a computed value', async () => {
+    const artifact = {
+      ...definition({ pdf: pdf({ box: 'defs.initial' }) }),
+      defs: { initial: { type: 'string' as const, value: 'charAt(parties.client.middleName, 0)' } },
+    }
+    const draft = (await form.load(artifact as never, { resolver: pdfFiles({}, BOXES_OF_EVERY_TEST) })).fill({
+      fields: {},
+      parties: { client: { name: 'Elena Quintero' } },
+    } as never)
+    expect(printedPartyMembers(artifact as never, 'client')).toEqual(['middleName'])
+    expect(draft.getFillState().unprintedNames).toEqual([])
+  })
+
   test('are none for a layer whose bindings cannot be read', () => {
     const joined = definition({ pdf: pdf({ box: 'parties.client.lastName, parties.client.firstName' }) })
     expect(printedPartyMembers(joined as never, 'client')).toEqual([])

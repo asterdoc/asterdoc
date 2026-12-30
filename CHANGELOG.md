@@ -4,6 +4,17 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+#### Render
+
+- `pdfBindingPages()` takes the artifact's `defs`: a value that prints through a computed value has the page of its box. A value that only decides a condition of a computed value, or is one of several inputs of a calculation, has none. The one value that a computed value reads has the page of a calculation from it, or of a mark or text that states its answer, such as `X`, when it prints nowhere else.
+- `pdfBindingPages()` names a list row in a binding template as `designees[1].name`, as it does for a path binding.
+- Added `printedDefPaths()` in `@asterdoc/render`, the data paths whose values a computed value prints.
+
+#### Core & CLI
+
+- `asterdoc data next` shows the page of a value that prints through a computed value, and the page of each list row that prints through a template.
+- The `prints` of a party in `getFillBatch()` and `asterdoc data next` has the members that print through a computed value, such as a middle name whose initial prints. The line now says to give the ones the facts have.
+
 ## [0.21.0] - 2026-12-26
 
 Asterdoc 0.21 adds PDF continuation chains (`continuesIn`) in schema `2026-12-25` so a single text value or template flows across stacked AcroForm text fields at one uniform font size and reads back without loss. It also catches missing PDF bindings during validation and improves sizing for narrow single-line PDF boxes.

@@ -9,7 +9,13 @@
  */
 
 import type { Form } from '@asterdoc/types'
-import { fieldDefinition, parseBindings, resolveLayerBindings, type LayerBindingsSpec } from '@asterdoc/render'
+import {
+  fieldDefinition,
+  parseBindings,
+  printedDefPaths,
+  resolveLayerBindings,
+  type LayerBindingsSpec,
+} from '@asterdoc/render'
 import type { FillBatchProblem, FillState, UnprintedFieldName, UnprintedPartyName } from './types'
 
 const NAME_MEMBERS = new Set(['name', 'firstName', 'middleName', 'lastName', 'legalName'])
@@ -19,41 +25,49 @@ interface PrintedMember {
   role: string
   index: number | undefined
   member: string
+  computed: boolean
 }
 
 const printedByForm = new WeakMap<Form, PrintedMember[]>()
 
-function printedMemberOf(layer: string, path: string): PrintedMember | undefined {
+function printedMemberOf(layer: string, path: string, computed: boolean): PrintedMember | undefined {
   const segments = path.replace(/\[(\d+)\]/g, '.$1').split('.')
   if (segments[0] !== 'parties' || segments[1] === undefined) return undefined
   const indexed = segments[2] !== undefined && /^\d+$/.test(segments[2])
   const member = indexed ? segments[3] : segments[2]
   if (member === undefined) return undefined
-  return { layer, role: segments[1], index: indexed ? Number(segments[2]) : undefined, member }
+  return { layer, role: segments[1], index: indexed ? Number(segments[2]) : undefined, member, computed }
 }
 
-function layerMembers(layers: Record<string, LayerBindingsSpec>, key: string): PrintedMember[] {
+function layerMembers(form: Form, layers: Record<string, LayerBindingsSpec>, key: string): PrintedMember[] {
   try {
     const bindings = resolveLayerBindings(layers, layers[key]!)
     if (!bindings) return []
     return parseBindings(bindings).flatMap(({ parts }) =>
-      parts.flatMap((part) => printedMemberOf(key, part.path) ?? []),
+      parts.flatMap(({ path }) => {
+        const computed = path.startsWith('defs.')
+        const paths = computed ? printedDefPaths(form.defs, path.slice('defs.'.length)) : [path]
+        return paths.flatMap((printed) => printedMemberOf(key, printed, computed) ?? [])
+      }),
     )
   } catch {
     return []
   }
 }
 
-/** Every party member a PDF layer of the form prints, one entry per layer, role and member. */
+/**
+ * Every party member a PDF layer of the form prints, one entry per layer, role
+ * and member, and one more when a computed value prints it too.
+ */
 function printedMembers(form: Form): PrintedMember[] {
   const known = printedByForm.get(form)
   if (known) return known
   const layers = (form.layers ?? {}) as Record<string, LayerBindingsSpec>
   const seen = new Set<string>()
   const found = Object.keys(layers)
-    .flatMap((key) => layerMembers(layers, key))
+    .flatMap((key) => layerMembers(form, layers, key))
     .filter((entry) => {
-      const id = `${entry.layer}\u0000${entry.role}\u0000${entry.index ?? ''}\u0000${entry.member}`
+      const id = `${entry.layer}\u0000${entry.role}\u0000${entry.index ?? ''}\u0000${entry.member}\u0000${entry.computed}`
       if (seen.has(id)) return false
       seen.add(id)
       return true
@@ -63,8 +77,9 @@ function printedMembers(form: Form): PrintedMember[] {
 }
 
 /**
- * The members of a party role that a PDF layer of the form prints, in the
- * order the layers bind them. Empty when no PDF layer prints the role.
+ * The members of a party role that a PDF layer of the form prints, directly or
+ * through a computed value, in the order the layers bind them. Empty when no
+ * PDF layer prints the role.
  */
 export function printedPartyMembers(form: Form, role: string): string[] {
   return [
@@ -84,10 +99,11 @@ function given(party: unknown, member: string): boolean {
 
 /**
  * The parties whose name does not print on a PDF layer: the layer prints the
- * name from members of the party, and the party gives none of those members.
+ * name from members of the party, and the party gives none of those members. A
+ * member that prints only through a computed value does not count.
  */
 export function unprintedPartyNames(form: Form, parties: Record<string, unknown>): UnprintedPartyName[] {
-  const printed = printedMembers(form).filter((entry) => NAME_MEMBERS.has(entry.member))
+  const printed = printedMembers(form).filter((entry) => !entry.computed && NAME_MEMBERS.has(entry.member))
   if (printed.length === 0) return []
   const found: UnprintedPartyName[] = []
   for (const [role, value] of Object.entries(parties)) {

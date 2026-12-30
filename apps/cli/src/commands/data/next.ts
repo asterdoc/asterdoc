@@ -90,7 +90,7 @@ async function pageSource(form: Form, baseDir: string, requested: string | undef
       { cause: error },
     )
   }
-  return { layer: key, path: layer.path, byPath: await pdfBindingPages({ template, bindings }) }
+  return { layer: key, path: layer.path, byPath: await pdfBindingPages({ template, bindings, defs: form.defs }) }
 }
 
 function targetPages(target: FillBatchTarget, source: PageSource | undefined): number[] | undefined {
@@ -374,7 +374,7 @@ function targetLines(
       'prints',
       target.prints === undefined
         ? undefined
-        : `${target.prints.join(', ')} (the form prints these: give each one${target.type === 'any' ? ' that the kind of the party has' : ''})`,
+        : `${target.prints.join(', ')} (the form prints these: give the ones the facts have${target.type === 'any' ? ' and this kind of party uses' : ''})`,
     ],
     ['format', target.format],
     ['limits', constraintText(target)],

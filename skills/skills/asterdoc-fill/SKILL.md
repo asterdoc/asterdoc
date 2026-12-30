@@ -155,7 +155,7 @@ When a command says the form does not state who gives each item (it has no `fill
 | `box: room for about 141 characters, at most 186 in very small type (6 pt)`, and a long answer | The answer in the first count, which prints at a size people can read: every fact the question asks for, in whole sentences. Use the room up to that count and do not cut a fact to make the print larger. When the facts need more, go up to the second count. Then as much of the answer as fits, in whole sentences with the key facts first; put the rest where the description says, or note it in your report when none is named. Never only a reference such as "see Part 15" when part of the answer fits |
 | `rows: one object for each row, with these fields:` | An array with one object for each row, with the field names listed under it: `[{ "familyName": "Quintero", "givenName": "Elena" }]` |
 | `shape: the same as <key>` or `input: the same as <key>` | The shape or input line printed under that key |
-| `(party, person)` | An object under `parties.<role>`, with `name` and each member on its `prints` line: `firstName`, `middleName`, `lastName` |
-| `(party, any)` | The party is a person or an organization. Write the shape of its kind. A person gives `name` and the name parts on the `prints` line. An organization gives `name` and `legalName`; with `name` alone it is read as a person |
+| `(party, person)` | An object under `parties.<role>`, with `name` and each member on its `prints` line that the facts have, such as `firstName`, `middleName`, `lastName` |
+| `(party, any)` | The party is a person or an organization. Write the shape of its kind. A person gives `name` and the name parts on the `prints` line that the facts have. An organization gives `name` and `legalName`; with `name` alone it is read as a person |
 
 `unknown command 'next'` means the CLI is older than this skill: run `npx asterdoc@latest data next ...`.

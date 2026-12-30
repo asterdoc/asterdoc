@@ -1,5 +1,7 @@
-import type { BinaryContent, Bindings } from '@asterdoc/types'
+import type { BinaryContent, Bindings, DefsSection } from '@asterdoc/types'
 import { parseBindings } from '../layer-bindings'
+import { defPrints, type DefPrints } from '../parts/def-prints'
+import { dataPath, pathSegments } from '../path'
 import {
   acroFields,
   buttonChoices,
@@ -185,36 +187,77 @@ function fieldPages(model: PdfModel): Map<string, number[]> {
   return result
 }
 
+function boundPrints(bound: string, defs: DefsSection | undefined): DefPrints {
+  const segments = pathSegments(bound)
+  if (segments.length === 0) return { printed: [bound] }
+  const path = dataPath(segments)
+  if (segments[0] !== 'defs') return { printed: [path] }
+  const { printed, standsFor } = defPrints(defs, dataPath(segments.slice(1)))
+  return { printed: [path, ...printed], standsFor }
+}
+
+function printsWithin(path: string, byPath: ReadonlyMap<string, unknown>): boolean {
+  return [...byPath.keys()].some(
+    (other) =>
+      other === path ||
+      [`${path}.`, `${path}[`].some((start) => other.startsWith(start)) ||
+      path.startsWith(`${other}.`),
+  )
+}
+
 /** Options for {@link pdfBindingPages}. */
 export interface PdfBindingPagesOptions {
   /** The PDF layer's bytes. */
   template: BinaryContent
   /** The layer's bindings. */
   bindings: Bindings
+  /** The artifact's computed values. With them, a value that prints through a computed value has its page too. */
+  defs?: DefsSection
 }
 
 /**
  * The pages of a PDF layer each bound path prints on: for every path a
  * binding reads, the one-based pages that hold a widget of a field it fills,
  * in page order. The key is the path as fill data holds it, without the
- * `fields` root, such as `mailingAddress.line1` or `parties.buyer.name`.
+ * `fields` root, such as `mailingAddress.line1`, `lines[0].amount` or
+ * `parties.buyer.name`.
  *
- * Nothing is read from the artifact but its bindings, and nothing is written:
- * a page number belongs to the layer, not to the field.
+ * With `defs`, a binding of a computed value also gives its page to each path
+ * whose value the computed value prints, as {@link printedDefPaths} finds
+ * them. A path that only decides a condition of a computed value gets no page,
+ * unless it is the only path that the computed value reads, the box prints a
+ * mark or a text that states its answer, and it prints nowhere else.
+ *
+ * Nothing is read from the artifact but its bindings and computed values, and
+ * nothing is written: a page number belongs to the layer, not to the field.
  *
  * @throws {PdfBindingSyntaxError} when a binding cannot be parsed.
  */
-export async function pdfBindingPages({ template, bindings }: PdfBindingPagesOptions): Promise<Map<string, number[]>> {
+export async function pdfBindingPages({
+  template,
+  bindings,
+  defs,
+}: PdfBindingPagesOptions): Promise<Map<string, number[]>> {
   const pages = fieldPages(await PdfModel.load(template))
   const byPath = new Map<string, Set<number>>()
+  const byStandIn = new Map<string, Set<number>>()
+  const add = (map: Map<string, Set<number>>, path: string, found: readonly number[]) => {
+    const set = map.get(path) ?? new Set<number>()
+    for (const page of found) set.add(page)
+    map.set(path, set)
+  }
   for (const { field, continuesIn, parts } of parseBindings(bindings)) {
     const found = [field, ...(continuesIn ?? [])].flatMap((name) => pages.get(name) ?? [])
     if (found.length === 0) continue
-    for (const { path } of parts) {
-      const set = byPath.get(path) ?? new Set<number>()
-      for (const page of found) set.add(page)
-      byPath.set(path, set)
+    for (const part of parts) {
+      const { printed, standsFor } = boundPrints(part.path, defs)
+      for (const path of printed) add(byPath, path, found)
+      if (standsFor !== undefined) add(byStandIn, standsFor, found)
     }
+  }
+  const direct = new Map(byPath)
+  for (const [path, set] of byStandIn) {
+    if (!printsWithin(path, direct)) add(byPath, path, [...set])
   }
   return new Map([...byPath].map(([path, set]) => [path, [...set].sort((a, b) => a - b)]))
 }

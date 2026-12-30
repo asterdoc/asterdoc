@@ -322,7 +322,7 @@ export interface FillBatchTarget {
    * `fieldset`: it says when the members apply, and takes no value of its own.
    */
   rows?: FillBatchTarget[]
-  /** The members of a party that a PDF layer of the form prints, such as `firstName` and `lastName` */
+  /** The members of a party that a PDF layer of the form prints, directly or through a computed value, such as `firstName` and `lastName` */
   prints?: string[]
   /** The target is open because of a condition on other answers: it, or a field above it, has a `visible` condition */
   conditional?: boolean
