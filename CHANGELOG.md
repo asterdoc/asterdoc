@@ -8,6 +8,7 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 - `pdfBindingPages()` takes the artifact's `defs`: a value that prints through a computed value has the page of its box. A value that only decides a condition of a computed value, or is one of several inputs of a calculation, has none. The one value that a computed value reads has the page of a calculation from it, or of a mark or text that states its answer, such as `X`, when it prints nowhere else.
 - `pdfBindingPages()` names a list row in a binding template as `designees[1].name`, as it does for a path binding.
+- A `time` value read back from a PDF is `HH:MM:SS`, the form that a `time` field accepts. Before, a box that prints `14:30` gave `14:30`, and the form refused it. When the box prints no seconds, the report marks the value `lossy`. A time such as `9:05`, `14.30` or `14 h 30` is read when the formatter prints it that way.
 - Added `printedDefPaths()` in `@asterdoc/render`, the data paths whose values a computed value prints.
 
 #### Core & CLI

@@ -506,17 +506,38 @@ function parseDate(raw: string, locale: string): string | undefined {
   return isoDate(Number(year), month, Number(day))
 }
 
-function parseTime(raw: string): string | undefined {
-  const text = raw.trim()
-  const clock = text.match(/^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/)
-  if (clock) return text
-  const meridiem = text.match(/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*([AaPp])\.?\s*[Mm]\.?$/)
-  if (!meridiem) return undefined
-  const hour = Number(meridiem[1])
-  if (hour < 1 || hour > 12) return undefined
-  const pm = meridiem[4]!.toLowerCase() === 'p'
-  const hours = String((hour % 12) + (pm ? 12 : 0)).padStart(2, '0')
-  return `${hours}:${meridiem[2]}${meridiem[3] ? `:${meridiem[3]}` : ''}`
+/**
+ * Read a time of day: the one time that the formatter prints as this text, or
+ * a clock time that a person typed. An hour of one digit without AM or PM is
+ * taken only when the formatter prints 24 hours.
+ */
+function parseTime(raw: string, formatter: Formatter): { time: string; hasSeconds: boolean } | undefined {
+  const plain = (text: string) => text.trim().toLowerCase()
+  const printed = (time: string) => {
+    const result = formatter.safeFormatTime(time)
+    return result.success ? plain(result.value) : undefined
+  }
+  const text = plain(raw)
+  const two = (value: number) => String(value).padStart(2, '0')
+  const [hour, minutes, seconds] = text.match(/\d+/g) ?? []
+  if (hour !== undefined && minutes !== undefined && printed('21:05:00') !== printed('21:06:00')) {
+    const shown = Number(hour)
+    const rest = `${minutes.padStart(2, '0')}:${seconds?.padStart(2, '0') ?? '00'}`
+    const times = new Set([shown, shown % 12, (shown % 12) + 12].map((value) => `${two(value)}:${rest}`))
+    const matches = [...times].filter((time) => printed(time) === text)
+    if (matches.length === 1) return { time: matches[0]!, hasSeconds: seconds !== undefined }
+    if (matches.length > 1) return undefined
+  }
+  const hourShown = Number(printed('21:05:00')?.match(/\d+/)?.[0] ?? 9)
+  if (hourShown !== 21 && hourShown !== 9) return undefined
+  const typed = text.match(/^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?(?:\s*([ap])\.?\s*m\.?)?$/)
+  if (!typed) return undefined
+  const [, digits, minute, second, half] = typed
+  const value = Number(digits)
+  const isPossible = half ? value >= 1 && value <= 12 : value <= 23 && (digits!.length === 2 || hourShown === 21)
+  if (!isPossible) return undefined
+  const hours = half ? (value % 12) + (half === 'p' ? 12 : 0) : value
+  return { time: `${two(hours)}:${minute}:${second ?? '00'}`, hasSeconds: second !== undefined }
 }
 
 /**
@@ -987,8 +1008,8 @@ function parseFieldValue(raw: string, field: FormField, reader: Reader): Parsed 
         : fail('Only an ISO 8601 date and time can be read back exactly.')
     }
     case 'time': {
-      const value = parseTime(raw)
-      return value === undefined ? fail('The text is not a time of day.') : ok(value)
+      const read = parseTime(raw, formatter)
+      return read === undefined ? fail('The text is not a time of day.') : ok(read.time, !read.hasSeconds)
     }
     case 'duration': {
       const text = raw.trim()
