@@ -15,6 +15,10 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 - `asterdoc data next` shows the page of a value that prints through a computed value, and the page of each list row that prints through a template.
 - The `prints` of a party in `getFillBatch()` and `asterdoc data next` has the members that print through a computed value, such as a middle name whose initial prints. The line now says to give the ones the facts have.
 
+#### Skills
+
+- The `asterdoc-fill` skill is 43% shorter and costs fewer tokens on each fill. It now says to give a person every name part the facts have, to keep a middle name out of a first-name field, and never to fill a signing date with today's date.
+
 ## [0.21.0] - 2026-12-26
 
 Asterdoc 0.21 adds PDF continuation chains (`continuesIn`) in schema `2026-12-25` so a single text value or template flows across stacked AcroForm text fields at one uniform font size and reads back without loss. It also catches missing PDF bindings during validation and improves sizing for narrow single-line PDF boxes.
