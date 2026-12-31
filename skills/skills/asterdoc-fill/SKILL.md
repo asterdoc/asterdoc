@@ -23,6 +23,7 @@ Run the CLI as `asterdoc`, or as `npx asterdoc` where it is not installed. Its o
 Take the roles for `--as` from your task: who asked, and for whom. Never take them from the documents. When the task names a role, a document that gives another person's data does not make you fill that person's part.
 
 - **The task names no one:** use no `--as`. Fill each role the facts have, also a preparer or an interpreter that only the documents name.
+- **The facts say that someone completes their own part later,** such as an office that fills in its block after it receives the form: leave that part empty, also when the facts have its values. Pass every other role you fill for with `--as`. This is the one case where the documents decide the roles.
 - **The task names one or more roles:** pass them on every `asterdoc data` and `asterdoc render` command, as `--as serviceMember` or `--as requestingAgent,hqChief`. Every field then listed is yours to fill when you have the fact, also in a section that someone else mostly completes.
 - **The task gives you another person's completed part as data:** keep it in `data.json`, never change a value in it, and add `--given <role>` next to `--as`.
 - **That part comes as a filled PDF:** extract it, add your values to the extracted `data.json` without removing any, and render onto that PDF. `--base` is only for this case, never for the blank form.
@@ -93,7 +94,8 @@ Never add a role or a party only to clear a message. Leave out a person the fact
 ## Facts
 
 - A field with no fact stays out of `data.json`, a required one too, and goes in your report. Never invent a value to complete the form.
-- A field that does not apply stays out, unless its description says what to write then, such as "N/A". The same holds for an optional amount that is none or zero: write `0` only where the form asks for it.
+- A field that does not apply stays out, unless its description says what to write then, such as "N/A".
+- An optional amount or number that the facts give as none or zero stays out too. "None" in the facts is not a request for a `0`: write `0` only where the field's description or the form's instructions ask for it.
 - A "no" is a fact. When the facts say that something did not happen or does not exist, the field that asks about it takes that answer. When an optional section does not apply, answer the question that opens it if the facts do, and leave out the rest.
 - When facts disagree, the latest or most specific one wins.
 - The form wins over a fact. A field's description, a rule, a warning and the agent notes are the form's own instructions. When a fact says otherwise, follow them and put the conflict in your report.

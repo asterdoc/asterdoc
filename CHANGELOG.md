@@ -4,6 +4,11 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+### Skills
+
+- `asterdoc-fill` leaves out an optional amount that the facts give as none or zero, unless the form asks for a `0`. In 0.22.0 the shorter text made some models write zeros in boxes that must stay blank.
+- `asterdoc-fill` leaves a part empty when the facts say that someone else completes it later, such as an "Employers Only" block.
+
 ## [0.22.0] - 2026-12-30
 
 Asterdoc 0.22 moves React PDFs to a newer drawing engine, checks the country codes in your expressions, and shows on which page a value prints when it prints through a computed value. The schema stays at `2026-12-25`, so artifacts need no migration.
