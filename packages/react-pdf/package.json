@@ -1,6 +1,6 @@
 {
   "name": "@asterdoc/react-pdf",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "description": "PDF rendering and composition checks for @asterdoc/react",
   "type": "module",
   "main": "./dist/index.js",

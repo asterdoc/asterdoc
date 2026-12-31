@@ -4,6 +4,10 @@ All notable changes to Asterdoc (named Paradoc through 0.8). Packages are versio
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-31
+
+Asterdoc 0.22.1 corrects the `asterdoc-fill` skill: it tells an agent not to write zeros in amounts that must stay blank, and not to fill a part that someone else completes later. The packages have no code changes, and the schema stays at `2026-12-25`.
+
 ### Skills
 
 - `asterdoc-fill` leaves out an optional amount that the facts give as none or zero, unless the form asks for a `0`. In 0.22.0 the shorter text made some models write zeros in boxes that must stay blank.

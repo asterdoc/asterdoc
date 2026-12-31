@@ -1,6 +1,6 @@
 {
   "name": "@asterdoc/format",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "description": "Locale-aware presentation formatting for Asterdoc artifact values",
   "type": "module",
   "main": "./dist/index.js",
